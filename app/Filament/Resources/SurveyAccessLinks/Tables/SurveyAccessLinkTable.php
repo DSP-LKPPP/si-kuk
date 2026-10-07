@@ -1,0 +1,35 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Filament\Resources\SurveyAccessLinks\Tables;
+
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Table;
+
+class SurveyAccessLinkTable
+{
+    public static function configure(Table $table): Table
+    {
+        return $table
+            ->columns([
+                TextColumn::make('formVersion.version')->label('Versi Form')->searchable()->sortable(),
+                TextColumn::make('assessmentSession.name')->label('Sesi')->searchable()->sortable(),
+                TextColumn::make('respondent_type')->label('Tipe Responden')->searchable()->sortable(),
+                TextColumn::make('label')->label('Label')->searchable()->sortable(),
+                TextColumn::make('token_prefix')->label('Prefix Token')->searchable()->sortable(),
+                TextColumn::make('is_active')->label('Aktif')->searchable()->sortable()->badge(),
+                TextColumn::make('expires_at')->label('Kadaluarsa')->searchable()->sortable()->dateTime(),
+            ])
+            ->defaultSort('id', 'desc')
+            ->recordActions([
+                \Filament\Actions\EditAction::make(),
+            ])
+            ->toolbarActions([
+                \Filament\Actions\BulkActionGroup::make([
+                    \Filament\Actions\DeleteBulkAction::make(),
+                ]),
+            ]);
+    
+    }
+}

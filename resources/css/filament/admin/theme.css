@@ -1,0 +1,5136 @@
+@import '../../../../vendor/filament/filament/resources/css/theme.css';
+
+@source '../../../../app/Filament/**/*';
+@source '../../../../resources/views/filament/**/*';
+
+
+/* =========================================================
+   Filament Rich Editor — Custom UI
+   ========================================================= */
+
+/* Editor container */
+.fi-fo-rich-editor {
+    overflow: hidden;
+    border-radius: 0.75rem;
+}
+
+/* Area untuk mengetik */
+.fi-fo-rich-editor [contenteditable="true"] {
+    min-height: 250px;
+    padding: 1rem 1.125rem;
+
+    font-size: 0.9375rem;
+    line-height: 1.75;
+
+    outline: none;
+
+    /* Membuat area tulisan terasa seperti canvas */
+    scrollbar-width: thin;
+}
+
+/* ---------------------------------------------------------
+   Paragraph
+   --------------------------------------------------------- */
+
+.fi-fo-rich-editor [contenteditable="true"] p {
+    margin-top: 0;
+    margin-bottom: 0.75rem;
+}
+
+.fi-fo-rich-editor [contenteditable="true"] p:last-child {
+    margin-bottom: 0;
+}
+
+/* ---------------------------------------------------------
+   Heading
+   --------------------------------------------------------- */
+
+.fi-fo-rich-editor [contenteditable="true"] h2 {
+    margin-top: 1.5rem;
+    margin-bottom: 0.75rem;
+
+    font-size: 1.375rem;
+    line-height: 1.3;
+    font-weight: 700;
+}
+
+.fi-fo-rich-editor [contenteditable="true"] h3 {
+    margin-top: 1.25rem;
+    margin-bottom: 0.625rem;
+
+    font-size: 1.125rem;
+    line-height: 1.4;
+    font-weight: 600;
+}
+
+.fi-fo-rich-editor [contenteditable="true"] h2:first-child,
+.fi-fo-rich-editor [contenteditable="true"] h3:first-child {
+    margin-top: 0;
+}
+
+/* ---------------------------------------------------------
+   Lists
+   --------------------------------------------------------- */
+
+.fi-fo-rich-editor [contenteditable="true"] ul,
+.fi-fo-rich-editor [contenteditable="true"] ol {
+    margin-top: 0.5rem;
+    margin-bottom: 1rem;
+    padding-left: 1.5rem;
+}
+
+.fi-fo-rich-editor [contenteditable="true"] ul {
+    list-style-type: disc;
+}
+
+.fi-fo-rich-editor [contenteditable="true"] ol {
+    list-style-type: decimal;
+}
+
+.fi-fo-rich-editor [contenteditable="true"] li {
+    padding-left: 0.25rem;
+    margin-bottom: 0.25rem;
+}
+
+/* ---------------------------------------------------------
+   Blockquote
+   --------------------------------------------------------- */
+
+.fi-fo-rich-editor [contenteditable="true"] blockquote {
+    margin: 1rem 0;
+    padding: 0.75rem 1rem;
+
+    border-left-width: 3px;
+    border-radius: 0.375rem;
+
+    font-style: italic;
+}
+
+/* ---------------------------------------------------------
+   Links
+   --------------------------------------------------------- */
+
+.fi-fo-rich-editor [contenteditable="true"] a {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+/* ---------------------------------------------------------
+   Bold / Italic
+   --------------------------------------------------------- */
+
+.fi-fo-rich-editor [contenteditable="true"] strong {
+    font-weight: 700;
+}
+
+.fi-fo-rich-editor [contenteditable="true"] em {
+    font-style: italic;
+}
+
+/* ---------------------------------------------------------
+   Focus
+   --------------------------------------------------------- */
+
+.fi-fo-rich-editor:focus-within {
+    border-radius: 0.75rem;
+}
+
+/* ---------------------------------------------------------
+   Placeholder
+   --------------------------------------------------------- */
+
+.fi-fo-rich-editor [contenteditable="true"] p.is-editor-empty:first-child::before {
+    opacity: 0.5;
+}
+
+@source '../../../../packages/rbnset/filament-encstudio/resources/views/**/*.blade.php';
+/*
+|--------------------------------------------------------------------------
+| ENC STUDIO v0.25.0
+|--------------------------------------------------------------------------
+| UI system:
+| - calm canvas
+| - table/resource as the main surface
+| - four structural layouts
+| - four visual skins
+| - Light/Dark/System appearance
+| - opaque navigation surfaces
+|
+| This file intentionally contains ONE authoritative rule for each
+| structural behavior. Earlier versions accumulated duplicate overrides;
+| those made sticky/static/layout states fight each other.
+|--------------------------------------------------------------------------
+*/
+
+:root {
+    --enc-canvas-light: #f5f7fa;
+    --enc-surface-light: #ffffff;
+    --enc-surface-soft-light: #f8fafc;
+    --enc-border-light: rgb(15 23 42 / .08);
+
+    --enc-canvas-dark: #0b1020;
+    --enc-surface-dark: #111827;
+    --enc-surface-soft-dark: #151d2d;
+    --enc-border-dark: rgb(255 255 255 / .09);
+
+    --enc-nav-light: #ffffff;
+    --enc-nav-dark: #0d1424;
+
+    --enc-content-max-width: 1440px;
+}
+
+/* =========================================================================
+   1. BASE / CANVAS
+   ========================================================================= */
+
+html:not(.dark) body,
+html:not(.dark) .fi-body {
+    background: var(--enc-canvas-light) !important;
+}
+
+html.dark body,
+html.dark .fi-body {
+    background: var(--enc-canvas-dark) !important;
+}
+
+.fi-main,
+.fi-page,
+.fi-main-ctn,
+.fi-main-content {
+    background: transparent !important;
+    box-shadow: none !important;
+}
+
+/* Do not paint the whole shell white. The resource/table surface is the
+   visual anchor, matching the requested "background mainly on the table". */
+.fi-sidebar,
+.fi-sidebar-header {
+    background: transparent !important;
+    box-shadow: none !important;
+}
+
+.fi-sidebar {
+    border-color: transparent !important;
+}
+
+/* Sidebar itself never scrolls: only the navigation column does.
+ * The scrollbar is intentionally invisible at rest and appears briefly
+ * while the user is scrolling. RTL is used only on the scroll viewport so
+ * native scrollbar placement stays on the left without changing text flow. */
+.fi-sidebar {
+    overflow: hidden !important;
+}
+
+.fi-sidebar-nav {
+    min-height: 0;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+    direction: rtl;
+    -ms-overflow-style: none;
+}
+
+.fi-sidebar-nav > *,
+.fi-sidebar-nav ul,
+.fi-sidebar-nav li,
+.fi-sidebar-nav a,
+.fi-sidebar-nav button {
+    direction: ltr;
+}
+
+.fi-sidebar-nav::-webkit-scrollbar {
+    width: 7px;
+}
+
+.fi-sidebar-nav::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.fi-sidebar-nav::-webkit-scrollbar-thumb {
+    background: transparent;
+    border-radius: 999px;
+}
+
+.fi-sidebar-nav.is-enc-scrolling {
+    scrollbar-color: rgb(var(--primary-500) / .48) transparent;
+}
+
+.fi-sidebar-nav.is-enc-scrolling::-webkit-scrollbar-thumb {
+    background: rgb(var(--primary-500) / .48);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .fi-sidebar-nav::-webkit-scrollbar-thumb {
+        transition: background-color 160ms ease;
+    }
+}
+
+/* =========================================================================
+   2. TABLE / RESOURCE SURFACE
+   ========================================================================= */
+
+.fi-ta-ctn,
+.fi-ta-content {
+    background: var(--enc-surface-light) !important;
+    border: 1px solid var(--enc-border-light) !important;
+    border-radius: var(--enc-radius-lg, 1rem) !important;
+    box-shadow: var(--enc-shadow-md, 0 4px 12px -2px rgb(0 0 0 / .08)) !important;
+    overflow: hidden;
+}
+
+html.dark .fi-ta-ctn,
+html.dark .fi-ta-content {
+    background: var(--enc-surface-dark) !important;
+    border-color: var(--enc-border-dark) !important;
+    box-shadow: 0 14px 36px rgb(0 0 0 / .18) !important;
+}
+
+.fi-ta-header,
+.fi-ta-footer,
+.fi-ta-pagination {
+    background: transparent !important;
+}
+
+.fi-ta-header {
+    border-bottom-color: var(--enc-border-light) !important;
+}
+
+html.dark .fi-ta-header {
+    border-bottom-color: var(--enc-border-dark) !important;
+}
+
+.fi-ta-table tbody tr {
+    border-color: var(--enc-border-light) !important;
+}
+
+html.dark .fi-ta-table tbody tr {
+    border-color: var(--enc-border-dark) !important;
+}
+
+html[data-enc-skin='glass'] .fi-ta-ctn,
+html[data-enc-skin='glass'] .fi-ta-content {
+    background: rgb(255 255 255 / .82) !important;
+    border-color: rgb(255 255 255 / .70) !important;
+    backdrop-filter: blur(18px) saturate(125%);
+    -webkit-backdrop-filter: blur(18px) saturate(125%);
+    box-shadow: 0 18px 46px rgb(15 23 42 / .08), inset 0 1px 0 rgb(255 255 255 / .75) !important;
+}
+
+html.dark[data-enc-skin='glass'] .fi-ta-ctn,
+html.dark[data-enc-skin='glass'] .fi-ta-content {
+    background: rgb(15 23 42 / .78) !important;
+    border-color: rgb(148 163 184 / .16) !important;
+    box-shadow: 0 22px 55px rgb(0 0 0 / .28), inset 0 1px 0 rgb(255 255 255 / .05) !important;
+}
+
+html[data-enc-skin='soft'] .fi-ta-ctn,
+html[data-enc-skin='soft'] .fi-ta-content {
+    background: var(--enc-surface-soft-light) !important;
+    border-color: rgb(15 23 42 / .05) !important;
+    box-shadow: 0 10px 28px rgb(15 23 42 / .055) !important;
+}
+
+html.dark[data-enc-skin='soft'] .fi-ta-ctn,
+html.dark[data-enc-skin='soft'] .fi-ta-content {
+    background: var(--enc-surface-soft-dark) !important;
+    border-color: rgb(255 255 255 / .055) !important;
+    box-shadow: 0 12px 30px rgb(0 0 0 / .18) !important;
+}
+
+html[data-enc-skin='elegant'] .fi-ta-ctn,
+html[data-enc-skin='elegant'] .fi-ta-content {
+    border-color: rgb(15 23 42 / .11) !important;
+    box-shadow: 0 12px 30px rgb(15 23 42 / .07) !important;
+}
+
+html.dark[data-enc-skin='elegant'] .fi-ta-ctn,
+html.dark[data-enc-skin='elegant'] .fi-ta-content {
+    background: #0f172a !important;
+    border-color: rgb(148 163 184 / .15) !important;
+    box-shadow: 0 18px 42px rgb(0 0 0 / .24) !important;
+}
+
+/* =========================================================================
+   3. SKIN: NAVIGATION / ACTIVE STATE
+   ========================================================================= */
+
+.fi-sidebar-item-button {
+    position: relative;
+    border-radius: var(--enc-radius-md, .75rem) !important;
+}
+
+.fi-sidebar-item-active > .fi-sidebar-item-button {
+    background: rgb(var(--primary-500) / .07) !important;
+    border-inline-start: 2px solid rgb(var(--primary-500)) !important;
+}
+
+html.dark .fi-sidebar-item-active > .fi-sidebar-item-button {
+    background: rgb(var(--primary-500) / .13) !important;
+}
+
+html[data-enc-skin='glass'] .fi-sidebar-item-active > .fi-sidebar-item-button {
+    background: rgb(var(--primary-500) / .10) !important;
+    backdrop-filter: blur(8px);
+}
+
+/* =========================================================================
+   4. TOPBAR — REAL SURFACE, NEVER TRANSPARENT
+   ========================================================================= */
+
+.fi-topbar,
+.fi-topbar > nav {
+    background: var(--enc-nav-light) !important;
+    border-bottom: 1px solid var(--enc-border-light) !important;
+    box-shadow: 0 1px 0 rgb(15 23 42 / .03), 0 6px 20px rgb(15 23 42 / .035) !important;
+    isolation: isolate;
+}
+
+html.dark .fi-topbar,
+html.dark .fi-topbar > nav {
+    background: var(--enc-nav-dark) !important;
+    border-bottom-color: var(--enc-border-dark) !important;
+    box-shadow: 0 1px 0 rgb(255 255 255 / .025), 0 8px 24px rgb(0 0 0 / .18) !important;
+}
+
+html[data-enc-skin='glass'] .fi-topbar,
+html[data-enc-skin='glass'] .fi-topbar > nav {
+    background: rgb(255 255 255 / .94) !important;
+    backdrop-filter: blur(18px) saturate(130%);
+    -webkit-backdrop-filter: blur(18px) saturate(130%);
+}
+
+html.dark[data-enc-skin='glass'] .fi-topbar,
+html.dark[data-enc-skin='glass'] .fi-topbar > nav {
+    background: rgb(11 16 32 / .94) !important;
+}
+
+/* Search is native Filament's search. Do not inject a second search. */
+.fi-topbar input[type='search'] {
+    border-radius: var(--enc-radius-pill, 9999px) !important;
+}
+
+
+/* =========================================================================
+   5. STRUCTURAL LAYOUT
+   ========================================================================= */
+
+/* Topbar layout: horizontal navigation is the only navigation surface. */
+html[data-enc-layout='topbar'] .fi-sidebar {
+    display: none !important;
+}
+
+html[data-enc-layout='topbar'] .fi-main {
+    width: 100% !important;
+}
+
+/* No Topbar: sidebar remains; topbar is genuinely absent. */
+html[data-enc-layout='no_topbar'] .fi-topbar {
+    display: none !important;
+}
+
+html[data-enc-layout='no_topbar'] .fi-sidebar {
+    display: block !important;
+}
+
+/* Sidebar is the default. */
+html[data-enc-layout='sidebar'] .fi-sidebar,
+html[data-enc-layout='compact'] .fi-sidebar {
+    display: block;
+}
+
+/* =========================================================================
+   6. COMPACT LAYOUT — RAIL + HOVER/FOCUS EXPAND
+   ========================================================================= */
+
+@media (min-width: 64rem) {
+    html[data-enc-layout='compact'] .fi-sidebar {
+        overflow: hidden !important;
+        width: var(--enc-sidebar-collapsed-width, 4rem) !important;
+        min-width: var(--enc-sidebar-collapsed-width, 4rem) !important;
+        max-width: var(--enc-sidebar-collapsed-width, 4rem) !important;
+        will-change: width, min-width, max-width;
+        transition-property: width, min-width, max-width, box-shadow !important;
+        transition-duration: var(--enc-motion-slow,320ms) !important;
+        transition-timing-function: var(--enc-motion-easing,cubic-bezier(.4,0,.2,1)) !important;
+    }
+
+    html[data-enc-layout='compact'].enc-compact-expanded .fi-sidebar {
+        width: var(--enc-sidebar-width, 16rem) !important;
+        min-width: var(--enc-sidebar-width, 16rem) !important;
+        max-width: var(--enc-sidebar-width, 16rem) !important;
+        box-shadow: 12px 0 32px rgb(15 23 42 / .05);
+    }
+
+    /* Keep icon geometry stable while the rail animates. */
+    html[data-enc-layout='compact'] .fi-sidebar-item-button {
+        min-height: 2.75rem;
+        transition: padding var(--enc-motion-slow,320ms) var(--enc-motion-easing,cubic-bezier(.4,0,.2,1)),
+            background-color var(--enc-motion-fast,150ms) ease,
+            color var(--enc-motion-fast,150ms) ease;
+    }
+
+    html[data-enc-layout='compact'] .fi-sidebar-item-label,
+    html[data-enc-layout='compact'] .fi-sidebar-group-label {
+        opacity: 0;
+        visibility: hidden;
+        max-width: 0;
+        overflow: hidden;
+        white-space: nowrap;
+        transform: translateX(-5px);
+        transition: opacity var(--enc-motion-base,220ms) ease,
+            transform var(--enc-motion-base,220ms) ease,
+            max-width var(--enc-motion-slow,320ms) var(--enc-motion-easing,cubic-bezier(.4,0,.2,1)),
+            visibility 0s linear var(--enc-motion-base,220ms);
+    }
+
+    html[data-enc-layout='compact'].enc-compact-expanded .fi-sidebar-item-label,
+    html[data-enc-layout='compact'].enc-compact-expanded .fi-sidebar-group-label {
+        opacity: 1;
+        visibility: visible;
+        max-width: 12rem;
+        transform: translateX(0);
+        transition-delay: 40ms, 40ms, 0ms, 0ms;
+    }
+
+    html[data-enc-layout='compact'] .fi-sidebar-item-icon {
+        transition: transform var(--enc-motion-base,220ms) var(--enc-motion-easing,cubic-bezier(.4,0,.2,1));
+    }
+
+    html[data-enc-layout='compact'].enc-compact-expanded .fi-sidebar-item-icon {
+        transform: translateX(0);
+    }
+
+    html[data-enc-layout='compact'] .fi-sidebar-item-button {
+        justify-content: center;
+    }
+
+    html[data-enc-layout='compact'].enc-compact-expanded .fi-sidebar-item-button {
+        justify-content: flex-start;
+    }
+}
+
+/* No Topbar has a deliberate hierarchy: navigation scrolls in the middle,
+ * account + notifications live in a fixed footer at the bottom. */
+@media (min-width: 64rem) {
+    html[data-enc-layout='no_topbar'] .fi-sidebar {
+        display: flex !important;
+        flex-direction: column !important;
+        height: 100dvh !important;
+        max-height: 100dvh !important;
+        overflow: hidden !important;
+    }
+
+    html[data-enc-layout='no_topbar'] .fi-sidebar-header {
+        flex: 0 0 auto;
+    }
+
+    html[data-enc-layout='no_topbar'] .fi-sidebar-nav {
+        flex: 1 1 auto !important;
+        min-height: 0 !important;
+        max-height: none !important;
+    }
+
+    html[data-enc-layout='no_topbar'] .fi-sidebar-footer {
+        flex: 0 0 auto !important;
+        margin-top: auto !important;
+        border-top: 1px solid var(--enc-border-light) !important;
+        background: inherit !important;
+    }
+
+    html.dark[data-enc-layout='no_topbar'] .fi-sidebar-footer {
+        border-top-color: var(--enc-border-dark) !important;
+    }
+}
+
+/* On small screens the sidebar is Filament's modal drawer. Never make the
+   drawer glass-transparent: the page behind must not remain readable through it. */
+@media (max-width: 63.99rem) {
+    .fi-sidebar,
+    .fi-sidebar-header {
+        background: rgb(255 255 255 / .99) !important;
+        border-color: var(--enc-border-light) !important;
+        box-shadow: 14px 0 38px rgb(15 23 42 / .14) !important;
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+    }
+
+    html.dark .fi-sidebar,
+    html.dark .fi-sidebar-header {
+        background: rgb(11 16 32 / .99) !important;
+        border-color: var(--enc-border-dark) !important;
+        box-shadow: 14px 0 38px rgb(0 0 0 / .38) !important;
+    }
+}
+
+/* =========================================================================
+   7. NAVBAR BEHAVIOR
+   ========================================================================= */
+
+/*
+ * IMPORTANT:
+ * Sticky  = stays attached to viewport.
+ * Static  = normal document flow. No sticky, no JS hide.
+ * Hidden  = sticky while visible; JS hides on downward scroll.
+ *
+ * The wrapper AND its nav are explicitly controlled because Filament can
+ * place positioning on either level depending on panel version.
+ */
+
+html[data-enc-navbar='sticky'] .fi-topbar {
+    position: sticky !important;
+    top: 0 !important;
+    z-index: 50 !important;
+    transform: none !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+    pointer-events: auto !important;
+}
+
+html[data-enc-navbar='sticky'] .fi-topbar > nav {
+    position: relative !important;
+}
+
+html[data-enc-navbar='static'] .fi-topbar {
+    position: relative !important;
+    top: auto !important;
+    inset: auto !important;
+    z-index: 1 !important;
+    transform: none !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+    pointer-events: auto !important;
+}
+
+html[data-enc-navbar='static'] .fi-topbar > nav {
+    position: relative !important;
+    top: auto !important;
+}
+
+html[data-enc-navbar='hidden'] .fi-topbar {
+    position: sticky !important;
+    top: 0 !important;
+    z-index: 50 !important;
+    transform: translateY(0);
+    opacity: 1;
+    visibility: visible;
+    transition: transform var(--enc-motion-base,220ms) var(--enc-motion-easing,cubic-bezier(.4,0,.2,1)), opacity var(--enc-motion-base,220ms) ease !important;
+}
+
+html[data-enc-navbar='hidden'] .fi-topbar > nav {
+    position: relative !important;
+}
+
+html[data-enc-navbar='hidden'] .fi-topbar.enc-navbar-hidden {
+    transform: translateY(-110%) !important;
+    opacity: 0 !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+}
+
+/* =========================================================================
+   8. CONTENT WIDTH
+   ========================================================================= */
+
+/*
+ * No Topbar geometry contract. Filament's sidebar is fixed on the left in
+ * this layout, so the main canvas must explicitly reserve that rail. A
+ * previous implementation only added margin-inline-start while leaving the
+ * main element at width:100%; that made the canvas extend underneath the
+ * sidebar (and overflow the viewport).
+ *
+ * JS publishes the measured rail width as --enc-no-topbar-rail-width. The
+ * content width is then calculated from the remaining viewport. This keeps
+ * Full Width truly full-width INSIDE the available canvas, while Boxed is
+ * centered inside that same available canvas.
+ */
+@media (min-width: 64rem) {
+    html[data-enc-layout='no_topbar'] #fi-main-content.fi-main {
+        --enc-no-topbar-rail-width: var(--enc-sidebar-width, 16rem);
+        width: calc(100% - var(--enc-no-topbar-rail-width)) !important;
+        margin-inline-start: var(--enc-no-topbar-rail-width) !important;
+        margin-inline-end: 0 !important;
+        max-width: none !important;
+        box-sizing: border-box !important;
+    }
+
+    html[data-enc-layout='no_topbar'][data-enc-content='full'] #fi-main-content.fi-main {
+        width: calc(100% - var(--enc-no-topbar-rail-width)) !important;
+        max-width: none !important;
+        margin-inline-start: var(--enc-no-topbar-rail-width) !important;
+        margin-inline-end: 0 !important;
+    }
+
+    html[data-enc-layout='no_topbar'][data-enc-content='boxed'] #fi-main-content.fi-main {
+        width: min(
+            calc(100% - var(--enc-no-topbar-rail-width) - 2rem),
+            var(--enc-content-max-width, 1440px)
+        ) !important;
+        max-width: var(--enc-content-max-width, 1440px) !important;
+        margin-inline-start: max(
+            calc(var(--enc-no-topbar-rail-width) + 1rem),
+            calc(
+                var(--enc-no-topbar-rail-width) +
+                ((100% - var(--enc-no-topbar-rail-width) - var(--enc-content-max-width, 1440px)) / 2)
+            )
+        ) !important;
+        margin-inline-end: 1rem !important;
+    }
+
+    /* Non-no-topbar layouts keep the original EncStudio contract. */
+    html:not([data-enc-layout='no_topbar'])[data-enc-content='boxed'] #fi-main-content.fi-main {
+        width: 100% !important;
+        max-width: var(--enc-content-max-width, 1440px) !important;
+        margin-inline: auto !important;
+    }
+
+    html:not([data-enc-layout='no_topbar'])[data-enc-content='full'] #fi-main-content.fi-main {
+        width: 100% !important;
+        max-width: none !important;
+        margin-inline: 0 !important;
+    }
+}
+
+@media (max-width: 63.99rem) {
+    html[data-enc-content='boxed'] #fi-main-content.fi-main {
+        width: 100% !important;
+        max-width: var(--enc-content-max-width, 1440px) !important;
+        margin-inline: auto !important;
+    }
+
+    html[data-enc-content='full'] #fi-main-content.fi-main {
+        width: 100% !important;
+        max-width: none !important;
+        margin-inline: 0 !important;
+    }
+}
+
+#fi-main-content.fi-main {
+    transition:
+        width var(--enc-motion-slow,320ms) var(--enc-motion-easing,cubic-bezier(.4,0,.2,1)),
+        max-width var(--enc-motion-slow,320ms) var(--enc-motion-easing,cubic-bezier(.4,0,.2,1)),
+        margin-inline-start var(--enc-motion-slow,320ms) var(--enc-motion-easing,cubic-bezier(.4,0,.2,1)),
+        padding var(--enc-motion-slow,320ms) var(--enc-motion-easing,cubic-bezier(.4,0,.2,1));
+}
+
+/* =========================================================================
+   9. TABLE DENSITY
+   ========================================================================= */
+
+html[data-enc-density='comfortable'] .fi-ta-table td,
+html[data-enc-density='comfortable'] .fi-ta-table th {
+    padding-block: .85rem !important;
+}
+
+html[data-enc-density='compact'] .fi-ta-table td,
+html[data-enc-density='compact'] .fi-ta-table th {
+    padding-block: .55rem !important;
+}
+
+html[data-enc-density='compact'] .fi-ta-table td {
+    line-height: 1.25rem;
+}
+
+
+
+/* =========================================================================
+   11. COMPONENT ADAPTER LAYER — FILAMENT → ENC COMPONENT CONTRACT
+   =========================================================================
+   Filament remains the owner of navigation/topbar markup, permissions and
+   routing. This layer makes the native elements consume the same EncStudio
+   primitive tokens and interaction states used by x-enc::* components.
+   No duplicate navigation DOM is generated and no Livewire state is added.
+*/
+
+:root {
+    --enc-nav-item-height: 2.75rem;
+    --enc-nav-item-radius: var(--enc-radius-md, .75rem);
+    --enc-nav-item-gap: .75rem;
+    --enc-nav-icon-size: 1.25rem;
+    --enc-control-height: 2.5rem;
+    --enc-control-radius: var(--enc-radius-md, .75rem);
+    --enc-interaction-duration: var(--enc-motion-fast, 150ms);
+}
+
+/* Native sidebar items = EncStudio navigation.item contract. */
+.fi-sidebar-item-button {
+    min-height: var(--enc-nav-item-height) !important;
+    min-width: 0;
+    gap: var(--enc-nav-item-gap) !important;
+    border-radius: var(--enc-nav-item-radius) !important;
+    transition:
+        background-color var(--enc-interaction-duration) var(--enc-motion-easing, ease),
+        color var(--enc-interaction-duration) var(--enc-motion-easing, ease),
+        box-shadow var(--enc-interaction-duration) var(--enc-motion-easing, ease),
+        padding-inline var(--enc-motion-base, 220ms) var(--enc-motion-easing, ease) !important;
+}
+
+.fi-sidebar-item-button:focus-visible,
+.fi-sidebar-group-button:focus-visible,
+.fi-sidebar-item-button:focus {
+    outline: var(--enc-focus-width, 2px) solid var(--enc-focus-color, rgb(var(--primary-500))) !important;
+    outline-offset: var(--enc-focus-offset, 2px) !important;
+}
+
+.fi-sidebar-item-button .fi-sidebar-item-icon,
+.fi-sidebar-item-button > svg {
+    width: var(--enc-nav-icon-size) !important;
+    min-width: var(--enc-nav-icon-size) !important;
+    height: var(--enc-nav-icon-size) !important;
+    flex: 0 0 var(--enc-nav-icon-size);
+}
+
+.fi-sidebar-item-label,
+.fi-sidebar-group-label {
+    min-width: 0;
+}
+
+/* Shared active contract: Accent Color is the only source of emphasis. */
+.fi-sidebar-item-active > .fi-sidebar-item-button {
+    color: rgb(var(--primary-600)) !important;
+    box-shadow: inset 2px 0 0 rgb(var(--primary-500));
+}
+
+html.dark .fi-sidebar-item-active > .fi-sidebar-item-button {
+    color: rgb(var(--primary-400)) !important;
+}
+
+/* Native sidebar groups inherit the same component rhythm. */
+.fi-sidebar-group-button {
+    min-height: var(--enc-nav-item-height) !important;
+    border-radius: var(--enc-nav-item-radius) !important;
+    gap: var(--enc-nav-item-gap) !important;
+}
+
+/* Native topbar controls = EncStudio icon-button/button contract. */
+.fi-topbar button,
+.fi-topbar a {
+    transition:
+        background-color var(--enc-interaction-duration) var(--enc-motion-easing, ease),
+        color var(--enc-interaction-duration) var(--enc-motion-easing, ease),
+        border-color var(--enc-interaction-duration) var(--enc-motion-easing, ease),
+        box-shadow var(--enc-interaction-duration) var(--enc-motion-easing, ease) !important;
+}
+
+.fi-topbar button:focus-visible,
+.fi-topbar a:focus-visible {
+    outline: var(--enc-focus-width, 2px) solid var(--enc-focus-color, rgb(var(--primary-500))) !important;
+    outline-offset: var(--enc-focus-offset, 2px) !important;
+}
+
+/* User-menu trigger and topbar icon controls share the same hit-area. */
+.fi-topbar .fi-icon-btn,
+.fi-topbar [data-slot='trigger'] {
+    min-width: var(--enc-control-height) !important;
+    min-height: var(--enc-control-height) !important;
+    border-radius: var(--enc-control-radius) !important;
+}
+
+/* Preference/overlay surfaces consume the same Surface primitive tokens. */
+.fi-dropdown-panel,
+.fi-modal-window,
+.fi-popover {
+    border-radius: var(--enc-radius-lg, 1rem) !important;
+    border-color: var(--enc-border-default, rgb(15 23 42 / .10)) !important;
+    box-shadow: var(--enc-shadow-lg, 0 12px 24px -4px rgb(0 0 0 / .10)) !important;
+}
+
+html.dark .fi-dropdown-panel,
+html.dark .fi-modal-window,
+html.dark .fi-popover {
+    border-color: var(--enc-border-default, rgb(255 255 255 / .10)) !important;
+}
+
+/* Respect reduced motion globally for the adapter layer. */
+@media (prefers-reduced-motion: reduce) {
+    .fi-sidebar-item-button,
+    .fi-sidebar-group-button,
+    .fi-topbar button,
+    .fi-topbar a {
+        transition: none !important;
+    }
+}
+
+/* =========================================================================
+   10. PREFERENCE DIALOG
+   ========================================================================= */
+
+.enc-preference-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+    overflow-y: auto;
+    background: rgb(2 6 23 / .52);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+}
+
+.enc-preference-dialog {
+    position: relative;
+    width: min(920px, 100%);
+    max-height: min(88vh, 860px);
+    overflow: hidden;
+    border: 1px solid var(--enc-border-light);
+    border-radius: var(--enc-radius-xl,1.25rem);
+    background: var(--enc-surface-light);
+    color: rgb(15 23 42);
+    box-shadow: var(--enc-shadow-lg,0 18px 45px rgb(15 23 42 / .16));
+}
+
+html.dark .enc-preference-dialog {
+    background: var(--enc-surface-dark);
+    color: rgb(241 245 249);
+    border-color: var(--enc-border-dark);
+}
+
+html[data-enc-skin='glass'] .enc-preference-dialog {
+    /* Glass remains recognisable, but the dialog is intentionally opaque
+     * enough that the page behind it cannot compete with the settings. */
+    background: rgb(255 255 255 / .97);
+    border-color: rgb(var(--primary-500) / .16);
+    backdrop-filter: blur(24px) saturate(135%);
+    -webkit-backdrop-filter: blur(24px) saturate(135%);
+}
+
+html.dark[data-enc-skin='glass'] .enc-preference-dialog {
+    background: rgb(15 23 42 / .96);
+    border-color: rgb(var(--primary-500) / .22);
+}
+
+.enc-preference-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1.25rem 1.35rem;
+    border-bottom: 1px solid var(--enc-border-light);
+}
+
+html.dark .enc-preference-header {
+    border-bottom-color: var(--enc-border-dark);
+}
+
+.enc-preference-header h2 {
+    margin: 0;
+    font-size: .98rem;
+    line-height: 1.3;
+    font-weight: 750;
+}
+
+.enc-preference-header p {
+    margin: .25rem 0 0;
+    color: rgb(100 116 139);
+    font-size: .75rem;
+}
+
+html.dark .enc-preference-header p {
+    color: rgb(148 163 184);
+}
+
+.enc-preference-close {
+    display: grid;
+    place-items: center;
+    width: 2.15rem;
+    height: 2.15rem;
+    flex: none;
+    border: 0;
+    border-radius: var(--enc-radius-pill,9999px);
+    background: transparent;
+    color: rgb(100 116 139);
+    cursor: pointer;
+}
+
+.enc-preference-close:hover {
+    background: rgb(148 163 184 / .12);
+}
+
+.enc-preference-body {
+    max-height: calc(min(88vh, 860px) - 76px);
+    overflow-y: auto;
+    padding: 1.25rem 1.35rem 1.5rem;
+    scrollbar-width: thin;
+}
+
+.enc-preference-section {
+    margin: 0;
+}
+
+.enc-preference-section + .enc-preference-section {
+    margin-top: 1.35rem;
+}
+
+.enc-preference-heading {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: .65rem;
+}
+
+.enc-preference-heading h3 {
+    margin: 0;
+    color: rgb(71 85 105);
+    font-size: .68rem;
+    font-weight: 800;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+}
+
+html.dark .enc-preference-heading h3 {
+    color: rgb(203 213 225);
+}
+
+.enc-preference-heading p {
+    margin: .25rem 0 0;
+    color: rgb(100 116 139);
+    font-size: .7rem;
+    line-height: 1.45;
+}
+
+html.dark .enc-preference-heading p {
+    color: rgb(148 163 184);
+}
+
+/* Appearance */
+.enc-appearance-current {
+    display: inline-flex;
+    align-items: center;
+    min-height: 1.75rem;
+    padding: .25rem .6rem;
+    border: 1px solid rgb(var(--primary-500) / .22);
+    border-radius: 999px;
+    background: rgb(var(--primary-500) / .07);
+    color: rgb(var(--primary-600));
+    font-size: .68rem;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+html.dark .enc-appearance-current {
+    color: rgb(var(--primary-400));
+    background: rgb(var(--primary-500) / .12);
+}
+
+.enc-appearance-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: .65rem;
+}
+
+.enc-appearance-grid .enc-mode-choice {
+    position: relative;
+}
+
+.enc-mode-choice.is-selected {
+    border-color: rgb(var(--primary-500) / .82);
+    background: rgb(var(--primary-500) / .085);
+    box-shadow: inset 0 0 0 1px rgb(var(--primary-500) / .10), 0 0 0 2px rgb(var(--primary-500) / .07);
+}
+
+.enc-active-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 1.35rem;
+    padding: .15rem .45rem;
+    margin-inline-start: auto;
+    border-radius: 999px;
+    background: rgb(var(--primary-500));
+    color: white;
+    font-size: .58rem;
+    font-weight: 800;
+    letter-spacing: .02em;
+}
+
+.enc-appearance-note {
+    margin: .55rem 0 0;
+    color: rgb(100 116 139);
+    font-size: .64rem;
+    line-height: 1.45;
+}
+
+html.dark .enc-appearance-note {
+    color: rgb(148 163 184);
+}
+
+.enc-mode-choice[aria-current='false'] .enc-active-badge {
+    display: none;
+}
+
+.enc-mode-choice[aria-current='true'] .enc-mode-icon {
+    background: rgb(var(--primary-500) / .15);
+    color: rgb(var(--primary-600));
+}
+
+html.dark .enc-mode-choice[aria-current='true'] .enc-mode-icon {
+    color: rgb(var(--primary-400));
+}
+
+.enc-choice-check {
+    width: 1rem;
+    height: 1rem;
+    flex: none;
+    margin-inline-start: auto;
+    color: rgb(var(--primary-600));
+}
+
+.enc-mode-choice {
+    display: flex;
+    align-items: center;
+    gap: .7rem;
+    min-width: 0;
+    min-height: 3.8rem;
+    padding: .7rem .8rem;
+    border: 1px solid var(--enc-border-light);
+    border-radius: var(--enc-radius-md,.75rem);
+    background: rgb(248 250 252 / .7);
+    color: rgb(51 65 85);
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 150ms ease, background-color 150ms ease, transform 150ms ease;
+}
+
+html.dark .enc-mode-choice {
+    border-color: var(--enc-border-dark);
+    background: rgb(255 255 255 / .025);
+    color: rgb(226 232 240);
+}
+
+.enc-mode-choice:hover {
+    transform: translateY(-1px);
+    background: rgb(241 245 249 / .9);
+}
+
+html.dark .enc-mode-choice:hover {
+    background: rgb(255 255 255 / .055);
+}
+
+.enc-mode-choice.is-selected {
+    border-color: rgb(var(--primary-500) / .75);
+    background: rgb(var(--primary-500) / .08);
+}
+
+.enc-mode-icon {
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    flex: none;
+    border-radius: .65rem;
+    background: rgb(var(--primary-500) / .09);
+    color: rgb(var(--primary-600));
+}
+
+.enc-mode-choice strong,
+.enc-style-copy strong,
+.enc-segment strong,
+.enc-accent-choice strong,
+.enc-layout-copy strong {
+    display: block;
+    font-size: .77rem;
+    font-weight: 750;
+}
+
+.enc-mode-choice small,
+.enc-style-copy small,
+.enc-segment small,
+.enc-layout-copy small {
+    display: block;
+    margin-top: .18rem;
+    color: rgb(100 116 139);
+    font-size: .66rem;
+    line-height: 1.35;
+}
+
+html.dark .enc-mode-choice small,
+html.dark .enc-style-copy small,
+html.dark .enc-segment small,
+html.dark .enc-layout-copy small {
+    color: rgb(148 163 184);
+}
+
+/* Style cards */
+.enc-style-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: .65rem;
+}
+
+.enc-style-card {
+    display: grid;
+    grid-template-columns: 68px minmax(0,1fr) auto;
+    align-items: center;
+    gap: .7rem;
+    min-width: 0;
+    min-height: 4.6rem;
+    padding: .65rem;
+    border: 1px solid var(--enc-border-light);
+    border-radius: var(--enc-radius-lg,1rem);
+    background: rgb(248 250 252 / .62);
+    text-align: left;
+    color: inherit;
+    cursor: pointer;
+    transition: border-color 150ms ease, background-color 150ms ease, transform 150ms ease;
+}
+
+html.dark .enc-style-card {
+    border-color: var(--enc-border-dark);
+    background: rgb(255 255 255 / .025);
+}
+
+.enc-style-card:hover {
+    transform: translateY(-1px);
+    background: rgb(241 245 249 / .82);
+}
+
+html.dark .enc-style-card:hover {
+    background: rgb(255 255 255 / .05);
+}
+
+.enc-style-card.is-selected {
+    border-color: rgb(var(--primary-500) / .75);
+    background: rgb(var(--primary-500) / .07);
+}
+
+.enc-style-preview {
+    position: relative;
+    display: block;
+    width: 68px;
+    height: 48px;
+    overflow: hidden;
+    border: 1px solid rgb(148 163 184 / .25);
+    border-radius: .6rem;
+    background: #eef2f7;
+}
+
+html.dark .enc-style-preview {
+    background: #111827;
+}
+
+.enc-style-preview-top {
+    position: absolute;
+    inset: 0 0 auto;
+    height: 9px;
+    background: rgb(148 163 184 / .28);
+}
+
+.enc-style-preview-side {
+    position: absolute;
+    inset: 9px auto 0 0;
+    width: 15px;
+    background: rgb(148 163 184 / .20);
+}
+
+.enc-style-preview-panel {
+    position: absolute;
+    left: 20px;
+    right: 5px;
+    top: 15px;
+    bottom: 5px;
+    border-radius: .35rem;
+    background: white;
+    box-shadow: 0 2px 5px rgb(15 23 42 / .08);
+}
+
+html.dark .enc-style-preview-panel {
+    background: #1a2436;
+    box-shadow: none;
+}
+
+.enc-style-preview-glass .enc-style-preview-panel {
+    background: rgb(255 255 255 / .55);
+    backdrop-filter: blur(3px);
+}
+
+html.dark .enc-style-preview-glass .enc-style-preview-panel {
+    background: rgb(51 65 85 / .55);
+}
+
+.enc-style-preview-soft .enc-style-preview-panel {
+    box-shadow: none;
+    background: #f3f6f7;
+}
+
+html.dark .enc-style-preview-soft .enc-style-preview-panel {
+    background: #182333;
+}
+
+.enc-style-preview-elegant .enc-style-preview-panel {
+    box-shadow: 0 3px 7px rgb(15 23 42 / .14);
+}
+
+html.dark .enc-style-preview-elegant .enc-style-preview-panel {
+    background: #0f172a;
+    box-shadow: 0 3px 7px rgb(0 0 0 / .25);
+}
+
+/* Two-column settings */
+.enc-preference-two-col {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+    gap: 1rem;
+    margin-top: 1rem;
+}
+
+.enc-preference-two-col > .enc-preference-section {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+}
+
+.enc-preference-two-col .enc-preference-heading {
+    min-height: 3.15rem;
+}
+
+.enc-segment-grid,
+.enc-behavior-grid {
+    display: grid;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    gap: .55rem;
+}
+
+.enc-behavior-grid {
+    grid-template-columns: repeat(3,minmax(0,1fr));
+}
+
+.enc-segment {
+    display: flex;
+    align-items: flex-start;
+    gap: .6rem;
+    min-width: 0;
+    min-height: 3.25rem;
+    padding: .65rem .7rem;
+    border: 1px solid var(--enc-border-light);
+    border-radius: var(--enc-radius-md,.75rem);
+    background: rgb(248 250 252 / .65);
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+html.dark .enc-segment {
+    border-color: var(--enc-border-dark);
+    background: rgb(255 255 255 / .025);
+}
+
+.enc-segment:hover {
+    background: rgb(241 245 249 / .9);
+}
+
+html.dark .enc-segment:hover {
+    background: rgb(255 255 255 / .055);
+}
+
+.enc-segment.is-selected {
+    border-color: rgb(var(--primary-500) / .82);
+    box-shadow: 0 0 0 1px rgb(var(--primary-500) / .16);
+    background: rgb(var(--primary-500) / .08);
+}
+
+.enc-behavior-option {
+    align-items: center;
+}
+
+.enc-behavior-option span {
+    min-width: 0;
+}
+
+/* Accent */
+.enc-accent-grid {
+    display: grid;
+    grid-template-columns: repeat(6,minmax(0,1fr));
+    gap: .55rem;
+}
+
+.enc-accent-choice {
+    display: flex;
+    align-items: center;
+    gap: .55rem;
+    min-width: 0;
+    min-height: 2.75rem;
+    padding: .55rem .65rem;
+    border: 1px solid var(--enc-border-light);
+    border-radius: var(--enc-radius-md,.75rem);
+    background: rgb(248 250 252 / .65);
+    color: inherit;
+    cursor: pointer;
+    text-align: left;
+}
+
+html.dark .enc-accent-choice {
+    border-color: var(--enc-border-dark);
+    background: rgb(255 255 255 / .025);
+}
+
+.enc-accent-choice:hover {
+    background: rgb(241 245 249 / .9);
+}
+
+html.dark .enc-accent-choice:hover {
+    background: rgb(255 255 255 / .055);
+}
+
+.enc-accent-choice.is-selected {
+    border-color: rgb(var(--primary-500) / .82);
+    box-shadow: 0 0 0 1px rgb(var(--primary-500) / .16);
+    background: rgb(var(--primary-500) / .08);
+}
+
+.enc-accent-choice strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.enc-accent-swatch {
+    width: 1rem;
+    height: 1rem;
+    flex: none;
+    border-radius: 9999px;
+    box-shadow: inset 0 0 0 1px rgb(0 0 0 / .10);
+}
+
+.enc-accent-default {
+    border: 2px dashed rgb(100 116 139 / .7);
+    background: transparent;
+    box-shadow: none;
+}
+
+/* Layout */
+.enc-layout-grid {
+    display: grid;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    gap: .65rem;
+}
+
+.enc-layout-card {
+    display: grid;
+    grid-template-columns: 112px minmax(0,1fr) auto;
+    align-items: center;
+    gap: .8rem;
+    min-width: 0;
+    min-height: 6.7rem;
+    padding: .75rem;
+    border: 1px solid var(--enc-border-light);
+    border-radius: var(--enc-radius-lg,1rem);
+    background: rgb(248 250 252 / .68);
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 150ms ease, background-color 150ms ease, transform 150ms ease;
+}
+
+html.dark .enc-layout-card {
+    border-color: var(--enc-border-dark);
+    background: rgb(255 255 255 / .025);
+}
+
+.enc-layout-card:hover {
+    transform: translateY(-1px);
+    background: rgb(241 245 249 / .9);
+}
+
+html.dark .enc-layout-card:hover {
+    background: rgb(255 255 255 / .055);
+}
+
+.enc-layout-card.is-selected {
+    border-color: rgb(var(--primary-500) / .84);
+    box-shadow: 0 0 0 1px rgb(var(--primary-500) / .16);
+    background: rgb(var(--primary-500) / .08);
+}
+
+.enc-layout-preview {
+    position: relative;
+    display: block;
+    width: 112px;
+    height: 72px;
+    overflow: hidden;
+    border: 1px solid rgb(148 163 184 / .30);
+    border-radius: .65rem;
+    background: #f8fafc;
+}
+
+html.dark .enc-layout-preview {
+    background: #0f172a;
+    border-color: rgb(148 163 184 / .20);
+}
+
+.enc-layout-mini-top {
+    position: absolute;
+    inset: 0 0 auto;
+    height: 12px;
+    background: rgb(100 116 139 / .20);
+}
+
+.enc-layout-mini-side {
+    position: absolute;
+    inset: 12px auto 0 0;
+    width: 26px;
+    background: rgb(100 116 139 / .18);
+}
+
+.enc-layout-mini-content {
+    position: absolute;
+    left: 33px;
+    right: 6px;
+    top: 18px;
+    bottom: 6px;
+    display: grid;
+    align-content: start;
+    gap: 5px;
+    padding: 7px;
+    border-radius: .35rem;
+    background: rgb(148 163 184 / .13);
+}
+
+.enc-layout-mini-content i {
+    display: block;
+    width: 82%;
+    height: 5px;
+    border-radius: 9999px;
+    background: rgb(148 163 184 / .35);
+}
+
+.enc-layout-mini-content i:nth-child(2) { width: 65%; }
+.enc-layout-mini-content i:nth-child(3) { width: 76%; }
+
+.enc-layout-preview-compact .enc-layout-mini-side {
+    width: 14px;
+}
+
+.enc-layout-preview-compact .enc-layout-mini-content {
+    left: 21px;
+}
+
+.enc-layout-preview-no_topbar .enc-layout-mini-top {
+    display: none;
+}
+
+.enc-layout-preview-no_topbar .enc-layout-mini-side {
+    inset-block-start: 0;
+}
+
+.enc-layout-preview-no_topbar .enc-layout-mini-content {
+    top: 6px;
+}
+
+.enc-layout-preview-topbar .enc-layout-mini-side {
+    display: none;
+}
+
+.enc-layout-preview-topbar .enc-layout-mini-content {
+    left: 6px;
+    top: 18px;
+}
+
+.enc-layout-copy {
+    min-width: 0;
+}
+
+.enc-layout-copy strong {
+    font-size: .8rem;
+}
+
+.enc-layout-copy small {
+    font-size: .68rem;
+}
+
+
+@media (max-width: 47.99rem) {
+    .enc-preference-two-col,
+    .enc-layout-grid,
+    .enc-style-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .enc-behavior-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .enc-accent-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .enc-appearance-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .enc-appearance-current {
+        margin-top: .35rem;
+    }
+}
+
+/* =========================================================================
+   11. GLOBAL ADAPTIVE NAVIGATION LOADING
+   -------------------------------------------------------------------------
+   Contract:
+   - <160ms: no loading UI;
+   - 160–500ms: thin progress bar only;
+   - >500ms: progress bar + content-aware skeleton;
+   - skeleton occupies only the real Filament content canvas;
+   - sidebar/topbar remain visible;
+   - no artificial one-second delay;
+   - Livewire partial requests use lightweight progress feedback.
+   ========================================================================= */
+#enc-loading-bar {
+    position: fixed;
+    inset: 0 0 auto 0;
+    z-index: 10000;
+    height: 2px;
+    pointer-events: none;
+    opacity: 0;
+    transform: scaleX(0);
+    transform-origin: left center;
+    background: rgb(var(--primary-500));
+    box-shadow: 0 0 10px rgb(var(--primary-500) / .35);
+    transition: transform 180ms ease, opacity 120ms ease;
+}
+
+#enc-loading-bar.is-loading {
+    opacity: 1;
+    transform: scaleX(.35);
+    animation: enc-navigation-progress 1.1s ease-in-out infinite;
+}
+
+#enc-loading-bar.is-complete {
+    opacity: 1;
+    transform: scaleX(1);
+    transition: transform 180ms ease, opacity 180ms ease;
+}
+
+#enc-navigation-loader {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    pointer-events: none;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 140ms ease, visibility 0s linear 140ms;
+}
+
+#enc-navigation-loader.is-visible {
+    opacity: 1;
+    visibility: visible;
+    transition-delay: 0s;
+}
+
+.enc-navigation-surface {
+    position: fixed;
+    overflow: hidden;
+    box-sizing: border-box;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    pointer-events: none;
+}
+
+html.dark .enc-navigation-surface {
+    background: transparent;
+}
+
+/* The brand is intentionally not a blocking card for normal navigation. */
+.enc-loader-brandline {
+    display: none;
+}
+
+.enc-loader-content {
+    display: grid;
+    gap: .7rem;
+    box-sizing: border-box;
+    align-content: start;
+    pointer-events: none;
+}
+
+.enc-navigation-surface .enc-nav-skeleton-head,
+.enc-navigation-surface .enc-nav-skeleton-toolbar,
+.enc-navigation-surface .enc-nav-skeleton-table,
+.enc-navigation-surface .enc-nav-skeleton-form,
+.enc-navigation-surface .enc-nav-skeleton-cards,
+.enc-navigation-surface .enc-nav-skeleton-chart,
+.enc-navigation-surface .enc-nav-skeleton-lines {
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.enc-nav-skeleton-head,
+.enc-nav-skeleton-toolbar,
+.enc-nav-skeleton-row,
+.enc-nav-skeleton-form > div,
+.enc-nav-skeleton-cards,
+.enc-nav-skeleton-lines {
+    display: flex;
+    align-items: center;
+}
+
+.enc-nav-skeleton-head {
+    justify-content: space-between;
+    gap: 1rem;
+    padding-bottom: .75rem;
+    border-bottom: 1px solid var(--enc-border-light);
+}
+
+.enc-nav-skeleton-head span { width: 34%; height: 1rem; }
+.enc-nav-skeleton-head i { width: 5rem; height: 2rem; }
+.enc-nav-skeleton-head span,
+.enc-nav-skeleton-head i,
+.enc-nav-skeleton-toolbar span,
+.enc-nav-skeleton-row i,
+.enc-nav-skeleton-form i,
+.enc-nav-skeleton-form span,
+.enc-nav-skeleton-cards i,
+.enc-nav-skeleton-chart i,
+.enc-nav-skeleton-lines i {
+    display: block;
+    position: relative;
+    overflow: hidden;
+    border-radius: .5rem;
+    background: var(--enc-surface-subtle);
+}
+
+.enc-nav-skeleton-head span::after,
+.enc-nav-skeleton-head i::after,
+.enc-nav-skeleton-toolbar span::after,
+.enc-nav-skeleton-row i::after,
+.enc-nav-skeleton-form i::after,
+.enc-nav-skeleton-form span::after,
+.enc-nav-skeleton-cards i::after,
+.enc-nav-skeleton-chart i::after,
+.enc-nav-skeleton-lines i::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent, rgb(var(--primary-500) / .10), transparent);
+    animation: enc-content-skeleton-shimmer 1.15s ease-in-out infinite;
+}
+
+.enc-nav-skeleton-toolbar {
+    gap: .5rem;
+    padding: .2rem 0;
+}
+.enc-nav-skeleton-toolbar span:nth-child(1) { width: 8rem; height: 2rem; }
+.enc-nav-skeleton-toolbar span:nth-child(2) { width: 5rem; height: 2rem; }
+.enc-nav-skeleton-toolbar span:nth-child(3) { width: 7rem; height: 2rem; margin-left: auto; }
+
+.enc-nav-skeleton-table {
+    display: grid;
+    border: 1px solid var(--enc-border-light);
+    border-radius: .7rem;
+    overflow: hidden;
+}
+.enc-nav-skeleton-row {
+    display: grid;
+    grid-template-columns: 1.2fr 1fr .65fr .8fr .55fr;
+    gap: .75rem;
+    min-height: 3.15rem;
+    padding: .65rem .75rem;
+    border-bottom: 1px solid var(--enc-border-light);
+}
+.enc-nav-skeleton-row:last-child { border-bottom: 0; }
+.enc-nav-skeleton-row i:nth-child(1) { width: 70%; }
+.enc-nav-skeleton-row i:nth-child(2) { width: 78%; }
+.enc-nav-skeleton-row i:nth-child(3) { width: 52%; }
+.enc-nav-skeleton-row i:nth-child(4) { width: 66%; }
+.enc-nav-skeleton-row i:nth-child(5) { width: 54%; }
+.enc-nav-skeleton-row i { height: .7rem; }
+
+.enc-nav-skeleton-form { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; }
+.enc-nav-skeleton-form > div { flex-direction: column; align-items: stretch; gap: .4rem; }
+.enc-nav-skeleton-form > div.is-wide { grid-column: 1 / -1; }
+.enc-nav-skeleton-form i { width: 24%; height: .55rem; }
+.enc-nav-skeleton-form span { width: 100%; height: 2.45rem; }
+
+.enc-nav-skeleton-cards { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: .65rem; }
+.enc-nav-skeleton-cards i { height: 5rem; }
+.enc-nav-skeleton-chart { min-height: 12rem; border: 1px solid var(--enc-border-light); border-radius: .7rem; padding: .75rem; }
+.enc-nav-skeleton-chart i { width: 100%; height: 100%; min-height: 10rem; }
+.enc-nav-skeleton-lines { flex-direction: column; align-items: stretch; gap: .65rem; padding-top: .25rem; }
+.enc-nav-skeleton-lines i { height: .8rem; }
+.enc-nav-skeleton-lines i:nth-child(1) { width: 92%; }
+.enc-nav-skeleton-lines i:nth-child(2) { width: 78%; }
+.enc-nav-skeleton-lines i:nth-child(3) { width: 86%; }
+.enc-nav-skeleton-lines i:nth-child(4) { width: 64%; }
+
+html.dark .enc-nav-skeleton-head,
+html.dark .enc-nav-skeleton-table,
+html.dark .enc-nav-skeleton-row,
+html.dark .enc-nav-skeleton-chart { border-color: var(--enc-border-dark); }
+
+@keyframes enc-navigation-progress {
+    0% { transform: scaleX(.18); }
+    50% { transform: scaleX(.72); }
+    100% { transform: scaleX(.38); }
+}
+
+@keyframes enc-content-skeleton-shimmer { to { transform: translateX(100%); } }
+
+@media (max-width: 700px) {
+    .enc-navigation-surface { padding: 0; }
+    .enc-nav-skeleton-row { grid-template-columns: 1.4fr 1fr .6fr; }
+    .enc-nav-skeleton-row i:nth-child(n+4) { display: none; }
+    .enc-nav-skeleton-cards { grid-template-columns: 1fr 1fr; }
+    .enc-nav-skeleton-form { grid-template-columns: 1fr; }
+    .enc-nav-skeleton-form > div.is-wide { grid-column: auto; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #enc-loading-bar,
+    #enc-navigation-loader,
+    .enc-nav-skeleton-head span::after,
+    .enc-nav-skeleton-head i::after,
+    .enc-nav-skeleton-toolbar span::after,
+    .enc-nav-skeleton-row i::after,
+    .enc-nav-skeleton-form i::after,
+    .enc-nav-skeleton-form span::after,
+    .enc-nav-skeleton-cards i::after,
+    .enc-nav-skeleton-chart i::after,
+    .enc-nav-skeleton-lines i::after {
+        animation: none !important;
+        transition: none !important;
+    }
+}
+
+/* =========================================================================
+   13. COMMAND PALETTE / EMPTY STATE / GENERIC SURFACES
+   ========================================================================= */
+
+.enc-command-palette {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+}
+
+.enc-command-palette[hidden] {
+    display: none;
+}
+
+.enc-command-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgb(2 6 23 / .52);
+    backdrop-filter: blur(5px);
+}
+
+.enc-command-dialog {
+    position: relative;
+    width: min(680px, calc(100vw - 2rem));
+    margin: 10vh auto 0;
+    overflow: hidden;
+    border: 1px solid var(--enc-border-light);
+    border-radius: var(--enc-radius-xl,1.25rem);
+    background: var(--enc-surface-light);
+    box-shadow: var(--enc-shadow-lg,0 18px 45px rgb(15 23 42 / .18));
+}
+
+html.dark .enc-command-dialog {
+    border-color: var(--enc-border-dark);
+    background: var(--enc-surface-dark);
+}
+
+.enc-command-search-wrap {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    padding: 1rem 1.1rem;
+    border-bottom: 1px solid var(--enc-border-light);
+}
+
+html.dark .enc-command-search-wrap {
+    border-bottom-color: var(--enc-border-dark);
+}
+
+#enc-command-input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: inherit;
+}
+
+.enc-command-search-wrap kbd,
+.enc-command-footer {
+    font-size: .68rem;
+    color: rgb(148 163 184);
+}
+
+.enc-command-results {
+    max-height: 55vh;
+    overflow-y: auto;
+    padding: .5rem;
+}
+
+.enc-command-item {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    gap: .75rem;
+    padding: .75rem;
+    border: 0;
+    border-radius: .7rem;
+    background: transparent;
+    text-align: left;
+    color: rgb(55 65 81);
+    font-size: .82rem;
+    cursor: pointer;
+}
+
+html.dark .enc-command-item {
+    color: rgb(229 231 235);
+}
+
+.enc-command-item:hover,
+.enc-command-item.is-selected {
+    background: rgb(var(--primary-500) / .09);
+}
+
+.enc-command-empty {
+    padding: 2rem 1rem;
+    text-align: center;
+    color: rgb(148 163 184);
+    font-size: .8rem;
+}
+
+.enc-command-footer {
+    display: flex;
+    gap: 1rem;
+    padding: .7rem 1rem;
+    border-top: 1px solid var(--enc-border-light);
+}
+
+html.dark .enc-command-footer {
+    border-top-color: var(--enc-border-dark);
+}
+
+body.enc-command-open {
+    overflow: hidden;
+}
+
+.fi-ta-empty-state {
+    min-height: 260px;
+    padding: 2.5rem 1.5rem !important;
+}
+
+.fi-ta-empty-state .fi-ta-empty-state-icon {
+    width: 3.5rem;
+    height: 3.5rem;
+    margin-bottom: .9rem;
+    border-radius: 1.1rem;
+    background: rgb(var(--primary-500) / .08);
+    color: rgb(var(--primary-500));
+}
+
+.fi-dropdown-panel,
+.fi-modal-window {
+    border-radius: var(--enc-radius-lg,1rem) !important;
+    box-shadow: var(--enc-shadow-lg,0 18px 45px rgb(15 23 42 / .16)) !important;
+}
+
+html[data-enc-skin='glass'] .fi-dropdown-panel,
+html[data-enc-skin='glass'] .fi-modal-window {
+    background: rgb(255 255 255 / .88) !important;
+    backdrop-filter: blur(18px) saturate(125%);
+    -webkit-backdrop-filter: blur(18px) saturate(125%);
+}
+
+html.dark[data-enc-skin='glass'] .fi-dropdown-panel,
+html.dark[data-enc-skin='glass'] .fi-modal-window {
+    background: rgb(15 23 42 / .88) !important;
+}
+
+/* =========================================================================
+   14. RESPONSIVE PREFERENCE UI
+   ========================================================================= */
+
+@media (max-width: 900px) {
+    .enc-style-grid {
+        grid-template-columns: repeat(2,minmax(0,1fr));
+    }
+
+    .enc-accent-grid {
+        grid-template-columns: repeat(3,minmax(0,1fr));
+    }
+
+    .enc-preference-two-col {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 700px) {
+    .enc-preference-overlay {
+        align-items: flex-start;
+        padding: .6rem;
+    }
+
+    .enc-preference-dialog {
+        max-height: 94vh;
+    }
+
+    .enc-preference-body {
+        max-height: calc(94vh - 76px);
+        padding-inline: .85rem;
+    }
+
+    .enc-choice-grid-3,
+    .enc-style-grid,
+    .enc-layout-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .enc-behavior-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .enc-accent-grid {
+        grid-template-columns: repeat(2,minmax(0,1fr));
+    }
+
+    .enc-layout-card {
+        grid-template-columns: 88px minmax(0,1fr) auto;
+    }
+
+    .enc-layout-preview {
+        width: 88px;
+        height: 62px;
+    }
+}
+
+@media (max-width: 480px) {
+    .enc-accent-grid {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .enc-layout-card {
+        grid-template-columns: 76px minmax(0,1fr) auto;
+        gap: .55rem;
+    }
+
+    .enc-layout-preview {
+        width: 76px;
+        height: 58px;
+    }
+}
+
+/* =========================================================================
+   15. ACCESSIBILITY / REDUCED MOTION
+   ========================================================================= */
+
+.enc-mode-choice:focus-visible,
+.enc-style-card:focus-visible,
+.enc-segment:focus-visible,
+.enc-accent-choice:focus-visible,
+.enc-layout-card:focus-visible,
+.enc-group-chip:focus-visible {
+    outline: 2px solid rgb(var(--primary-500) / .65);
+    outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        scroll-behavior: auto !important;
+    }
+
+    .fi-sidebar,
+    .fi-main,
+    .fi-topbar,
+    .enc-mode-choice,
+    .enc-style-card,
+    .enc-segment,
+    .enc-layout-card {
+        transition-duration: .01ms !important;
+        animation-duration: .01ms !important;
+    }
+}
+
+
+/* =========================================================================
+   12. COMMAND PALETTE
+   ========================================================================= */
+.enc-command-dialog {
+    width: min(720px, calc(100vw - 2rem));
+    max-height: min(72vh, 680px);
+}
+
+.enc-command-scope {
+    display: inline-flex;
+    align-items: center;
+    gap: .25rem;
+    margin: .55rem .8rem .2rem;
+    padding: .2rem;
+    border: 1px solid var(--enc-border-light);
+    border-radius: .65rem;
+    background: rgb(148 163 184 / .06);
+}
+
+html.dark .enc-command-scope { border-color: var(--enc-border-dark); background: rgb(255 255 255 / .035); }
+.enc-command-scope button {
+    border: 0;
+    border-radius: .45rem;
+    padding: .3rem .55rem;
+    background: transparent;
+    color: rgb(100 116 139);
+    font-size: .68rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+.enc-command-scope button.is-active {
+    background: rgb(var(--primary-500) / .12);
+    color: rgb(var(--primary-700));
+}
+html.dark .enc-command-scope button.is-active { color: rgb(var(--primary-300)); }
+.enc-command-group-label {
+    padding: .65rem .85rem .35rem;
+    color: rgb(100 116 139);
+    font-size: .63rem;
+    font-weight: 800;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+}
+html.dark .enc-command-group-label { color: rgb(148 163 184); }
+.enc-command-item {
+    display: grid;
+    grid-template-columns: 2rem minmax(0,1fr) auto;
+    align-items: center;
+    width: 100%;
+    gap: .65rem;
+}
+.enc-command-item-icon {
+    display: grid;
+    place-items: center;
+    width: 1.85rem;
+    height: 1.85rem;
+    border-radius: .55rem;
+    background: rgb(148 163 184 / .10);
+    color: rgb(100 116 139);
+}
+.enc-command-item.is-selected .enc-command-item-icon {
+    background: rgb(var(--primary-500) / .13);
+    color: rgb(var(--primary-600));
+}
+.enc-command-item-copy { min-width: 0; text-align: left; }
+.enc-command-item-copy strong { display: block; font-size: .78rem; font-weight: 700; }
+.enc-command-item-copy small { display: block; margin-top: .08rem; color: rgb(100 116 139); font-size: .65rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html.dark .enc-command-item-copy small { color: rgb(148 163 184); }
+.enc-command-item-hint { color: rgb(148 163 184); font-size: .62rem; }
+
+/* =========================================================================
+   ENC STUDIO v0.16 — POLISH / HARDENING
+   ========================================================================= */
+
+/* Compact rail: never squeeze the icon itself. The rail is intentionally
+   wide enough for a comfortable 20px icon + focus ring. */
+@media (min-width: 64rem) {
+    html[data-enc-layout='compact'] .fi-sidebar {
+        flex: 0 0 var(--enc-sidebar-collapsed-width, 4.5rem) !important;
+        width: var(--enc-sidebar-collapsed-width, 4.5rem) !important;
+        min-width: var(--enc-sidebar-collapsed-width, 4.5rem) !important;
+        max-width: var(--enc-sidebar-collapsed-width, 4.5rem) !important;
+    }
+
+    html[data-enc-layout='compact'].enc-compact-expanded .fi-sidebar {
+        flex-basis: var(--enc-sidebar-width, 16rem) !important;
+        width: var(--enc-sidebar-width, 16rem) !important;
+        min-width: var(--enc-sidebar-width, 16rem) !important;
+        max-width: var(--enc-sidebar-width, 16rem) !important;
+    }
+
+    html[data-enc-layout='compact'] .fi-sidebar-item-button {
+        width: 100% !important;
+        min-height: 2.75rem !important;
+        padding-inline: .8rem !important;
+        justify-content: center !important;
+        gap: .65rem !important;
+    }
+
+    html[data-enc-layout='compact'] .fi-sidebar-item-icon {
+        width: 1.25rem !important;
+        min-width: 1.25rem !important;
+        height: 1.25rem !important;
+        min-height: 1.25rem !important;
+        flex: 0 0 1.25rem !important;
+        transform: none !important;
+        opacity: 1 !important;
+    }
+
+    html[data-enc-layout='compact'].enc-compact-expanded .fi-sidebar-item-button {
+        justify-content: flex-start !important;
+        padding-inline: .75rem !important;
+    }
+}
+
+/* Appearance: one active state, no "Aktif" badge. Border + inner ring is
+   deliberately enough to communicate selection without extra text. */
+.enc-mode-choice {
+    border-color: var(--enc-border-light);
+    cursor: pointer;
+}
+.enc-mode-choice.is-selected {
+    border-color: rgb(var(--primary-500) / .95) !important;
+    box-shadow: inset 0 0 0 1px rgb(var(--primary-500) / .16), 0 0 0 1px rgb(var(--primary-500) / .10) !important;
+    background: rgb(var(--primary-500) / .07) !important;
+}
+html.dark .enc-mode-choice {
+    border-color: var(--enc-border-dark);
+}
+html.dark .enc-mode-choice.is-selected {
+    border-color: rgb(var(--primary-400) / .92) !important;
+    background: rgb(var(--primary-500) / .10) !important;
+}
+.enc-mode-choice.is-selected .enc-mode-icon {
+    background: rgb(var(--primary-500) / .16) !important;
+}
+.enc-appearance-note {
+    margin-top: .7rem;
+}
+
+/* Content Width / Table Density: identical header rhythm means both option
+   rows start on exactly the same baseline. */
+.enc-preference-two-col {
+    align-items: start !important;
+}
+.enc-preference-two-col > .enc-preference-section {
+    display: block !important;
+}
+.enc-preference-two-col .enc-preference-heading {
+    min-height: 3.55rem !important;
+    align-items: flex-start !important;
+    margin-bottom: .65rem !important;
+}
+.enc-preference-two-col .enc-segment-grid {
+    margin-top: 0 !important;
+}
+
+.enc-behavior-grid-two {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+}
+
+/* No Topbar user menu: Filament moves the user menu to the sidebar, but its
+   floating panel should open toward the content area, never off-screen left. */
+@media (min-width: 64rem) {
+    /*
+     * No Topbar: the navigation column owns scrolling, not the shell.
+     * Allow the user-menu dropdown to escape the sidebar's clipping edge.
+     * This is safe because .fi-sidebar-nav remains the only scroll viewport.
+     */
+    html[data-enc-layout='no_topbar'] .fi-sidebar {
+        overflow: visible !important;
+        position: relative !important;
+        z-index: 60 !important;
+    }
+
+    html[data-enc-layout='no_topbar'] .fi-sidebar-nav {
+        overflow-y: auto !important;
+        overflow-x: hidden !important;
+    }
+
+    html[data-enc-layout='no_topbar'] .fi-sidebar-footer {
+        position: relative !important;
+        z-index: 70 !important;
+    }
+
+    html[data-enc-layout='no_topbar'] .fi-sidebar .fi-user-menu,
+    html[data-enc-layout='no_topbar'] .fi-sidebar .enc-sidebar-user-menu {
+        position: relative !important;
+        z-index: 80 !important;
+    }
+
+    /* Filament/Popper remains responsible for top/right coordinates. We only
+     * guarantee a high stacking layer so the panel cannot be clipped or
+     * hidden behind the main content when the sidebar is collapsed. */
+    html[data-enc-layout='no_topbar'] .fi-dropdown-panel {
+        z-index: 100000 !important;
+    }
+}
+
+/* Glass preference dialog stays opaque enough to preserve hierarchy. */
+html[data-enc-skin='glass'] .enc-preference-dialog {
+    background: rgb(255 255 255 / .975) !important;
+    backdrop-filter: blur(20px) saturate(125%);
+    -webkit-backdrop-filter: blur(20px) saturate(125%);
+}
+html.dark[data-enc-skin='glass'] .enc-preference-dialog {
+    background: rgb(15 23 42 / .965) !important;
+}
+
+/* Command palette: denser but calmer result rows. */
+.enc-command-palette {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+}
+.enc-command-palette[x-cloak] {
+    display: none !important;
+}
+.enc-command-dialog {
+    margin-top: 9vh;
+}
+.enc-command-item {
+    min-height: 3.05rem;
+    text-decoration: none !important;
+}
+.enc-command-item-copy small {
+    min-height: 1em;
+}
+.enc-command-footer {
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+}
+
+@media (max-width: 900px) {
+    .enc-behavior-grid-two {
+        grid-template-columns: 1fr !important;
+    }
+}
+
+/* =========================================================================
+   ENC STUDIO v0.16.4 — RESPONSIVE NAVIGATION + SEARCH POLISH
+   ========================================================================= */
+
+/* The sidebar is a viewport-bound shell. Only its navigation body scrolls;
+   header and account/notification footer stay reachable at every breakpoint. */
+@media (min-width: 64rem) {
+    .fi-sidebar {
+        position: sticky !important;
+        inset-block-start: 0 !important;
+        height: 100dvh !important;
+        max-height: 100dvh !important;
+        align-self: flex-start !important;
+    }
+
+    .fi-sidebar-nav {
+        flex: 1 1 auto !important;
+        min-height: 0 !important;
+        max-height: none !important;
+    }
+
+    .fi-sidebar-footer {
+        flex: 0 0 auto !important;
+        margin-block-start: auto !important;
+    }
+}
+
+@media (max-width: 63.99rem) {
+    /* Filament's hamburger opens the sidebar as a drawer below lg. Keep the
+       same information hierarchy as desktop: fixed header, independently
+       scrollable navigation, fixed footer with account + notifications. */
+    .fi-sidebar {
+        display: flex !important;
+        flex-direction: column !important;
+        height: 100dvh !important;
+        max-height: 100dvh !important;
+        overflow: hidden !important;
+    }
+
+    .fi-sidebar-header {
+        flex: 0 0 auto !important;
+    }
+
+    .fi-sidebar-nav {
+        flex: 1 1 auto !important;
+        min-height: 0 !important;
+        max-height: none !important;
+        overflow-y: auto !important;
+        overflow-x: hidden !important;
+    }
+
+    .fi-sidebar-footer {
+        position: relative !important;
+        z-index: 10 !important;
+        flex: 0 0 auto !important;
+        margin-block-start: auto !important;
+        border-top: 1px solid var(--enc-border-light) !important;
+        padding-bottom: max(.25rem, env(safe-area-inset-bottom)) !important;
+        background: inherit !important;
+    }
+
+    html.dark .fi-sidebar-footer {
+        border-top-color: var(--enc-border-dark) !important;
+    }
+}
+
+/* No Topbar keeps the same footer rule, but makes the hierarchy explicit. */
+html[data-enc-layout='no_topbar'] .fi-sidebar-footer {
+    border-top: 1px solid var(--enc-border-light) !important;
+    background: inherit !important;
+}
+
+html.dark[data-enc-layout='no_topbar'] .fi-sidebar-footer {
+    border-top-color: var(--enc-border-dark) !important;
+}
+
+/* -------------------------------------------------------------------------
+   Branded command palette
+   ------------------------------------------------------------------------- */
+.enc-command-dialog {
+    width: min(760px, calc(100vw - 1.5rem));
+    margin-top: clamp(2rem, 8vh, 5.5rem);
+    border-radius: 1.1rem;
+    border-color: rgb(var(--primary-500) / .12);
+    box-shadow: 0 28px 80px rgb(2 6 23 / .24), 0 2px 12px rgb(2 6 23 / .08);
+}
+
+html.dark .enc-command-dialog {
+    border-color: rgb(var(--primary-400) / .16);
+    box-shadow: 0 32px 90px rgb(0 0 0 / .48), 0 2px 16px rgb(0 0 0 / .28);
+}
+
+.enc-command-header {
+    padding: .75rem .8rem .65rem;
+    border-bottom: 1px solid var(--enc-border-light);
+}
+
+html.dark .enc-command-header {
+    border-bottom-color: var(--enc-border-dark);
+}
+
+.enc-command-search-wrap {
+    gap: .7rem;
+    padding: .65rem .65rem .7rem;
+    border: 1px solid var(--enc-border-light);
+    border-radius: .85rem;
+    background: rgb(148 163 184 / .045);
+}
+
+html.dark .enc-command-search-wrap {
+    border-color: var(--enc-border-dark);
+    background: rgb(255 255 255 / .035);
+}
+
+.enc-command-search-wrap:focus-within {
+    border-color: rgb(var(--primary-500) / .5);
+    box-shadow: 0 0 0 3px rgb(var(--primary-500) / .08);
+}
+
+.enc-command-search-icon {
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    flex: 0 0 2rem;
+    border-radius: .65rem;
+    background: rgb(var(--primary-500) / .10);
+    color: rgb(var(--primary-600));
+}
+
+html.dark .enc-command-search-icon {
+    color: rgb(var(--primary-300));
+}
+
+.enc-command-search-copy {
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.enc-command-search-copy small {
+    display: block;
+    margin-top: .18rem;
+    color: rgb(100 116 139);
+    font-size: .62rem;
+}
+
+html.dark .enc-command-search-copy small {
+    color: rgb(148 163 184);
+}
+
+.enc-command-search-wrap kbd,
+.enc-command-footer kbd,
+.enc-command-scope button kbd {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.35rem;
+    height: 1.25rem;
+    padding-inline: .35rem;
+    border: 1px solid var(--enc-border-light);
+    border-radius: .35rem;
+    background: rgb(148 163 184 / .06);
+    color: rgb(100 116 139);
+    font-family: inherit;
+    font-size: .58rem;
+    font-weight: 800;
+    line-height: 1;
+}
+
+html.dark .enc-command-search-wrap kbd,
+html.dark .enc-command-footer kbd,
+html.dark .enc-command-scope button kbd {
+    border-color: var(--enc-border-dark);
+    color: rgb(148 163 184);
+}
+
+.enc-command-scope {
+    margin: .7rem 0 .15rem;
+    padding: .2rem;
+    border-radius: .7rem;
+}
+
+.enc-command-scope button {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    min-height: 2rem;
+    padding: .3rem .55rem;
+}
+
+.enc-command-scope button.is-active,
+.enc-command-data-filter button.is-active {
+    background: rgb(var(--primary-500) / .11);
+    color: rgb(var(--primary-700));
+    box-shadow: inset 0 0 0 1px rgb(var(--primary-500) / .10);
+}
+
+html.dark .enc-command-scope button.is-active,
+html.dark .enc-command-data-filter button.is-active {
+    color: rgb(var(--primary-300));
+}
+
+.enc-command-data-filter {
+    display: flex;
+    gap: .3rem;
+    margin-top: .55rem;
+    padding: .15rem 0 .1rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.enc-command-data-filter::-webkit-scrollbar {
+    display: none;
+}
+
+.enc-command-data-filter button {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    flex: 0 0 auto;
+    min-height: 1.85rem;
+    padding: .28rem .55rem;
+    border: 1px solid transparent;
+    border-radius: .55rem;
+    background: transparent;
+    color: rgb(100 116 139);
+    font-size: .64rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.enc-command-data-filter button:hover {
+    background: rgb(148 163 184 / .07);
+}
+
+.enc-command-results {
+    max-height: min(58vh, 540px);
+    padding: .35rem;
+    overscroll-behavior: contain;
+}
+
+.enc-command-group-label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    padding: .75rem .8rem .35rem;
+}
+
+.enc-command-group-label small {
+    color: rgb(148 163 184);
+    font-size: .58rem;
+    font-weight: 700;
+    letter-spacing: normal;
+    text-transform: none;
+}
+
+.enc-command-item {
+    min-height: 3.2rem;
+    padding: .62rem .7rem;
+    border: 1px solid transparent;
+    transition: background-color var(--enc-motion-fast,150ms) ease,
+        border-color var(--enc-motion-fast,150ms) ease,
+        transform var(--enc-motion-fast,150ms) ease;
+}
+
+.enc-command-item:hover,
+.enc-command-item:focus-visible,
+.enc-command-item.is-selected {
+    border-color: rgb(var(--primary-500) / .10);
+    background: rgb(var(--primary-500) / .075);
+}
+
+.enc-command-item:focus-visible {
+    outline: 2px solid rgb(var(--primary-500) / .48);
+    outline-offset: -2px;
+}
+
+.enc-command-item-icon {
+    width: 2rem;
+    height: 2rem;
+    border: 1px solid rgb(148 163 184 / .08);
+}
+
+.enc-command-item:hover .enc-command-item-icon,
+.enc-command-item:focus-visible .enc-command-item-icon,
+.enc-command-item.is-selected .enc-command-item-icon {
+    background: rgb(var(--primary-500) / .13);
+    color: rgb(var(--primary-600));
+}
+
+.enc-command-empty {
+    min-height: 12rem;
+    display: grid;
+    place-items: center;
+    align-content: center;
+    gap: .45rem;
+    padding: 2rem 1rem;
+}
+
+.enc-command-empty-icon {
+    display: grid;
+    place-items: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    margin-bottom: .25rem;
+    border-radius: .8rem;
+    background: rgb(var(--primary-500) / .10);
+    color: rgb(var(--primary-600));
+}
+
+.enc-command-empty span {
+    max-width: 34rem;
+    color: rgb(100 116 139);
+    font-size: .7rem;
+    line-height: 1.5;
+}
+
+html.dark .enc-command-empty span {
+    color: rgb(148 163 184);
+}
+
+.enc-command-footer {
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .4rem .75rem;
+    padding: .65rem .8rem;
+    background: rgb(148 163 184 / .035);
+}
+
+.enc-command-footer span {
+    display: inline-flex;
+    align-items: center;
+    gap: .3rem;
+}
+
+@media (max-width: 640px) {
+    .enc-command-dialog {
+        width: calc(100vw - .75rem);
+        margin-top: .55rem;
+        border-radius: .9rem;
+    }
+
+    .enc-command-search-copy small,
+    .enc-command-scope button kbd {
+        display: none;
+    }
+
+    .enc-command-footer {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        font-size: .58rem;
+    }
+}
+
+
+/* =========================================================================
+   ENC STUDIO v0.16.5 — BUG FIX LAYER
+   ========================================================================= */
+
+/* No Topbar: the sidebar is a viewport-bound shell. Only the navigation body
+   scrolls; the account/notification footer never travels with page content. */
+@media (min-width: 64rem) {
+    html[data-enc-layout='no_topbar'] .fi-sidebar {
+        position: fixed !important;
+        inset-block: 0 !important;
+        inset-inline-start: 0 !important;
+        height: 100dvh !important;
+        max-height: 100dvh !important;
+        overflow: visible !important;
+        display: flex !important;
+        flex-direction: column !important;
+        z-index: 50 !important;
+    }
+
+    html[data-enc-layout='no_topbar'] .fi-sidebar-header {
+        flex: 0 0 auto !important;
+    }
+
+    html[data-enc-layout='no_topbar'] .fi-sidebar-nav {
+        flex: 1 1 auto !important;
+        min-height: 0 !important;
+        max-height: none !important;
+        overflow-y: auto !important;
+        overflow-x: hidden !important;
+    }
+
+    html[data-enc-layout='no_topbar'] .fi-sidebar-footer {
+        flex: 0 0 auto !important;
+        margin-block-start: auto !important;
+        position: relative !important;
+        z-index: 2 !important;
+    }
+}
+
+/* Keep the two preference columns on the exact same vertical rhythm. */
+.enc-preference-two-col {
+    align-items: stretch !important;
+}
+
+.enc-preference-two-col > .enc-preference-section {
+    display: grid !important;
+    grid-template-rows: 3.7rem auto !important;
+    align-content: start !important;
+}
+
+.enc-preference-two-col .enc-preference-heading {
+    height: 3.7rem !important;
+    min-height: 3.7rem !important;
+    margin: 0 0 .65rem !important;
+}
+
+.enc-preference-two-col .enc-segment-grid {
+    align-self: start !important;
+    margin: 0 !important;
+}
+
+/* Command palette search field must consume all available width. The clear
+   button stays at the input's far edge instead of floating in the middle. */
+.enc-command-search-copy {
+    min-width: 0 !important;
+    width: 100% !important;
+    flex: 1 1 auto !important;
+}
+
+.enc-command-search-copy input,
+#enc-command-input {
+    display: block !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    flex: 1 1 auto !important;
+    border: 0 !important;
+    outline: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+}
+
+.enc-command-search-copy input::-webkit-search-cancel-button,
+#enc-command-input::-webkit-search-cancel-button {
+    margin-inline-start: .35rem;
+    cursor: pointer;
+}
+
+@media (max-width: 63.99rem) {
+    /* Mobile drawer keeps the same footer hierarchy. */
+    html[data-enc-layout='no_topbar'] .fi-sidebar {
+        display: flex !important;
+        flex-direction: column !important;
+        height: 100dvh !important;
+        max-height: 100dvh !important;
+        overflow: hidden !important;
+    }
+
+    html[data-enc-layout='no_topbar'] .fi-sidebar-header {
+        flex: 0 0 auto !important;
+    }
+
+    html[data-enc-layout='no_topbar'] .fi-sidebar-nav {
+        flex: 1 1 auto !important;
+        min-height: 0 !important;
+        overflow-y: auto !important;
+    }
+
+    html[data-enc-layout='no_topbar'] .fi-sidebar-footer {
+        flex: 0 0 auto !important;
+        margin-block-start: auto !important;
+    }
+
+    .enc-preference-two-col {
+        grid-template-columns: 1fr !important;
+    }
+
+    .enc-preference-two-col > .enc-preference-section {
+        grid-template-rows: auto auto !important;
+    }
+
+    .enc-preference-two-col .enc-preference-heading {
+        height: auto !important;
+        min-height: 0 !important;
+        margin-bottom: .65rem !important;
+    }
+}
+
+
+/* =========================================================================
+   ENC STUDIO v0.16.6 — TARGETED BUG FIXES
+   ========================================================================= */
+
+/* Command Palette: shortcut hints are an opt-in aid, not permanent chrome.
+   The palette stays clean by default and exposes a single accessible toggle. */
+.enc-command-shortcuts-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .35rem;
+    min-height: 1.9rem;
+    padding: .28rem .55rem;
+    border: 1px solid var(--enc-border-light);
+    border-radius: .55rem;
+    background: transparent;
+    color: rgb(100 116 139);
+    font: inherit;
+    font-size: .64rem;
+    font-weight: 750;
+    cursor: pointer;
+    transition: background-color var(--enc-motion-fast,150ms) ease,
+        border-color var(--enc-motion-fast,150ms) ease,
+        color var(--enc-motion-fast,150ms) ease;
+}
+
+.enc-command-shortcuts-toggle:hover,
+.enc-command-shortcuts-toggle:focus-visible {
+    border-color: rgb(var(--primary-500) / .30);
+    background: rgb(var(--primary-500) / .07);
+    color: rgb(var(--primary-700));
+}
+
+html.dark .enc-command-shortcuts-toggle {
+    border-color: var(--enc-border-dark);
+    color: rgb(148 163 184);
+}
+
+html.dark .enc-command-shortcuts-toggle:hover,
+html.dark .enc-command-shortcuts-toggle:focus-visible {
+    border-color: rgb(var(--primary-400) / .35);
+    background: rgb(var(--primary-500) / .10);
+    color: rgb(var(--primary-300));
+}
+
+.enc-command-shortcuts-toggle svg {
+    width: .9rem;
+    height: .9rem;
+}
+
+.enc-command-shortcut-hint[hidden] {
+    display: none !important;
+}
+
+.enc-command-search-wrap > kbd[hidden],
+.enc-command-scope button kbd[hidden],
+.enc-command-footer .enc-command-shortcut-hint[hidden] {
+    display: none !important;
+}
+
+.enc-command-footer {
+    justify-content: flex-start;
+}
+
+.enc-command-footer .enc-command-footer-spacer {
+    flex: 1 1 auto;
+}
+
+@media (max-width: 640px) {
+    .enc-command-shortcuts-toggle {
+        min-width: 1.9rem;
+        padding-inline: .5rem;
+    }
+}
+
+
+/* =========================================================================
+   ENC STUDIO v0.17.2 — COMMAND PALETTE 2.0
+   ========================================================================= */
+.enc-command-search-hint {
+    flex: 0 0 auto;
+}
+
+.enc-command-clear {
+    display: grid;
+    place-items: center;
+    flex: 0 0 auto;
+    width: 2rem;
+    height: 2rem;
+    border: 0;
+    border-radius: .55rem;
+    background: transparent;
+    color: rgb(100 116 139);
+    cursor: pointer;
+    transition: background-color var(--enc-motion-fast, 150ms) ease,
+        color var(--enc-motion-fast, 150ms) ease,
+        transform var(--enc-motion-fast, 150ms) ease;
+}
+
+.enc-command-clear:hover,
+.enc-command-clear:focus-visible {
+    background: rgb(var(--primary-500) / .09);
+    color: rgb(var(--primary-700));
+}
+
+.enc-command-clear:active {
+    transform: scale(.94);
+}
+
+html.dark .enc-command-clear {
+    color: rgb(148 163 184);
+}
+
+html.dark .enc-command-clear:hover,
+html.dark .enc-command-clear:focus-visible {
+    color: rgb(var(--primary-300));
+}
+
+.enc-command-scope-shortcut {
+    display: none !important;
+}
+
+.enc-command-shortcut-hints {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .35rem .75rem;
+    color: rgb(100 116 139);
+    font-size: .6rem;
+}
+
+.enc-command-shortcut-hints span {
+    display: inline-flex;
+    align-items: center;
+    gap: .28rem;
+}
+
+html.dark .enc-command-shortcut-hints {
+    color: rgb(148 163 184);
+}
+
+.enc-command-item-favorite {
+    display: grid;
+    place-items: center;
+    width: 1.85rem;
+    height: 1.85rem;
+    flex: 0 0 1.85rem;
+    border: 0;
+    border-radius: .5rem;
+    background: transparent;
+    color: rgb(148 163 184);
+    cursor: pointer;
+    opacity: .55;
+    transition: background-color var(--enc-motion-fast, 150ms) ease,
+        color var(--enc-motion-fast, 150ms) ease,
+        opacity var(--enc-motion-fast, 150ms) ease,
+        transform var(--enc-motion-fast, 150ms) ease;
+}
+
+.enc-command-item:hover .enc-command-item-favorite,
+.enc-command-item:focus-visible .enc-command-item-favorite,
+.enc-command-item-favorite:hover,
+.enc-command-item-favorite:focus-visible,
+.enc-command-item-favorite.is-active {
+    opacity: 1;
+}
+
+.enc-command-item-favorite:hover,
+.enc-command-item-favorite:focus-visible {
+    background: rgb(var(--primary-500) / .09);
+    color: rgb(var(--primary-600));
+}
+
+.enc-command-item-favorite.is-active {
+    color: rgb(var(--primary-600));
+}
+
+html.dark .enc-command-item-favorite:hover,
+html.dark .enc-command-item-favorite:focus-visible,
+html.dark .enc-command-item-favorite.is-active {
+    color: rgb(var(--primary-300));
+}
+
+.enc-command-item-favorite:active {
+    transform: scale(.9);
+}
+
+.enc-command-data-start {
+    min-height: 11rem;
+    display: grid;
+    place-items: center;
+    align-content: center;
+    gap: .45rem;
+    padding: 1.75rem 1rem;
+    text-align: center;
+}
+
+.enc-command-data-start > strong {
+    font-size: .78rem;
+}
+
+.enc-command-data-start > span {
+    max-width: 34rem;
+    color: rgb(100 116 139);
+    font-size: .68rem;
+    line-height: 1.5;
+}
+
+html.dark .enc-command-data-start > span {
+    color: rgb(148 163 184);
+}
+
+@media (min-width: 48rem) {
+    .enc-command-shortcuts-toggle {
+        min-width: 6.4rem;
+    }
+}
+
+@media (max-width: 640px) {
+    .enc-command-search-hint {
+        display: none;
+    }
+
+    .enc-command-search-wrap {
+        gap: .45rem;
+    }
+
+    .enc-command-search-icon {
+        width: 1.8rem;
+        height: 1.8rem;
+        flex-basis: 1.8rem;
+    }
+
+    .enc-command-item-favorite {
+        opacity: .85;
+    }
+
+    .enc-command-shortcut-hints {
+        width: 100%;
+        padding-top: .25rem;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .enc-command-item,
+    .enc-command-clear,
+    .enc-command-item-favorite,
+    .enc-command-shortcuts-toggle {
+        transition: none !important;
+    }
+}
+
+.enc-command-item {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) auto auto !important;
+    align-items: center;
+}
+
+.enc-command-item-link {
+    display: grid;
+    grid-template-columns: 2rem minmax(0, 1fr);
+    align-items: center;
+    min-width: 0;
+    gap: .65rem;
+    color: inherit;
+    text-decoration: none;
+}
+
+.enc-command-item-link:focus-visible {
+    outline: none;
+}
+
+.enc-command-item-link .enc-command-item-icon {
+    flex: 0 0 auto;
+}
+
+.enc-command-item-hint {
+    padding-inline: .2rem;
+}
+
+
+/* =========================================================================
+   ENC STUDIO v0.17.2 — COMMAND PALETTE UX POLISH
+   ========================================================================= */
+
+/* Search input owns a single, predictable clear control. We intentionally use
+   a text input in the Blade view so Chromium/WebKit cannot add a second
+   native search-field clear button beside EncStudio's own button. */
+#enc-command-input {
+    width: 100%;
+    min-width: 0;
+    padding: 0 !important;
+    border: 0 !important;
+    outline: 0 !important;
+    box-shadow: none !important;
+    background: transparent !important;
+    color: inherit !important;
+    font-size: .95rem;
+    line-height: 1.4;
+}
+
+.enc-command-search-wrap {
+    display: grid !important;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    width: 100%;
+}
+
+.enc-command-search-copy {
+    width: 100%;
+    min-width: 0;
+}
+
+.enc-command-clear {
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    flex: 0 0 2rem;
+    margin-inline-start: .15rem;
+    border: 0;
+    border-radius: .55rem;
+    background: transparent;
+    color: rgb(100 116 139);
+    cursor: pointer;
+    transition: background-color var(--enc-motion-fast, 150ms) ease,
+        color var(--enc-motion-fast, 150ms) ease,
+        transform var(--enc-motion-fast, 150ms) ease;
+}
+
+.enc-command-clear:hover {
+    background: rgb(var(--primary-500) / .09);
+    color: rgb(var(--primary-600));
+}
+
+.enc-command-clear:focus-visible {
+    outline: 2px solid rgb(var(--primary-500) / .45);
+    outline-offset: 1px;
+}
+
+html.dark .enc-command-clear {
+    color: rgb(148 163 184);
+}
+
+html.dark .enc-command-clear:hover {
+    background: rgb(var(--primary-400) / .12);
+    color: rgb(var(--primary-300));
+}
+
+/* Favorite is an action, not decoration: keep it visible in both themes and
+   give the active state a clear accent-colored treatment. */
+.enc-command-item-favorite {
+    display: grid !important;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    flex: 0 0 2rem;
+    margin-inline-start: auto;
+    border: 1px solid transparent;
+    border-radius: .55rem;
+    background: transparent;
+    color: rgb(100 116 139);
+    opacity: 1 !important;
+    cursor: pointer;
+    transition: background-color var(--enc-motion-fast, 150ms) ease,
+        border-color var(--enc-motion-fast, 150ms) ease,
+        color var(--enc-motion-fast, 150ms) ease,
+        transform var(--enc-motion-fast, 150ms) ease;
+}
+
+.enc-command-item-favorite:hover {
+    border-color: rgb(var(--primary-500) / .18);
+    background: rgb(var(--primary-500) / .09);
+    color: rgb(var(--primary-600));
+    transform: translateY(-1px);
+}
+
+.enc-command-item-favorite:focus-visible {
+    outline: 2px solid rgb(var(--primary-500) / .48);
+    outline-offset: 1px;
+}
+
+.enc-command-item-favorite.is-active {
+    border-color: rgb(var(--primary-500) / .20);
+    background: rgb(var(--primary-500) / .10);
+    color: rgb(var(--primary-600));
+}
+
+html.dark .enc-command-item-favorite {
+    color: rgb(148 163 184);
+}
+
+html.dark .enc-command-item-favorite:hover,
+html.dark .enc-command-item-favorite.is-active {
+    border-color: rgb(var(--primary-400) / .24);
+    background: rgb(var(--primary-400) / .12);
+    color: rgb(var(--primary-300));
+}
+
+/* The row action stays reachable without stealing the row's navigation hit
+   target. */
+.enc-command-item-link {
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.enc-command-item-hint {
+    flex: 0 0 auto;
+    min-width: 1rem;
+    text-align: center;
+}
+
+/* Footer communicates the primary discovery shortcut without putting Ctrl K
+   inside the search field. Clicking it reveals the complete keyboard map. */
+.enc-command-shortcuts-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    min-height: 2rem;
+    padding: .3rem .55rem;
+    border: 1px solid transparent;
+    border-radius: .55rem;
+    background: transparent;
+    color: rgb(71 85 105);
+    font-size: .66rem;
+    font-weight: 750;
+    cursor: pointer;
+    transition: background-color var(--enc-motion-fast, 150ms) ease,
+        border-color var(--enc-motion-fast, 150ms) ease,
+        color var(--enc-motion-fast, 150ms) ease;
+}
+
+.enc-command-shortcuts-toggle:hover,
+.enc-command-shortcuts-toggle:focus-visible {
+    border-color: rgb(var(--primary-500) / .16);
+    background: rgb(var(--primary-500) / .08);
+    color: rgb(var(--primary-600));
+}
+
+.enc-command-shortcuts-toggle:focus-visible {
+    outline: 2px solid rgb(var(--primary-500) / .42);
+    outline-offset: 1px;
+}
+
+html.dark .enc-command-shortcuts-toggle {
+    color: rgb(148 163 184);
+}
+
+html.dark .enc-command-shortcuts-toggle:hover,
+html.dark .enc-command-shortcuts-toggle:focus-visible {
+    border-color: rgb(var(--primary-400) / .20);
+    background: rgb(var(--primary-400) / .10);
+    color: rgb(var(--primary-300));
+}
+
+.enc-command-shortcut-hints {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .3rem .65rem;
+    min-width: 0;
+    margin-inline-start: auto;
+    color: rgb(100 116 139);
+    font-size: .62rem;
+}
+
+html.dark .enc-command-shortcut-hints {
+    color: rgb(148 163 184);
+}
+
+@media (max-width: 640px) {
+    .enc-command-search-wrap {
+        grid-template-columns: auto minmax(0, 1fr) auto;
+    }
+
+    .enc-command-search-copy small {
+        display: none;
+    }
+
+    .enc-command-shortcuts-toggle {
+        width: 100%;
+        justify-content: center;
+    }
+
+    .enc-command-shortcut-hints {
+        width: 100%;
+        margin-inline-start: 0;
+        justify-content: center;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .enc-command-clear,
+    .enc-command-item-favorite,
+    .enc-command-shortcuts-toggle {
+        transition: none !important;
+    }
+}
+
+
+/* =========================================================================
+   ENC STUDIO v0.17.2 — COMMAND PALETTE RESULT LIMITS + SCROLL POLISH
+   ========================================================================= */
+.enc-command-results {
+    max-height: min(50vh, 460px) !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+    scrollbar-gutter: stable;
+    padding-inline-end: .2rem;
+}
+
+/* Keep the native scrollbar out of the way until the user actually scrolls. */
+.enc-command-results::-webkit-scrollbar {
+    width: 5px;
+}
+
+.enc-command-results::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.enc-command-results::-webkit-scrollbar-thumb {
+    background: transparent;
+    border-radius: 999px;
+}
+
+.enc-command-results.is-scrolling {
+    scrollbar-color: rgb(var(--primary-500) / .38) transparent;
+}
+
+.enc-command-results.is-scrolling::-webkit-scrollbar-thumb {
+    background: rgb(var(--primary-500) / .38);
+}
+
+html.dark .enc-command-results.is-scrolling {
+    scrollbar-color: rgb(var(--primary-400) / .46) transparent;
+}
+
+html.dark .enc-command-results.is-scrolling::-webkit-scrollbar-thumb {
+    background: rgb(var(--primary-400) / .46);
+}
+
+.enc-command-results:not(.is-scrolling)::-webkit-scrollbar-thumb:hover {
+    background: transparent;
+}
+
+.enc-command-footer {
+    min-height: 2.85rem;
+    border-top: 1px solid var(--enc-border-light);
+}
+
+html.dark .enc-command-footer {
+    border-top-color: var(--enc-border-dark);
+}
+
+.enc-command-shortcuts-toggle {
+    min-height: 2.15rem;
+}
+
+.enc-command-shortcuts-toggle::after {
+    content: 'Ctrl /';
+    display: inline-flex;
+    align-items: center;
+    min-height: 1.25rem;
+    padding-inline: .32rem;
+    border: 1px solid var(--enc-border-light);
+    border-radius: .35rem;
+    color: rgb(100 116 139);
+    font-size: .56rem;
+    font-weight: 800;
+}
+
+html.dark .enc-command-shortcuts-toggle::after {
+    border-color: var(--enc-border-dark);
+    color: rgb(148 163 184);
+}
+
+/* The shortcut guide is intentionally compact and stays at the bottom. */
+.enc-command-shortcut-hints {
+    justify-content: flex-end;
+}
+
+.enc-command-shortcut-hints span {
+    white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+    .enc-command-results {
+        max-height: min(55vh, 420px) !important;
+    }
+
+    .enc-command-shortcuts-toggle::after {
+        content: 'Ctrl /';
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .enc-command-results,
+    .enc-command-shortcuts-toggle {
+        scroll-behavior: auto !important;
+    }
+}
+
+.enc-command-all-shortcuts {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    padding: .5rem .8rem;
+    border-top: 1px solid var(--enc-border-light);
+    color: rgb(100 116 139);
+    font-size: .62rem;
+    line-height: 1.4;
+}
+
+html.dark .enc-command-all-shortcuts {
+    border-top-color: var(--enc-border-dark);
+    color: rgb(148 163 184);
+}
+
+.enc-command-all-shortcuts::before {
+    content: '⌘';
+    display: grid;
+    place-items: center;
+    width: 1.45rem;
+    height: 1.45rem;
+    flex: 0 0 1.45rem;
+    border: 1px solid var(--enc-border-light);
+    border-radius: .4rem;
+    color: rgb(var(--primary-600));
+    font-weight: 800;
+}
+
+html.dark .enc-command-all-shortcuts::before {
+    border-color: var(--enc-border-dark);
+    color: rgb(var(--primary-300));
+}
+
+/* =========================================================================
+   ENC STUDIO v0.19 — DESIGN SYSTEM FOUNDATION
+   -------------------------------------------------------------------------
+   Semantic tokens + reusable primitives. Existing v0.18 selectors remain
+   compatible; this layer is intentionally appended so it can be adopted
+   component-by-component without changing the shell in one big refactor.
+   ========================================================================= */
+
+:root {
+    --enc-color-primary: rgb(var(--primary-500));
+    --enc-color-success: rgb(var(--success-500));
+    --enc-color-warning: rgb(var(--warning-500));
+    --enc-color-danger: rgb(var(--danger-500));
+    --enc-color-info: rgb(var(--info-500));
+
+    --enc-surface-page: var(--enc-canvas-light);
+    --enc-surface-panel: var(--enc-surface-light);
+    --enc-surface-subtle: var(--enc-surface-soft-light);
+    --enc-surface-elevated: var(--enc-surface-light);
+    --enc-surface-overlay: var(--enc-surface-light);
+    --enc-surface-hover: rgb(15 23 42 / .035);
+    --enc-surface-active: rgb(var(--primary-500) / .08);
+
+    --enc-text-primary: rgb(15 23 42);
+    --enc-text-secondary: rgb(71 85 105);
+    --enc-text-muted: rgb(100 116 139);
+    --enc-text-inverse: rgb(255 255 255);
+
+    --enc-border-subtle: rgb(15 23 42 / .06);
+    --enc-border-default: rgb(15 23 42 / .10);
+    --enc-border-strong: rgb(15 23 42 / .16);
+    --enc-border-focus: rgb(var(--primary-500));
+
+    --enc-focus-width: 2px;
+    --enc-focus-offset: 2px;
+    --enc-z-base: 1;
+    --enc-z-sticky: 20;
+    --enc-z-dropdown: 40;
+    --enc-z-popover: 50;
+    --enc-z-modal: 60;
+    --enc-z-toast: 70;
+}
+
+html.dark {
+    --enc-surface-page: var(--enc-canvas-dark);
+    --enc-surface-panel: var(--enc-surface-dark);
+    --enc-surface-subtle: var(--enc-surface-soft-dark);
+    --enc-surface-elevated: #172033;
+    --enc-surface-overlay: #111827;
+    --enc-surface-hover: rgb(255 255 255 / .045);
+    --enc-surface-active: rgb(var(--primary-500) / .13);
+
+    --enc-text-primary: rgb(241 245 249);
+    --enc-text-secondary: rgb(203 213 225);
+    --enc-text-muted: rgb(148 163 184);
+    --enc-text-inverse: rgb(15 23 42);
+
+    --enc-border-subtle: rgb(255 255 255 / .055);
+    --enc-border-default: rgb(255 255 255 / .09);
+    --enc-border-strong: rgb(255 255 255 / .15);
+    --enc-border-focus: rgb(var(--primary-400));
+}
+
+/* Skin-level semantic overrides. Components do not need to know which skin
+   is active; they simply consume the same semantic roles. */
+html[data-enc-skin='soft'] {
+    --enc-surface-panel: var(--enc-surface-soft-light);
+    --enc-surface-elevated: #ffffff;
+    --enc-surface-hover: rgb(15 23 42 / .045);
+}
+
+html.dark[data-enc-skin='soft'] {
+    --enc-surface-panel: #151d2d;
+    --enc-surface-elevated: #1a2437;
+    --enc-surface-hover: rgb(255 255 255 / .055);
+}
+
+html[data-enc-skin='elegant'] {
+    --enc-surface-panel: #ffffff;
+    --enc-surface-elevated: #ffffff;
+    --enc-border-default: rgb(15 23 42 / .13);
+}
+
+html.dark[data-enc-skin='elegant'] {
+    --enc-surface-panel: #0f172a;
+    --enc-surface-elevated: #111b2f;
+    --enc-border-default: rgb(148 163 184 / .15);
+}
+
+html[data-enc-skin='glass'] {
+    --enc-surface-panel: rgb(255 255 255 / .88);
+    --enc-surface-elevated: rgb(255 255 255 / .94);
+    --enc-surface-overlay: rgb(255 255 255 / .96);
+}
+
+html.dark[data-enc-skin='glass'] {
+    --enc-surface-panel: rgb(17 24 39 / .90);
+    --enc-surface-elevated: rgb(17 24 39 / .95);
+    --enc-surface-overlay: rgb(11 16 32 / .97);
+}
+
+/* -------------------------------------------------------------------------
+   Primitive: Surface
+   ------------------------------------------------------------------------- */
+.enc-surface {
+    color: var(--enc-text-primary);
+    border: 1px solid var(--enc-border-default);
+    border-radius: var(--enc-radius-lg, 1rem);
+    transition:
+        border-color var(--enc-motion-fast, 150ms) var(--enc-motion-easing, ease),
+        box-shadow var(--enc-motion-fast, 150ms) var(--enc-motion-easing, ease);
+}
+
+.enc-surface-panel { background: var(--enc-surface-panel); }
+.enc-surface-subtle { background: var(--enc-surface-subtle); }
+.enc-surface-elevated {
+    background: var(--enc-surface-elevated);
+    box-shadow: var(--enc-shadow-md, 0 4px 12px rgb(0 0 0 / .08));
+}
+.enc-surface-glass {
+    background: var(--enc-surface-elevated);
+    box-shadow: var(--enc-shadow-lg, 0 12px 24px rgb(0 0 0 / .10));
+    backdrop-filter: blur(18px) saturate(125%);
+    -webkit-backdrop-filter: blur(18px) saturate(125%);
+}
+
+.enc-p-none { padding: 0; }
+.enc-p-sm { padding: var(--enc-spacing-3, .75rem); }
+.enc-p-md { padding: var(--enc-spacing-4, 1rem); }
+.enc-p-lg { padding: var(--enc-spacing-6, 1.5rem); }
+
+/* -------------------------------------------------------------------------
+   Primitive: Button
+   ------------------------------------------------------------------------- */
+.enc-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--enc-spacing-2, .5rem);
+    min-height: 2.5rem;
+    border: 1px solid transparent;
+    border-radius: var(--enc-radius-md, .75rem);
+    padding-inline: var(--enc-spacing-4, 1rem);
+    font-size: var(--enc-typography-sm, .875rem);
+    font-weight: var(--enc-typography-weight-semibold, 600);
+    line-height: 1;
+    cursor: pointer;
+    user-select: none;
+    transition:
+        background-color var(--enc-motion-fast, 150ms) var(--enc-motion-easing, ease),
+        border-color var(--enc-motion-fast, 150ms) var(--enc-motion-easing, ease),
+        color var(--enc-motion-fast, 150ms) var(--enc-motion-easing, ease),
+        box-shadow var(--enc-motion-fast, 150ms) var(--enc-motion-easing, ease),
+        transform var(--enc-motion-fast, 150ms) var(--enc-motion-easing, ease);
+}
+
+.enc-btn:hover:not(:disabled) { transform: translateY(-1px); }
+.enc-btn:active:not(:disabled) { transform: translateY(0); }
+.enc-btn:disabled { cursor: not-allowed; opacity: .55; }
+.enc-btn:focus-visible,
+.enc-icon-btn:focus-visible,
+.enc-shortcut:focus-visible {
+    outline: var(--enc-focus-width, 2px) solid var(--enc-border-focus);
+    outline-offset: var(--enc-focus-offset, 2px);
+}
+
+.enc-btn-primary { color: #fff; background: var(--enc-color-primary); box-shadow: var(--enc-shadow-sm); }
+.enc-btn-primary:hover:not(:disabled) { filter: brightness(.96); }
+.enc-btn-secondary {
+    color: var(--enc-text-primary);
+    background: var(--enc-surface-subtle);
+    border-color: var(--enc-border-default);
+}
+.enc-btn-outline { color: var(--enc-color-primary); background: transparent; border-color: var(--enc-border-focus); }
+.enc-btn-ghost { color: var(--enc-text-secondary); background: transparent; }
+.enc-btn-danger { color: #fff; background: var(--enc-color-danger); }
+.enc-btn-success { color: #fff; background: var(--enc-color-success); }
+.enc-btn-ghost:hover:not(:disabled),
+.enc-btn-secondary:hover:not(:disabled) { background: var(--enc-surface-hover); }
+.enc-btn-sm { min-height: 2.125rem; padding-inline: var(--enc-spacing-3, .75rem); font-size: var(--enc-typography-xs, .75rem); }
+.enc-btn-md { min-height: 2.5rem; }
+.enc-btn-lg { min-height: 2.75rem; padding-inline: var(--enc-spacing-5, 1.25rem); }
+.enc-btn-icon { width: 1rem; height: 1rem; flex: 0 0 1rem; }
+.enc-spin { animation: enc-spin 800ms linear infinite; }
+
+/* -------------------------------------------------------------------------
+   Primitive: Icon Button
+   ------------------------------------------------------------------------- */
+.enc-icon-btn {
+    display: inline-grid;
+    place-items: center;
+    flex: 0 0 auto;
+    border: 1px solid transparent;
+    border-radius: var(--enc-radius-md, .75rem);
+    cursor: pointer;
+    transition:
+        background-color var(--enc-motion-fast, 150ms) var(--enc-motion-easing, ease),
+        border-color var(--enc-motion-fast, 150ms) var(--enc-motion-easing, ease),
+        color var(--enc-motion-fast, 150ms) var(--enc-motion-easing, ease),
+        transform var(--enc-motion-fast, 150ms) var(--enc-motion-easing, ease);
+}
+.enc-icon-btn:hover { transform: translateY(-1px); }
+.enc-icon-btn:active { transform: translateY(0); }
+.enc-icon-btn-icon { width: 1rem; height: 1rem; }
+.enc-icon-btn-md { width: 2.5rem; height: 2.5rem; }
+.enc-icon-btn-sm { width: 2.125rem; height: 2.125rem; }
+.enc-icon-btn-lg { width: 2.75rem; height: 2.75rem; }
+.enc-icon-btn-ghost { color: var(--enc-text-secondary); background: transparent; }
+.enc-icon-btn-outline { color: var(--enc-text-primary); background: var(--enc-surface-panel); border-color: var(--enc-border-default); }
+.enc-icon-btn-primary { color: #fff; background: var(--enc-color-primary); }
+.enc-icon-btn-danger { color: #fff; background: var(--enc-color-danger); }
+.enc-icon-btn:hover { background-color: var(--enc-surface-hover); }
+.enc-icon-btn-primary:hover { filter: brightness(.96); }
+.enc-icon-btn-danger:hover { filter: brightness(.96); }
+
+/* -------------------------------------------------------------------------
+   Primitive: Badge
+   ------------------------------------------------------------------------- */
+.enc-badge {
+    display: inline-flex;
+    align-items: center;
+    min-height: 1.5rem;
+    border: 1px solid currentColor;
+    border-radius: var(--enc-radius-sm, .375rem);
+    padding-inline: var(--enc-spacing-2, .5rem);
+    font-size: var(--enc-typography-xs, .75rem);
+    font-weight: var(--enc-typography-weight-semibold, 600);
+    line-height: 1;
+}
+.enc-badge-neutral { color: var(--enc-text-secondary); background: var(--enc-surface-subtle); border-color: var(--enc-border-default); }
+.enc-badge-primary { color: var(--enc-color-primary); background: rgb(var(--primary-500) / .08); }
+.enc-badge-success { color: var(--enc-color-success); background: rgb(var(--success-500) / .08); }
+.enc-badge-warning { color: var(--enc-color-warning); background: rgb(var(--warning-500) / .10); }
+.enc-badge-danger { color: var(--enc-color-danger); background: rgb(var(--danger-500) / .08); }
+.enc-badge-info { color: var(--enc-color-info); background: rgb(var(--info-500) / .08); }
+
+/* -------------------------------------------------------------------------
+   Primitive: Shortcut / Divider / Empty State / Skeleton
+   ------------------------------------------------------------------------- */
+.enc-shortcut {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.5rem;
+    min-height: 1.4rem;
+    border: 1px solid var(--enc-border-default);
+    border-bottom-width: 2px;
+    border-radius: var(--enc-radius-sm, .375rem);
+    padding-inline: .35rem;
+    color: var(--enc-text-secondary);
+    background: var(--enc-surface-subtle);
+    font-family: inherit;
+    font-size: .6875rem;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.enc-divider {
+    width: 100%;
+    height: 1px;
+    background: var(--enc-border-subtle);
+}
+
+.enc-empty-state {
+    display: grid;
+    justify-items: center;
+    gap: var(--enc-spacing-3, .75rem);
+    padding: var(--enc-spacing-10, 2.5rem) var(--enc-spacing-6, 1.5rem);
+    text-align: center;
+    color: var(--enc-text-secondary);
+}
+.enc-empty-state-icon {
+    display: grid;
+    place-items: center;
+    width: 3rem;
+    height: 3rem;
+    border-radius: var(--enc-radius-lg, 1rem);
+    color: var(--enc-color-primary);
+    background: var(--enc-surface-active);
+}
+.enc-empty-state-icon svg { width: 1.5rem; height: 1.5rem; }
+.enc-empty-state-title { margin: 0; color: var(--enc-text-primary); font-size: var(--enc-typography-md, 1rem); font-weight: 700; }
+.enc-empty-state-description { max-width: 34rem; margin: 0; color: var(--enc-text-muted); font-size: var(--enc-typography-sm, .875rem); }
+.enc-empty-state-action { margin-top: var(--enc-spacing-2, .5rem); }
+
+.enc-skeleton {
+    display: block;
+    overflow: hidden;
+    position: relative;
+    background: var(--enc-surface-subtle);
+}
+.enc-skeleton::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent, rgb(255 255 255 / .45), transparent);
+    animation: enc-skeleton-shimmer 1.25s ease-in-out infinite;
+}
+html.dark .enc-skeleton::after { background: linear-gradient(90deg, transparent, rgb(255 255 255 / .07), transparent); }
+.enc-radius-sm { border-radius: var(--enc-radius-sm, .375rem); }
+.enc-radius-md { border-radius: var(--enc-radius-md, .75rem); }
+.enc-radius-lg { border-radius: var(--enc-radius-lg, 1rem); }
+.enc-radius-pill { border-radius: var(--enc-radius-pill, 9999px); }
+
+@keyframes enc-spin { to { transform: rotate(360deg); } }
+@keyframes enc-skeleton-shimmer { to { transform: translateX(100%); } }
+
+@media (prefers-reduced-motion: reduce) {
+    .enc-btn,
+    .enc-icon-btn,
+    .enc-surface {
+        transition: none !important;
+    }
+
+    .enc-btn:hover:not(:disabled),
+    .enc-btn:active:not(:disabled),
+    .enc-icon-btn:hover,
+    .enc-icon-btn:active {
+        transform: none !important;
+    }
+
+    .enc-spin,
+    .enc-skeleton::after {
+        animation: none !important;
+    }
+}
+
+/* =========================================================================
+   ENC STUDIO v0.20.0 — SIDEBAR + TOPBAR SHELL REFACTOR
+   -------------------------------------------------------------------------
+   Structural contract:
+   - desktop sidebar owns a fixed-height shell;
+   - only .fi-sidebar-nav scrolls;
+   - account/footer stays anchored at the bottom;
+   - compact keeps icon geometry stable while labels animate;
+   - mobile drawer remains fully scrollable, including its footer;
+   - topbar behavior is applied only when a topbar exists.
+   These rules intentionally use Filament's public structural classes rather
+   than introducing a second navigation implementation.
+   ========================================================================= */
+
+@media (min-width: 64rem) {
+    /* One viewport-height sidebar shell. The page/table may scroll without
+       dragging the navigation footer away. */
+    .fi-sidebar {
+        height: 100dvh !important;
+        max-height: 100dvh !important;
+        min-height: 0 !important;
+        overflow: hidden !important;
+        display: flex !important;
+        flex-direction: column !important;
+        isolation: isolate;
+    }
+
+    .fi-sidebar-header {
+        flex: 0 0 auto !important;
+    }
+
+    .fi-sidebar-nav {
+        flex: 1 1 auto !important;
+        min-height: 0 !important;
+        max-height: none !important;
+        overscroll-behavior: contain;
+        scrollbar-gutter: stable;
+    }
+
+    /* User/notification area is a real footer, not another menu group. */
+    .fi-sidebar-footer {
+        flex: 0 0 auto !important;
+        margin-top: auto !important;
+        border-top: 1px solid var(--enc-border-default) !important;
+        background: inherit !important;
+        position: relative !important;
+        z-index: 2;
+    }
+
+    html.dark .fi-sidebar-footer {
+        border-top-color: var(--enc-border-default) !important;
+    }
+
+    /* The divider belongs to the footer hierarchy, not the last menu item. */
+    .fi-sidebar-nav > :last-child {
+        margin-bottom: .5rem;
+    }
+
+    /* Compact rail: icons are never allowed to collapse below a usable
+       hit-area, even before the hover expansion starts. */
+    html[data-enc-layout='compact'] .fi-sidebar-item-button {
+        min-width: 2.75rem !important;
+        min-height: 2.75rem !important;
+        padding-inline: .625rem !important;
+    }
+
+    html[data-enc-layout='compact'] .fi-sidebar-item-icon {
+        width: 1.25rem !important;
+        height: 1.25rem !important;
+        min-width: 1.25rem !important;
+        min-height: 1.25rem !important;
+        flex: 0 0 1.25rem !important;
+        opacity: 1 !important;
+        visibility: visible !important;
+    }
+
+    html[data-enc-layout='compact'] .fi-sidebar-item-button > .fi-sidebar-item-icon {
+        margin-inline: auto !important;
+    }
+
+    html[data-enc-layout='compact'].enc-compact-expanded .fi-sidebar-item-button {
+        padding-inline: .75rem !important;
+    }
+
+    html[data-enc-layout='compact'].enc-compact-expanded .fi-sidebar-item-button > .fi-sidebar-item-icon {
+        margin-inline: 0 .625rem !important;
+    }
+
+}
+
+/* Mobile/tablet: Filament owns the drawer lifecycle. We only guarantee that
+   its content is a single scroll viewport, so profile + notifications never
+   become unreachable when the menu is long. */
+@media (max-width: 63.99rem) {
+    .fi-sidebar {
+        min-height: 100dvh !important;
+        max-height: 100dvh !important;
+        height: 100dvh !important;
+        overflow-y: auto !important;
+        overflow-x: hidden !important;
+        overscroll-behavior: contain;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: thin;
+        scrollbar-color: transparent transparent;
+    }
+
+    .fi-sidebar.is-enc-scrolling {
+        scrollbar-color: rgb(var(--primary-500) / .48) transparent;
+    }
+
+    .fi-sidebar::-webkit-scrollbar {
+        width: 7px;
+    }
+
+    .fi-sidebar::-webkit-scrollbar-track {
+        background: transparent;
+    }
+
+    .fi-sidebar::-webkit-scrollbar-thumb {
+        background: transparent;
+        border-radius: 999px;
+    }
+
+    .fi-sidebar.is-enc-scrolling::-webkit-scrollbar-thumb {
+        background: rgb(var(--primary-500) / .48);
+    }
+
+    .fi-sidebar-nav {
+        min-height: auto !important;
+        max-height: none !important;
+        overflow: visible !important;
+    }
+
+    .fi-sidebar-footer {
+        position: relative !important;
+        margin-top: 1rem !important;
+        border-top: 1px solid var(--enc-border-default) !important;
+    }
+}
+
+/* Topbar: one authoritative shell. Static really participates in document
+   flow; sticky stays attached; hidden uses the existing JS class. */
+@media (min-width: 64rem) {
+    html[data-enc-layout='topbar'] .fi-topbar {
+        width: 100% !important;
+    }
+
+    html[data-enc-navbar='sticky'] .fi-topbar {
+        position: sticky !important;
+        top: 0 !important;
+        z-index: var(--enc-z-sticky, 20) !important;
+    }
+
+    html[data-enc-navbar='static'] .fi-topbar {
+        position: relative !important;
+        top: auto !important;
+        z-index: var(--enc-z-base, 1) !important;
+    }
+
+    html[data-enc-navbar='hidden'] .fi-topbar {
+        position: sticky !important;
+        top: 0 !important;
+        z-index: var(--enc-z-sticky, 20) !important;
+        will-change: transform, opacity;
+    }
+
+    html[data-enc-navbar='hidden'] .fi-topbar.enc-navbar-hidden {
+        transform: translate3d(0, -110%, 0) !important;
+    }
+}
+
+/* Do not let the glass skin turn navigation into see-through chrome. */
+html[data-enc-skin='glass'] .fi-sidebar,
+html[data-enc-skin='glass'] .fi-sidebar-header,
+html[data-enc-skin='glass'] .fi-sidebar-footer {
+    background: var(--enc-nav-light) !important;
+    background-color: var(--enc-nav-light) !important;
+}
+
+html.dark[data-enc-skin='glass'] .fi-sidebar,
+html.dark[data-enc-skin='glass'] .fi-sidebar-header,
+html.dark[data-enc-skin='glass'] .fi-sidebar-footer {
+    background: var(--enc-nav-dark) !important;
+    background-color: var(--enc-nav-dark) !important;
+}
+
+/* Motion follows the token system and respects accessibility preferences. */
+@media (prefers-reduced-motion: reduce) {
+    .fi-sidebar,
+    .fi-sidebar-item-button,
+    .fi-sidebar-item-label,
+    .fi-topbar {
+        transition: none !important;
+        animation: none !important;
+    }
+}
+
+
+/* =========================================================================
+   ENCSTUDIO v0.21 — REUSABLE COMPONENT + NAVIGATION LAYER
+   Components consume semantic tokens from v0.19. Keep selectors scoped to
+   enc-* so Filament core components remain upgrade-safe.
+   ========================================================================= */
+
+.enc-btn,
+.enc-icon-btn,
+.enc-nav-item,
+.enc-topbar-action {
+    -webkit-tap-highlight-color: transparent;
+}
+
+.enc-btn {
+    --enc-btn-bg: rgb(var(--primary-500));
+    --enc-btn-fg: rgb(var(--primary-500-contrast-color, 255 255 255));
+    --enc-btn-border: transparent;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--enc-space-2, .5rem);
+    min-height: 2.5rem;
+    padding-inline: var(--enc-space-4, 1rem);
+    border: 1px solid var(--enc-btn-border);
+    border-radius: var(--enc-radius-md, .75rem);
+    background: var(--enc-btn-bg);
+    color: var(--enc-btn-fg);
+    font-size: .875rem;
+    font-weight: 600;
+    line-height: 1.25rem;
+    transition: transform var(--enc-duration-fast, 140ms) var(--enc-ease-standard, ease),
+                background-color var(--enc-duration-fast, 140ms) var(--enc-ease-standard, ease),
+                border-color var(--enc-duration-fast, 140ms) var(--enc-ease-standard, ease),
+                box-shadow var(--enc-duration-fast, 140ms) var(--enc-ease-standard, ease);
+}
+.enc-btn:hover:not(:disabled) { transform: translateY(-1px); }
+.enc-btn:active:not(:disabled) { transform: translateY(0); }
+.enc-btn:focus-visible,
+.enc-icon-btn:focus-visible,
+.enc-nav-item:focus-visible,
+.enc-topbar-action:focus-visible {
+    outline: 2px solid rgb(var(--primary-500));
+    outline-offset: 2px;
+}
+.enc-btn:disabled { opacity: .55; cursor: not-allowed; }
+.enc-btn-sm { min-height: 2.125rem; padding-inline: .75rem; font-size: .8125rem; }
+.enc-btn-lg { min-height: 2.75rem; padding-inline: 1.125rem; }
+.enc-btn-secondary { --enc-btn-bg: var(--enc-surface-subtle); --enc-btn-fg: var(--enc-text-primary); --enc-btn-border: var(--enc-border-default); }
+.enc-btn-outline { --enc-btn-bg: transparent; --enc-btn-fg: rgb(var(--primary-600)); --enc-btn-border: rgb(var(--primary-500) / .35); }
+.enc-btn-ghost { --enc-btn-bg: transparent; --enc-btn-fg: var(--enc-text-secondary); }
+.enc-btn-danger { --enc-btn-bg: var(--enc-color-danger); }
+.enc-btn-success { --enc-btn-bg: var(--enc-color-success); }
+.enc-btn-icon { width: 1rem; height: 1rem; flex: none; }
+.enc-spin { animation: enc-spin 700ms linear infinite; }
+@keyframes enc-spin { to { transform: rotate(360deg); } }
+
+.enc-icon-btn {
+    display: inline-grid;
+    place-items: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    flex: 0 0 auto;
+    border: 1px solid transparent;
+    border-radius: var(--enc-radius-md, .75rem);
+    background: transparent;
+    color: var(--enc-text-secondary);
+    transition: transform var(--enc-duration-fast, 140ms) var(--enc-ease-standard, ease),
+                background-color var(--enc-duration-fast, 140ms) var(--enc-ease-standard, ease),
+                color var(--enc-duration-fast, 140ms) var(--enc-ease-standard, ease),
+                border-color var(--enc-duration-fast, 140ms) var(--enc-ease-standard, ease);
+}
+.enc-icon-btn:hover { background: var(--enc-surface-hover); color: var(--enc-text-primary); transform: translateY(-1px); }
+.enc-icon-btn-primary { background: rgb(var(--primary-500)); color: white; }
+.enc-icon-btn-danger { color: var(--enc-color-danger); }
+.enc-icon-btn-outline { border-color: var(--enc-border-default); }
+.enc-icon-btn-sm { width: 2.125rem; height: 2.125rem; }
+.enc-icon-btn-lg { width: 2.75rem; height: 2.75rem; }
+.enc-icon-btn-icon { width: 1.125rem; height: 1.125rem; }
+
+.enc-badge {
+    display: inline-flex;
+    align-items: center;
+    min-height: 1.5rem;
+    padding-inline: .5rem;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    font-size: .6875rem;
+    font-weight: 700;
+    line-height: 1rem;
+    white-space: nowrap;
+}
+.enc-badge-neutral { background: var(--enc-surface-hover); color: var(--enc-text-secondary); border-color: var(--enc-border-subtle); }
+.enc-badge-primary { background: rgb(var(--primary-500) / .12); color: rgb(var(--primary-600)); border-color: rgb(var(--primary-500) / .2); }
+.enc-badge-success { background: color-mix(in srgb, var(--enc-color-success) 12%, transparent); color: var(--enc-color-success); }
+.enc-badge-warning { background: color-mix(in srgb, var(--enc-color-warning) 14%, transparent); color: var(--enc-color-warning); }
+.enc-badge-danger { background: color-mix(in srgb, var(--enc-color-danger) 12%, transparent); color: var(--enc-color-danger); }
+.enc-badge-info { background: color-mix(in srgb, var(--enc-color-info) 12%, transparent); color: var(--enc-color-info); }
+
+.enc-surface {
+    border: 1px solid var(--enc-border-default);
+    border-radius: var(--enc-radius-lg, 1rem);
+    background: var(--enc-surface-panel);
+    color: var(--enc-text-primary);
+}
+.enc-surface-panel { box-shadow: var(--enc-shadow-sm, 0 1px 3px rgb(0 0 0 / .06)); }
+.enc-surface-elevated { background: var(--enc-surface-elevated); box-shadow: var(--enc-shadow-md, 0 8px 24px rgb(0 0 0 / .08)); }
+.enc-surface-subtle { background: var(--enc-surface-subtle); box-shadow: none; }
+.enc-surface-glass { background: var(--enc-surface-overlay); backdrop-filter: blur(18px) saturate(125%); -webkit-backdrop-filter: blur(18px) saturate(125%); }
+.enc-p-none { padding: 0; } .enc-p-sm { padding: var(--enc-space-3, .75rem); } .enc-p-md { padding: var(--enc-space-4, 1rem); } .enc-p-lg { padding: var(--enc-space-6, 1.5rem); }
+.enc-divider { height: 1px; width: 100%; background: var(--enc-border-subtle); }
+.enc-shortcut { display: inline-flex; align-items: center; justify-content: center; min-width: 1.5rem; min-height: 1.5rem; padding-inline: .35rem; border: 1px solid var(--enc-border-default); border-bottom-width: 2px; border-radius: .4rem; background: var(--enc-surface-subtle); color: var(--enc-text-secondary); font-size: .6875rem; font-weight: 700; line-height: 1; }
+
+.enc-nav-stack { display: flex; flex-direction: column; min-width: 0; }
+.enc-nav-stack.is-gap-none { gap: 0; }
+.enc-nav-stack.is-gap-sm { gap: .25rem; }
+.enc-nav-stack.is-gap-md { gap: .5rem; }
+.enc-nav-stack.is-gap-lg { gap: .75rem; }
+.enc-nav-section { min-width: 0; }
+.enc-nav-section + .enc-nav-section { margin-top: .75rem; }
+.enc-nav-section-label,
+.enc-nav-group-heading { display: flex; align-items: center; justify-content: space-between; min-height: 1.75rem; padding: .25rem .625rem; color: var(--enc-text-muted); font-size: .6875rem; font-weight: 700; letter-spacing: .055em; text-transform: uppercase; }
+.enc-nav-group + .enc-nav-group { margin-top: .5rem; }
+.enc-nav-group-items { display: flex; flex-direction: column; gap: .25rem; }
+.enc-nav-group-toggle { display: inline-grid; place-items: center; width: 1.75rem; height: 1.75rem; border-radius: .5rem; color: inherit; }
+.enc-nav-group-toggle:hover { background: var(--enc-surface-hover); color: var(--enc-text-primary); }
+.enc-nav-group-toggle svg { width: 1rem; height: 1rem; transition: transform var(--enc-duration-fast, 140ms) var(--enc-ease-standard, ease); }
+.enc-nav-group-toggle svg.is-rotated { transform: rotate(-90deg); }
+.enc-nav-item { position: relative; display: flex; align-items: center; min-width: 0; min-height: 2.5rem; gap: .75rem; padding: .5rem .75rem; border: 1px solid transparent; border-radius: var(--enc-radius-md, .75rem); color: var(--enc-text-secondary); text-decoration: none; transition: background-color var(--enc-duration-fast, 140ms) var(--enc-ease-standard, ease), color var(--enc-duration-fast, 140ms) var(--enc-ease-standard, ease), border-color var(--enc-duration-fast, 140ms) var(--enc-ease-standard, ease), transform var(--enc-duration-fast, 140ms) var(--enc-ease-standard, ease); }
+.enc-nav-item:hover { background: var(--enc-surface-hover); color: var(--enc-text-primary); }
+.enc-nav-item.is-active { background: var(--enc-surface-active); border-color: rgb(var(--primary-500) / .18); color: rgb(var(--primary-600)); font-weight: 650; }
+.enc-nav-item.is-active::before { content: ''; position: absolute; inset-block: .45rem; inset-inline-start: -.0625rem; width: 2px; border-radius: 999px; background: rgb(var(--primary-500)); }
+.enc-nav-item-icon { display: grid; place-items: center; width: 1.25rem; height: 1.25rem; flex: 0 0 1.25rem; }
+.enc-nav-item-icon svg { width: 1.25rem; height: 1.25rem; }
+.enc-nav-item-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.enc-nav-item-badge { margin-inline-start: auto; }
+.enc-nav-item.is-collapsed { justify-content: center; width: 2.75rem; height: 2.75rem; padding: 0; }
+.enc-nav-item.is-collapsed .enc-nav-item-icon { width: 1.25rem; height: 1.25rem; }
+
+.enc-topbar-action { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 2.5rem; padding: .5rem .625rem; border: 1px solid transparent; border-radius: var(--enc-radius-md, .75rem); background: transparent; color: var(--enc-text-secondary); text-decoration: none; transition: background-color var(--enc-duration-fast, 140ms) var(--enc-ease-standard, ease), color var(--enc-duration-fast, 140ms) var(--enc-ease-standard, ease), border-color var(--enc-duration-fast, 140ms) var(--enc-ease-standard, ease); }
+.enc-topbar-action:hover { background: var(--enc-surface-hover); color: var(--enc-text-primary); }
+.enc-topbar-action.is-primary { background: rgb(var(--primary-500) / .1); color: rgb(var(--primary-600)); border-color: rgb(var(--primary-500) / .18); }
+.enc-topbar-action-icon { width: 1.125rem; height: 1.125rem; }
+.enc-topbar-action-label { font-size: .8125rem; font-weight: 600; }
+
+@media (prefers-reduced-motion: reduce) {
+    .enc-btn, .enc-icon-btn, .enc-nav-item, .enc-topbar-action, .enc-nav-group-toggle svg { transition: none !important; }
+    .enc-spin { animation: none !important; }
+}
+
+/* --------------------------------------------------------------------------
+   v0.23 Component Architecture: preference / command / user surfaces
+   These are semantic adapters. Filament still owns behavior and state.
+   -------------------------------------------------------------------------- */
+.enc-choice {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    width: 100%;
+    min-width: 0;
+    text-align: left;
+    border: 1px solid var(--enc-border-default, rgb(15 23 42 / .10));
+    border-radius: var(--enc-radius-md, .75rem);
+    background: var(--enc-surface-panel, rgb(255 255 255));
+    color: var(--enc-text-primary, rgb(15 23 42));
+    padding: .75rem;
+    transition: border-color var(--enc-motion-fast, 150ms) var(--enc-motion-easing, ease), background-color var(--enc-motion-fast, 150ms) var(--enc-motion-easing, ease), transform var(--enc-motion-fast, 150ms) var(--enc-motion-easing, ease);
+}
+.enc-choice:hover { border-color: rgb(var(--primary-500) / .45); background: var(--enc-surface-hover, rgb(15 23 42 / .035)); }
+.enc-choice:focus-visible { outline: var(--enc-focus-width, 2px) solid var(--enc-focus-color, rgb(var(--primary-500))); outline-offset: var(--enc-focus-offset, 2px); }
+.enc-choice.is-selected { border-color: rgb(var(--primary-500) / .72); box-shadow: 0 0 0 1px rgb(var(--primary-500) / .10); background: var(--enc-surface-active, rgb(var(--primary-500) / .08)); }
+.enc-choice-icon { flex: 0 0 2rem; width: 2rem; height: 2rem; display: grid; place-items: center; border-radius: var(--enc-radius-sm, .375rem); background: var(--enc-surface-subtle, rgb(15 23 42 / .035)); color: rgb(var(--primary-600)); }
+.enc-choice-copy { min-width: 0; flex: 1 1 auto; display: grid; gap: .12rem; }
+.enc-choice-copy strong { font-size: .78rem; font-weight: 700; line-height: 1.25; }
+.enc-choice-copy small { color: var(--enc-text-secondary, rgb(71 85 105)); font-size: .68rem; line-height: 1.4; }
+.enc-choice-indicator { flex: 0 0 auto; display: grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: 999px; background: rgb(var(--primary-500)); color: white; }
+html.dark .enc-choice { background: var(--enc-surface-panel, rgb(15 23 42)); border-color: var(--enc-border-default, rgb(255 255 255 / .10)); color: var(--enc-text-primary, rgb(241 245 249)); }
+html.dark .enc-choice:hover { border-color: rgb(var(--primary-400) / .55); background: var(--enc-surface-hover, rgb(255 255 255 / .04)); }
+html.dark .enc-choice-copy small { color: var(--enc-text-secondary, rgb(148 163 184)); }
+.enc-user-menu-surface,
+.enc-notification-surface { border-color: var(--enc-border-default, rgb(15 23 42 / .10)); border-radius: var(--enc-radius-lg, 1rem); box-shadow: var(--enc-shadow-lg, 0 12px 24px -4px rgb(0 0 0 / .10)); }
+html.dark .enc-user-menu-surface,
+html.dark .enc-notification-surface { border-color: var(--enc-border-default, rgb(255 255 255 / .10)); }
+html[data-enc-skin='glass'] .enc-user-menu-surface,
+html[data-enc-skin='glass'] .enc-notification-surface { background: rgb(255 255 255 / .88); backdrop-filter: blur(18px) saturate(140%); -webkit-backdrop-filter: blur(18px) saturate(140%); }
+html.dark[data-enc-skin='glass'] .enc-user-menu-surface,
+html.dark[data-enc-skin='glass'] .enc-notification-surface { background: rgb(15 23 42 / .94); }
+.enc-command-item-favorite { flex: 0 0 2rem; min-width: 2rem; min-height: 2rem; display: grid; place-items: center; border-radius: var(--enc-radius-sm, .375rem); color: var(--enc-text-muted, rgb(100 116 139)); }
+.enc-command-item-favorite:hover, .enc-command-item-favorite:focus-visible { color: rgb(var(--primary-600)); background: rgb(var(--primary-500) / .08); }
+.enc-command-item-favorite.is-active { color: rgb(var(--primary-600)); background: rgb(var(--primary-500) / .10); }
+@media (prefers-reduced-motion: reduce) {
+    .enc-choice { transition: none !important; }
+}
+
+
+/* ==========================================================================
+   ENC STUDIO v0.24.0 — MOTION SYSTEM + MICRO-ANIMATION POLISH
+   --------------------------------------------------------------------------
+   Motion is intentionally restrained: transform/opacity are preferred for
+   interaction feedback, layout is not animated unless unavoidable, and all
+   motion is disabled for prefers-reduced-motion.
+   ========================================================================== */
+
+:root {
+    --enc-motion-instant: var(--enc-motion-instant, 0ms);
+    --enc-motion-fast: var(--enc-motion-fast, 140ms);
+    --enc-motion-base: var(--enc-motion-base, 200ms);
+    --enc-motion-slow: var(--enc-motion-slow, 300ms);
+    --enc-motion-easing: var(--enc-motion-easing, cubic-bezier(0.4, 0, 0.2, 1));
+    --enc-motion-easing-emphasized: var(--enc-motion-easing-emphasized, cubic-bezier(0.2, 0.8, 0.2, 1));
+    --enc-motion-easing-decelerate: var(--enc-motion-easing-decelerate, cubic-bezier(0.16, 1, 0.3, 1));
+    --enc-motion-easing-accelerate: var(--enc-motion-easing-accelerate, cubic-bezier(0.7, 0, 0.84, 0));
+    --enc-motion-hover-lift: var(--enc-motion-hover-lift, 1px);
+    --enc-motion-press-scale: var(--enc-motion-press-scale, .985);
+}
+
+/* A single, predictable interaction contract for EncStudio primitives. */
+.enc-btn,
+.enc-icon-btn,
+.enc-nav-item,
+.enc-topbar-action,
+.enc-choice,
+.enc-command-item,
+.enc-command-scope button,
+.enc-command-clear,
+.enc-command-shortcuts-toggle,
+.enc-user-menu-surface,
+.enc-notification-surface {
+    -webkit-tap-highlight-color: transparent;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .enc-btn:hover:not(:disabled),
+    .enc-icon-btn:hover:not(:disabled),
+    .enc-topbar-action:hover,
+    .enc-nav-item:hover:not(.is-active),
+    .enc-choice:hover {
+        transform: translateY(calc(var(--enc-motion-hover-lift) * -1));
+    }
+
+    .enc-btn:active:not(:disabled),
+    .enc-icon-btn:active:not(:disabled),
+    .enc-topbar-action:active,
+    .enc-nav-item:active,
+    .enc-choice:active {
+        transform: translateY(0) scale(var(--enc-motion-press-scale));
+    }
+
+    .enc-command-item {
+        transition:
+            background-color var(--enc-motion-fast) var(--enc-motion-easing),
+            color var(--enc-motion-fast) var(--enc-motion-easing),
+            border-color var(--enc-motion-fast) var(--enc-motion-easing),
+            transform var(--enc-motion-fast) var(--enc-motion-easing);
+    }
+
+    .enc-command-item:hover,
+    .enc-command-item.is-selected {
+        transform: translateX(2px);
+    }
+
+    .enc-command-item-icon,
+    .enc-choice-icon,
+    .enc-nav-item-icon {
+        transition: transform var(--enc-motion-fast) var(--enc-motion-easing-emphasized);
+    }
+
+    .enc-command-item:hover .enc-command-item-icon,
+    .enc-command-item.is-selected .enc-command-item-icon,
+    .enc-choice:hover .enc-choice-icon,
+    .enc-nav-item:hover .enc-nav-item-icon {
+        transform: scale(1.045);
+    }
+
+    .enc-nav-group-toggle svg {
+        transition: transform var(--enc-motion-fast) var(--enc-motion-easing-emphasized);
+    }
+
+    .enc-spin {
+        transform-origin: center;
+    }
+}
+
+/* Alpine transition classes for the Command Palette. */
+.enc-motion-enter,
+.enc-motion-leave,
+.enc-motion-dialog-enter,
+.enc-motion-dialog-leave {
+    transition-property: opacity, transform;
+    transition-timing-function: var(--enc-motion-easing-decelerate);
+    transition-duration: var(--enc-motion-base);
+}
+.enc-motion-enter-start,
+.enc-motion-leave-end { opacity: 0; }
+.enc-motion-enter-end,
+.enc-motion-leave-start { opacity: 1; }
+.enc-motion-dialog-enter-start { opacity: 0; transform: translateY(8px) scale(.985); }
+.enc-motion-dialog-enter-end { opacity: 1; transform: translateY(0) scale(1); }
+.enc-motion-dialog-leave-start { opacity: 1; transform: translateY(0) scale(1); }
+.enc-motion-dialog-leave-end { opacity: 0; transform: translateY(4px) scale(.99); }
+
+/* Avoid animating expensive layout properties. */
+.enc-surface,
+.enc-user-menu-surface,
+.enc-notification-surface {
+    transition:
+        background-color var(--enc-motion-fast) var(--enc-motion-easing),
+        border-color var(--enc-motion-fast) var(--enc-motion-easing),
+        box-shadow var(--enc-motion-fast) var(--enc-motion-easing);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .enc-btn,
+    .enc-icon-btn,
+    .enc-nav-item,
+    .enc-topbar-action,
+    .enc-choice,
+    .enc-command-item,
+    .enc-command-scope button,
+    .enc-command-clear,
+    .enc-command-shortcuts-toggle,
+    .enc-user-menu-surface,
+    .enc-notification-surface,
+    .enc-command-item-icon,
+    .enc-choice-icon,
+    .enc-nav-item-icon,
+    .enc-nav-group-toggle svg,
+    .enc-surface {
+        transition: none !important;
+        animation: none !important;
+    }
+
+    .enc-btn:hover:not(:disabled),
+    .enc-icon-btn:hover:not(:disabled),
+    .enc-btn:active:not(:disabled),
+    .enc-icon-btn:active:not(:disabled),
+    .enc-topbar-action:hover,
+    .enc-topbar-action:active,
+    .enc-nav-item:hover,
+    .enc-nav-item:active,
+    .enc-choice:hover,
+    .enc-choice:active,
+    .enc-command-item:hover,
+    .enc-command-item.is-selected,
+    .enc-command-item:hover .enc-command-item-icon,
+    .enc-command-item.is-selected .enc-command-item-icon,
+    .enc-choice:hover .enc-choice-icon,
+    .enc-nav-item:hover .enc-nav-item-icon {
+        transform: none !important;
+    }
+
+    .enc-motion-enter,
+    .enc-motion-leave,
+    .enc-motion-dialog-enter,
+    .enc-motion-dialog-leave {
+        transition-duration: 1ms !important;
+    }
+}
+
+
+/* ==========================================================================
+   ENC STUDIO v0.25.0 — ACCESSIBILITY + INTERACTION AUDIT
+   --------------------------------------------------------------------------
+   Accessibility is a component contract: visible focus, usable targets,
+   keyboard affordances, sufficient state contrast, reduced motion and high
+   contrast/forced-colors support. Do not remove these rules from components.
+   ========================================================================== */
+
+:root {
+    --enc-a11y-focus-width: 2px;
+    --enc-a11y-focus-offset: 2px;
+    --enc-a11y-target-min: 2.75rem;
+    --enc-a11y-focus-color: rgb(var(--primary-500));
+}
+
+/* A consistent, high-visibility keyboard focus ring. */
+.enc-btn:focus-visible,
+.enc-icon-btn:focus-visible,
+.enc-nav-item:focus-visible,
+.enc-topbar-action:focus-visible,
+.enc-choice:focus-visible,
+.enc-command-item:focus-visible,
+.enc-command-scope button:focus-visible,
+.enc-command-data-filter button:focus-visible,
+.enc-command-clear:focus-visible,
+.enc-command-shortcuts-toggle:focus-visible,
+.enc-command-item-favorite:focus-visible,
+.enc-nav-group-toggle:focus-visible,
+.fi-sidebar a:focus-visible,
+.fi-sidebar button:focus-visible,
+.fi-topbar a:focus-visible,
+.fi-topbar button:focus-visible {
+    outline: var(--enc-a11y-focus-width) solid var(--enc-a11y-focus-color) !important;
+    outline-offset: var(--enc-a11y-focus-offset) !important;
+    box-shadow: 0 0 0 3px rgb(var(--primary-500) / .16) !important;
+}
+
+/* Interactive controls meet a comfortable touch target without changing
+   compact visual geometry. */
+.enc-icon-btn,
+.enc-command-clear,
+.enc-command-shortcuts-toggle,
+.enc-command-item-favorite,
+.enc-nav-group-toggle {
+    min-width: var(--enc-a11y-target-min);
+    min-height: var(--enc-a11y-target-min);
+}
+
+.enc-btn,
+.enc-topbar-action {
+    min-height: var(--enc-a11y-target-min);
+}
+
+.enc-nav-item {
+    min-height: var(--enc-a11y-target-min);
+}
+
+/* Don't rely on color alone for selected controls. */
+.enc-choice.is-selected,
+.enc-command-scope button.is-active,
+.enc-command-data-filter button.is-active,
+.enc-nav-item.is-active {
+    position: relative;
+}
+
+.enc-choice.is-selected::after,
+.enc-command-scope button.is-active::after,
+.enc-command-data-filter button.is-active::after {
+    content: '';
+    position: absolute;
+    inset-inline: .35rem;
+    inset-block-end: .18rem;
+    height: 2px;
+    border-radius: 999px;
+    background: rgb(var(--primary-500));
+}
+
+/* Keyboard navigation should not depend on hover-only affordances. */
+@media (hover: none) {
+    .enc-btn:hover:not(:disabled),
+    .enc-icon-btn:hover:not(:disabled),
+    .enc-topbar-action:hover,
+    .enc-nav-item:hover:not(.is-active),
+    .enc-choice:hover,
+    .enc-command-item:hover {
+        transform: none !important;
+    }
+}
+
+/* Forced-colors/high-contrast mode: let the OS paint system colors. */
+@media (forced-colors: active) {
+    .enc-btn,
+    .enc-icon-btn,
+    .enc-nav-item,
+    .enc-topbar-action,
+    .enc-choice,
+    .enc-command-item,
+    .enc-command-scope button,
+    .enc-command-data-filter button {
+        border-color: ButtonText !important;
+    }
+
+    .enc-nav-item.is-active,
+    .enc-choice.is-selected,
+    .enc-command-scope button.is-active,
+    .enc-command-data-filter button.is-active,
+    .enc-command-item.is-selected {
+        outline: 2px solid Highlight !important;
+        outline-offset: -2px !important;
+        background: Highlight !important;
+        color: HighlightText !important;
+    }
+
+    .enc-btn:focus-visible,
+    .enc-icon-btn:focus-visible,
+    .enc-nav-item:focus-visible,
+    .enc-topbar-action:focus-visible,
+    .enc-choice:focus-visible,
+    .enc-command-item:focus-visible {
+        outline: 2px solid Highlight !important;
+        box-shadow: none !important;
+    }
+}
+
+/* Reduced motion means no transform-based feedback and no Alpine reveal
+   animation. Opacity changes are also reduced to an effectively instant
+   transition to avoid vestibular discomfort. */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        scroll-behavior: auto !important;
+    }
+
+    .enc-motion-enter,
+    .enc-motion-leave,
+    .enc-motion-dialog-enter,
+    .enc-motion-dialog-leave,
+    .enc-command-palette,
+    .enc-command-dialog,
+    .enc-command-backdrop {
+        animation: none !important;
+        transition-duration: 1ms !important;
+        transition-delay: 0ms !important;
+    }
+
+    .enc-btn:hover:not(:disabled),
+    .enc-icon-btn:hover:not(:disabled),
+    .enc-topbar-action:hover,
+    .enc-nav-item:hover,
+    .enc-choice:hover,
+    .enc-command-item:hover,
+    .enc-command-item.is-selected,
+    .enc-command-item:hover .enc-command-item-icon,
+    .enc-command-item.is-selected .enc-command-item-icon,
+    .enc-choice:hover .enc-choice-icon,
+    .enc-nav-item:hover .enc-nav-item-icon {
+        transform: none !important;
+    }
+}
+
+/* Ensure focus is still visible on dark surfaces. */
+html.dark .enc-btn:focus-visible,
+html.dark .enc-icon-btn:focus-visible,
+html.dark .enc-nav-item:focus-visible,
+html.dark .enc-topbar-action:focus-visible,
+html.dark .enc-choice:focus-visible,
+html.dark .enc-command-item:focus-visible {
+    --enc-a11y-focus-color: rgb(var(--primary-400));
+    box-shadow: 0 0 0 3px rgb(var(--primary-400) / .20) !important;
+}
+
+
+/* Arrow navigation must feel instantaneous: selection changes only two DOM
+   nodes and uses native scrollTop instead of scrollIntoView/layout scrolling. */
+.enc-command-item.is-selected { transition: background-color 90ms ease, color 90ms ease; }
+@media (prefers-reduced-motion: reduce) {
+    .enc-command-item.is-selected { transition: none !important; }
+}
+
+/* =========================================================================
+   12. v0.27 VISUAL AUDIT — AUTHORITATIVE LAYOUT INVARIANTS
+   =========================================================================
+   This is the final guard layer for the v0.27 audit. It intentionally uses
+   only existing EncStudio tokens and Filament-owned shell classes. No new
+   layout DOM is introduced.
+*/
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body { min-width: 0; }
+body { overflow-x: hidden; }
+
+/* Desktop No Topbar: shell is fixed to the viewport; only the navigation
+   viewport scrolls. This prevents long resource pages from dragging the
+   sidebar account/footer away from the bottom. */
+@media (min-width: 64rem) {
+    html[data-enc-layout='no_topbar'] .fi-sidebar {
+        position: fixed !important;
+        inset-block: 0 !important;
+        inset-inline-start: 0 !important;
+        height: 100dvh !important;
+        max-height: 100dvh !important;
+        overflow: visible !important;
+        z-index: 60 !important;
+    }
+
+    html[data-enc-layout='no_topbar'] .fi-sidebar-nav {
+        flex: 1 1 auto !important;
+        min-height: 0 !important;
+        overflow-y: auto !important;
+        overscroll-behavior: contain;
+    }
+
+    html[data-enc-layout='no_topbar'] .fi-sidebar-footer {
+        flex: 0 0 auto !important;
+        margin-top: auto !important;
+        position: relative !important;
+        z-index: 3 !important;
+    }
+
+    html[data-enc-layout='no_topbar'] .fi-main {
+        min-width: 0 !important;
+    }
+}
+
+/* Mobile/tablet: Filament's drawer owns the scroll. Footer/account controls
+   must remain reachable instead of being clipped by a fixed-height shell. */
+@media (max-width: 63.99rem) {
+    .fi-sidebar {
+        max-height: 100dvh !important;
+        overflow: hidden !important;
+    }
+
+    .fi-sidebar-nav {
+        min-height: 0 !important;
+        overflow-y: auto !important;
+        overscroll-behavior: contain;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .fi-sidebar-footer {
+        flex: 0 0 auto !important;
+        position: relative !important;
+        z-index: 3 !important;
+    }
+}
+
+/* Compact rail: icon geometry never collapses below the visual baseline. */
+@media (min-width: 64rem) {
+    html[data-enc-layout='compact'] .fi-sidebar-item-button {
+        min-width: var(--enc-nav-item-height, 2.75rem) !important;
+        min-height: var(--enc-nav-item-height, 2.75rem) !important;
+        padding-inline: .75rem !important;
+    }
+
+    html[data-enc-layout='compact'] .fi-sidebar-item-button .fi-sidebar-item-icon,
+    html[data-enc-layout='compact'] .fi-sidebar-item-button > svg {
+        width: var(--enc-nav-icon-size, 1.25rem) !important;
+        height: var(--enc-nav-icon-size, 1.25rem) !important;
+        min-width: var(--enc-nav-icon-size, 1.25rem) !important;
+        min-height: var(--enc-nav-icon-size, 1.25rem) !important;
+        opacity: 1 !important;
+        visibility: visible !important;
+    }
+}
+
+/* Preference columns: one grid contract, equal heading rhythm, equal option
+   start. The mobile breakpoint intentionally becomes one column. */
+.enc-preference-two-col {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    align-items: start !important;
+    gap: 1rem !important;
+}
+
+.enc-preference-two-col > .enc-preference-section {
+    min-width: 0 !important;
+    display: grid !important;
+    grid-template-rows: 3.7rem auto !important;
+    align-content: start !important;
+}
+
+.enc-preference-two-col .enc-preference-heading {
+    height: 3.7rem !important;
+    min-height: 3.7rem !important;
+    margin: 0 0 .65rem !important;
+}
+
+.enc-preference-two-col .enc-segment-grid { margin: 0 !important; }
+
+/* Command Palette: search always spans the dialog. Clear controls remain at
+   the far edge and the result viewport gets a restrained scrollbar. */
+.enc-command-dialog {
+    width: min(760px, calc(100vw - 2rem)) !important;
+    max-width: calc(100vw - 2rem) !important;
+}
+
+.enc-command-search-wrap {
+    width: 100% !important;
+}
+
+.enc-command-search-wrap input,
+.enc-command-search-wrap .enc-command-search-input {
+    width: 100% !important;
+    min-width: 0 !important;
+}
+
+#enc-command-results {
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+}
+
+#enc-command-results:hover,
+#enc-command-results:focus-within {
+    scrollbar-color: rgb(var(--primary-500) / .42) transparent;
+}
+
+#enc-command-results::-webkit-scrollbar { width: 6px; }
+#enc-command-results::-webkit-scrollbar-track { background: transparent; }
+#enc-command-results::-webkit-scrollbar-thumb {
+    background: transparent;
+    border-radius: 999px;
+}
+#enc-command-results:hover::-webkit-scrollbar-thumb,
+#enc-command-results:focus-within::-webkit-scrollbar-thumb {
+    background: rgb(var(--primary-500) / .42);
+}
+
+/* Overlays always sit above the navigation shell. */
+.enc-preference-overlay,
+.enc-command-palette { z-index: 1000 !important; }
+.enc-preference-dialog,
+.enc-command-dialog { position: relative; isolation: isolate; }
+
+/* Consistent focus contract for native Filament controls. */
+:where(button, a, input, select, textarea, [role='button'], [tabindex]):focus-visible {
+    outline: var(--enc-focus-width, 2px) solid rgb(var(--primary-500)) !important;
+    outline-offset: var(--enc-focus-offset, 2px) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .enc-command-item.is-selected,
+    .fi-sidebar,
+    .fi-sidebar-item-button,
+    .fi-topbar,
+    #fi-main-content.fi-main {
+        transition: none !important;
+    }
+}
+
+@media (max-width: 47.99rem) {
+    .enc-preference-two-col { grid-template-columns: 1fr !important; }
+    .enc-preference-two-col > .enc-preference-section {
+        grid-template-rows: auto auto !important;
+    }
+    .enc-preference-two-col .enc-preference-heading {
+        height: auto !important;
+        min-height: 0 !important;
+    }
+    .enc-command-dialog {
+        width: calc(100vw - 1rem) !important;
+        max-width: calc(100vw - 1rem) !important;
+    }
+}
+
+/* =========================================================================
+   ENCSTUDIO v0.30 — BRAND IDENTITY + LIGHT/DARK PARITY
+   =========================================================================
+   Semantic layer. Components should consume these roles instead of inventing
+   one-off colors. Filament remains the owner of its primary color scale.
+*/
+:root {
+    --enc-brand-primary: rgb(var(--primary-500));
+    --enc-brand-primary-hover: rgb(var(--primary-600));
+    --enc-brand-primary-soft: rgb(var(--primary-500) / .08);
+    --enc-brand-primary-border: rgb(var(--primary-500) / .28);
+    --enc-canvas: var(--enc-canvas-light);
+    --enc-surface: var(--enc-surface-light);
+    --enc-surface-soft: var(--enc-surface-soft-light);
+    --enc-border: var(--enc-border-light);
+    --enc-text: rgb(15 23 42);
+    --enc-text-secondary: rgb(71 85 105);
+    --enc-text-muted: rgb(100 116 139);
+    --enc-interactive-hover: rgb(15 23 42 / .035);
+    --enc-control-height: 2.5rem;
+    --enc-control-radius: var(--enc-radius-md, .75rem);
+    --enc-focus-ring: 0 0 0 var(--enc-focus-width, 2px) rgb(var(--primary-500) / .24);
+}
+
+html.dark {
+    --enc-canvas: var(--enc-canvas-dark);
+    --enc-surface: var(--enc-surface-dark);
+    --enc-surface-soft: var(--enc-surface-soft-dark);
+    --enc-border: var(--enc-border-dark);
+    --enc-text: rgb(248 250 252);
+    --enc-text-secondary: rgb(203 213 225);
+    --enc-text-muted: rgb(148 163 184);
+    --enc-interactive-hover: rgb(255 255 255 / .055);
+}
+
+body,
+.fi-body {
+    color: var(--enc-text);
+    font-size: var(--enc-typography-md, 1rem);
+}
+
+/* Typography hierarchy: quiet metadata, clear titles, stable line-height. */
+.fi-header-heading,
+.fi-page-header-heading,
+.fi-page-header h1 {
+    color: var(--enc-text) !important;
+    font-size: var(--enc-typography-title, 1.5rem) !important;
+    line-height: var(--enc-typography-leading-tight, 1.25) !important;
+    font-weight: var(--enc-typography-weight-semibold, 600) !important;
+    letter-spacing: -.018em;
+}
+
+.fi-section-header-heading,
+.fi-section-header h2 {
+    color: var(--enc-text) !important;
+    font-weight: var(--enc-typography-weight-semibold, 600) !important;
+    letter-spacing: -.01em;
+}
+
+.fi-section-header-description,
+.fi-fieldset-description,
+.fi-ta-header-description {
+    color: var(--enc-text-secondary) !important;
+}
+
+.fi-ta-text,
+.fi-ta-text-content,
+.fi-fo-field-wrp-label,
+.fi-fo-field-wrp-label span {
+    color: var(--enc-text) !important;
+}
+
+/* One interaction language across native Filament + EncStudio controls. */
+.fi-btn,
+.fi-icon-btn,
+.fi-sidebar-item-button,
+.fi-topbar-item,
+.enc-btn,
+.enc-icon-btn,
+.enc-mode-choice,
+.enc-style-card,
+.enc-segment,
+.enc-accent-choice,
+.enc-layout-card {
+    transition:
+        background-color var(--enc-motion-fast, 140ms) var(--enc-motion-easing, cubic-bezier(.4,0,.2,1)),
+        border-color var(--enc-motion-fast, 140ms) var(--enc-motion-easing, cubic-bezier(.4,0,.2,1)),
+        box-shadow var(--enc-motion-fast, 140ms) var(--enc-motion-easing, cubic-bezier(.4,0,.2,1)),
+        color var(--enc-motion-fast, 140ms) var(--enc-motion-easing, cubic-bezier(.4,0,.2,1)),
+        transform var(--enc-motion-fast, 140ms) var(--enc-motion-easing, cubic-bezier(.4,0,.2,1));
+}
+
+.fi-btn:focus-visible,
+.fi-icon-btn:focus-visible,
+.fi-sidebar-item-button:focus-visible,
+.fi-topbar-item:focus-visible,
+.enc-btn:focus-visible,
+.enc-icon-btn:focus-visible,
+.enc-mode-choice:focus-visible,
+.enc-style-card:focus-visible,
+.enc-segment:focus-visible,
+.enc-accent-choice:focus-visible,
+.enc-layout-card:focus-visible {
+    outline: var(--enc-focus-width, 2px) solid var(--enc-brand-primary) !important;
+    outline-offset: var(--enc-focus-offset, 2px) !important;
+    box-shadow: var(--enc-focus-ring) !important;
+}
+
+/* Native Filament primary actions use the same brand role. */
+.fi-btn.fi-color-primary {
+    --c-50: var(--primary-50);
+    --c-100: var(--primary-100);
+    --c-500: var(--primary-500);
+    --c-600: var(--primary-600);
+    --c-700: var(--primary-700);
+}
+
+/* Inputs: quieter borders, stronger focus, identical light/dark geometry. */
+.fi-input,
+.fi-select,
+.fi-textarea,
+.fi-input-wrp {
+    border-radius: var(--enc-radius-md, .75rem) !important;
+    border-color: var(--enc-border) !important;
+}
+
+.fi-input:focus,
+.fi-select:focus,
+.fi-textarea:focus,
+.fi-input-wrp:focus-within {
+    border-color: var(--enc-brand-primary) !important;
+    box-shadow: var(--enc-focus-ring) !important;
+}
+
+html:not(.dark) .fi-input,
+html:not(.dark) .fi-select,
+html:not(.dark) .fi-textarea,
+html:not(.dark) .fi-input-wrp {
+    background: var(--enc-surface) !important;
+}
+
+html.dark .fi-input,
+html.dark .fi-select,
+html.dark .fi-textarea,
+html.dark .fi-input-wrp {
+    background: var(--enc-surface-soft) !important;
+    color: var(--enc-text) !important;
+}
+
+/* Tables: hierarchy comes from spacing and separators, not heavy borders. */
+.fi-ta-header-cell {
+    color: var(--enc-text-secondary) !important;
+    font-weight: var(--enc-typography-weight-semibold, 600) !important;
+}
+
+.fi-ta-row:hover {
+    background: var(--enc-interactive-hover) !important;
+}
+
+.fi-ta-row:focus-within {
+    box-shadow: inset 2px 0 0 var(--enc-brand-primary) !important;
+}
+
+/* Cards/surfaces share one elevation vocabulary. */
+.fi-section,
+.fi-ta-ctn,
+.fi-ta-content,
+.fi-wi-stats-overview-stat,
+.enc-surface {
+    border-color: var(--enc-border) !important;
+    border-radius: var(--enc-radius-lg, 1rem) !important;
+}
+
+/* Glass: enough opacity to preserve hierarchy in both themes. */
+html[data-enc-skin='glass'] .fi-section,
+html[data-enc-skin='glass'] .fi-ta-ctn,
+html[data-enc-skin='glass'] .fi-dropdown-panel,
+html[data-enc-skin='glass'] .fi-popover {
+    background: rgb(255 255 255 / .91) !important;
+    backdrop-filter: blur(18px) saturate(125%);
+    -webkit-backdrop-filter: blur(18px) saturate(125%);
+}
+
+html.dark[data-enc-skin='glass'] .fi-section,
+html.dark[data-enc-skin='glass'] .fi-ta-ctn,
+html.dark[data-enc-skin='glass'] .fi-dropdown-panel,
+html.dark[data-enc-skin='glass'] .fi-popover {
+    background: rgb(15 23 42 / .93) !important;
+}
+
+/* Accent selection always reads as selection, never as an extra decoration. */
+.enc-mode-choice.is-selected,
+.enc-style-card.is-selected,
+.enc-segment.is-selected,
+.enc-accent-choice.is-selected,
+.enc-layout-card.is-selected {
+    border-color: var(--enc-brand-primary) !important;
+    box-shadow: inset 0 0 0 1px rgb(var(--primary-500) / .10), 0 0 0 1px rgb(var(--primary-500) / .08);
+}
+
+.enc-mode-choice:hover,
+.enc-style-card:hover,
+.enc-segment:hover,
+.enc-accent-choice:hover,
+.enc-layout-card:hover {
+    border-color: rgb(var(--primary-500) / .30);
+}
+
+/* Compact navigation must preserve icon optical size. */
+html[data-enc-layout='compact'] .fi-sidebar-item-icon,
+html[data-enc-layout='compact'] .fi-sidebar-group-icon {
+    width: 1.25rem !important;
+    height: 1.25rem !important;
+    min-width: 1.25rem !important;
+    min-height: 1.25rem !important;
+}
+
+html[data-enc-layout='compact'] .fi-sidebar-item-button {
+    min-height: 2.75rem !important;
+}
+
+/* No-topbar: keep the navigation shell visually anchored to the viewport. */
+html[data-enc-layout='no_topbar'] .fi-sidebar {
+    position: fixed !important;
+    inset-block: 0 !important;
+    inset-inline-start: 0 !important;
+    z-index: var(--enc-z-sticky, 20) !important;
+}
+
+/* Mobile: drawer owns scrolling; footer/account remains reachable. */
+@media (max-width: 1023px) {
+    .fi-sidebar {
+        max-height: 100dvh !important;
+    }
+
+    .fi-sidebar-nav {
+        overscroll-behavior: contain;
+    }
+
+    .fi-sidebar-footer {
+        flex: none !important;
+    }
+
+    .fi-topbar,
+    .fi-topbar > nav {
+        min-height: 3.5rem;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .fi-btn,
+    .fi-icon-btn,
+    .fi-sidebar-item-button,
+    .fi-topbar-item,
+    .enc-btn,
+    .enc-icon-btn,
+    .enc-mode-choice,
+    .enc-style-card,
+    .enc-segment,
+    .enc-accent-choice,
+    .enc-layout-card {
+        transition: none !important;
+        transform: none !important;
+    }
+}
+
+
+
+
+/* =========================================================================
+   ENC STUDIO v0.30.6 — NO TOPBAR RAIL / CONTENT ALIGNMENT
+   -------------------------------------------------------------------------
+   The No Topbar sidebar is viewport-bound, while Filament's main content can
+   retain its normal desktop geometry. When the native sidebar collapses, the
+   fixed rail must never sit on top of the content. Runtime geometry sync
+   below adds an offset only when an actual overlap is detected.
+
+   Navigation icon geometry is deliberately identical in expanded/collapsed
+   states: 1.25rem icon + 2.75rem item rhythm. The native Filament controls
+   remain untouched.
+   ========================================================================= */
+
+@media (min-width: 64rem) {
+    html[data-enc-layout='no_topbar'] .fi-sidebar-item-icon,
+    html[data-enc-layout='no_topbar'] .fi-sidebar-group-icon,
+    html[data-enc-layout='no_topbar'] .fi-sidebar-item-button > svg {
+        width: var(--enc-nav-icon-size, 1.25rem) !important;
+        height: var(--enc-nav-icon-size, 1.25rem) !important;
+        min-width: var(--enc-nav-icon-size, 1.25rem) !important;
+        min-height: var(--enc-nav-icon-size, 1.25rem) !important;
+        flex: 0 0 var(--enc-nav-icon-size, 1.25rem) !important;
+        opacity: 1 !important;
+        visibility: visible !important;
+    }
+
+    html[data-enc-layout='no_topbar'] .fi-sidebar-item-button {
+        min-height: var(--enc-nav-item-height, 2.75rem) !important;
+    }
+
+    /* Collapsed rail keeps the same optical icon size as expanded mode. */
+    html[data-enc-layout='no_topbar'] .fi-sidebar:not(.fi-sidebar-open) .fi-sidebar-item-button,
+    html[data-enc-layout='no_topbar'] .fi-sidebar:not(.fi-sidebar-open) .fi-sidebar-group-button {
+        min-height: var(--enc-nav-item-height, 2.75rem) !important;
+    }
+
+    html[data-enc-layout='no_topbar'] .fi-main {
+        min-width: 0 !important;
+    }
+}
+
+/* =========================================================================
+   ENC STUDIO v0.30.5 — NO TOPBAR COLLAPSED RAIL POSITION
+   -------------------------------------------------------------------------
+   No Topbar uses Filament's native desktop sidebar state, dimensions,
+   collapse/expand action, icon aliases, and content geometry.
+
+   EncStudio only provides the surface/brand treatment and the existing
+   navigation-scroll/footer hierarchy. We do not replace the native icon,
+   hide a native control, force a custom width, or offset the main shell.
+   ========================================================================= */
+
+@media (min-width: 64rem) {
+    html[data-enc-layout='no_topbar'] .fi-sidebar {
+        background: var(--enc-nav-light, #fff) !important;
+        border-inline-end-color: var(--enc-border-light, rgb(15 23 42 / .08)) !important;
+        isolation: isolate;
+    }
+
+    html.dark[data-enc-layout='no_topbar'] .fi-sidebar {
+        background: var(--enc-nav-dark, #0d1424) !important;
+        border-inline-end-color: var(--enc-border-dark, rgb(255 255 255 / .09)) !important;
+    }
+
+    html[data-enc-layout='no_topbar'] .fi-sidebar-header,
+    html[data-enc-layout='no_topbar'] .fi-sidebar-footer {
+        background: inherit !important;
+    }
+
+    /* Keep the real project logo available in the collapsed rail without
+       changing the native Filament collapse button next to it. */
+    html[data-enc-layout='no_topbar'].enc-no-topbar-sidebar-collapsed .fi-sidebar-header a {
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        min-width: 0 !important;
+        max-width: 3.5rem !important;
+        overflow: visible !important;
+    }
+
+    html[data-enc-layout='no_topbar'].enc-no-topbar-sidebar-collapsed .fi-sidebar-header a img,
+    html[data-enc-layout='no_topbar'].enc-no-topbar-sidebar-collapsed .fi-sidebar-header a svg,
+    html[data-enc-layout='no_topbar'].enc-no-topbar-sidebar-collapsed .fi-sidebar-header .fi-logo {
+        display: block !important;
+        width: auto !important;
+        max-width: 3.5rem !important;
+        height: auto !important;
+        max-height: 2.5rem !important;
+        object-fit: contain !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+    }
+
+    /* Native Filament icons keep their native size and alias. No pseudo
+       chevrons, no duplicate controls, no icon resizing. */
+    html[data-enc-layout='no_topbar'] .fi-sidebar-header .fi-icon-btn,
+    html[data-enc-layout='no_topbar'] .fi-sidebar-header button {
+        font-size: revert-layer;
+    }
+
+    html[data-enc-layout='no_topbar'] .fi-sidebar-nav {
+        flex: 1 1 auto !important;
+        min-height: 0 !important;
+        overflow-y: auto !important;
+        overflow-x: hidden !important;
+        overscroll-behavior: contain;
+    }
+
+    html[data-enc-layout='no_topbar'] .fi-sidebar-footer {
+        flex: 0 0 auto !important;
+        margin-top: auto !important;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html[data-enc-layout='no_topbar'] .fi-sidebar {
+        transition: none !important;
+    }
+}
+
+/* =========================================================================
+   ENC STUDIO v0.30.6 — NO TOPBAR RAIL / CONTENT ALIGNMENT
+   -------------------------------------------------------------------------
+   The No Topbar sidebar is viewport-bound, while Filament's main content can
+   retain its normal desktop geometry. When the native sidebar collapses, the
+   fixed rail must never sit on top of the content. Runtime geometry sync
+   below adds an offset only when an actual overlap is detected.
+
+   Navigation icon geometry is deliberately identical in expanded/collapsed
+   states: 1.25rem icon + 2.75rem item rhythm. The native Filament controls
+   remain untouched.
+   ========================================================================= */
+
+@media (min-width: 64rem) {
+    html[data-enc-layout='no_topbar'] .fi-sidebar-item-icon,
+    html[data-enc-layout='no_topbar'] .fi-sidebar-group-icon,
+    html[data-enc-layout='no_topbar'] .fi-sidebar-item-button > svg {
+        width: var(--enc-nav-icon-size, 1.25rem) !important;
+        height: var(--enc-nav-icon-size, 1.25rem) !important;
+        min-width: var(--enc-nav-icon-size, 1.25rem) !important;
+        min-height: var(--enc-nav-icon-size, 1.25rem) !important;
+        flex: 0 0 var(--enc-nav-icon-size, 1.25rem) !important;
+        opacity: 1 !important;
+        visibility: visible !important;
+    }
+
+    html[data-enc-layout='no_topbar'] .fi-sidebar-item-button {
+        min-height: var(--enc-nav-item-height, 2.75rem) !important;
+    }
+
+    /* Collapsed rail keeps the same optical icon size as expanded mode. */
+    html[data-enc-layout='no_topbar'] .fi-sidebar:not(.fi-sidebar-open) .fi-sidebar-item-button,
+    html[data-enc-layout='no_topbar'] .fi-sidebar:not(.fi-sidebar-open) .fi-sidebar-group-button {
+        min-height: var(--enc-nav-item-height, 2.75rem) !important;
+    }
+
+    html[data-enc-layout='no_topbar'] .fi-main {
+        min-width: 0 !important;
+    }
+}
+
+/* =========================================================================
+   ENC STUDIO v0.30.5 — NO TOPBAR COLLAPSED RAIL POSITION
+   -------------------------------------------------------------------------
+   Filament remains the source of truth for sidebar state and content
+   geometry. This rule only ensures that, in No Topbar desktop mode, the
+   native collapsed sidebar occupies a compact rail at the left edge.
+   We intentionally do not create/replace the collapse button, resize icons,
+   or add a custom content offset.
+   ========================================================================= */
+@media (min-width: 64rem) {
+    html[data-enc-layout='no_topbar'] .fi-sidebar:not(.fi-sidebar-open) {
+        inset-inline-start: 0 !important;
+        inset-inline-end: auto !important;
+        width: 4.5rem !important;
+        min-width: 4.5rem !important;
+        max-width: 4.5rem !important;
+    }
+}
+
+
+/* KUK form builder: long section/question labels must wrap instead of clipping. */
+.fi-fo-repeater-item-label,
+.fi-fo-repeater-item-header-label {
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+    word-break: normal;
+    line-height: 1.45;
+}
+
+/* Auto-growing text fields keep long titles and descriptions visible while editing. */
+.fi-fo-field-wrp:has(textarea[rows]) textarea {
+    max-height: none;
+    overflow-y: hidden;
+    resize: vertical;
+}

@@ -1,0 +1,72 @@
+# Database Seeders
+
+Struktur seeder dipisahkan berdasarkan domain agar mudah dirawat ketika aplikasi berkembang.
+
+```text
+database/seeders/
+├── DatabaseSeeder.php
+├── README.md
+└── Security/
+    ├── RoleSeeder.php
+    └── UserSeeder.php
+```
+
+## Security
+
+### `RoleSeeder`
+
+Membuat role aplikasi melalui Spatie Laravel Permission:
+
+- `super_admin`
+- `admin`
+- `peserta`
+- `pengawas`
+- `pelaksana`
+- `pimpinan`
+
+Nama role disimpan di `App\\Enums\\Security\\RoleName` agar tidak tersebar sebagai string literal di banyak file.
+
+### `UserSeeder`
+
+Membuat akun development/staging dan memberikan role masing-masing. Seeder bersifat idempotent:
+
+- akun dicari berdasarkan email;
+- akun yang sudah ada tidak dibuat ulang;
+- password akun yang sudah ada tidak ditimpa;
+- role disinkronkan menggunakan `syncRoles()`.
+
+Password awal dibaca dari environment variable:
+
+```env
+SEED_DEFAULT_PASSWORD=password
+```
+
+> Jangan gunakan password development tersebut untuk production. Untuk production, gunakan password yang kuat/secret management atau buat akun administrator melalui proses deployment yang aman.
+
+## Menjalankan
+
+Pastikan Spatie Permission sudah terpasang dan migration-nya sudah dijalankan.
+
+```bash
+php artisan migrate
+php artisan db:seed
+```
+
+Untuk development dengan database kosong:
+
+```bash
+php artisan migrate:fresh --seed
+```
+
+Akun yang dibuat:
+
+| Role | Email |
+|---|---|
+| Super Admin | `superadmin@survey.test` |
+| Admin | `admin@survey.test` |
+| Peserta | `peserta@survey.test` |
+| Pengawas | `pengawas@survey.test` |
+| Pelaksana | `pelaksana@survey.test` |
+| Pimpinan | `pimpinan@survey.test` |
+
+Akun baru menggunakan nilai `DEFAULT_PASSWORD` pada `Security/UserSeeder.php` saat pertama kali dibuat.
