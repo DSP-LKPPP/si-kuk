@@ -12,7 +12,6 @@ return new class extends Migration
     {
         Schema::create('survey_forms', function (Blueprint $table): void {
             $table->id();
-            $table->foreignId('assessment_type_id')->nullable()->constrained()->nullOnDelete();
             $table->string('code', 80)->unique();
             $table->string('name');
             $table->text('description')->nullable();
@@ -22,7 +21,7 @@ return new class extends Migration
             $table->timestamps();
             $table->softDeletes();
 
-            $table->index(['assessment_type_id', 'audience', 'is_active'], 'sfo_type_audience_active_idx');
+            $table->index(['audience', 'is_active'], 'sfo_audience_active_idx');
         });
     }
 

@@ -13,7 +13,7 @@ class SurveyFormVersionTable
     {
         return $table
             ->columns([
-                TextColumn::make('form.name')->label('Form Survei')->searchable()->sortable(),
+                TextColumn::make('form.name')->label('Template Form')->searchable()->sortable(),
                 TextColumn::make('version')->label('Versi')->searchable()->sortable(),
                 TextColumn::make('status')->label('Status')->searchable()->sortable(),
                 TextColumn::make('published_at')->label('Dipublikasikan')->searchable()->sortable()->dateTime(),

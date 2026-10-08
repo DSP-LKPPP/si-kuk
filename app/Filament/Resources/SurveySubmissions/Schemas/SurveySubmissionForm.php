@@ -18,7 +18,7 @@ class SurveySubmissionForm
             Select::make('assessment_session_id')->label('Sesi')->relationship('assessmentSession', 'name')->searchable()->preload(),
             Select::make('survey_access_link_id')->label('Link Akses')->relationship('accessLink', 'label')->searchable()->preload(),
             Select::make('user_id')->label('User')->relationship('user', 'name')->searchable()->preload(),
-            TextInput::make('respondent_type')->label('Tipe Responden')->maxLength(255) ->required(),
+            TextInput::make('respondent_type')->label('Responden')->maxLength(255) ->required(),
             TextInput::make('respondent_name')->label('Nama Responden')->maxLength(255),
             TextInput::make('respondent_email')->label('Email Responden')->maxLength(255),
             TextInput::make('status')->label('Status')->maxLength(255) ->required(),

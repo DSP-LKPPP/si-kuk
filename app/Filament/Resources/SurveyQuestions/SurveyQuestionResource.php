@@ -17,9 +17,9 @@ use App\Filament\Resources\SurveyQuestions\Tables\SurveyQuestionTable;
 class SurveyQuestionResource extends Resource
 {
     protected static ?string $model = SurveyQuestion::class;
-    protected static ?string $navigationLabel = 'Pertanyaan Survei';
-    protected static ?string $modelLabel = 'Pertanyaan Survei';
-    protected static ?string $pluralModelLabel = 'Pertanyaan Survei';
+    protected static ?string $navigationLabel = 'Pertanyaan Template Form';
+    protected static ?string $modelLabel = 'Pertanyaan Template Form';
+    protected static ?string $pluralModelLabel = 'Pertanyaan Template Form';
     protected static string|\UnitEnum|null $navigationGroup = 'Survei';
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-question-mark-circle';
     protected static ?int $navigationSort = 4;

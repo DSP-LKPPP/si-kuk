@@ -108,9 +108,6 @@ class SurveyFormImportService
             'allow_guest' => true,
             'is_active' => true,
         ]);
-        if (! empty($data['assessment_type_id'])) {
-            $form->assessment_type_id = $data['assessment_type_id'];
-        }
         $form->save();
 
         SurveyFormBuilder::saveSections($form, [[

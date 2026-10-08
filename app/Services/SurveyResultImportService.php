@@ -69,7 +69,6 @@ class SurveyResultImportService
         }
         return SurveyFormImportService::createFormFromImport([
             'name' => $data['name'] ?? 'Form hasil import',
-            'assessment_type_id' => $data['assessment_type_id'] ?? null,
             'assessment_session_id' => $data['assessment_session_id'] ?? null,
             'description' => $data['description'] ?? 'Form dibuat otomatis saat import hasil lama.',
             'audience' => $data['audience'] ?? 'pengawas',

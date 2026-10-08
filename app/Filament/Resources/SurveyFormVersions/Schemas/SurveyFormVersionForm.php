@@ -15,7 +15,7 @@ class SurveyFormVersionForm
     public static function configure(Schema $schema): Schema
     {
         return $schema->components([
-                Select::make('survey_form_id')->label('Form Survei')->relationship('form', 'name')->searchable()->preload()->required(),
+                Select::make('survey_form_id')->label('Template Form')->relationship('form', 'name')->searchable()->preload()->required(),
                 TextInput::make('version')->label('Versi')->numeric()->required(),
                 TextInput::make('status')->label('Status')->maxLength(255)->required(),
                 DateTimePicker::make('published_at')->label('Dipublikasikan'),

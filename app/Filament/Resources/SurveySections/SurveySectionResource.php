@@ -17,9 +17,9 @@ use App\Filament\Resources\SurveySections\Tables\SurveySectionTable;
 class SurveySectionResource extends Resource
 {
     protected static ?string $model = SurveySection::class;
-    protected static ?string $navigationLabel = 'Bagian Survei';
-    protected static ?string $modelLabel = 'Bagian Survei';
-    protected static ?string $pluralModelLabel = 'Bagian Survei';
+    protected static ?string $navigationLabel = 'Bagian Template Form';
+    protected static ?string $modelLabel = 'Bagian Template Form';
+    protected static ?string $pluralModelLabel = 'Bagian Template Form';
     protected static string|\UnitEnum|null $navigationGroup = 'Survei';
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-rectangle-stack';
     protected static ?int $navigationSort = 3;

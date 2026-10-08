@@ -17,9 +17,9 @@ use App\Filament\Resources\SurveyFormVersions\Tables\SurveyFormVersionTable;
 class SurveyFormVersionResource extends Resource
 {
     protected static ?string $model = SurveyFormVersion::class;
-    protected static ?string $navigationLabel = 'Versi Form Survei';
-    protected static ?string $modelLabel = 'Versi Form Survei';
-    protected static ?string $pluralModelLabel = 'Versi Form Survei';
+    protected static ?string $navigationLabel = 'Versi Template Form';
+    protected static ?string $modelLabel = 'Versi Template Form';
+    protected static ?string $pluralModelLabel = 'Versi Template Form';
     protected static string|\UnitEnum|null $navigationGroup = 'Survei';
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-document-duplicate';
     protected static ?int $navigationSort = 2;

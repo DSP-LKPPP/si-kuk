@@ -22,6 +22,7 @@ class UserForm
                 ->multiple()
                 ->preload()
                 ->searchable(),
+            Select::make('account_status')->label('Status akun')->options(['pending' => 'Menunggu verifikasi', 'approved' => 'Disetujui', 'rejected' => 'Ditolak', 'suspended' => 'Ditangguhkan'])->native(false)->default('approved')->required(),
             TextInput::make('password')->label('Password')->password()->revealable()->dehydrated(fn ($state) => filled($state))->required(fn (string $operation): bool => $operation === 'create'),
         ]);
     

@@ -11,7 +11,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('survey_forms', function (Blueprint $table): void {
-            $table->foreignId('assessment_session_id')->nullable()->after('assessment_type_id')->constrained('assessment_sessions')->nullOnDelete();
+            $table->foreignId('assessment_session_id')->nullable()->after('code')->constrained('assessment_sessions')->nullOnDelete();
             $table->index(['assessment_session_id', 'audience', 'is_active'], 'sfo_program_audience_active_idx');
         });
     }

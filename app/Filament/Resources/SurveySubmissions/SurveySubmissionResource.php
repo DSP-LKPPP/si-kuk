@@ -24,6 +24,7 @@ class SurveySubmissionResource extends Resource
     protected static string|\UnitEnum|null $navigationGroup = 'Hasil & Distribusi';
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-chart-bar-square';
     protected static ?int $navigationSort = 7;
+    protected static bool $shouldRegisterNavigation = false;
 
     public static function form(Schema $schema): Schema
     {

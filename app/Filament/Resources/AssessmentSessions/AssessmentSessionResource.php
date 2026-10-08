@@ -5,35 +5,34 @@ declare(strict_types=1);
 namespace App\Filament\Resources\AssessmentSessions;
 
 use App\Models\AssessmentSession;
-use Filament\Resources\Resource;
-use Filament\Schemas\Schema;
-use Filament\Tables\Table;
 use App\Filament\Resources\AssessmentSessions\Pages\CreateAssessmentSession;
 use App\Filament\Resources\AssessmentSessions\Pages\EditAssessmentSession;
 use App\Filament\Resources\AssessmentSessions\Pages\ListAssessmentSessions;
 use App\Filament\Resources\AssessmentSessions\Schemas\AssessmentSessionForm;
 use App\Filament\Resources\AssessmentSessions\Tables\AssessmentSessionTable;
+use App\Filament\Resources\AssessmentSessions\RelationManagers\PelaksanaRelationManager;
+use App\Filament\Resources\AssessmentSessions\RelationManagers\PengawasRelationManager;
+use App\Filament\Resources\AssessmentSessions\RelationManagers\PesertaRelationManager;
+use Filament\Resources\Resource;
+use Filament\Schemas\Schema;
+use Filament\Tables\Table;
 
 class AssessmentSessionResource extends Resource
 {
     protected static ?string $model = AssessmentSession::class;
-    protected static ?string $navigationLabel = 'Program Uji Kompetensi';
-    protected static ?string $modelLabel = 'Program Uji Kompetensi';
-    protected static ?string $pluralModelLabel = 'Program Uji Kompetensi';
-    protected static string|\UnitEnum|null $navigationGroup = 'Uji Kompetensi';
-    protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-calendar-days';
-    protected static ?int $navigationSort = 3;
+    protected static ?string $navigationLabel = 'Program Ujian';
+    protected static ?string $modelLabel = 'Program Ujian';
+    protected static ?string $pluralModelLabel = 'Program Ujian';
+    protected static string|\UnitEnum|null $navigationGroup = 'Ujian';
+    protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-clipboard-document-check';
+    protected static ?int $navigationSort = 1;
 
-    
+    public static function form(Schema $schema): Schema { return AssessmentSessionForm::configure($schema); }
+    public static function table(Table $table): Table { return AssessmentSessionTable::configure($table); }
 
-    public static function form(Schema $schema): Schema
+    public static function getRelations(): array
     {
-        return AssessmentSessionForm::configure($schema);
-    }
-
-    public static function table(Table $table): Table
-    {
-        return AssessmentSessionTable::configure($table);
+        return [PesertaRelationManager::class, PelaksanaRelationManager::class, PengawasRelationManager::class];
     }
 
     public static function getPages(): array
@@ -43,6 +42,5 @@ class AssessmentSessionResource extends Resource
             'create' => CreateAssessmentSession::route('/create'),
             'edit' => EditAssessmentSession::route('/{record}/edit'),
         ];
-    
     }
 }

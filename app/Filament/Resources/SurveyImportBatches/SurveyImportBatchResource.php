@@ -20,7 +20,7 @@ class SurveyImportBatchResource extends Resource
     protected static ?string $navigationLabel = 'Batch Import';
     protected static ?string $modelLabel = 'Batch Import';
     protected static ?string $pluralModelLabel = 'Batch Import';
-    protected static string|\UnitEnum|null $navigationGroup = 'Survei';
+    protected static string|\UnitEnum|null $navigationGroup = 'Hasil & Distribusi';
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-arrow-up-tray';
     protected static ?int $navigationSort = 99;
 

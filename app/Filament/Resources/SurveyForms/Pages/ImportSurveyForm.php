@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Filament\Resources\SurveyForms\Pages;
 
 use App\Filament\Resources\SurveyForms\SurveyFormResource;
-use App\Models\AssessmentType;
 use App\Services\SurveyFormImportService;
 use Filament\Actions\Action;
 use Filament\Forms\Components\FileUpload;
@@ -52,8 +51,7 @@ class ImportSurveyForm extends Page implements HasForms
             ])->columns(1),
             Section::make('2. Informasi form')->schema([
                 TextInput::make('name')->label('Nama form')->placeholder('Contoh: Kuesioner Pengawas Ujian')->required()->maxLength(255),
-                Select::make('assessment_type_id')->label('Jenis uji kompetensi')->options(fn (): array => AssessmentType::query()->where('is_active', true)->orderBy('sort_order')->orderBy('name')->pluck('name', 'id')->all())->searchable()->native(false),
-                Select::make('audience')->label('Diisi oleh')->options(['peserta' => 'Peserta', 'pengawas' => 'Pengawas', 'penguji' => 'Asesor / Penguji', 'panitia' => 'Panitia'])->native(false)->required(),
+                Select::make('audience')->label('Diisi oleh')->options(['peserta' => 'Peserta', 'pengawas' => 'Pengawas', 'pelaksana' => 'Pelaksana'])->native(false)->required(),
                 Textarea::make('description')->label('Deskripsi')->rows(3)->autosize()->maxLength(5000),
                 TextInput::make('section_title')->label('Nama bagian')->default('Pertanyaan hasil import')->maxLength(255)->required(),
             ])->columns(1),
@@ -123,7 +121,6 @@ class ImportSurveyForm extends Page implements HasForms
 
             $form = SurveyFormImportService::createFormFromImport([
                 'name' => $state['name'] ?? 'Form hasil import',
-                'assessment_type_id' => $state['assessment_type_id'] ?? null,
                 'description' => $state['description'] ?? null,
                 'audience' => $state['audience'] ?? 'pengawas',
                 'section_title' => $state['section_title'] ?? 'Pertanyaan hasil import',

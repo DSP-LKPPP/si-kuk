@@ -23,17 +23,13 @@ class SurveyFormTable
                     ->placeholder('Belum ditautkan')
                     ->searchable()
                     ->sortable(),
-                TextColumn::make('assessmentType.name')
-                    ->label('Jenis uji')
-                    ->placeholder('Belum ditentukan')
-                    ->sortable(),
                 TextColumn::make('audience')
                     ->label('Diisi oleh')
                     ->formatStateUsing(fn (?string $state): string => match ($state) {
                         'peserta' => 'Peserta',
                         'pengawas' => 'Pengawas',
-                        'penguji' => 'Asesor / Penguji',
-                        'panitia' => 'Panitia',
+                        'pelaksana' => 'Pelaksana',
+                        
                         default => ucfirst((string) $state),
                     })
                     ->badge(),

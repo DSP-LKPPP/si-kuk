@@ -21,6 +21,7 @@ class DatabaseSeeder extends Seeder
         $this->call([
             Security\RoleSeeder::class,
             Security\UserSeeder::class,
+            QuestionnaireTemplateSeeder::class,
         ]);
     }
 }

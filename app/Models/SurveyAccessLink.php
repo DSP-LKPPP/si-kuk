@@ -13,7 +13,7 @@ class SurveyAccessLink extends Model
 
     protected $fillable = [
         'survey_form_version_id', 'assessment_session_id', 'respondent_type',
-        'label', 'token_hash', 'token_prefix', 'is_active', 'expires_at',
+        'label', 'token_hash', 'token_prefix', 'is_active', 'requires_login', 'expires_at',
         'max_submissions', 'submission_count',
     ];
 
@@ -21,6 +21,7 @@ class SurveyAccessLink extends Model
     {
         return [
             'is_active' => 'boolean',
+            'requires_login' => 'boolean',
             'expires_at' => 'datetime',
         ];
     }

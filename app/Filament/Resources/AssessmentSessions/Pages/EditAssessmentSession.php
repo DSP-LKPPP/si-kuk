@@ -10,4 +10,40 @@ use Filament\Resources\Pages\EditRecord;
 class EditAssessmentSession extends EditRecord
 {
     protected static string $resource = AssessmentSessionResource::class;
+
+    protected function mutateFormDataBeforeFill(array $data): array
+    {
+        $data['pelaksana_ids'] = $this->record->pelaksana()->pluck('users.id')->all();
+        $data['pengawas_ids'] = $this->record->pengawas()->pluck('users.id')->all();
+        return $data;
+    }
+
+    protected function mutateFormDataBeforeSave(array $data): array
+    {
+        unset($data['pelaksana_ids'], $data['pengawas_ids']);
+        return $data;
+    }
+
+    protected function afterSave(): void
+    {
+        $state = $this->form->getState();
+        $session = $this->record;
+        $session->members()->wherePivotIn('role', ['pelaksana', 'pengawas'])->detach();
+
+        if ($session->delivery_mode === 'ujian_daerah') {
+            foreach (($state['pelaksana_ids'] ?? []) as $userId) {
+                $session->members()->attach((int) $userId, ['role' => 'pelaksana', 'assigned_by' => auth()->id()]);
+            }
+            foreach (($state['pengawas_ids'] ?? []) as $userId) {
+                $session->members()->attach((int) $userId, ['role' => 'pengawas', 'assigned_by' => auth()->id()]);
+            }
+        }
+
+        $this->record->forms()->whereNotIn('audience', $session->delivery_mode === 'online' ? ['peserta'] : ['peserta', 'pelaksana', 'pengawas'])->update(['is_active' => false]);
+    }
+
+    public function getTitle(): string
+    {
+        return 'Program · ' . $this->record->name;
+    }
 }

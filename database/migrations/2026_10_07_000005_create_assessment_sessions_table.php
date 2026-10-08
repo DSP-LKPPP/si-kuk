@@ -12,7 +12,7 @@ return new class extends Migration
     {
         Schema::create('assessment_sessions', function (Blueprint $table): void {
             $table->id();
-            $table->foreignId('assessment_level_id')->constrained()->restrictOnDelete();
+            $table->text('description')->nullable();
             $table->string('code', 80)->unique();
             $table->string('name');
             $table->string('status', 30)->default('draft');
@@ -21,7 +21,7 @@ return new class extends Migration
             $table->json('metadata')->nullable();
             $table->timestamps();
 
-            $table->index(['assessment_level_id', 'status'], 'ase_level_status_idx');
+            $table->index(['status'], 'ase_status_idx');
             $table->index(['starts_at', 'ends_at'], 'ase_start_end_idx');
         });
     }

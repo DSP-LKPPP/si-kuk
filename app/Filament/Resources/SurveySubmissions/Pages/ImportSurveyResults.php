@@ -6,7 +6,6 @@ namespace App\Filament\Resources\SurveySubmissions\Pages;
 
 use App\Filament\Resources\SurveySubmissions\SurveySubmissionResource;
 use App\Models\AssessmentSession;
-use App\Models\AssessmentType;
 use App\Models\SurveyForm;
 use App\Services\SurveyFormImportService;
 use App\Services\SurveyResultImportService;
@@ -44,9 +43,15 @@ class ImportSurveyResults extends Page implements HasForms
 
     public function mount(): void
     {
+        $sessionId = request()->integer('assessment_session_id') ?: null;
+        $audience = (string) request()->query('audience', 'pengawas');
+        if (! in_array($audience, ['peserta', 'pelaksana', 'pengawas'], true)) {
+            $audience = 'pengawas';
+        }
         $this->form->fill([
             'mode' => 'existing',
-            'audience' => 'pengawas',
+            'audience' => $audience,
+            'assessment_session_id' => $sessionId,
         ]);
     }
 
@@ -59,8 +64,8 @@ class ImportSurveyResults extends Page implements HasForms
                     FileUpload::make('file')->label('File hasil Excel / CSV')->disk('local')->directory('survey-result-imports')->acceptedFileTypes([
                         'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'text/csv', 'application/csv',
                     ])->maxSize(20480)->required()->helperText('Maksimal 20 MB.'),
-                    Select::make('assessment_session_id')->label('Program / sesi uji')->options(fn (): array => AssessmentSession::query()->orderByDesc('id')->pluck('name', 'id')->all())->searchable()->native(false)->helperText('Pilih program tempat hasil ini berasal.'),
-                    Select::make('audience')->label('Responden')->live()->options(['peserta' => 'Peserta', 'pengawas' => 'Pengawas', 'penguji' => 'Asesor / Penguji', 'panitia' => 'Panitia'])->native(false)->required(),
+                    Select::make('assessment_session_id')->label('Program Ujian')->options(fn (): array => AssessmentSession::query()->orderByDesc('id')->pluck('name', 'id')->all())->searchable()->native(false)->helperText('Pilih Program Ujian tempat hasil ini berasal.'),
+                    Select::make('audience')->label('Template responden')->live()->options(['peserta' => 'Peserta', 'pengawas' => 'Pengawas', 'pelaksana' => 'Pelaksana'])->native(false)->required(),
                 ])->columns(1),
 
             Section::make('2. Form tujuan')
@@ -71,13 +76,12 @@ class ImportSurveyResults extends Page implements HasForms
                         'new' => 'Buat form otomatis dari file ini',
                     ])->native(false)->live()->required(),
                     Select::make('target_form_id')->label('Form tujuan')->options(function (Get $get): array {
-                        return SurveyForm::query()->with('assessmentSession')->where('audience', $get('audience') ?: 'pengawas')->orderBy('name')->get()->mapWithKeys(function (SurveyForm $form): array {
+                        return SurveyForm::query()->with('assessmentSession')->where('audience', $get('audience') ?: 'pengawas')->when($get('assessment_session_id'), fn ($query, $sessionId) => $query->where('assessment_session_id', $sessionId))->orderBy('name')->get()->mapWithKeys(function (SurveyForm $form): array {
                             $program = $form->assessmentSession?->name;
                             return [$form->id => ($program ? $program . ' · ' : '') . $form->name];
                         })->all();
                     })->searchable()->native(false)->required(fn (Get $get): bool => $get('mode') === 'existing')->visible(fn (Get $get): bool => $get('mode') === 'existing'),
                     TextInput::make('name')->label('Nama form baru')->placeholder('Contoh: Kuesioner Pengawas Ujian')->required(fn (Get $get): bool => $get('mode') === 'new')->visible(fn (Get $get): bool => $get('mode') === 'new'),
-                    Select::make('assessment_type_id')->label('Jenis uji kompetensi')->options(fn (): array => AssessmentType::query()->where('is_active', true)->orderBy('sort_order')->orderBy('name')->pluck('name', 'id')->all())->searchable()->native(false)->visible(fn (Get $get): bool => $get('mode') === 'new'),
                     Textarea::make('description')->label('Deskripsi form baru')->rows(3)->autosize()->visible(fn (Get $get): bool => $get('mode') === 'new'),
                 ])->columns(1),
 
@@ -154,7 +158,6 @@ class ImportSurveyResults extends Page implements HasForms
                 }
                 $form = SurveyResultImportService::createFormFromResultImport([
                     'name' => $state['name'] ?? 'Form hasil import',
-                    'assessment_type_id' => $state['assessment_type_id'] ?? null,
                     'assessment_session_id' => $state['assessment_session_id'] ?? null,
                     'description' => $state['description'] ?? null,
                     'audience' => $state['audience'] ?? 'pengawas',

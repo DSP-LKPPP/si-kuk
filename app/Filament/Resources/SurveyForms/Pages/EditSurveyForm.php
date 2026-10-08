@@ -6,6 +6,7 @@ namespace App\Filament\Resources\SurveyForms\Pages;
 
 use App\Filament\Resources\SurveyForms\SurveyFormResource;
 use App\Services\SurveyFormBuilder;
+use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
 
@@ -59,7 +60,7 @@ class EditSurveyForm extends EditRecord
                 ->requiresConfirmation()
                 ->modalHeading('Publikasikan form ini?')
                 ->modalDescription('Versi yang dipublikasikan dapat digunakan kembali pada sesi ujian. Jika pertanyaan diubah setelah publikasi, perubahan akan disimpan sebagai versi draf baru.')
-                ->visible(fn (): bool => $this->record->versions()->exists())
+                ->visible(fn(): bool => $this->record->versions()->exists())
                 ->action(function (): void {
                     $version = $this->record->versions()->orderByDesc('version')->first();
 
@@ -87,7 +88,7 @@ class EditSurveyForm extends EditRecord
                 'description' => trim((string) ($section['description'] ?? '')),
                 'questions' => array_values(array_map(static function (array $question): array {
                     $options = array_values(array_map(
-                        static fn (array $option): string => trim((string) ($option['label'] ?? '')),
+                        static fn(array $option): string => trim((string) ($option['label'] ?? '')),
                         $question['options'] ?? [],
                     ));
 

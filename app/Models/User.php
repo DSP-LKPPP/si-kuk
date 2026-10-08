@@ -17,10 +17,12 @@ class User extends Authenticatable
         'email',
         'phone',
         'password',
+        'account_status', 'approved_at', 'approved_by',
     ];
 
     protected $hidden = [
         'password',
+        'account_status', 'approved_at', 'approved_by',
         'remember_token',
     ];
 
@@ -29,8 +31,21 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'last_login_at' => 'datetime',
+            'approved_at' => 'datetime',
             'password' => 'hashed',
         ];
+    }
+
+    public function approvedBy()
+    {
+        return $this->belongsTo(User::class, 'approved_by');
+    }
+
+    public function assessmentPrograms()
+    {
+        return $this->belongsToMany(AssessmentSession::class, 'assessment_session_members')
+            ->withPivot(['role', 'assigned_by'])
+            ->withTimestamps();
     }
 
     public function socialAccounts()

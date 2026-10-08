@@ -26,9 +26,8 @@ class SurveyFormForm
                 ->description('Atur nama, tujuan, dan siapa yang akan mengisi form ini.')
                 ->schema([
                     TextInput::make('name')->label('Nama form')->placeholder('Contoh: Evaluasi Uji Kompetensi')->required()->maxLength(255)->columnSpanFull(),
-                    Select::make('assessment_session_id')->label('Program / sesi uji')->relationship('assessmentSession', 'name')->searchable()->preload()->helperText('Satu program dapat memiliki form Peserta, Pengawas, dan Asesor / Penguji.'),
-                    Select::make('assessment_type_id')->label('Jenis uji kompetensi')->relationship('assessmentType', 'name')->searchable()->preload()->required(),
-                    Select::make('audience')->label('Form ini diisi oleh')->options(['peserta' => 'Peserta', 'pengawas' => 'Pengawas', 'penguji' => 'Asesor / Penguji', 'panitia' => 'Panitia'])->native(false)->required()->helperText('Pilih siapa yang akan mengisi form ini.'),
+                    Select::make('assessment_session_id')->label('Program terkait')->relationship('assessmentSession', 'name')->searchable()->preload()->helperText('Program Ujian Daerah memiliki Peserta, Pelaksana, dan Pengawas. Program Online hanya memiliki Peserta.'),
+                    Select::make('audience')->label('Diisi oleh')->options(['peserta' => 'Peserta', 'pengawas' => 'Pengawas', 'pelaksana' => 'Pelaksana', ])->native(false)->required()->helperText('Pilih siapa yang akan mengisi form ini.'),
                     RichEditor::make('description')->label('Petunjuk untuk pengisi')->placeholder('Jelaskan tujuan form atau cara mengisinya…')->toolbarButtons([['bold', 'italic', 'underline', 'strike', 'link'], ['bulletList', 'orderedList'], ['attachFiles'], ['undo', 'redo']])->fileAttachmentsDisk('public')->fileAttachmentsDirectory('survey-form-content')->columnSpanFull(),
                 ])->columns(1),
 

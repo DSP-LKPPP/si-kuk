@@ -17,10 +17,10 @@ use App\Filament\Resources\SurveyForms\Tables\SurveyFormTable;
 class SurveyFormResource extends Resource
 {
     protected static ?string $model = SurveyForm::class;
-    protected static ?string $navigationLabel = 'Pembuat Form';
-    protected static ?string $modelLabel = 'Form Survei';
-    protected static ?string $pluralModelLabel = 'Form Survei';
-    protected static string|\UnitEnum|null $navigationGroup = 'Survei';
+    protected static ?string $navigationLabel = 'Template Form';
+    protected static ?string $modelLabel = 'Template Form';
+    protected static ?string $pluralModelLabel = 'Template Form';
+    protected static string|\UnitEnum|null $navigationGroup = 'Kuesioner';
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-clipboard-document-list';
     protected static ?int $navigationSort = 1;
 
