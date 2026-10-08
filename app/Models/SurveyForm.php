@@ -13,7 +13,7 @@ class SurveyForm extends Model
     use HasFactory, SoftDeletes;
 
     protected $fillable = [
-        'assessment_type_id', 'code', 'name', 'description', 'audience',
+        'assessment_type_id', 'assessment_session_id', 'code', 'name', 'description', 'audience',
         'allow_guest', 'is_active',
     ];
 
@@ -23,6 +23,11 @@ class SurveyForm extends Model
             'allow_guest' => 'boolean',
             'is_active' => 'boolean',
         ];
+    }
+
+    public function assessmentSession()
+    {
+        return $this->belongsTo(AssessmentSession::class);
     }
 
     public function assessmentType()

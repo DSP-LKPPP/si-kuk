@@ -1,0 +1,37 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        if (! Schema::hasColumn('users', 'color_theme')) {
+            Schema::table('users', function (Blueprint $table) {
+                $table->string('color_theme', 32)->default('encstudio')->after('email');
+            });
+        }
+
+        // Older EncStudio versions incorrectly used `theme`, which can
+        // conflict with Filament's own appearance preference. Only copy
+        // values that are known EncStudio accent keys; never copy light/dark/system.
+        $allowed = array_keys(config('filament-encstudio.themes.items', []));
+        $allowed[] = 'none';
+
+        if (Schema::hasColumn('users', 'theme') && count($allowed)) {
+            DB::table('users')
+                ->where('color_theme', 'encstudio')
+                ->whereIn('theme', $allowed)
+                ->update(['color_theme' => DB::raw('theme')]);
+        }
+    }
+
+    public function down(): void
+    {
+        // Intentionally keep color_theme during rollback. Removing it can
+        // destroy user preferences and is unsafe for an upgrade migration.
+    }
+};

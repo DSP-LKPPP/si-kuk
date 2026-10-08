@@ -6,6 +6,7 @@ namespace App\Filament\Resources\SurveySubmissions\Pages;
 
 use App\Filament\Resources\SurveySubmissions\SurveySubmissionResource;
 use Filament\Actions\CreateAction;
+use Filament\Actions\Action;
 use Filament\Resources\Pages\ListRecords;
 
 class ListSurveySubmissions extends ListRecords
@@ -15,7 +16,8 @@ class ListSurveySubmissions extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
-            CreateAction::make(),
+            Action::make('import')->label('Import hasil lama')->icon('heroicon-o-arrow-up-tray')->url(SurveySubmissionResource::getUrl('import'))->color('gray'),
+            CreateAction::make()->label('Input hasil manual'),
         ];
     }
 }

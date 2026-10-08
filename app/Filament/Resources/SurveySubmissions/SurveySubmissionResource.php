@@ -11,20 +11,19 @@ use Filament\Tables\Table;
 use App\Filament\Resources\SurveySubmissions\Pages\CreateSurveySubmission;
 use App\Filament\Resources\SurveySubmissions\Pages\EditSurveySubmission;
 use App\Filament\Resources\SurveySubmissions\Pages\ListSurveySubmissions;
+use App\Filament\Resources\SurveySubmissions\Pages\ImportSurveyResults;
 use App\Filament\Resources\SurveySubmissions\Schemas\SurveySubmissionForm;
 use App\Filament\Resources\SurveySubmissions\Tables\SurveySubmissionTable;
 
 class SurveySubmissionResource extends Resource
 {
     protected static ?string $model = SurveySubmission::class;
-    protected static ?string $navigationLabel = 'Hasil Pengisian';
-    protected static ?string $modelLabel = 'Hasil Pengisian';
-    protected static ?string $pluralModelLabel = 'Hasil Pengisian';
+    protected static ?string $navigationLabel = 'Hasil Kuesioner';
+    protected static ?string $modelLabel = 'Hasil Kuesioner';
+    protected static ?string $pluralModelLabel = 'Hasil Kuesioner';
     protected static string|\UnitEnum|null $navigationGroup = 'Hasil & Distribusi';
-    protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-check-badge';
+    protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-chart-bar-square';
     protected static ?int $navigationSort = 7;
-
-    
 
     public static function form(Schema $schema): Schema
     {
@@ -40,9 +39,9 @@ class SurveySubmissionResource extends Resource
     {
         return [
             'index' => ListSurveySubmissions::route('/'),
+            'import' => ImportSurveyResults::route('/import'),
             'create' => CreateSurveySubmission::route('/create'),
             'edit' => EditSurveySubmission::route('/{record}/edit'),
         ];
-    
     }
 }

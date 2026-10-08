@@ -1,0 +1,41 @@
+{{--
+    Override resmi & didukung Filament untuk logo brand:
+    resources/views/vendor/filament/components/brand.blade.php
+
+    Ini titik ekstensi resmi yang didokumentasikan Filament, bukan file
+    internal yang di-hack — aman dari breaking change Filament.
+
+    Logika:
+    - Kalau file logo di bawah ini ADA -> tampilkan <img>.
+    - Kalau TIDAK ADA -> tampilkan badge bulat berisi 2 huruf inisial
+      dari nama aplikasi (config('app.name')), supaya kolom logo tidak
+      kosong/pecah saat brand asset belum disiapkan.
+
+    Sesuaikan $logoPath dengan lokasi logo kamu yang sebenarnya.
+--}}
+
+@php
+    $logoPath = public_path('images/logo.svg');
+    $hasLogo = is_file($logoPath);
+
+    $initials = \Illuminate\Support\Str::of((string) config('app.name', 'App'))
+        ->explode(' ')
+        ->filter()
+        ->take(2)
+        ->map(fn (string $word) => mb_substr($word, 0, 1))
+        ->implode('');
+
+    $initials = mb_strtoupper($initials !== '' ? $initials : 'A');
+@endphp
+
+@if ($hasLogo)
+    <img
+        src="{{ asset('images/logo.svg') }}"
+        alt="{{ config('app.name') }}"
+        class="h-8 w-auto"
+    />
+@else
+    <span class="enc-sidebar-brand-initials" aria-label="{{ config('app.name') }}">
+        {{ $initials }}
+    </span>
+@endif

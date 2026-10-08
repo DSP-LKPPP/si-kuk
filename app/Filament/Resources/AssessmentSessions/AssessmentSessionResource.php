@@ -17,9 +17,9 @@ use App\Filament\Resources\AssessmentSessions\Tables\AssessmentSessionTable;
 class AssessmentSessionResource extends Resource
 {
     protected static ?string $model = AssessmentSession::class;
-    protected static ?string $navigationLabel = 'Sesi Uji Kompetensi';
-    protected static ?string $modelLabel = 'Sesi Uji Kompetensi';
-    protected static ?string $pluralModelLabel = 'Sesi Uji Kompetensi';
+    protected static ?string $navigationLabel = 'Program Uji Kompetensi';
+    protected static ?string $modelLabel = 'Program Uji Kompetensi';
+    protected static ?string $pluralModelLabel = 'Program Uji Kompetensi';
     protected static string|\UnitEnum|null $navigationGroup = 'Uji Kompetensi';
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-calendar-days';
     protected static ?int $navigationSort = 3;

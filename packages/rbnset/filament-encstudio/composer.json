@@ -1,0 +1,35 @@
+{
+    "name": "rbnset/filament-encstudio",
+    "description": "Modern per-user UI preferences for Filament 5: visual skin, accent color, navigation layout, content width, table density, and navbar behavior. Accent color is stored separately from Filament appearance; Light/Dark/System intentionally delegates to Filament's native user menu to keep a single source of truth.",
+    "type": "library",
+    "license": "MIT",
+    "keywords": [
+        "filament",
+        "theme",
+        "navigation",
+        "sidebar",
+        "laravel",
+        "encstudio",
+        "design-tokens"
+    ],
+    "autoload": {
+        "psr-4": {
+            "Rbnset\\FilamentEncstudio\\": "src/"
+        }
+    },
+    "require": {
+        "php": "^8.3",
+        "filament/filament": "^5.7.6",
+        "illuminate/support": "^13.0"
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "Rbnset\\FilamentEncstudio\\FilamentEncstudioServiceProvider"
+            ]
+        }
+    },
+    "minimum-stability": "dev",
+    "prefer-stable": true,
+    "version": "0.30.5"
+}

@@ -18,6 +18,11 @@ class SurveyFormTable
                     ->searchable()
                     ->sortable()
                     ->description(fn ($record): ?string => $record->description),
+                TextColumn::make('assessmentSession.name')
+                    ->label('Program')
+                    ->placeholder('Belum ditautkan')
+                    ->searchable()
+                    ->sortable(),
                 TextColumn::make('assessmentType.name')
                     ->label('Jenis uji')
                     ->placeholder('Belum ditentukan')

@@ -14,7 +14,7 @@ class SurveyImportBatch extends Model
     protected $fillable = [
         'uploaded_by', 'original_filename', 'disk', 'path', 'status',
         'total_rows', 'processed_rows', 'success_rows', 'failed_rows',
-        'started_at', 'finished_at', 'error_summary',
+        'started_at', 'finished_at', 'error_summary', 'options',
     ];
 
     protected function casts(): array
@@ -26,6 +26,7 @@ class SurveyImportBatch extends Model
             'failed_rows' => 'integer',
             'started_at' => 'datetime',
             'finished_at' => 'datetime',
+            'options' => 'array',
         ];
     }
 

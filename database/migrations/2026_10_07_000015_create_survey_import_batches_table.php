@@ -24,6 +24,7 @@ return new class extends Migration
             $table->timestamp('started_at')->nullable();
             $table->timestamp('finished_at')->nullable();
             $table->text('error_summary')->nullable();
+            $table->json('options')->nullable();
             $table->timestamps();
 
             $table->index(['status', 'created_at'], 'sib_status_created_idx');

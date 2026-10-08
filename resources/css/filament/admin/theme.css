@@ -1,3 +1,4 @@
+@source '../../../../packages/rbnset/filament-encstudio/resources/views/**/*.blade.php';
 @import '../../../../vendor/filament/filament/resources/css/theme.css';
 
 @source '../../../../app/Filament/**/*';
@@ -5133,4 +5134,48 @@ html[data-enc-layout='no_topbar'] .fi-sidebar {
     max-height: none;
     overflow-y: hidden;
     resize: vertical;
+}
+
+/* =========================================================================
+   KUK / ENC STUDIO — NAVIGATION LOADING DISABLED
+   -------------------------------------------------------------------------
+   ENC Studio's Desa implementation contains an optional branded progress
+   bar + navigation skeleton. KUK deliberately does NOT use those effects:
+   normal Filament navigation remains immediate, with no page-transition
+   shimmer/skeleton. The import workflow has its own real progress UI and
+   is intentionally unaffected by this rule.
+   ========================================================================= */
+
+#enc-loading-bar,
+.enc-navigation-surface {
+    display: none !important;
+    animation: none !important;
+}
+
+#enc-loading-bar *,
+.enc-navigation-surface *,
+.enc-navigation-surface *::before,
+.enc-navigation-surface *::after {
+    animation: none !important;
+}
+
+/* Keep the EncStudio design-token contract available even without the
+   optional package provider from the Desa project. */
+:root {
+    --enc-radius-sm: .375rem;
+    --enc-radius-md: .75rem;
+    --enc-radius-lg: 1rem;
+    --enc-radius-xl: 1.25rem;
+    --enc-radius-pill: 9999px;
+    --enc-shadow-sm: 0 1px 2px 0 rgb(0 0 0 / .05);
+    --enc-shadow-md: 0 4px 12px -2px rgb(0 0 0 / .08), 0 2px 4px -2px rgb(0 0 0 / .04);
+    --enc-shadow-lg: 0 12px 24px -4px rgb(0 0 0 / .10), 0 4px 8px -4px rgb(0 0 0 / .04);
+    --enc-motion-fast: 140ms;
+    --enc-motion-base: 200ms;
+    --enc-motion-slow: 300ms;
+    --enc-motion-easing: cubic-bezier(.4, 0, .2, 1);
+    --enc-focus-width: 2px;
+    --enc-focus-offset: 2px;
+    --enc-sidebar-width: 16rem;
+    --enc-sidebar-collapsed-width: 4.5rem;
 }
