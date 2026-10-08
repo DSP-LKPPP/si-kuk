@@ -1,0 +1,108 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers;
+
+use App\Filament\Resources\SurveyForms\SurveyFormResource;
+use App\Models\SurveyForm;
+use App\Services\SurveyFormBuilder;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+
+class AdminSurveyFormController extends Controller
+{
+    public function store(Request $request): RedirectResponse
+    {
+        $payload = $this->validated($request);
+        $sections = $this->decodeSections($payload['sections']);
+
+        $form = DB::transaction(function () use ($payload, $sections): SurveyForm {
+            $form = SurveyForm::create([
+                'assessment_session_id' => filled($payload['assessment_session_id'] ?? null) ? (int) $payload['assessment_session_id'] : null,
+                'code' => 'FORM-' . Str::upper(Str::random(10)),
+                'name' => trim($payload['name']),
+                'description' => filled($payload['description'] ?? null) ? trim($payload['description']) : null,
+                'audience' => $payload['audience'],
+                'allow_guest' => false,
+                'is_active' => true,
+            ]);
+            SurveyFormBuilder::saveSections($form, $sections);
+            return $form;
+        });
+
+        return redirect()->to(SurveyFormResource::getUrl('edit', ['record' => $form]))->with('success', 'Template form berhasil dibuat.');
+    }
+
+    public function update(Request $request, SurveyForm $surveyForm): RedirectResponse
+    {
+        $payload = $this->validated($request);
+        $sections = $this->decodeSections($payload['sections']);
+
+        DB::transaction(function () use ($payload, $sections, $surveyForm): void {
+            $surveyForm->update([
+                'assessment_session_id' => filled($payload['assessment_session_id'] ?? null) ? (int) $payload['assessment_session_id'] : null,
+                'name' => trim($payload['name']),
+                'description' => filled($payload['description'] ?? null) ? trim($payload['description']) : null,
+                'audience' => $payload['audience'],
+            ]);
+            SurveyFormBuilder::saveSections($surveyForm->fresh(), $sections);
+        });
+
+        return redirect()->to(SurveyFormResource::getUrl('edit', ['record' => $surveyForm->fresh()]))->with('success', 'Perubahan template berhasil disimpan.');
+    }
+
+    private function validated(Request $request): array
+    {
+        return $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'description' => ['nullable', 'string', 'max:5000'],
+            'assessment_session_id' => ['nullable', 'integer', 'exists:assessment_sessions,id'],
+            'audience' => ['required', 'in:peserta,pengawas,pelaksana'],
+            'sections' => ['required', 'string'],
+        ], [
+            'name.required' => 'Nama template wajib diisi.',
+            'assessment_session_id.exists' => 'Program yang dipilih tidak ditemukan.',
+            'sections.required' => 'Struktur pertanyaan wajib dikirim.',
+        ]);
+    }
+
+    private function decodeSections(string $json): array
+    {
+        $sections = json_decode($json, true);
+        if (! is_array($sections)) {
+            throw ValidationException::withMessages(['sections' => 'Struktur pertanyaan tidak valid.']);
+        }
+
+        $sections = $this->normalizeSections($sections);
+        if (collect($sections)->sum(fn (array $section): int => count($section['questions'] ?? [])) === 0) {
+            throw ValidationException::withMessages(['sections' => 'Tambahkan minimal satu pertanyaan sebelum menyimpan template.']);
+        }
+        return $sections;
+    }
+
+    private function normalizeSections(array $sections): array
+    {
+        $allowedTypes = ['text','textarea','radio','checkbox','select','file','linear_scale','rating','multiple_grid','checkbox_grid','date','time','number'];
+        return array_values(array_filter(array_map(function (mixed $section) use ($allowedTypes): ?array {
+            if (! is_array($section)) return null;
+            $questions = array_values(array_filter(array_map(function (mixed $question) use ($allowedTypes): ?array {
+                if (! is_array($question) || trim((string) ($question['label'] ?? '')) === '') return null;
+                $type = (string) ($question['type'] ?? 'text');
+                return [
+                    'id' => isset($question['id']) ? (int) $question['id'] : null,
+                    'label' => trim((string) $question['label']),
+                    'type' => in_array($type, $allowedTypes, true) ? $type : 'text',
+                    'help_text' => filled($question['help_text'] ?? null) ? trim((string) $question['help_text']) : null,
+                    'config' => is_array($question['config'] ?? null) ? $question['config'] : [],
+                    'is_required' => (bool) ($question['is_required'] ?? false),
+                    'options' => array_values(array_filter(array_map(static fn (mixed $option): ?array => is_array($option) && trim((string) ($option['label'] ?? '')) !== '' ? ['id' => isset($option['id']) ? (int) $option['id'] : null, 'label' => trim((string) $option['label'])] : null, is_array($question['options'] ?? null) ? $question['options'] : []))),
+                ];
+            }, is_array($section['questions'] ?? null) ? $section['questions'] : [])));
+            return ['id' => isset($section['id']) ? (int) $section['id'] : null, 'title' => trim((string) ($section['title'] ?? 'Bagian pertanyaan')) ?: 'Bagian pertanyaan', 'description' => filled($section['description'] ?? null) ? trim((string) $section['description']) : null, 'questions' => $questions];
+        }, $sections), static fn (?array $section): bool => $section !== null));
+    }
+}

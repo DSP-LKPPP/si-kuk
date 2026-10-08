@@ -42,7 +42,7 @@ class SurveyFormTable
             ])
             ->defaultSort('updated_at', 'desc')
             ->recordActions([
-                \Filament\Actions\EditAction::make()->label('Buka pembuat form'),
+                \Filament\Actions\EditAction::make()->label('Buka Template Form'),
             ]);
     }
 }

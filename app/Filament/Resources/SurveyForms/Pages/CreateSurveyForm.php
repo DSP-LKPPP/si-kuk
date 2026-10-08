@@ -5,31 +5,42 @@ declare(strict_types=1);
 namespace App\Filament\Resources\SurveyForms\Pages;
 
 use App\Filament\Resources\SurveyForms\SurveyFormResource;
-use App\Services\SurveyFormBuilder;
-use Filament\Resources\Pages\CreateRecord;
-use Illuminate\Support\Str;
+use App\Models\AssessmentSession;
+use Filament\Resources\Pages\Page;
 
-class CreateSurveyForm extends CreateRecord
+class CreateSurveyForm extends Page
 {
     protected static string $resource = SurveyFormResource::class;
+    protected string $view = 'filament.resources.survey-forms.pages.create-survey-form';
+    protected static ?string $title = 'Buat Template Form';
 
-    protected array $builderSections = [];
-
-    protected function mutateFormDataBeforeCreate(array $data): array
+    public function getViewData(): array
     {
-        $this->builderSections = $data['builder_sections'] ?? [];
-        unset($data['builder_sections']);
-
-        // Internal identifier: generated automatically so form authors never need to manage codes.
-        $data['code'] = 'FORM-' . Str::upper(Str::random(10));
-        $data['allow_guest'] = true;
-        $data['is_active'] = true;
-
-        return $data;
+        return [
+            'programs' => $this->programs(),
+            'initialSections' => [[
+                'title' => 'Bagian pertanyaan',
+                'description' => '',
+                'questions' => [[
+                    'label' => '', 'type' => 'text', 'help_text' => '', 'is_required' => true,
+                    'options' => [['label' => ''], ['label' => '']],
+                    'config' => ['placeholder' => '', 'scale_min' => 1, 'scale_max' => 5, 'min_label' => '', 'max_label' => '', 'rating_max' => 5, 'grid_rows_text' => '', 'grid_columns_text' => '', 'file_kind' => 'any', 'max_file_size' => 5, 'image' => '', 'video_url' => ''],
+                ]],
+            ]],
+            'form' => null,
+            'mode' => 'create',
+        ];
     }
 
-    protected function afterCreate(): void
+    private function programs(): array
     {
-        SurveyFormBuilder::saveSections($this->record, $this->builderSections);
+        return AssessmentSession::query()->with(['questionnaireType', 'questionnaireLevel'])
+            ->orderByDesc('starts_at')->orderByDesc('id')
+            ->get(['id','name','code','delivery_mode','status','questionnaire_type_id','questionnaire_level_id'])
+            ->map(fn (AssessmentSession $program): array => [
+                'id' => $program->id, 'name' => $program->name, 'code' => $program->code,
+                'delivery_mode' => $program->delivery_mode, 'status' => $program->status,
+                'type' => $program->questionnaireType?->name, 'level' => $program->questionnaireLevel?->name,
+            ])->all();
     }
 }

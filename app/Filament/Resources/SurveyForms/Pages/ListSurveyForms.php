@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Resources\SurveyForms\Pages;
 
 use App\Filament\Resources\SurveyForms\SurveyFormResource;
-use Filament\Actions\CreateAction;
+use Filament\Actions\Action;
 use Filament\Resources\Pages\ListRecords;
 
 class ListSurveyForms extends ListRecords
@@ -15,7 +15,10 @@ class ListSurveyForms extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
-            CreateAction::make()->label('Buat form baru'),
+            Action::make('createTemplate')
+                ->label('Buat Template Form')
+                ->icon('heroicon-o-plus')
+                ->url(url('/admin/survey-forms/create')),
         ];
     }
 }
