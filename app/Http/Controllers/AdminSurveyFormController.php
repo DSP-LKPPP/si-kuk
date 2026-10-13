@@ -90,19 +90,30 @@ class AdminSurveyFormController extends Controller
         return array_values(array_filter(array_map(function (mixed $section) use ($allowedTypes): ?array {
             if (! is_array($section)) return null;
             $questions = array_values(array_filter(array_map(function (mixed $question) use ($allowedTypes): ?array {
-                if (! is_array($question) || trim((string) ($question['label'] ?? '')) === '') return null;
+                if (! is_array($question) || trim(strip_tags((string) ($question['label'] ?? ''))) === '') return null;
                 $type = (string) ($question['type'] ?? 'text');
                 return [
                     'id' => isset($question['id']) ? (int) $question['id'] : null,
-                    'label' => trim((string) $question['label']),
+                    'label' => self::cleanRichText((string) $question['label']),
                     'type' => in_array($type, $allowedTypes, true) ? $type : 'text',
-                    'help_text' => filled($question['help_text'] ?? null) ? trim((string) $question['help_text']) : null,
+                    'help_text' => filled($question['help_text'] ?? null) ? self::cleanRichText((string) $question['help_text']) : null,
                     'config' => is_array($question['config'] ?? null) ? $question['config'] : [],
                     'is_required' => (bool) ($question['is_required'] ?? false),
                     'options' => array_values(array_filter(array_map(static fn (mixed $option): ?array => is_array($option) && trim((string) ($option['label'] ?? '')) !== '' ? ['id' => isset($option['id']) ? (int) $option['id'] : null, 'label' => trim((string) $option['label'])] : null, is_array($question['options'] ?? null) ? $question['options'] : []))),
                 ];
             }, is_array($section['questions'] ?? null) ? $section['questions'] : [])));
-            return ['id' => isset($section['id']) ? (int) $section['id'] : null, 'title' => trim((string) ($section['title'] ?? 'Bagian pertanyaan')) ?: 'Bagian pertanyaan', 'description' => filled($section['description'] ?? null) ? trim((string) $section['description']) : null, 'questions' => $questions];
+            return ['id' => isset($section['id']) ? (int) $section['id'] : null, 'title' => trim((string) ($section['title'] ?? 'Bagian pertanyaan')) ?: 'Bagian pertanyaan', 'description' => filled(strip_tags((string) ($section['description'] ?? ''))) ? self::cleanRichText((string) $section['description']) : null, 'questions' => $questions];
         }, $sections), static fn (?array $section): bool => $section !== null));
+    }
+
+    /** Allow only basic formatting emitted by the custom rich-text toolbar. */
+    private static function cleanRichText(string $html): string
+    {
+        $html = preg_replace('/<\s*div\b[^>]*>/i', '<p>', $html) ?? $html;
+        $html = preg_replace('/<\s*\/\s*div\s*>/i', '</p>', $html) ?? $html;
+        $html = strip_tags($html, '<b><strong><i><em><u><br><p><ul><ol><li>');
+        $html = preg_replace('/<(b|strong|i|em|u|br|p|ul|ol|li)\b[^>]*>/i', '<$1>', $html) ?? '';
+        $html = preg_replace('/<\s*\/\s*(b|strong|i|em|u|p|ul|ol|li)\s*>/i', '</$1>', $html) ?? '';
+        return trim($html);
     }
 }

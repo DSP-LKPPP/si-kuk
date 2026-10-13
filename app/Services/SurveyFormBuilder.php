@@ -32,16 +32,16 @@ class SurveyFormBuilder
             ->map(fn (SurveySection $section): array => [
                 'id' => $section->id,
                 'title' => $section->title,
-                'description' => $section->description,
+                'description' => self::cleanRichText((string) ($section->description ?? '')),
                 'questions' => $section->questions
                     ->where('is_active', true)
                     ->sortBy('sort_order')
                     ->values()
                     ->map(fn (SurveyQuestion $question): array => [
                         'id' => $question->id,
-                        'label' => $question->label,
+                        'label' => self::cleanRichText((string) $question->label),
                         'type' => $question->type,
-                        'help_text' => $question->help_text,
+                        'help_text' => self::cleanRichText((string) ($question->help_text ?? '')),
                         'config' => $question->config ?? [],
                         'is_required' => $question->is_required,
                         'options' => $question->options
@@ -87,7 +87,7 @@ class SurveyFormBuilder
 
                 $sectionAttributes = [
                     'title' => trim((string) ($sectionData['title'] ?? 'Bagian pertanyaan')) ?: 'Bagian pertanyaan',
-                    'description' => self::nullableString($sectionData['description'] ?? null),
+                    'description' => self::nullableString(self::cleanRichText((string) ($sectionData['description'] ?? ''))),
                     'sort_order' => $sectionIndex + 1,
                 ];
 
@@ -113,9 +113,9 @@ class SurveyFormBuilder
 
                     $questionType = (string) ($questionData['type'] ?? 'text');
                     $questionAttributes = [
-                        'label' => trim((string) ($questionData['label'] ?? '')),
+                        'label' => self::cleanRichText((string) ($questionData['label'] ?? '')),
                         'type' => $questionType,
-                        'help_text' => self::nullableString($questionData['help_text'] ?? null),
+                        'help_text' => self::nullableString(self::cleanRichText((string) ($questionData['help_text'] ?? ''))),
                         'config' => self::cleanConfig($questionData['config'] ?? []),
                         'is_required' => (bool) ($questionData['is_required'] ?? false),
                         'is_active' => true,
@@ -259,6 +259,16 @@ class SurveyFormBuilder
         }
 
         return $clean;
+    }
+
+    public static function cleanRichText(string $html): string
+    {
+        $html = preg_replace('/<\s*div\b[^>]*>/i', '<p>', $html) ?? $html;
+        $html = preg_replace('/<\s*\/\s*div\s*>/i', '</p>', $html) ?? $html;
+        $html = strip_tags($html, '<b><strong><i><em><u><br><p><ul><ol><li>');
+        $html = preg_replace('/<(b|strong|i|em|u|br|p|ul|ol|li)\b[^>]*>/i', '<$1>', $html) ?? '';
+        $html = preg_replace('/<\s*\/\s*(b|strong|i|em|u|p|ul|ol|li)\s*>/i', '</$1>', $html) ?? '';
+        return trim($html);
     }
 
     private static function nullableString(mixed $value): ?string
