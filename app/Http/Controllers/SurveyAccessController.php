@@ -23,15 +23,44 @@ class SurveyAccessController extends Controller
         $program = $link->assessmentSession;
         abort_if(! $program, 404, 'Program tidak ditemukan.');
         abort_if($program->status !== 'open', 403, 'Program belum dibuka atau sudah ditutup.');
+        abort_if($program->starts_at && now()->lt($program->starts_at), 403, 'Program belum dimulai.');
+        abort_if($program->ends_at && now()->gt($program->ends_at), 403, 'Waktu pengisian sudah berakhir.');
 
-        if ($link->requires_login && ! Auth::check()) {
-            session()->put('url.intended', url()->current());
+        // Seluruh pengisian KUK harus memakai akun, termasuk tautan QR.
+        if (! Auth::check()) {
+            $request->session()->put('url.intended', $request->fullUrl());
             return redirect()->route('portal.login');
         }
 
-        if (Auth::check() && Auth::user()->account_status !== 'approved') {
+        $user = $request->user();
+        if ($user->account_status !== 'approved') {
             Auth::logout();
-            return redirect()->route('portal.login')->withErrors(['email' => 'Akun Anda belum disetujui untuk mengisi kuesioner.']);
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            return redirect()->route('portal.login')->withErrors([
+                'email' => 'Akun Anda belum disetujui untuk mengisi kuesioner.',
+            ]);
+        }
+
+        $respondentType = $link->respondent_type;
+        abort_unless(
+            in_array($respondentType, ['peserta', 'pengawas', 'pelaksana'], true)
+                && $user->hasRole($respondentType),
+            403,
+            'Tautan ini tidak ditujukan untuk peran akun Anda.',
+        );
+
+        // Pengawas/Penyelenggara hanya dapat membuka form program yang ditugaskan kepadanya.
+        if (in_array($respondentType, ['pengawas', 'pelaksana'], true)) {
+            abort_unless(
+                $user->assessmentPrograms()
+                    ->where('assessment_sessions.id', $program->id)
+                    ->wherePivot('role', $respondentType)
+                    ->exists(),
+                403,
+                'Anda tidak ditugaskan pada program ini.',
+            );
         }
 
         return view('survey.access', [

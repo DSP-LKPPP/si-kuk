@@ -19,6 +19,11 @@ class UserForm
             Select::make('roles')
                 ->label('Role / Peran')
                 ->relationship(name: 'roles', titleAttribute: 'name')
+                ->getOptionLabelFromRecordUsing(fn (\Spatie\Permission\Models\Role $record): string => match ($record->name) {
+                    'pelaksana' => 'Penyelenggara',
+                    'pimpinan' => 'Stakeholder',
+                    default => str($record->name)->replace('_', ' ')->title()->toString(),
+                })
                 ->multiple()
                 ->preload()
                 ->searchable(),

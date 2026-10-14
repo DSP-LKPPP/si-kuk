@@ -6,6 +6,9 @@ namespace App\Filament\Resources\Users\Tables;
 
 use Filament\Tables\Columns\TextColumn;
 use Filament\Actions\EditAction;
+use Filament\Actions\Action;
+use App\Models\User;
+use Illuminate\Support\Facades\Auth;
 use Filament\Tables\Table;
 
 class UserTable
@@ -19,7 +22,24 @@ class UserTable
             TextColumn::make('roles.name')->label('Role')->badge(),
             TextColumn::make('account_status')->label('Status Akun')->badge()->formatStateUsing(fn (?string $state): string => match ($state) { 'pending' => 'Menunggu', 'approved' => 'Disetujui', 'rejected' => 'Ditolak', 'suspended' => 'Ditangguhkan', default => ucfirst((string) $state), }),
             TextColumn::make('last_login_at')->label('Login Terakhir')->dateTime()->sortable(),
-        ])->defaultSort('id','desc')->recordActions([EditAction::make()]);
+        ])->defaultSort('id','desc')->recordActions([
+            Action::make('approve')
+                ->label('Setujui')
+                ->icon('heroicon-o-check-circle')
+                ->color('success')
+                ->requiresConfirmation()
+                ->modalHeading('Setujui akun pengguna?')
+                ->modalDescription('Akun akan aktif dan dapat menggunakan fitur sesuai peran serta penugasan yang diberikan.')
+                ->visible(fn (User $record): bool => $record->account_status === 'pending')
+                ->action(function (User $record): void {
+                    $record->forceFill([
+                        'account_status' => 'approved',
+                        'approved_at' => now(),
+                        'approved_by' => Auth::id(),
+                    ])->save();
+                }),
+            EditAction::make(),
+        ]);
     
     }
 }

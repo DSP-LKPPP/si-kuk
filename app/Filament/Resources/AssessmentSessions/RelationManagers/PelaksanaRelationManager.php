@@ -15,7 +15,7 @@ use Filament\Tables\Table;
 class PelaksanaRelationManager extends RelationManager
 {
     protected static string $relationship = 'submissions';
-    protected static ?string $title = 'Pelaksana';
+    protected static ?string $title = 'Penyelenggara';
     protected static ?string $recordTitleAttribute = 'respondent_name';
 
     public function form(Schema $schema): Schema
@@ -26,8 +26,8 @@ class PelaksanaRelationManager extends RelationManager
     public function table(Table $table): Table
     {
         return $table
-            ->heading('Respon Pelaksana')
-            ->description('Jawaban dari Google Form / form KUK yang diisi oleh Pelaksana.')
+            ->heading('Respons Penyelenggara')
+            ->description('Jawaban dari Google Form / form KUK yang diisi oleh Penyelenggara.')
             ->modifyQueryUsing(fn ($query) => $query->where('respondent_type', 'pelaksana')->with(['formVersion.form', 'answers.question']))
             ->columns([
                 TextColumn::make('respondent_name')->label('Nama')->searchable()->sortable()->weight('bold')->placeholder('Tanpa nama'),

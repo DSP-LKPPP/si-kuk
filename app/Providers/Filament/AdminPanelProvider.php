@@ -3,6 +3,7 @@
 namespace App\Providers\Filament;
 
 use BezhanSalleh\FilamentShield\FilamentShieldPlugin;
+use App\Filament\Auth\PortalRedirectLogin;
 
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
@@ -35,7 +36,7 @@ class AdminPanelProvider extends PanelProvider
             ->sidebarCollapsibleOnDesktop()
             ->sidebarWidth(DesignTokens::sidebarWidth())
             ->collapsedSidebarWidth(DesignTokens::collapsedSidebarWidth())
-            ->login()
+            ->login(PortalRedirectLogin::class)
             ->colors([
                 'primary' => Color::hex('#7367F0'),
             ])

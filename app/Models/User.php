@@ -6,6 +6,7 @@ namespace App\Models;
 
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Filament\Panel;
 use Spatie\Permission\Traits\HasRoles;
 
 class User extends Authenticatable
@@ -34,6 +35,21 @@ class User extends Authenticatable
             'approved_at' => 'datetime',
             'password' => 'hashed',
         ];
+    }
+
+    /**
+     * Panel admin hanya boleh diakses akun aktif yang memiliki peran operasional admin.
+     * Role pimpinan dipertahankan sebagai nama internal untuk Stakeholder yang sudah ada.
+     */
+    public function hasAdminPanelAccess(): bool
+    {
+        return $this->account_status === 'approved'
+            && $this->hasAnyRole(['super_admin', 'admin', 'pimpinan', 'stakeholder']);
+    }
+
+    public function canAccessPanel(Panel $panel): bool
+    {
+        return $this->hasAdminPanelAccess();
     }
 
     public function approvedBy()

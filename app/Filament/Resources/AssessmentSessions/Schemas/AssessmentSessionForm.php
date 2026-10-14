@@ -59,10 +59,10 @@ class AssessmentSessionForm
                 ])->columns(2),
 
             Section::make('Tim Ujian')
-                ->description('Untuk Ujian Daerah, satu program dapat memiliki beberapa Pelaksana dan beberapa Pengawas. Semua harus memiliki akun yang sudah disetujui admin.')
+                ->description('Untuk Ujian Daerah, satu program dapat memiliki beberapa Penyelenggara dan beberapa Pengawas. Semua harus memiliki akun yang sudah disetujui admin.')
                 ->schema([
                     Select::make('pelaksana_ids')
-                        ->label('Pelaksana Uji Kompetensi')
+                        ->label('Penyelenggara Uji Kompetensi')
                         ->options(fn (): array => User::role('pelaksana')->where('account_status', 'approved')->orderBy('name')->pluck('name', 'id')->all())
                         ->multiple()->searchable()->preload()->native(false)
                         ->visible(fn (Get $get): bool => $get('delivery_mode') === 'ujian_daerah'),
