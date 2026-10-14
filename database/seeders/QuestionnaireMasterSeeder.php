@@ -1,0 +1,47 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Database\Seeders;
+
+use App\Models\QuestionnaireLevel;
+use App\Models\QuestionnaireType;
+use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
+
+class QuestionnaireMasterSeeder extends Seeder
+{
+    public function run(): void
+    {
+        DB::transaction(function (): void {
+            QuestionnaireType::updateOrCreate(
+                ['code' => 'uji_kompetensi'],
+                [
+                    'name' => 'Kuesioner Uji Kompetensi',
+                    'description' => 'Kuesioner untuk menghimpun umpan balik penyelenggaraan kegiatan Pengadaan Barang/Jasa Pemerintah (PBJP). Materi dan istilah kompetensi mengacu pada publikasi resmi LKPP.',
+                    'is_active' => true,
+                ],
+            );
+
+            // Reuse the existing Level 1 code seeded by the original migration,
+            // so running this seeder will update it rather than create a duplicate.
+            $levels = [
+                ['code' => 'level_1', 'name' => 'Pengadaan Barang/Jasa Pemerintah (PBJP) Level-1', 'sort_order' => 1],
+                ['code' => 'pbjp_level_3', 'name' => 'Pengadaan Barang/Jasa Pemerintah (PBJP) Level 3', 'sort_order' => 2],
+                ['code' => 'pbjp_level_4', 'name' => 'Pengadaan Barang/Jasa Pemerintah (PBJP) Level 4', 'sort_order' => 3],
+                ['code' => 'jffpbj', 'name' => 'JFFPBJ', 'sort_order' => 4],
+            ];
+
+            foreach ($levels as $level) {
+                QuestionnaireLevel::updateOrCreate(
+                    ['code' => $level['code']],
+                    [
+                        'name' => $level['name'],
+                        'sort_order' => $level['sort_order'],
+                        'is_active' => true,
+                    ],
+                );
+            }
+        });
+    }
+}

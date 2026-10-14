@@ -24,12 +24,92 @@ class SurveyResultImportService
     {
         $data = SurveyFormImportService::readData($path, $disk);
         $questions = [];
+        $scoreColumns = [];
+        $metadataColumns = [];
+        $textColumns = [];
+        $emptyColumns = [];
+
         foreach ($data['headers'] as $index => $header) {
-            $values = array_values(array_filter(array_map(fn ($row) => $row[$index] ?? '', $data['rows']), fn ($v) => $v !== ''));
-            $questions[] = SurveyFormImportService::inferForResult($header, $values);
+            $values = array_values(array_filter(array_map(fn ($row) => trim((string) ($row[$index] ?? '')), $data['rows']), fn ($v) => $v !== ''));
+            $inferred = SurveyFormImportService::inferForResult($header, $values);
+            $questions[] = $inferred;
+
+            $metadataTarget = self::metadataTargetForHeader($header);
+            if ($metadataTarget !== null || self::isTimestampHeader(self::normalize($header)) || self::isNameHeader(self::normalize($header)) || self::isEmailHeader(self::normalize($header))) {
+                $metadataColumns[] = ['label' => $header, 'filled' => count($values), 'target' => $metadataTarget ?? (self::isTimestampHeader(self::normalize($header)) ? 'timestamp' : (self::isEmailHeader(self::normalize($header)) ? 'respondent_email' : 'respondent_name'))];
+                continue;
+            }
+
+            if ($values === []) {
+                $emptyColumns[] = $header;
+            } elseif (in_array($inferred['type'] ?? 'text', ['linear_scale', 'rating', 'number'], true)) {
+                $numbers = array_values(array_filter(array_map(static fn ($value): ?float => is_numeric(str_replace(',', '.', $value)) ? (float) str_replace(',', '.', $value) : null, $values), static fn ($value): bool => $value !== null));
+                if ($numbers !== []) {
+                    $scoreColumns[] = [
+                        'label' => $header,
+                        'type' => $inferred['type'],
+                        'count' => count($numbers),
+                        'average' => round(array_sum($numbers) / count($numbers), 2),
+                        'min' => min($numbers),
+                        'max' => max($numbers),
+                    ];
+                } else {
+                    $textColumns[] = $header;
+                }
+            } else {
+                $textColumns[] = $header;
+            }
         }
 
-        return $data + ['questions' => $questions, 'sample_rows' => array_slice($data['rows'], 0, 12)];
+        $normalizedHeaders = array_map(fn (string $header): string => self::normalize($header), $data['headers']);
+        $audienceHint = null;
+        if (count(array_filter($normalizedHeaders, fn (string $header): bool => str_contains($header, 'pengawas ujian'))) >= 2) {
+            $audienceHint = 'pengawas';
+        } elseif (count(array_filter($normalizedHeaders, fn (string $header): bool => str_contains($header, 'pelaksana uji kompetensi'))) >= 2) {
+            $audienceHint = 'pelaksana';
+        }
+
+        return [
+            'headers' => $data['headers'],
+            'total_rows' => $data['total_rows'],
+            'questions' => $questions,
+            'sample_rows' => array_slice($data['rows'], 0, 12),
+            'analysis' => [
+                'audience_hint' => $audienceHint,
+                'column_count' => count($data['headers']),
+                'row_count' => count($data['rows']),
+                'metadata_count' => count($metadataColumns),
+                'score_count' => count($scoreColumns),
+                'text_count' => count($textColumns),
+                'empty_count' => count($emptyColumns),
+                'metadata_columns' => $metadataColumns,
+                'score_columns' => $scoreColumns,
+                'text_columns' => $textColumns,
+                'empty_columns' => $emptyColumns,
+            ],
+        ];
+    }
+
+    public static function isNonQuestionHeader(string $header): bool
+    {
+        $normalized = self::normalize($header);
+
+        return self::metadataTargetForHeader($header) !== null
+            || self::isTimestampHeader($normalized)
+            || self::isNameHeader($normalized)
+            || self::isEmailHeader($normalized);
+    }
+
+    private static function metadataTargetForHeader(string $header): ?string
+    {
+        $normalized = self::normalize($header);
+
+        if ($normalized === 'pelaksana uji kompetensi') return 'metadata:pelaksana';
+        if ($normalized === 'tanggal pelaksanaan uji') return 'metadata:assessment_date';
+        if ($normalized === 'lokasi pelaksanaan uji') return 'metadata:location';
+        if ($normalized === 'pengajar fasilitator pelatihan' || $normalized === 'pengajar fasilitator' || $normalized === 'fasilitator pelatihan') return 'metadata:facilitator';
+
+        return null;
     }
 
     public static function buildMapping(array $headers, ?SurveyFormVersion $version): array
@@ -44,6 +124,8 @@ class SurveyResultImportService
                 $target = 'respondent_name';
             } elseif (self::isEmailHeader($normalized)) {
                 $target = 'respondent_email';
+            } elseif (self::metadataTargetForHeader($header) !== null) {
+                $target = self::metadataTargetForHeader($header);
             } else {
                 $best = $questions->first(fn (SurveyQuestion $q) => self::normalize($q->label) === $normalized);
                 if ($best) {
@@ -130,7 +212,7 @@ class SurveyResultImportService
             throw new RuntimeException('Form tujuan belum memiliki versi pertanyaan.');
         }
 
-        $source = self::readData($path, $disk);
+        $source = SurveyFormImportService::readData($path, $disk);
         $batch->update(['total_rows' => count($source['rows'])]);
         $mapping = collect($mapping)->keyBy('source');
         $questions = $version->sections()->with('questions.options')->get()->flatMap->questions
@@ -168,6 +250,19 @@ class SurveyResultImportService
                     $submittedAt = self::parseDateTime($timestamp);
                     $startedAt = $submittedAt?->copy()->subMinute();
 
+                    $legacyMetadata = [
+                        'source' => 'legacy_import',
+                        'import_batch_id' => $batch->id,
+                        'import_filename' => $batch->original_filename,
+                    ];
+                    foreach ($mapping as $sourceHeader => $map) {
+                        $target = (string) ($map['target'] ?? 'ignore');
+                        if (! Str::startsWith($target, 'metadata:')) continue;
+                        $metaKey = Str::after($target, 'metadata:');
+                        $metaValue = self::valueForHeader($source['headers'], $row, $sourceHeader);
+                        if ($metaValue !== '') $legacyMetadata[$metaKey] = $metaValue;
+                    }
+
                     $submission = SurveySubmission::create([
                         'survey_form_version_id' => $version->id,
                         'assessment_session_id' => $assessmentSessionId,
@@ -178,11 +273,7 @@ class SurveyResultImportService
                         'completion_percentage' => 100,
                         'started_at' => $startedAt,
                         'submitted_at' => $submittedAt ?? now(),
-                        'metadata' => [
-                            'source' => 'legacy_import',
-                            'import_batch_id' => $batch->id,
-                            'import_filename' => $batch->original_filename,
-                        ],
+                        'metadata' => $legacyMetadata,
                     ]);
 
                     foreach ($mapping as $sourceHeader => $map) {
@@ -204,11 +295,13 @@ class SurveyResultImportService
                 $failed++;
             }
 
-            $batch->update([
-                'processed_rows' => $index + 1,
-                'success_rows' => $success,
-                'failed_rows' => $failed,
-            ]);
+            if ((($index + 1) % 25) === 0 || ($index + 1) === count($source['rows'])) {
+                $batch->update([
+                    'processed_rows' => $index + 1,
+                    'success_rows' => $success,
+                    'failed_rows' => $failed,
+                ]);
+            }
         }
 
         $batch->update([
@@ -265,6 +358,18 @@ class SurveyResultImportService
                     $submittedAt = self::parseDateTime($timestamp);
                     $startedAt = $submittedAt?->copy()->subMinute();
 
+                    $legacyMetadata = [
+                        'source' => 'legacy_import',
+                        'import_filename' => basename((string) ($data['filename'] ?? '')),
+                    ];
+                    foreach ($mapping as $sourceHeader => $map) {
+                        $target = (string) ($map['target'] ?? 'ignore');
+                        if (! Str::startsWith($target, 'metadata:')) continue;
+                        $metaKey = Str::after($target, 'metadata:');
+                        $metaValue = self::valueForHeader($source['headers'], $row, $sourceHeader);
+                        if ($metaValue !== '') $legacyMetadata[$metaKey] = $metaValue;
+                    }
+
                     $submission = SurveySubmission::create([
                         'survey_form_version_id' => $version->id,
                         'assessment_session_id' => $data['assessment_session_id'] ?? $version->form->assessment_session_id,
@@ -275,10 +380,7 @@ class SurveyResultImportService
                         'completion_percentage' => 100,
                         'started_at' => $startedAt,
                         'submitted_at' => $submittedAt ?? now(),
-                        'metadata' => [
-                            'source' => 'legacy_import',
-                            'import_filename' => basename((string) ($data['filename'] ?? '')), 
-                        ],
+                        'metadata' => $legacyMetadata,
                     ]);
 
                     $questions = $version->sections()->with('questions.options')->get()->flatMap->questions->where('is_active', true)->keyBy('id');
@@ -392,6 +494,8 @@ class SurveyResultImportService
 
     private static function normalize(string $value): string
     {
+        $value = html_entity_decode(strip_tags($value), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
         return Str::of($value)->lower()->replaceMatches('/[^a-z0-9]+/u', ' ')->squish()->value();
     }
 
@@ -402,11 +506,12 @@ class SurveyResultImportService
 
     private static function isNameHeader(string $value): bool
     {
-        return in_array($value, ['nama', 'nama lengkap', 'nama pengawas', 'nama responden'], true);
+        return in_array($value, ['nama', 'nama lengkap', 'nama pengawas', 'nama responden', 'pengawas ujian'], true);
     }
 
     private static function isEmailHeader(string $value): bool
     {
-        return str_contains($value, 'email') || str_contains($value, 'alamat surel');
+        return in_array($value, ['email', 'email address', 'alamat email', 'alamat e mail', 'alamat surel', 'surel', 'e mail'], true)
+            || str_starts_with($value, 'email address ');
     }
 }

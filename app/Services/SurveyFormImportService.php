@@ -174,6 +174,19 @@ class SurveyFormImportService
             $type = 'date';
         } elseif (str_contains(Str::lower($header), 'waktu') || str_contains(Str::lower($header), 'jam') || self::looksLikeTime($values)) {
             $type = 'time';
+        } elseif ($displayValues !== [] && count(array_filter($displayValues, static fn ($value): bool => is_numeric(str_replace(',', '.', $value)))) === count($displayValues)) {
+            $numericValues = array_map(static fn ($value): float => (float) str_replace(',', '.', $value), $displayValues);
+            $minimum = min($numericValues);
+            $maximum = max($numericValues);
+            if ($minimum >= 1 && $maximum <= 5) {
+                $type = 'linear_scale';
+                $config = ['scale_min' => 1, 'scale_max' => 5, 'min_label' => 'Sangat tidak puas', 'max_label' => 'Sangat puas'];
+            } elseif ($minimum >= 0 && $maximum <= 10 && $maximum > $minimum) {
+                $type = 'linear_scale';
+                $config = ['scale_min' => (int) $minimum, 'scale_max' => (int) $maximum, 'min_label' => 'Minimum', 'max_label' => 'Maksimum'];
+            } else {
+                $type = 'number';
+            }
         } elseif ($normalized !== [] && count($normalized) <= 4 && count(array_diff($normalized, ['ya', 'iya', 'tidak', 'yes', 'no'])) === 0) {
             $type = 'radio';
             $options = ['Ya', 'Tidak'];
