@@ -26,6 +26,8 @@ class SupervisorSurveyReport extends Page
     public string $levelId = 'all';
     public string $programId = 'all';
     public string $period = '12m';
+    public ?string $startDate = null;
+    public ?string $endDate = null;
 
     public array $levelOptions = [];
     public array $programOptions = [];
@@ -51,7 +53,16 @@ class SupervisorSurveyReport extends Page
         $this->levelId = $levelId === 'all' || QuestionnaireLevel::query()->whereKey($levelId)->exists() ? $levelId : 'all';
 
         $period = (string) request()->query('period', '12m');
-        $this->period = in_array($period, ['30d', '90d', '12m', 'all'], true) ? $period : '12m';
+        $this->period = in_array($period, ['7d', '30d', '90d', '12m', 'last_month', 'this_year', 'all', 'custom'], true) ? $period : '12m';
+
+        $this->startDate = $this->validatedDate(request()->query('start_date'));
+        $this->endDate = $this->validatedDate(request()->query('end_date'));
+        if ($this->startDate && $this->endDate && $this->startDate > $this->endDate) {
+            [$this->startDate, $this->endDate] = [$this->endDate, $this->startDate];
+        }
+        if ($this->startDate || $this->endDate) {
+            $this->period = 'custom';
+        }
 
         $programId = (string) request()->query('program', 'all');
         $this->programId = $programId === 'all' || AssessmentSession::query()->whereKey($programId)->exists() ? $programId : 'all';
@@ -86,16 +97,7 @@ class SupervisorSurveyReport extends Page
         }
 
         if ($includeDateFilter) {
-            $from = match ($this->period) {
-                '30d' => now()->subDays(30)->startOfDay(),
-                '90d' => now()->subDays(90)->startOfDay(),
-                '12m' => now()->subMonths(12)->startOfDay(),
-                default => null,
-            };
-
-            if ($from) {
-                $query->where('submitted_at', '>=', $from);
-            }
+            $this->applyDateFilter($query);
         }
 
         return $query;
@@ -137,15 +139,7 @@ class SupervisorSurveyReport extends Page
                 if ($this->programId !== 'all') {
                     $query->where('assessment_session_id', (int) $this->programId);
                 }
-                $from = match ($this->period) {
-                    '30d' => now()->subDays(30)->startOfDay(),
-                    '90d' => now()->subDays(90)->startOfDay(),
-                    '12m' => now()->subMonths(12)->startOfDay(),
-                    default => null,
-                };
-                if ($from) {
-                    $query->where('submitted_at', '>=', $from);
-                }
+                $this->applyDateFilter($query);
             });
 
         $answers = $answersQuery->get();
@@ -231,7 +225,14 @@ class SupervisorSurveyReport extends Page
             ];
         }
 
-        $format = in_array($this->period, ['30d', '90d'], true) ? '%Y-%m-%d' : '%Y-%m';
+        $range = $this->dateRange();
+        $effectiveStart = $range[0];
+        $effectiveEnd = $range[1] ?? now();
+        $dailyTrend = $effectiveStart && $effectiveStart->diffInDays($effectiveEnd) <= 90;
+        if (! $range[0] && in_array($this->period, ['7d', '30d', '90d'], true)) {
+            $dailyTrend = true;
+        }
+        $format = $dailyTrend ? '%Y-%m-%d' : '%Y-%m';
         $trendRows = (clone $base)
             ->whereNotNull('submitted_at')
             ->selectRaw("DATE_FORMAT(submitted_at, ?) as bucket, COUNT(*) as total", [$format])
@@ -243,16 +244,68 @@ class SupervisorSurveyReport extends Page
         $this->trendValues = [];
         foreach ($trendRows as $row) {
             try {
-                $date = $this->period === '30d' || $this->period === '90d'
+                $date = $dailyTrend
                     ? Carbon::createFromFormat('Y-m-d', (string) $row->bucket)
                     : Carbon::createFromFormat('Y-m', (string) $row->bucket);
-                $this->trendLabels[] = $this->period === '30d' || $this->period === '90d'
-                    ? $date->translatedFormat('d M')
+                $this->trendLabels[] = $dailyTrend
+                    ? $date->translatedFormat('d M Y')
                     : $date->translatedFormat('M Y');
             } catch (\Throwable) {
                 $this->trendLabels[] = (string) $row->bucket;
             }
             $this->trendValues[] = (int) $row->total;
+        }
+    }
+
+    private function validatedDate(mixed $value): ?string
+    {
+        if (! is_string($value) || trim($value) === '') {
+            return null;
+        }
+
+        try {
+            return Carbon::createFromFormat('!Y-m-d', $value)->format('Y-m-d');
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    /** @return array{0: ?Carbon, 1: ?Carbon} */
+    private function dateRange(): array
+    {
+        if ($this->startDate || $this->endDate) {
+            return [
+                $this->startDate ? Carbon::parse($this->startDate)->startOfDay() : null,
+                $this->endDate ? Carbon::parse($this->endDate)->endOfDay() : null,
+            ];
+        }
+
+        $now = now();
+        $from = match ($this->period) {
+            '7d' => $now->copy()->subDays(6)->startOfDay(),
+            '30d' => $now->copy()->subDays(29)->startOfDay(),
+            '90d' => $now->copy()->subDays(89)->startOfDay(),
+            '12m' => $now->copy()->subMonths(12)->startOfDay(),
+            'last_month' => $now->copy()->subMonthNoOverflow()->startOfMonth(),
+            'this_year' => $now->copy()->startOfYear(),
+            default => null,
+        };
+        $to = match ($this->period) {
+            'last_month' => $now->copy()->subMonthNoOverflow()->endOfMonth(),
+            default => null,
+        };
+
+        return [$from, $to];
+    }
+
+    private function applyDateFilter(Builder $query): void
+    {
+        [$from, $to] = $this->dateRange();
+        if ($from) {
+            $query->where('submitted_at', '>=', $from);
+        }
+        if ($to) {
+            $query->where('submitted_at', '<=', $to);
         }
     }
 
@@ -292,10 +345,19 @@ class SupervisorSurveyReport extends Page
 
     public function getPeriodLabel(): string
     {
+        if ($this->startDate || $this->endDate) {
+            return ($this->startDate ? Carbon::parse($this->startDate)->translatedFormat('d M Y') : 'Awal data')
+                . ' – ' . ($this->endDate ? Carbon::parse($this->endDate)->translatedFormat('d M Y') : 'Sekarang');
+        }
+
         return match ($this->period) {
+            '7d' => '7 hari terakhir',
             '30d' => '30 hari terakhir',
             '90d' => '90 hari terakhir',
+            'last_month' => 'Bulan lalu',
+            'this_year' => 'Tahun ini',
             'all' => 'Semua periode',
+            'custom' => 'Rentang khusus',
             default => '12 bulan terakhir',
         };
     }
