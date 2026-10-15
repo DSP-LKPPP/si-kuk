@@ -257,6 +257,19 @@ class SurveyResultImportService
                     $submittedAt = self::parseDateTime($timestamp);
                     $startedAt = $submittedAt?->copy()->subMinute();
 
+                    // Tolak duplikat sebelum membuat submission:
+                    // 1) email yang sama pada tanggal yang sama dalam form/sesi yang sama;
+                    // 2) timestamp yang sama persis untuk email yang sama.
+                    $sessionId = $assessmentSessionId;
+                    self::assertNotDuplicate(
+                        $version->id,
+                        $sessionId,
+                        $email,
+                        $submittedAt,
+                        $source['headers'],
+                        $row,
+                    );
+
                     $legacyMetadata = [
                         'source' => 'legacy_import',
                         'import_batch_id' => $batch->id,
@@ -365,6 +378,16 @@ class SurveyResultImportService
                     $submittedAt = self::parseDateTime($timestamp);
                     $startedAt = $submittedAt?->copy()->subMinute();
 
+                    $sessionId = $data['assessment_session_id'] ?? $version->form->assessment_session_id;
+                    self::assertNotDuplicate(
+                        $version->id,
+                        $sessionId,
+                        $email,
+                        $submittedAt,
+                        $source['headers'],
+                        $row,
+                    );
+
                     $legacyMetadata = [
                         'source' => 'legacy_import',
                         'import_filename' => basename((string) ($data['filename'] ?? '')),
@@ -424,6 +447,89 @@ class SurveyResultImportService
             'error_summary' => $failed > 0 ? "{$failed} baris gagal diimport. Periksa detail batch." : null,
         ]);
         return $batch;
+    }
+
+    /**
+     * Mencegah import membuat submission duplikat.
+     * Pemeriksaan dibatasi pada versi form dan sesi yang sama agar email yang
+     * sama pada kegiatan/sesi berbeda tetap dapat tercatat.
+     *
+     * Jika email kosong, pemeriksaan email tidak dilakukan karena tidak ada
+     * identitas stabil yang aman untuk dibandingkan.
+     */
+    private static function assertNotDuplicate(
+        int $formVersionId,
+        mixed $assessmentSessionId,
+        string $email,
+        ?Carbon $submittedAt,
+        array $headers,
+        array $row,
+    ): void {
+        $email = Str::lower(trim($email));
+
+        if ($email === '' || ! $submittedAt) {
+            return;
+        }
+
+        $query = SurveySubmission::query()
+            ->where('survey_form_version_id', $formVersionId)
+            ->where('respondent_email', '!=', '')
+            ->whereRaw('LOWER(TRIM(respondent_email)) = ?', [$email]);
+
+        if ($assessmentSessionId === null) {
+            $query->whereNull('assessment_session_id');
+        } else {
+            $query->where('assessment_session_id', $assessmentSessionId);
+        }
+
+        $sameTimestamp = (clone $query)
+            ->where('submitted_at', $submittedAt->format('Y-m-d H:i:s'))
+            ->exists();
+
+        $sameEmailSameDate = (clone $query)
+            ->whereDate('submitted_at', $submittedAt->toDateString())
+            ->exists();
+
+        if (! $sameTimestamp && ! $sameEmailSameDate) {
+            return;
+        }
+
+        $emailColumn = self::mappedHeaderForTarget($headers, 'respondent_email');
+        $timestampColumn = self::mappedHeaderForTarget($headers, 'timestamp');
+
+        $matchedColumns = array_values(array_filter([
+            $emailColumn,
+            $timestampColumn,
+        ]));
+
+        $columnText = $matchedColumns !== []
+            ? implode(' dan ', array_map(fn (string $column): string => '"' . $column . '"', $matchedColumns))
+            : 'kolom email/timestamp';
+
+        $reason = $sameTimestamp
+            ? 'email dan timestamp sama persis dengan data yang sudah tersimpan'
+            : 'email yang sama sudah memiliki submission pada tanggal ' . $submittedAt->format('d-m-Y');
+
+        throw new RuntimeException(
+            'Duplikat terdeteksi pada ' . $columnText . ': ' . $reason . '. Baris ini dilewati agar tidak membuat data ganda.'
+        );
+    }
+
+    private static function mappedHeaderForTarget(array $headers, string $target): ?string
+    {
+        // Nama kolom dikenali dari header standar; tetap informatif meskipun
+        // mapping disimpan dengan format source/target di halaman import.
+        foreach ($headers as $header) {
+            $normalized = self::normalize((string) $header);
+            if ($target === 'respondent_email' && self::isEmailHeader($normalized)) {
+                return (string) $header;
+            }
+            if ($target === 'timestamp' && self::isTimestampHeader($normalized)) {
+                return (string) $header;
+            }
+        }
+
+        return null;
     }
 
     private static function storeAnswer(SurveySubmission $submission, SurveyQuestion $question, string $value): void

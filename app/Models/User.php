@@ -18,12 +18,16 @@ class User extends Authenticatable
         'email',
         'phone',
         'password',
-        'account_status', 'approved_at', 'approved_by',
+        'account_status',
+        'approved_at',
+        'approved_by',
     ];
 
     protected $hidden = [
         'password',
-        'account_status', 'approved_at', 'approved_by',
+        'account_status',
+        'approved_at',
+        'approved_by',
         'remember_token',
     ];
 
