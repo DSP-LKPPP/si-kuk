@@ -183,6 +183,13 @@ class SurveyResultImportService
             'processed_rows' => 0,
             'success_rows' => 0,
             'failed_rows' => 0,
+            'options' => [
+                'form_id' => $form->id,
+                'form_name' => $form->name,
+                'assessment_session_id' => $data['assessment_session_id'] ?? $form->assessment_session_id,
+                'audience' => $data['audience'] ?? $form->audience,
+                'mapping' => $data['mapping'] ?? [],
+            ],
         ]);
 
         ImportSurveyResultsJob::dispatch(

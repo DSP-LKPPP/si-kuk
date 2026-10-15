@@ -30,7 +30,7 @@ class SurveyAnswer extends Model
 
     public function submission()
     {
-        return $this->belongsTo(SurveySubmission::class);
+        return $this->belongsTo(SurveySubmission::class, 'survey_submission_id');
     }
 
     public function question()

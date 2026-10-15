@@ -8,8 +8,6 @@ use App\Models\SurveyImportBatch;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables\Table;
-use App\Filament\Resources\SurveyImportBatches\Pages\CreateSurveyImportBatch;
-use App\Filament\Resources\SurveyImportBatches\Pages\EditSurveyImportBatch;
 use App\Filament\Resources\SurveyImportBatches\Pages\ListSurveyImportBatches;
 use App\Filament\Resources\SurveyImportBatches\Schemas\SurveyImportBatchForm;
 use App\Filament\Resources\SurveyImportBatches\Tables\SurveyImportBatchTable;
@@ -17,19 +15,14 @@ use App\Filament\Resources\SurveyImportBatches\Tables\SurveyImportBatchTable;
 class SurveyImportBatchResource extends Resource
 {
     protected static ?string $model = SurveyImportBatch::class;
-    protected static ?string $navigationLabel = 'Batch Import';
-    protected static ?string $modelLabel = 'Batch Import';
-    protected static ?string $pluralModelLabel = 'Batch Import';
+    protected static ?string $navigationLabel = 'Riwayat Import';
+    protected static ?string $modelLabel = 'Riwayat Import';
+    protected static ?string $pluralModelLabel = 'Riwayat Import';
     protected static string|\UnitEnum|null $navigationGroup = 'Hasil & Distribusi';
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-arrow-up-tray';
-    protected static ?int $navigationSort = 99;
+    protected static ?int $navigationSort = 3;
 
     
-
-    public static function shouldRegisterNavigation(): bool
-    {
-        return false;
-    }
 
     public static function form(Schema $schema): Schema
     {
@@ -45,8 +38,6 @@ class SurveyImportBatchResource extends Resource
     {
         return [
             'index' => ListSurveyImportBatches::route('/'),
-            'create' => CreateSurveyImportBatch::route('/create'),
-            'edit' => EditSurveyImportBatch::route('/{record}/edit'),
         ];
     
     }

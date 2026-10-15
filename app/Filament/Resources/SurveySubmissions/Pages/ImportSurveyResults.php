@@ -90,43 +90,10 @@ class ImportSurveyResults extends Page implements HasForms
                     Textarea::make('description')->label('Deskripsi form baru')->rows(3)->autosize()->visible(fn (Get $get): bool => $get('mode') === 'new'),
                 ])->columns(1),
 
-            Section::make('3. Pemetaan kolom')
-                ->description('Kolom Timestamp, Nama, dan Email dikenali otomatis. Kolom lain dicocokkan dengan pertanyaan berdasarkan judulnya. Anda tetap dapat mengubah pemetaan sebelum import.')
-                ->schema([
-                    Repeater::make('mapping')->label('Kolom Excel → tujuan')->schema([
-                        Hidden::make('source'),
-                        TextInput::make('source_label')->label('Kolom sumber')->disabled()->dehydrated(false),
-                        Select::make('target')->label('Simpan sebagai')->options(fn (): array => $this->mappingOptions())->native(false)->searchable()->required(),
-                    ])->columns(1)->reorderable(false)->addable(false)->deletable(false)->visible(fn (Get $get): bool => $this->hasPreview && $get('mode') === 'existing')->itemLabel(fn (array $state): string => (string) ($state['source'] ?? 'Kolom')),
-                ])->visible(fn (Get $get): bool => $this->hasPreview && $get('mode') === 'existing'),
-
-            Section::make('4. Jenis jawaban untuk form otomatis')
-                ->description('Atur jenis input untuk setiap kolom pertanyaan sebelum form dibuat. Metadata seperti timestamp, nama, dan email tidak dijadikan pertanyaan.')
-                ->schema([
-                    Repeater::make('new_questions')->label('Kolom pertanyaan dan tipe input')->schema([
-                        Hidden::make('source'),
-                        TextInput::make('label')->label('Judul pertanyaan')->required()->maxLength(5000)->columnSpanFull(),
-                        Select::make('type')->label('Jenis jawaban')->options([
-                            'text' => 'Jawaban singkat', 'textarea' => 'Paragraf', 'radio' => 'Pilihan ganda',
-                            'checkbox' => 'Kotak centang', 'select' => 'Drop-down', 'file' => 'Upload file',
-                            'linear_scale' => 'Skala linear', 'rating' => 'Rating',
-                            'multiple_grid' => 'Kisi pilihan ganda', 'checkbox_grid' => 'Petak kotak centang',
-                            'date' => 'Tanggal', 'time' => 'Waktu', 'number' => 'Angka',
-                        ])->native(false)->live()->required()->default('text'),
-                        Textarea::make('options_text')->label('Pilihan jawaban')->placeholder("Sangat Baik\nBaik\nCukup\nKurang")->rows(3)->helperText('Untuk pilihan ganda, kotak centang, atau drop-down. Satu pilihan per baris atau pisahkan dengan tanda |.')->visible(fn (Get $get): bool => in_array($get('type'), ['radio', 'checkbox', 'select'], true))->columnSpanFull(),
-                        Select::make('config.scale_min')->label('Skala minimum')->options([0 => '0', 1 => '1'])->default(1)->visible(fn (Get $get): bool => $get('type') === 'linear_scale'),
-                        Select::make('config.scale_max')->label('Skala maksimum')->options([3 => '3', 4 => '4', 5 => '5', 7 => '7', 10 => '10'])->default(5)->visible(fn (Get $get): bool => $get('type') === 'linear_scale'),
-                        TextInput::make('config.min_label')->label('Label minimum')->placeholder('Sangat tidak puas')->visible(fn (Get $get): bool => $get('type') === 'linear_scale'),
-                        TextInput::make('config.max_label')->label('Label maksimum')->placeholder('Sangat puas')->visible(fn (Get $get): bool => $get('type') === 'linear_scale'),
-                        Select::make('config.rating_max')->label('Jumlah bintang / poin')->options([3 => '3', 4 => '4', 5 => '5', 10 => '10'])->default(5)->visible(fn (Get $get): bool => $get('type') === 'rating'),
-                        Textarea::make('config.grid_rows_text')->label('Baris / aspek kisi')->placeholder("Pendaftaran ujian\nPelaksanaan ujian\nSarana dan prasarana")->rows(3)->helperText('Satu aspek per baris.')->visible(fn (Get $get): bool => in_array($get('type'), ['multiple_grid', 'checkbox_grid'], true))->columnSpanFull(),
-                        Textarea::make('config.grid_columns_text')->label('Kolom / pilihan kisi')->placeholder("Sangat Baik\nBaik\nCukup\nKurang")->rows(3)->helperText('Satu pilihan per baris.')->visible(fn (Get $get): bool => in_array($get('type'), ['multiple_grid', 'checkbox_grid'], true))->columnSpanFull(),
-                    ])->columns(2)->reorderable(false)->addable(false)->deletable(false)->itemLabel(fn (array $state): string => (string) ($state['label'] ?? $state['source'] ?? 'Kolom'))->visible(fn (Get $get): bool => $this->hasPreview && $get('mode') === 'new'),
-                ])->visible(fn (Get $get): bool => $this->hasPreview && $get('mode') === 'new'),
         ]);
     }
 
-    private function mappingOptions(): array
+    public function mappingOptions(): array
     {
         $options = [
             'ignore' => 'Abaikan kolom ini',
@@ -152,7 +119,7 @@ class ImportSurveyResults extends Page implements HasForms
     public function previewImport(): void
     {
         try {
-            $state = $this->form->getState();
+            $state = array_merge($this->data ?? [], $this->form->getState());
             if (! ($state['file'] ?? null)) throw new \RuntimeException('Pilih file hasil terlebih dahulu.');
             $inspected = SurveyResultImportService::inspect($state['file'], 'local');
             // Keep only a small sample in Livewire state; never serialize every source row to the browser.
@@ -183,7 +150,8 @@ class ImportSurveyResults extends Page implements HasForms
                     'config' => array_merge($question['config'] ?? [], ['grid_rows_text' => '', 'grid_columns_text' => '']),
                 ];
             }
-            $this->form->fill(array_merge($state, ['mapping' => $mapping, 'new_questions' => $newQuestions]));
+            $this->data = array_merge($state, ['mapping' => $mapping, 'new_questions' => $newQuestions]);
+            $this->form->fill($this->data);
             Notification::make()->title('Preview hasil siap')->body(number_format((int) $this->preview['total_rows'], 0, ',', '.') . ' baris terdeteksi. Periksa pemetaan sebelum import.')->success()->send();
         } catch (Throwable $e) {
             Notification::make()->title('Gagal membaca file')->body($e->getMessage())->danger()->send();
@@ -193,7 +161,7 @@ class ImportSurveyResults extends Page implements HasForms
     public function importResults(): void
     {
         try {
-            $state = $this->form->getState();
+            $state = array_merge($this->data ?? [], $this->form->getState());
 
             // Livewire may rehydrate the page after closing/minimizing the preview
             // dialog and lose the boolean flag even though the uploaded file remains.
@@ -215,25 +183,31 @@ class ImportSurveyResults extends Page implements HasForms
                     $version = $target?->versions()->orderByDesc('version')->first();
                 }
 
-                $mapping = SurveyResultImportService::buildMapping($this->preview['headers'], $version);
-                $mapping = array_map(fn (array $item): array => $item + ['source_label' => $item['source']], $mapping);
-                $newQuestions = [];
-                foreach ($this->preview['questions'] ?? [] as $question) {
-                    $label = trim((string) ($question['label'] ?? ''));
-                    if ($label === '' || SurveyResultImportService::isNonQuestionHeader($label)) {
-                        continue;
+                $mapping = $state['mapping'] ?? [];
+                if ($mapping === []) {
+                    $mapping = SurveyResultImportService::buildMapping($this->preview['headers'], $version);
+                    $mapping = array_map(fn (array $item): array => $item + ['source_label' => $item['source']], $mapping);
+                }
+                $newQuestions = $state['new_questions'] ?? [];
+                if ($newQuestions === []) {
+                    foreach ($this->preview['questions'] ?? [] as $question) {
+                        $label = trim((string) ($question['label'] ?? ''));
+                        if ($label === '' || SurveyResultImportService::isNonQuestionHeader($label)) {
+                            continue;
+                        }
+                        $newQuestions[] = [
+                            'source' => $label,
+                            'label' => $label,
+                            'type' => $question['type'] ?? 'text',
+                            'options_text' => implode("\n", $question['options'] ?? []),
+                            'config' => array_merge($question['config'] ?? [], ['grid_rows_text' => '', 'grid_columns_text' => '']),
+                        ];
                     }
-                    $newQuestions[] = [
-                        'source' => $label,
-                        'label' => $label,
-                        'type' => $question['type'] ?? 'text',
-                        'options_text' => implode("\n", $question['options'] ?? []),
-                        'config' => array_merge($question['config'] ?? [], ['grid_rows_text' => '', 'grid_columns_text' => '']),
-                    ];
                 }
 
-                $this->form->fill(array_merge($state, ['mapping' => $mapping, 'new_questions' => $newQuestions]));
-                $state = $this->form->getState();
+                $this->data = array_merge($state, ['mapping' => $mapping, 'new_questions' => $newQuestions]);
+                $this->form->fill($this->data);
+                $state = array_merge($this->data ?? [], $this->form->getState());
             }
 
             $form = null;
@@ -290,7 +264,11 @@ class ImportSurveyResults extends Page implements HasForms
             $this->importBatchId = $batch->id;
             $this->importProgress = $this->progressFromBatch($batch);
             $this->importFinished = false;
-            Notification::make()->title('Import dimulai')->body('Data sedang diproses di background. Anda dapat memantau progres di bawah.')->success()->send();
+            $this->previewTab = 'progress';
+            $this->previewDialogOpen = true;
+            $this->previewDialogMinimized = false;
+            $this->previewDialogMaximized = false;
+            Notification::make()->title('Import dimulai')->body('Pantau progres import langsung di dialog ini.')->success()->send();
         } catch (Throwable $e) {
             Notification::make()->title('Import hasil gagal')->body($e->getMessage())->danger()->send();
         }
@@ -324,7 +302,7 @@ class ImportSurveyResults extends Page implements HasForms
 
     public function setPreviewTab(string $tab): void
     {
-        $this->previewTab = in_array($tab, ['analysis', 'sheet'], true) ? $tab : 'analysis';
+        $this->previewTab = in_array($tab, ['analysis', 'configuration', 'preview', 'progress'], true) ? $tab : 'analysis';
         $this->dispatch('import-preview-tab-changed');
     }
 
