@@ -161,6 +161,16 @@ class ImportSurveyResults extends Page implements HasForms
     public function importResults(): void
     {
         try {
+            if ($this->importBatchId) {
+                $activeBatch = \App\Models\SurveyImportBatch::find($this->importBatchId);
+                if ($activeBatch && in_array($activeBatch->status, ['queued', 'processing'], true)) {
+                    throw new \RuntimeException('Import masih berjalan. Tunggu sampai status batch selesai sebelum memulai import baru.');
+                }
+                if ($activeBatch && in_array($activeBatch->status, ['completed', 'completed_with_errors'], true) && (int) $activeBatch->success_rows > 0) {
+                    throw new \RuntimeException('Import ini sudah selesai dan memiliki data berhasil. Untuk mencegah data ganda, jangan jalankan file yang sama kembali.');
+                }
+            }
+
             $state = array_merge($this->data ?? [], $this->form->getState());
 
             // Livewire may rehydrate the page after closing/minimizing the preview

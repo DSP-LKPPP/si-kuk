@@ -31,16 +31,31 @@ class ImportSurveyResultsJob implements ShouldQueue
 
     public function handle(): void
     {
+        // XLSX XML expands significantly in memory compared with the uploaded file.
+        // Keep this limit scoped to the worker job; do not rely on php.ini defaults.
+        ini_set('memory_limit', '512M');
+
         $batch = SurveyImportBatch::findOrFail($this->batchId);
         $form = SurveyForm::findOrFail($this->formId);
 
-        SurveyResultImportService::processBatch(
-            $batch,
-            $form,
-            $this->mapping,
-            $this->assessmentSessionId,
-            $this->audience,
-        );
+        try {
+            SurveyResultImportService::processBatch(
+                $batch,
+                $form,
+                $this->mapping,
+                $this->assessmentSessionId,
+                $this->audience,
+            );
+        } catch (Throwable $exception) {
+            // Do not leave the UI stuck forever at a stale percentage.
+            $batch->refresh();
+            $batch->update([
+                'status' => 'failed',
+                'finished_at' => now(),
+                'error_summary' => mb_substr('Import terhenti: ' . $exception->getMessage(), 0, 2000),
+            ]);
+            throw $exception;
+        }
     }
 
     public function failed(Throwable $exception): void
@@ -51,7 +66,7 @@ class ImportSurveyResultsJob implements ShouldQueue
         $batch->update([
             'status' => 'failed',
             'finished_at' => now(),
-            'error_summary' => $exception->getMessage(),
+            'error_summary' => mb_substr('Import gagal: ' . $exception->getMessage(), 0, 2000),
         ]);
     }
 }

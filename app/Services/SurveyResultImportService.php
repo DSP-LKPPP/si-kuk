@@ -173,6 +173,44 @@ class SurveyResultImportService
             throw new RuntimeException('Form tujuan tidak valid.');
         }
 
+        $absolutePath = Storage::disk($disk)->path($path);
+        if (! is_file($absolutePath)) {
+            throw new RuntimeException('File import tidak ditemukan pada penyimpanan. Unggah ulang file lalu coba lagi.');
+        }
+
+        $fingerprint = hash_file('sha256', $absolutePath);
+        $sessionId = $data['assessment_session_id'] ?? $form->assessment_session_id;
+
+        // Tolak klik ganda/worker aktif dan pengiriman ulang file identik yang sudah berhasil.
+        $priorBatches = SurveyImportBatch::query()
+            ->where('path', $path)
+            ->whereIn('status', ['queued', 'processing', 'completed', 'completed_with_errors'])
+            ->latest('id')
+            ->limit(50)
+            ->get();
+
+        foreach ($priorBatches as $priorBatch) {
+            $options = $priorBatch->options ?? [];
+            if (($options['fingerprint'] ?? null) !== $fingerprint) continue;
+            if ((int) ($options['form_id'] ?? 0) !== (int) $form->id) continue;
+            if ((string) ($options['assessment_session_id'] ?? '') !== (string) ($sessionId ?? '')) continue;
+
+            if (in_array($priorBatch->status, ['queued', 'processing'], true)) {
+                if ($priorBatch->updated_at && $priorBatch->updated_at->lt(now()->subMinutes(30))) {
+                    $priorBatch->update([
+                        'status' => 'failed',
+                        'finished_at' => now(),
+                        'error_summary' => 'Batch ditandai gagal otomatis karena tidak ada pembaruan progres selama lebih dari 30 menit. Periksa baris yang sudah berhasil sebelum mencoba ulang.',
+                    ]);
+                    continue;
+                }
+                throw new RuntimeException('File ini masih sedang diproses pada Batch Import #' . $priorBatch->id . '. Tunggu sampai statusnya selesai sebelum mencoba lagi.');
+            }
+            if ((int) $priorBatch->success_rows > 0) {
+                throw new RuntimeException('File identik sudah pernah berhasil diimport pada Batch #' . $priorBatch->id . '. Import ulang diblokir untuk mencegah data ganda. Periksa detail batch tersebut.');
+            }
+        }
+
         $totalRows = (int) ($data['total_rows'] ?? 0);
         $batch = SurveyImportBatch::create([            'uploaded_by' => $userId,
             'original_filename' => basename((string) ($data['filename'] ?? $path)),
@@ -186,7 +224,8 @@ class SurveyResultImportService
             'options' => [
                 'form_id' => $form->id,
                 'form_name' => $form->name,
-                'assessment_session_id' => $data['assessment_session_id'] ?? $form->assessment_session_id,
+                'fingerprint' => $fingerprint,
+                'assessment_session_id' => $sessionId,
                 'audience' => $data['audience'] ?? $form->audience,
                 'mapping' => $data['mapping'] ?? [],
             ],
@@ -196,7 +235,7 @@ class SurveyResultImportService
             $batch->id,
             $form->id,
             $data['mapping'] ?? [],
-            $data['assessment_session_id'] ?? $form->assessment_session_id,
+            $sessionId,
             $data['audience'] ?? $form->audience,
         );
 
@@ -220,7 +259,8 @@ class SurveyResultImportService
         }
 
         $source = SurveyFormImportService::readData($path, $disk);
-        $batch->update(['total_rows' => count($source['rows'])]);
+        $totalRows = count($source['rows']);
+        $batch->update(['total_rows' => $totalRows]);
         $mapping = collect($mapping)->keyBy('source');
         $questions = $version->sections()->with('questions.options')->get()->flatMap->questions
             ->where('is_active', true)->keyBy('id');
@@ -240,6 +280,10 @@ class SurveyResultImportService
             );
 
             if ($importRow->status === 'success') {
+                unset($source['rows'][$index], $row, $importRow);
+                if ((($index + 1) % 25) === 0) {
+                    $batch->update(['processed_rows' => $index + 1, 'success_rows' => $success, 'failed_rows' => $failed]);
+                }
                 continue;
             }
 
@@ -326,7 +370,7 @@ class SurveyResultImportService
 
         $batch->update([
             'status' => $failed > 0 ? ($success > 0 ? 'completed_with_errors' : 'failed') : 'completed',
-            'processed_rows' => count($source['rows']),
+            'processed_rows' => $totalRows,
             'success_rows' => $success,
             'failed_rows' => $failed,
             'finished_at' => now(),
