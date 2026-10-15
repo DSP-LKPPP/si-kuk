@@ -182,11 +182,13 @@ class SurveyResultImportService
         $sessionId = $data['assessment_session_id'] ?? $form->assessment_session_id;
 
         // Tolak klik ganda/worker aktif dan pengiriman ulang file identik yang sudah berhasil.
+        // Compare file fingerprints across batches, not storage paths. Re-uploading
+        // the same workbook creates a new path but must still be recognized as the
+        // same import for the same form, session, and respondent type.
         $priorBatches = SurveyImportBatch::query()
-            ->where('path', $path)
-            ->whereIn('status', ['queued', 'processing', 'completed', 'completed_with_errors'])
+            ->where('options->fingerprint', $fingerprint)
             ->latest('id')
-            ->limit(50)
+            ->limit(100)
             ->get();
 
         foreach ($priorBatches as $priorBatch) {
@@ -194,6 +196,7 @@ class SurveyResultImportService
             if (($options['fingerprint'] ?? null) !== $fingerprint) continue;
             if ((int) ($options['form_id'] ?? 0) !== (int) $form->id) continue;
             if ((string) ($options['assessment_session_id'] ?? '') !== (string) ($sessionId ?? '')) continue;
+            if ((string) ($options['audience'] ?? '') !== (string) ($data['audience'] ?? $form->audience)) continue;
 
             if (in_array($priorBatch->status, ['queued', 'processing'], true)) {
                 if ($priorBatch->updated_at && $priorBatch->updated_at->lt(now()->subMinutes(30))) {
@@ -207,7 +210,7 @@ class SurveyResultImportService
                 throw new RuntimeException('File ini masih sedang diproses pada Batch Import #' . $priorBatch->id . '. Tunggu sampai statusnya selesai sebelum mencoba lagi.');
             }
             if ((int) $priorBatch->success_rows > 0) {
-                throw new RuntimeException('File identik sudah pernah berhasil diimport pada Batch #' . $priorBatch->id . '. Import ulang diblokir untuk mencegah data ganda. Periksa detail batch tersebut.');
+                throw new RuntimeException('File identik sudah pernah menghasilkan ' . number_format((int) $priorBatch->success_rows, 0, ',', '.') . ' baris berhasil pada Batch #' . $priorBatch->id . '. Import ulang diblokir untuk mencegah data ganda. Buka Riwayat Import untuk memeriksa hasil atau baris yang gagal.');
             }
         }
 

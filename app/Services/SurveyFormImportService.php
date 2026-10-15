@@ -309,16 +309,22 @@ class SurveyFormImportService
             }
         }
 
-        // Google Forms exports often store date columns as Excel serial numbers.
+        // Excel stores dates/timestamps as serial numbers. Google Forms commonly
+        // names the timestamp column "Timestamp", which is not covered by a
+        // header check for only "tanggal" or "waktu".
         if ($rows !== []) {
-            $headers = array_map(static fn ($v): string => Str::lower(trim((string) $v)), $rows[0]);
+            $headers = array_map(static fn ($v) => Str::lower(trim((string) $v)), $rows[0]);
             foreach ($rows as $r => $row) {
                 if ($r === 0) continue;
                 foreach ($row as $c => $value) {
                     $header = $headers[$c] ?? '';
-                    if (is_numeric($value) && str_contains($header, 'tanggal')) {
+                    if (! is_numeric($value)) continue;
+
+                    if (self::isTimestampColumn($header)) {
+                        $rows[$r][$c] = self::excelSerialToDateTime((float) $value);
+                    } elseif (str_contains($header, 'tanggal') || str_contains($header, 'date')) {
                         $rows[$r][$c] = self::excelSerialToDate((float) $value);
-                    } elseif (is_numeric($value) && (str_contains($header, 'waktu') || str_contains($header, 'jam'))) {
+                    } elseif (str_contains($header, 'waktu') || str_contains($header, 'jam') || str_contains($header, 'time')) {
                         $rows[$r][$c] = self::excelSerialToTime((float) $value);
                     }
                 }
@@ -342,6 +348,24 @@ class SurveyFormImportService
         $command = 'unzip -p ' . escapeshellarg($path) . ' ' . escapeshellarg($entry) . ' 2>/dev/null';
         $content = shell_exec($command);
         return is_string($content) && $content !== '' ? $content : null;
+    }
+
+    private static function isTimestampColumn(string $header): bool
+    {
+        return str_contains($header, 'timestamp')
+            || str_contains($header, 'stempel waktu')
+            || str_contains($header, 'waktu pengisian')
+            || str_contains($header, 'tanggal dan waktu')
+            || str_contains($header, 'date time')
+            || str_contains($header, 'datetime');
+    }
+
+    private static function excelSerialToDateTime(float $serial): string
+    {
+        $seconds = (int) round($serial * 86400);
+        return (new \DateTimeImmutable('1899-12-30 00:00:00'))
+            ->modify('+' . $seconds . ' seconds')
+            ->format('n/j/Y g:i:s A');
     }
 
     private static function excelSerialToDate(float $serial): string
