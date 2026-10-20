@@ -1,3 +1,7 @@
+## Unreleased
+
+- Keep the open No Topbar sidebar above Filament's mobile close overlay so navigation links remain clickable.
+
 ## v0.30.7 — No Topbar Content Canvas Geometry
 
 - Fix Full Width content extending underneath the fixed No Topbar sidebar.

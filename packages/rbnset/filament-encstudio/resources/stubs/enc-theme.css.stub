@@ -287,6 +287,12 @@ html[data-enc-layout='no_topbar'] .fi-sidebar {
     display: block !important;
 }
 
+@media (max-width: 63.999rem) {
+    html[data-enc-layout='no_topbar'] .fi-sidebar.fi-sidebar-open {
+        z-index: 40 !important;
+    }
+}
+
 /* Sidebar is the default. */
 html[data-enc-layout='sidebar'] .fi-sidebar,
 html[data-enc-layout='compact'] .fi-sidebar {
