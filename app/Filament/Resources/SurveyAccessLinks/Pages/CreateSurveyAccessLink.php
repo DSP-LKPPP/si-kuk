@@ -28,7 +28,7 @@ class CreateSurveyAccessLink extends CreateRecord
     {
         Notification::make()
             ->title('Data link akses tersimpan')
-            ->body('Token akses (salin sekarang): ' . $this->plainToken . '. Halaman publik untuk mengisi form belum diaktifkan pada versi ini.')
+            ->body('Token akses (salin sekarang): '.$this->plainToken.'. Halaman publik untuk mengisi form belum diaktifkan pada versi ini.')
             ->warning()
             ->persistent()
             ->send();

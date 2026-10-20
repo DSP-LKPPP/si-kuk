@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\Users\Tables;
 
-use Filament\Tables\Columns\TextColumn;
-use Filament\Actions\EditAction;
-use Filament\Actions\Action;
 use App\Models\User;
-use Illuminate\Support\Facades\Auth;
+use Filament\Actions\Action;
+use Filament\Actions\EditAction;
+use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Support\Facades\Auth;
 
 class UserTable
 {
@@ -20,9 +20,11 @@ class UserTable
             TextColumn::make('email')->label('Email')->searchable()->sortable(),
             TextColumn::make('phone')->label('Telepon')->searchable(),
             TextColumn::make('roles.name')->label('Role')->badge(),
-            TextColumn::make('account_status')->label('Status Akun')->badge()->formatStateUsing(fn (?string $state): string => match ($state) { 'pending' => 'Menunggu', 'approved' => 'Disetujui', 'rejected' => 'Ditolak', 'suspended' => 'Ditangguhkan', default => ucfirst((string) $state), }),
+            TextColumn::make('account_status')->label('Status Akun')->badge()->formatStateUsing(fn (?string $state): string => match ($state) {
+                'pending' => 'Menunggu', 'approved' => 'Disetujui', 'rejected' => 'Ditolak', 'suspended' => 'Ditangguhkan', default => ucfirst((string) $state),
+            }),
             TextColumn::make('last_login_at')->label('Login Terakhir')->dateTime()->sortable(),
-        ])->defaultSort('id','desc')->recordActions([
+        ])->defaultSort('id', 'desc')->recordActions([
             Action::make('approve')
                 ->label('Setujui')
                 ->icon('heroicon-o-check-circle')
@@ -40,6 +42,6 @@ class UserTable
                 }),
             EditAction::make(),
         ]);
-    
+
     }
 }

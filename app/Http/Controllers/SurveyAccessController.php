@@ -29,6 +29,7 @@ class SurveyAccessController extends Controller
         // Seluruh pengisian KUK harus memakai akun, termasuk tautan QR.
         if (! Auth::check()) {
             $request->session()->put('url.intended', $request->fullUrl());
+
             return redirect()->route('portal.login');
         }
 

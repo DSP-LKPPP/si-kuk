@@ -75,12 +75,16 @@ final class Performance
     public static function take(iterable $items, int $limit): array
     {
         $limit = max(0, $limit);
-        if ($limit === 0) return [];
+        if ($limit === 0) {
+            return [];
+        }
 
         $result = [];
         foreach ($items as $item) {
             $result[] = $item;
-            if (count($result) >= $limit) break;
+            if (count($result) >= $limit) {
+                break;
+            }
         }
 
         return $result;

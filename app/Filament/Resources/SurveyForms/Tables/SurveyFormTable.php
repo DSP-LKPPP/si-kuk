@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\SurveyForms\Tables;
 
+use Filament\Actions\EditAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 
@@ -29,7 +30,7 @@ class SurveyFormTable
                         'peserta' => 'Peserta',
                         'pengawas' => 'Pengawas',
                         'pelaksana' => 'Pelaksana',
-                        
+
                         default => ucfirst((string) $state),
                     })
                     ->badge(),
@@ -42,7 +43,7 @@ class SurveyFormTable
             ])
             ->defaultSort('updated_at', 'desc')
             ->recordActions([
-                \Filament\Actions\EditAction::make()->label('Buka Template Form'),
+                EditAction::make()->label('Buka Template Form'),
             ]);
     }
 }

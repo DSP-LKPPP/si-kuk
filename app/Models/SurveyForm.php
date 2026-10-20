@@ -30,7 +30,6 @@ class SurveyForm extends Model
         return $this->belongsTo(AssessmentSession::class);
     }
 
-
     public function versions()
     {
         return $this->hasMany(SurveyFormVersion::class);

@@ -23,6 +23,7 @@ return new class extends Migration
 
         if ($object->TABLE_TYPE === 'VIEW') {
             DB::statement("DROP VIEW `{$name}`");
+
             return;
         }
 

@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Models\SurveyForm;
-use App\Models\SurveyFormVersion;
 use App\Models\SurveyQuestion;
 use App\Models\SurveySection;
 use Illuminate\Support\Facades\DB;
@@ -182,6 +181,7 @@ class SurveyFormBuilder
                     $oldOption->delete();
                 }
             }
+
             return;
         }
 
@@ -199,7 +199,7 @@ class SurveyFormBuilder
 
             $attributes = [
                 'label' => $label,
-                'value' => 'option_' . ($index + 1),
+                'value' => 'option_'.($index + 1),
                 'sort_order' => $index + 1,
                 'is_active' => true,
             ];
@@ -228,7 +228,7 @@ class SurveyFormBuilder
 
     private static function internalCode(string $prefix): string
     {
-        return $prefix . '-' . Str::upper(Str::random(12));
+        return $prefix.'-'.Str::upper(Str::random(12));
     }
 
     private static function cleanConfig(mixed $config): array
@@ -251,6 +251,7 @@ class SurveyFormBuilder
                     if (is_array($item)) {
                         return array_filter(array_map(static fn ($v) => is_string($v) ? trim($v) : $v, $item), static fn ($v) => $v !== null && $v !== '');
                     }
+
                     return is_string($item) ? trim($item) : $item;
                 }, $value), static fn ($item) => $item !== null && $item !== []));
             } else {
@@ -268,12 +269,14 @@ class SurveyFormBuilder
         $html = strip_tags($html, '<b><strong><i><em><u><br><p><ul><ol><li>');
         $html = preg_replace('/<(b|strong|i|em|u|br|p|ul|ol|li)\b[^>]*>/i', '<$1>', $html) ?? '';
         $html = preg_replace('/<\s*\/\s*(b|strong|i|em|u|p|ul|ol|li)\s*>/i', '</$1>', $html) ?? '';
+
         return trim($html);
     }
 
     private static function nullableString(mixed $value): ?string
     {
         $value = trim((string) ($value ?? ''));
+
         return $value === '' ? null : $value;
     }
 }

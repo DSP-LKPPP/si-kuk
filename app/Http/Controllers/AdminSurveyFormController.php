@@ -23,7 +23,7 @@ class AdminSurveyFormController extends Controller
         $form = DB::transaction(function () use ($payload, $sections): SurveyForm {
             $form = SurveyForm::create([
                 'assessment_session_id' => filled($payload['assessment_session_id'] ?? null) ? (int) $payload['assessment_session_id'] : null,
-                'code' => 'FORM-' . Str::upper(Str::random(10)),
+                'code' => 'FORM-'.Str::upper(Str::random(10)),
                 'name' => trim($payload['name']),
                 'description' => filled($payload['description'] ?? null) ? trim($payload['description']) : null,
                 'audience' => $payload['audience'],
@@ -31,6 +31,7 @@ class AdminSurveyFormController extends Controller
                 'is_active' => true,
             ]);
             SurveyFormBuilder::saveSections($form, $sections);
+
             return $form;
         });
 
@@ -81,17 +82,24 @@ class AdminSurveyFormController extends Controller
         if (collect($sections)->sum(fn (array $section): int => count($section['questions'] ?? [])) === 0) {
             throw ValidationException::withMessages(['sections' => 'Tambahkan minimal satu pertanyaan sebelum menyimpan template.']);
         }
+
         return $sections;
     }
 
     private function normalizeSections(array $sections): array
     {
-        $allowedTypes = ['text','textarea','radio','checkbox','select','file','linear_scale','rating','multiple_grid','checkbox_grid','date','time','number'];
+        $allowedTypes = ['text', 'textarea', 'radio', 'checkbox', 'select', 'file', 'linear_scale', 'rating', 'multiple_grid', 'checkbox_grid', 'date', 'time', 'number'];
+
         return array_values(array_filter(array_map(function (mixed $section) use ($allowedTypes): ?array {
-            if (! is_array($section)) return null;
+            if (! is_array($section)) {
+                return null;
+            }
             $questions = array_values(array_filter(array_map(function (mixed $question) use ($allowedTypes): ?array {
-                if (! is_array($question) || trim(strip_tags((string) ($question['label'] ?? ''))) === '') return null;
+                if (! is_array($question) || trim(strip_tags((string) ($question['label'] ?? ''))) === '') {
+                    return null;
+                }
                 $type = (string) ($question['type'] ?? 'text');
+
                 return [
                     'id' => isset($question['id']) ? (int) $question['id'] : null,
                     'label' => self::cleanRichText((string) $question['label']),
@@ -102,6 +110,7 @@ class AdminSurveyFormController extends Controller
                     'options' => array_values(array_filter(array_map(static fn (mixed $option): ?array => is_array($option) && trim((string) ($option['label'] ?? '')) !== '' ? ['id' => isset($option['id']) ? (int) $option['id'] : null, 'label' => trim((string) $option['label'])] : null, is_array($question['options'] ?? null) ? $question['options'] : []))),
                 ];
             }, is_array($section['questions'] ?? null) ? $section['questions'] : [])));
+
             return ['id' => isset($section['id']) ? (int) $section['id'] : null, 'title' => trim((string) ($section['title'] ?? 'Bagian pertanyaan')) ?: 'Bagian pertanyaan', 'description' => filled(strip_tags((string) ($section['description'] ?? ''))) ? self::cleanRichText((string) $section['description']) : null, 'questions' => $questions];
         }, $sections), static fn (?array $section): bool => $section !== null));
     }
@@ -114,6 +123,7 @@ class AdminSurveyFormController extends Controller
         $html = strip_tags($html, '<b><strong><i><em><u><br><p><ul><ol><li>');
         $html = preg_replace('/<(b|strong|i|em|u|br|p|ul|ol|li)\b[^>]*>/i', '<$1>', $html) ?? '';
         $html = preg_replace('/<\s*\/\s*(b|strong|i|em|u|p|ul|ol|li)\s*>/i', '</$1>', $html) ?? '';
+
         return trim($html);
     }
 }

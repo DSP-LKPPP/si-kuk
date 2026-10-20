@@ -16,6 +16,7 @@ class CreateAssessmentSession extends CreateRecord
     {
         $data['created_by'] = auth()->id();
         unset($data['pelaksana_ids'], $data['pengawas_ids']);
+
         return $data;
     }
 
@@ -36,9 +37,9 @@ class CreateAssessmentSession extends CreateRecord
             SurveyForm::firstOrCreate(
                 ['assessment_session_id' => $session->id, 'audience' => $audience],
                 [
-                    'code' => strtoupper(substr($session->code, 0, 50)) . '-' . $audience,
-                    'name' => $session->name . ' · ' . ucfirst($audience),
-                    'description' => 'Template form untuk ' . $audience . ' pada program ' . $session->name . '.',
+                    'code' => strtoupper(substr($session->code, 0, 50)).'-'.$audience,
+                    'name' => $session->name.' · '.ucfirst($audience),
+                    'description' => 'Template form untuk '.$audience.' pada program '.$session->name.'.',
                     'allow_guest' => false,
                     'is_active' => true,
                 ],

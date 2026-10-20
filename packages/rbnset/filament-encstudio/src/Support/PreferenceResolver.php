@@ -10,12 +10,35 @@ class PreferenceResolver
     /** @var array<int|string, array<string, mixed>> */
     protected static array $resolvedInRequest = [];
 
-    public static function theme(): string { return static::resolve()['theme']; }
-    public static function skin(): string { return static::resolve()['skin']; }
-    public static function navLayout(): string { return static::resolve()['nav_layout']; }
-    public static function contentWidth(): string { return static::resolve()['content_width']; }
-    public static function tableDensity(): string { return static::resolve()['table_density']; }
-    public static function navbarBehavior(): string { return static::resolve()['navbar_behavior']; }
+    public static function theme(): string
+    {
+        return static::resolve()['theme'];
+    }
+
+    public static function skin(): string
+    {
+        return static::resolve()['skin'];
+    }
+
+    public static function navLayout(): string
+    {
+        return static::resolve()['nav_layout'];
+    }
+
+    public static function contentWidth(): string
+    {
+        return static::resolve()['content_width'];
+    }
+
+    public static function tableDensity(): string
+    {
+        return static::resolve()['table_density'];
+    }
+
+    public static function navbarBehavior(): string
+    {
+        return static::resolve()['navbar_behavior'];
+    }
 
     protected static function normalizeLayout(string $value): string
     {
@@ -52,15 +75,20 @@ class PreferenceResolver
         ];
 
         $user = auth()->user();
-        if (! $user) return $defaults;
+        if (! $user) {
+            return $defaults;
+        }
 
         $userId = $user->getKey();
-        if (array_key_exists($userId, static::$resolvedInRequest)) return static::$resolvedInRequest[$userId];
+        if (array_key_exists($userId, static::$resolvedInRequest)) {
+            return static::$resolvedInRequest[$userId];
+        }
 
         $ttl = (int) config('filament-encstudio.cache_ttl', 60);
         $compute = function () use ($user, $defaults): array {
             $valid = function (mixed $value, string $configKey, string $default): string {
                 $allowed = config("filament-encstudio.{$configKey}.options", []);
+
                 return is_string($value) && in_array($value, $allowed, true) ? $value : $default;
             };
 

@@ -50,8 +50,6 @@ trait HasEncPreferences
         return $saved;
     }
 
-
-
     public function getSkin(): string
     {
         return $this->skin ?: config('filament-encstudio.skins.default', 'default');
@@ -94,10 +92,15 @@ trait HasEncPreferences
 
     protected function setPreference(string $column, string $value, array $allowed): bool
     {
-        if (! in_array($value, $allowed, true)) return false;
+        if (! in_array($value, $allowed, true)) {
+            return false;
+        }
 
         $saved = (bool) $this->forceFill([$column => $value])->save();
-        if ($saved) PreferenceResolver::forget($this);
+        if ($saved) {
+            PreferenceResolver::forget($this);
+        }
+
         return $saved;
     }
 
@@ -126,6 +129,4 @@ trait HasEncPreferences
 
         return $saved;
     }
-
-
 }

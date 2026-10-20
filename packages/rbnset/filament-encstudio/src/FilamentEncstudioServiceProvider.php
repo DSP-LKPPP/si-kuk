@@ -2,11 +2,6 @@
 
 namespace Rbnset\FilamentEncstudio;
 
-use Rbnset\FilamentEncstudio\Livewire\PreferenceSwitcher;
-use Rbnset\FilamentEncstudio\Livewire\CommandPalette;
-use Rbnset\FilamentEncstudio\Support\DesignTokens;
-use Rbnset\FilamentEncstudio\Support\IconResolver;
-use Rbnset\FilamentEncstudio\Support\PreferenceResolver;
 use Filament\Enums\UserMenuPosition;
 use Filament\Facades\Filament;
 use Filament\Support\Facades\FilamentColor;
@@ -15,6 +10,11 @@ use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\ServiceProvider;
 use Livewire\Livewire as LivewireFacade;
+use Rbnset\FilamentEncstudio\Livewire\CommandPalette;
+use Rbnset\FilamentEncstudio\Livewire\PreferenceSwitcher;
+use Rbnset\FilamentEncstudio\Support\DesignTokens;
+use Rbnset\FilamentEncstudio\Support\IconResolver;
+use Rbnset\FilamentEncstudio\Support\PreferenceResolver;
 
 /**
  * Satu Service Provider menggantikan 3 Service Provider terpisah
@@ -74,13 +74,11 @@ class FilamentEncstudioServiceProvider extends ServiceProvider
         ], 'filament-encstudio-config');
 
         $this->publishes([
-            __DIR__.'/../database/migrations/add_encstudio_preferences_to_users_table.php.stub' =>
-                database_path('migrations/'.date('Y_m_d_His').'_add_encstudio_preferences_to_users_table.php'),
+            __DIR__.'/../database/migrations/add_encstudio_preferences_to_users_table.php.stub' => database_path('migrations/'.date('Y_m_d_His').'_add_encstudio_preferences_to_users_table.php'),
         ], 'filament-encstudio-migrations');
 
         $this->publishes([
-            __DIR__.'/../database/migrations/alter_nav_layout_length.php.stub' =>
-                database_path('migrations/'.date('Y_m_d_His', time() + 1).'_alter_encstudio_nav_layout_length.php'),
+            __DIR__.'/../database/migrations/alter_nav_layout_length.php.stub' => database_path('migrations/'.date('Y_m_d_His', time() + 1).'_alter_encstudio_nav_layout_length.php'),
         ], 'filament-encstudio-migrations');
 
         $this->publishes([
@@ -425,5 +423,4 @@ HTML;
             },
         );
     }
-
 }

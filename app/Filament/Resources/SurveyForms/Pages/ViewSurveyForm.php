@@ -12,7 +12,9 @@ use Filament\Resources\Pages\Page;
 class ViewSurveyForm extends Page
 {
     protected static string $resource = SurveyFormResource::class;
+
     protected string $view = 'filament.resources.survey-forms.pages.view-survey-form';
+
     protected static ?string $title = 'Lihat Template Form';
 
     public SurveyForm $record;

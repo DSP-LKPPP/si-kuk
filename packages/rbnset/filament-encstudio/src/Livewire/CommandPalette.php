@@ -82,10 +82,16 @@ class CommandPalette extends Component
         $limit = (int) config('filament-encstudio.command_palette.recent_limit', 4);
 
         foreach ($this->recentUrls as $url) {
-            if (in_array($url, $this->favoriteUrls, true)) continue;
-            if (! isset($this->entryIndex[$url])) continue;
+            if (in_array($url, $this->favoriteUrls, true)) {
+                continue;
+            }
+            if (! isset($this->entryIndex[$url])) {
+                continue;
+            }
             $entries[] = $this->entryIndex[$url];
-            if (count($entries) >= $limit) break;
+            if (count($entries) >= $limit) {
+                break;
+            }
         }
 
         return $entries;
@@ -98,9 +104,13 @@ class CommandPalette extends Component
         $limit = (int) config('filament-encstudio.command_palette.favorite_limit', 6);
 
         foreach ($this->favoriteUrls as $url) {
-            if (! isset($this->entryIndex[$url])) continue;
+            if (! isset($this->entryIndex[$url])) {
+                continue;
+            }
             $entries[] = $this->entryIndex[$url];
-            if (count($entries) >= $limit) break;
+            if (count($entries) >= $limit) {
+                break;
+            }
         }
 
         return $entries;
@@ -155,7 +165,6 @@ class CommandPalette extends Component
         $this->searchRecords();
     }
 
-
     /**
      * Sync browser-local command palette state. Recent/favorite state is
      * intentionally not persisted in the database: it is a UX preference
@@ -167,16 +176,24 @@ class CommandPalette extends Component
 
         $this->recentUrls = [];
         foreach ($recentUrls as $url) {
-            if (! is_string($url) || ! isset($knownUrls[$url]) || in_array($url, $this->recentUrls, true)) continue;
+            if (! is_string($url) || ! isset($knownUrls[$url]) || in_array($url, $this->recentUrls, true)) {
+                continue;
+            }
             $this->recentUrls[] = $url;
-            if (count($this->recentUrls) >= 8) break;
+            if (count($this->recentUrls) >= 8) {
+                break;
+            }
         }
 
         $this->favoriteUrls = [];
         foreach ($favoriteUrls as $url) {
-            if (! is_string($url) || ! isset($knownUrls[$url]) || in_array($url, $this->favoriteUrls, true)) continue;
+            if (! is_string($url) || ! isset($knownUrls[$url]) || in_array($url, $this->favoriteUrls, true)) {
+                continue;
+            }
             $this->favoriteUrls[] = $url;
-            if (count($this->favoriteUrls) >= 30) break;
+            if (count($this->favoriteUrls) >= 30) {
+                break;
+            }
         }
     }
 
@@ -188,6 +205,7 @@ class CommandPalette extends Component
 
         if (in_array($url, $this->favoriteUrls, true)) {
             $this->favoriteUrls = array_values(array_diff($this->favoriteUrls, [$url]));
+
             return;
         }
 
@@ -277,7 +295,6 @@ class CommandPalette extends Component
         }
     }
 
-
     /** @return array<int, array<string, mixed>> */
     protected function buildQuickActions(): array
     {
@@ -338,15 +355,22 @@ class CommandPalette extends Component
         $matches = [];
 
         foreach ($entries as $entry) {
-            if ($this->scope === 'records') continue;
-            if ($q !== '' && ! str_contains($entry['keywords'], $q)) continue;
+            if ($this->scope === 'records') {
+                continue;
+            }
+            if ($q !== '' && ! str_contains($entry['keywords'], $q)) {
+                continue;
+            }
             $matches[] = $entry;
         }
 
         usort($matches, function (array $a, array $b) use ($q): int {
             $aStarts = $q !== '' && str_starts_with(mb_strtolower($a['label']), $q);
             $bStarts = $q !== '' && str_starts_with(mb_strtolower($b['label']), $q);
-            if ($aStarts !== $bStarts) return $aStarts ? -1 : 1;
+            if ($aStarts !== $bStarts) {
+                return $aStarts ? -1 : 1;
+            }
+
             return strnatcasecmp($a['label'], $b['label']);
         });
 
@@ -432,5 +456,4 @@ class CommandPalette extends Component
             }
         }
     }
-
 }

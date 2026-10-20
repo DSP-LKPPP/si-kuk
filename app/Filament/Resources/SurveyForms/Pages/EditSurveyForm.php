@@ -15,7 +15,9 @@ use Filament\Resources\Pages\Page;
 class EditSurveyForm extends Page
 {
     protected static string $resource = SurveyFormResource::class;
+
     protected string $view = 'filament.resources.survey-forms.pages.edit-survey-form';
+
     protected static ?string $title = 'Ubah Template Form';
 
     public SurveyForm $record;
@@ -38,6 +40,7 @@ class EditSurveyForm extends Page
                     $version = $this->record->versions()->orderByDesc('version')->first();
                     if (! $version) {
                         Notification::make()->title('Belum ada versi template')->warning()->send();
+
                         return;
                     }
                     $version->update([
@@ -55,7 +58,7 @@ class EditSurveyForm extends Page
         return [
             'programs' => AssessmentSession::query()->with(['questionnaireType', 'questionnaireLevel'])
                 ->orderByDesc('starts_at')->orderByDesc('id')
-                ->get(['id','name','code','delivery_mode','status','questionnaire_type_id','questionnaire_level_id'])
+                ->get(['id', 'name', 'code', 'delivery_mode', 'status', 'questionnaire_type_id', 'questionnaire_level_id'])
                 ->map(fn (AssessmentSession $program): array => [
                     'id' => $program->id, 'name' => $program->name, 'code' => $program->code,
                     'delivery_mode' => $program->delivery_mode, 'status' => $program->status,

@@ -7,7 +7,6 @@ namespace App\Http\Controllers;
 use App\Models\AssessmentSession;
 use App\Models\SurveySubmission;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 
 class PortalHomeController extends Controller
@@ -27,6 +26,7 @@ class PortalHomeController extends Controller
             Auth::logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();
+
             return redirect()->route('portal.login')->withErrors([
                 'email' => 'Akun Anda belum aktif. Silakan hubungi administrator.',
             ]);

@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\Users\Schemas;
 
-use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Schema;
+use Spatie\Permission\Models\Role;
 
 class UserForm
 {
@@ -19,7 +20,7 @@ class UserForm
             Select::make('roles')
                 ->label('Role / Peran')
                 ->relationship(name: 'roles', titleAttribute: 'name')
-                ->getOptionLabelFromRecordUsing(fn (\Spatie\Permission\Models\Role $record): string => match ($record->name) {
+                ->getOptionLabelFromRecordUsing(fn (Role $record): string => match ($record->name) {
                     'pelaksana' => 'Penyelenggara',
                     'pimpinan' => 'Stakeholder',
                     default => str($record->name)->replace('_', ' ')->title()->toString(),
@@ -30,6 +31,6 @@ class UserForm
             Select::make('account_status')->label('Status akun')->options(['pending' => 'Menunggu verifikasi', 'approved' => 'Disetujui', 'rejected' => 'Ditolak', 'suspended' => 'Ditangguhkan'])->native(false)->default('approved')->required(),
             TextInput::make('password')->label('Password')->password()->revealable()->dehydrated(fn ($state) => filled($state))->required(fn (string $operation): bool => $operation === 'create'),
         ]);
-    
+
     }
 }

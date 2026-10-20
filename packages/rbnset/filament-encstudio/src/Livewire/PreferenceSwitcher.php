@@ -2,22 +2,24 @@
 
 namespace Rbnset\FilamentEncstudio\Livewire;
 
-use Rbnset\FilamentEncstudio\Support\PreferenceResolver;
 use Livewire\Component;
+use Rbnset\FilamentEncstudio\Support\PreferenceResolver;
 
 /**
  * Single Livewire surface for EncStudio visual and navigation preferences.
  * Appearance (Light/Dark/System) remains owned by Filament's native user menu.
- */class PreferenceSwitcher extends Component
+ */ class PreferenceSwitcher extends Component
 {
     public string $currentTheme;
 
     public string $currentLayout;
 
-
     public string $skin;
+
     public string $contentWidth;
+
     public string $tableDensity;
+
     public string $navbarBehavior;
 
     public function mount(): void
@@ -52,10 +54,11 @@ use Livewire\Component;
         $this->redirect(request()->header('Referer') ?? url()->previous(), navigate: false);
     }
 
-
     public function selectSkin(string $value): void
     {
-        if (! in_array($value, config('filament-encstudio.skins.options', []), true)) return;
+        if (! in_array($value, config('filament-encstudio.skins.options', []), true)) {
+            return;
+        }
         $this->savePreference('skin', $value);
         $this->skin = $value;
         $this->dispatch('enc-preference-updated', preference: 'skin', value: $value);
@@ -63,7 +66,9 @@ use Livewire\Component;
 
     public function selectContentWidth(string $value): void
     {
-        if (! in_array($value, config('filament-encstudio.content.options', []), true)) return;
+        if (! in_array($value, config('filament-encstudio.content.options', []), true)) {
+            return;
+        }
         $this->savePreference('content_width', $value);
         $this->contentWidth = $value;
         $this->dispatch('enc-preference-updated', preference: 'content_width', value: $value);
@@ -71,7 +76,9 @@ use Livewire\Component;
 
     public function selectTableDensity(string $value): void
     {
-        if (! in_array($value, config('filament-encstudio.table.options', []), true)) return;
+        if (! in_array($value, config('filament-encstudio.table.options', []), true)) {
+            return;
+        }
         $this->savePreference('table_density', $value);
         $this->tableDensity = $value;
         $this->dispatch('enc-preference-updated', preference: 'table_density', value: $value);
@@ -79,7 +86,9 @@ use Livewire\Component;
 
     public function selectNavbarBehavior(string $value): void
     {
-        if (! in_array($value, config('filament-encstudio.navbar.options', []), true)) return;
+        if (! in_array($value, config('filament-encstudio.navbar.options', []), true)) {
+            return;
+        }
         $this->savePreference('navbar_behavior', $value);
         $this->navbarBehavior = $value;
         $this->dispatch('enc-preference-updated', preference: 'navbar_behavior', value: $value);
@@ -104,15 +113,15 @@ use Livewire\Component;
         $this->redirect(request()->header('Referer') ?? url()->previous(), navigate: false);
     }
 
-
     protected function savePreference(string $column, string $value): void
     {
-        if (! auth()->check()) return;
+        if (! auth()->check()) {
+            return;
+        }
         $user = auth()->user();
         $user->forceFill([$column => $value])->save();
         PreferenceResolver::forget($user);
     }
-
 
     public function render()
     {

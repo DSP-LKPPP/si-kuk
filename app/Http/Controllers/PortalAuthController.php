@@ -78,9 +78,9 @@ class PortalAuthController extends Controller
 
         Auth::login($user);
         $request->session()->regenerate();
+
         return $this->redirectForUser($request, $user);
     }
-
 
     /** Arahkan berdasarkan akses, bukan hanya URL yang diminta sebelum login. */
     private function redirectForUser(Request $request, User $user)
@@ -107,7 +107,7 @@ class PortalAuthController extends Controller
         $user = $request->user();
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'email', 'max:255', 'unique:users,email,' . $user->id],
+            'email' => ['required', 'email', 'max:255', 'unique:users,email,'.$user->id],
             'phone' => ['nullable', 'string', 'max:30'],
         ]);
 
@@ -121,6 +121,7 @@ class PortalAuthController extends Controller
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
+
         return redirect()->route('portal.login');
     }
 }

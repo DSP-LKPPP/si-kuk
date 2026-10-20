@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\AssessmentSessions\RelationManagers;
 
-use App\Models\SurveySubmission;
 use App\Filament\Resources\SurveySubmissions\SurveySubmissionResource;
+use App\Models\SurveySubmission;
 use Filament\Actions\Action;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Schema;
@@ -15,7 +15,9 @@ use Filament\Tables\Table;
 class PesertaRelationManager extends RelationManager
 {
     protected static string $relationship = 'submissions';
+
     protected static ?string $title = 'Peserta';
+
     protected static ?string $recordTitleAttribute = 'respondent_name';
 
     public function form(Schema $schema): Schema
@@ -32,7 +34,9 @@ class PesertaRelationManager extends RelationManager
             ->columns([
                 TextColumn::make('respondent_name')->label('Nama')->searchable()->sortable()->weight('bold')->placeholder('Tanpa nama'),
                 TextColumn::make('respondent_email')->label('Email')->searchable()->toggleable(),
-                TextColumn::make('status')->label('Status')->badge()->formatStateUsing(fn (?string $state): string => match ($state) { 'submitted' => 'Selesai', 'draft' => 'Draft', 'voided' => 'Dibatalkan', default => ucfirst((string) $state), }),
+                TextColumn::make('status')->label('Status')->badge()->formatStateUsing(fn (?string $state): string => match ($state) {
+                    'submitted' => 'Selesai', 'draft' => 'Draft', 'voided' => 'Dibatalkan', default => ucfirst((string) $state),
+                }),
                 TextColumn::make('completion_percentage')->label('Kelengkapan')->suffix('%')->sortable(),
                 TextColumn::make('submitted_at')->label('Dikirim')->dateTime('d M Y, H:i')->sortable()->placeholder('Belum dikirim'),
             ])
@@ -41,7 +45,7 @@ class PesertaRelationManager extends RelationManager
                 Action::make('view')
                     ->label('Lihat jawaban')
                     ->icon('heroicon-o-eye')
-                    ->modalHeading(fn (SurveySubmission $record): string => 'Jawaban · ' . ($record->respondent_name ?: 'Responden tanpa nama'))
+                    ->modalHeading(fn (SurveySubmission $record): string => 'Jawaban · '.($record->respondent_name ?: 'Responden tanpa nama'))
                     ->modalSubmitAction(false)
                     ->modalCancelActionLabel('Tutup')
                     ->modalContent(fn (SurveySubmission $record) => view('filament.resources.assessment-sessions.modals.submission-detail', ['submission' => $record])),

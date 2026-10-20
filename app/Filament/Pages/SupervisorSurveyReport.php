@@ -17,31 +17,51 @@ class SupervisorSurveyReport extends Page
     protected string $view = 'filament.pages.supervisor-survey-report';
 
     protected static ?string $title = 'Hasil Kuesioner Pengawas';
+
     protected static ?string $navigationLabel = 'Pengawas';
+
     protected static string|\UnitEnum|null $navigationGroup = 'Laporan Kuesioner';
+
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-chart-bar';
+
     protected static ?int $navigationSort = 2;
 
     public string $mode = 'all';
+
     public string $levelId = 'all';
+
     public string $programId = 'all';
+
     public string $period = '12m';
+
     public ?string $startDate = null;
+
     public ?string $endDate = null;
 
     public array $levelOptions = [];
+
     public array $programOptions = [];
+
     public array $trendLabels = [];
+
     public array $trendValues = [];
+
     public array $sectionLabels = [];
+
     public array $sectionAnswerCounts = [];
+
     public array $sectionScoreLabels = [];
+
     public array $sectionScoreValues = [];
+
     public array $sections = [];
 
     public int $responseCount = 0;
+
     public int $programCount = 0;
+
     public int $answerCount = 0;
+
     public float $averageCompletion = 0;
 
     public function mount(): void
@@ -235,7 +255,7 @@ class SupervisorSurveyReport extends Page
         $format = $dailyTrend ? '%Y-%m-%d' : '%Y-%m';
         $trendRows = (clone $base)
             ->whereNotNull('submitted_at')
-            ->selectRaw("DATE_FORMAT(submitted_at, ?) as bucket, COUNT(*) as total", [$format])
+            ->selectRaw('DATE_FORMAT(submitted_at, ?) as bucket, COUNT(*) as total', [$format])
             ->groupBy('bucket')
             ->orderBy('bucket')
             ->get();
@@ -347,7 +367,7 @@ class SupervisorSurveyReport extends Page
     {
         if ($this->startDate || $this->endDate) {
             return ($this->startDate ? Carbon::parse($this->startDate)->translatedFormat('d M Y') : 'Awal data')
-                . ' – ' . ($this->endDate ? Carbon::parse($this->endDate)->translatedFormat('d M Y') : 'Sekarang');
+                .' – '.($this->endDate ? Carbon::parse($this->endDate)->translatedFormat('d M Y') : 'Sekarang');
         }
 
         return match ($this->period) {

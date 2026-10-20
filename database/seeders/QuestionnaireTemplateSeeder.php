@@ -148,7 +148,7 @@ class QuestionnaireTemplateSeeder extends Seeder
 
         foreach ($questions as $index => $label) {
             $section->questions()->create([
-                'code' => 'Q-' . str_pad((string) ($index + 1), 2, '0', STR_PAD_LEFT),
+                'code' => 'Q-'.str_pad((string) ($index + 1), 2, '0', STR_PAD_LEFT),
                 'type' => 'linear_scale',
                 'label' => $label,
                 'help_text' => 'Nilai 1 = sangat tidak baik, sedangkan nilai 5 = sangat baik.',

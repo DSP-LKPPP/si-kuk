@@ -11,7 +11,9 @@ use Filament\Resources\Pages\Page;
 class CreateSurveyForm extends Page
 {
     protected static string $resource = SurveyFormResource::class;
+
     protected string $view = 'filament.resources.survey-forms.pages.create-survey-form';
+
     protected static ?string $title = 'Buat Template Form';
 
     public function getViewData(): array
@@ -36,7 +38,7 @@ class CreateSurveyForm extends Page
     {
         return AssessmentSession::query()->with(['questionnaireType', 'questionnaireLevel'])
             ->orderByDesc('starts_at')->orderByDesc('id')
-            ->get(['id','name','code','delivery_mode','status','questionnaire_type_id','questionnaire_level_id'])
+            ->get(['id', 'name', 'code', 'delivery_mode', 'status', 'questionnaire_type_id', 'questionnaire_level_id'])
             ->map(fn (AssessmentSession $program): array => [
                 'id' => $program->id, 'name' => $program->name, 'code' => $program->code,
                 'delivery_mode' => $program->delivery_mode, 'status' => $program->status,

@@ -63,7 +63,7 @@ final class IconResolver
             }
 
             foreach ($group->getItems() as $item) {
-                static::normalizeNavigationItem($item);
+                self::normalizeNavigationItem($item);
             }
         }
     }
@@ -74,7 +74,7 @@ final class IconResolver
             $icon = $item->getIcon();
 
             if ($icon !== null) {
-                $item->icon(static::normalize($icon));
+                $item->icon(self::normalize($icon));
             }
         }
 
@@ -83,7 +83,7 @@ final class IconResolver
         }
 
         foreach ($item->getChildItems() as $child) {
-            static::normalizeNavigationItem($child);
+            self::normalizeNavigationItem($child);
         }
     }
 }

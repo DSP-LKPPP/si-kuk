@@ -11,8 +11,8 @@ use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
-use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
@@ -29,11 +29,15 @@ class ImportSurveyForm extends Page implements HasForms
     use InteractsWithForms;
 
     protected static string $resource = SurveyFormResource::class;
+
     protected string $view = 'filament.resources.survey-forms.pages.import-survey-form';
+
     protected static ?string $title = 'Import form dari Excel';
 
     public ?array $data = [];
+
     public array $preview = [];
+
     public bool $hasPreview = false;
 
     public function mount(): void
@@ -75,7 +79,9 @@ class ImportSurveyForm extends Page implements HasForms
     {
         try {
             $state = $this->form->getState();
-            if (! ($state['file'] ?? null)) throw new \RuntimeException('Pilih file terlebih dahulu.');
+            if (! ($state['file'] ?? null)) {
+                throw new \RuntimeException('Pilih file terlebih dahulu.');
+            }
             $this->preview = SurveyFormImportService::inspect($state['file'], 'local');
             $this->hasPreview = true;
             $questions = collect($this->preview['questions'])->map(fn (array $question): array => [
@@ -101,6 +107,7 @@ class ImportSurveyForm extends Page implements HasForms
                 $file = $file['name'] ?? $file['path'] ?? null;
             }
         }
+
         return basename((string) ($file ?: 'file.xlsx'));
     }
 
@@ -109,7 +116,10 @@ class ImportSurveyForm extends Page implements HasForms
         try {
             $state = $this->form->getState();
             $questions = array_values(array_filter(array_map(static function (array $question): ?array {
-                if (! ($question['include'] ?? true)) return null;
+                if (! ($question['include'] ?? true)) {
+                    return null;
+                }
+
                 return [
                     'label' => $question['label'] ?? '',
                     'type' => $question['type'] ?? 'text',

@@ -104,6 +104,7 @@ class InstallCommand extends Command
                 File::append($themePath, "\n\n".$css."\n");
                 $this->components->info("CSS EncStudio versi terbaru ditambahkan ke: {$relativePath}");
                 $this->components->warn('Blok CSS lama tetap dipertahankan agar custom CSS project tidak tertimpa. CSS terbaru diletakkan setelahnya sehingga override terbaru menang.');
+
                 return;
             }
             // PERBAIKAN PENTING (upgrade dari versi installer lama):
@@ -254,10 +255,11 @@ class InstallCommand extends Command
         $target = resource_path('views/errors');
         File::ensureDirectoryExists($target);
 
-        foreach (['layout.blade.php','403.blade.php','404.blade.php','419.blade.php','429.blade.php','500.blade.php','503.blade.php'] as $file) {
+        foreach (['layout.blade.php', '403.blade.php', '404.blade.php', '419.blade.php', '429.blade.php', '500.blade.php', '503.blade.php'] as $file) {
             $destination = $target.'/'.$file;
             if (File::exists($destination) && ! $this->option('force')) {
                 $this->components->warn("Error view sudah ada, dilewati: {$destination}");
+
                 continue;
             }
             File::copy($source.'/'.$file, $destination);
