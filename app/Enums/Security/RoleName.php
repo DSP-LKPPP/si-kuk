@@ -8,6 +8,7 @@ enum RoleName: string
 {
     case SuperAdmin = 'super_admin';
     case Admin = 'admin';
+    case Asesor = 'asesor';
     case Peserta = 'peserta';
     case Pengawas = 'pengawas';
     case Pelaksana = 'pelaksana';

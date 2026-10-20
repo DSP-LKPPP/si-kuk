@@ -19,6 +19,7 @@ Membuat role aplikasi melalui Spatie Laravel Permission:
 
 - `super_admin`
 - `admin`
+- `asesor`
 - `peserta`
 - `pengawas`
 - `pelaksana`
