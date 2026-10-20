@@ -6,7 +6,7 @@
 @endphp
 
 <style>
-    .kuk-builder{--kb-bg:var(--fi-bg, #f8fafc);--kb-card:var(--fi-bg, #fff);--kb-line:color-mix(in srgb,var(--fi-border,#e5e7eb) 90%,transparent);--kb-muted:var(--fi-text-muted-color,#64748b);--kb-text:var(--fi-text-color,#0f172a);--kb-primary:var(--fi-primary-color,#2563eb);--kb-soft:color-mix(in srgb,var(--kb-primary) 7%,var(--kb-card));}
+    .kuk-builder{--kb-bg:var(--fi-bg, #f8fafc);--kb-card:var(--fi-bg, #fff);--kb-line:color-mix(in srgb,var(--fi-border,#e5e7eb) 90%,transparent);--kb-muted:var(--fi-text-muted-color,#64748b);--kb-text:var(--fi-text-color,#0f172a);--kb-primary:var(--enc-brand-primary,var(--fi-primary-color,#2563eb));--kb-soft:color-mix(in srgb,var(--kb-primary) 7%,var(--kb-card));}
     .dark .kuk-builder{--kb-bg:#0b0f17;--kb-card:#111827;--kb-line:#263244;--kb-text:#f8fafc;--kb-muted:#94a3b8;}
     .kuk-builder{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:18px;padding-bottom:90px}
     .kb-card{background:var(--kb-card);border:1px solid var(--kb-line);border-radius:16px;box-shadow:0 8px 30px rgba(15,23,42,.045);overflow:hidden}

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Resources\AssessmentSessions\Pages;
 
 use App\Filament\Resources\AssessmentSessions\AssessmentSessionResource;
+use App\Models\AssessmentSession;
 use Filament\Resources\Pages\EditRecord;
 
 class EditAssessmentSession extends EditRecord
@@ -13,14 +14,17 @@ class EditAssessmentSession extends EditRecord
 
     protected function mutateFormDataBeforeFill(array $data): array
     {
+        $data['code'] = AssessmentSession::uniqueCodeFromName($this->record->name, $this->record->getKey());
         $data['pelaksana_ids'] = $this->record->pelaksana()->pluck('users.id')->all();
         $data['pengawas_ids'] = $this->record->pengawas()->pluck('users.id')->all();
+
         return $data;
     }
 
     protected function mutateFormDataBeforeSave(array $data): array
     {
         unset($data['pelaksana_ids'], $data['pengawas_ids']);
+
         return $data;
     }
 
@@ -44,6 +48,6 @@ class EditAssessmentSession extends EditRecord
 
     public function getTitle(): string
     {
-        return 'Program · ' . $this->record->name;
+        return 'Program · '.$this->record->name;
     }
 }

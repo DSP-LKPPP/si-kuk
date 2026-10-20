@@ -107,11 +107,11 @@ html.dark .fi-body {
 }
 
 .fi-sidebar-nav.is-enc-scrolling {
-    scrollbar-color: rgb(var(--primary-500) / .48) transparent;
+    scrollbar-color: color-mix(in srgb, var(--primary-500) 48%, transparent) transparent;
 }
 
 .fi-sidebar-nav.is-enc-scrolling::-webkit-scrollbar-thumb {
-    background: rgb(var(--primary-500) / .48);
+    background: color-mix(in srgb, var(--primary-500) 48%, transparent);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -215,16 +215,16 @@ html.dark[data-enc-skin='elegant'] .fi-ta-content {
 }
 
 .fi-sidebar-item-active > .fi-sidebar-item-button {
-    background: rgb(var(--primary-500) / .07) !important;
-    border-inline-start: 2px solid rgb(var(--primary-500)) !important;
+    background: color-mix(in srgb, var(--primary-500) 7%, transparent) !important;
+    border-inline-start: 2px solid var(--primary-500) !important;
 }
 
 html.dark .fi-sidebar-item-active > .fi-sidebar-item-button {
-    background: rgb(var(--primary-500) / .13) !important;
+    background: color-mix(in srgb, var(--primary-500) 13%, transparent) !important;
 }
 
 html[data-enc-skin='glass'] .fi-sidebar-item-active > .fi-sidebar-item-button {
-    background: rgb(var(--primary-500) / .10) !important;
+    background: color-mix(in srgb, var(--primary-500) 10%, transparent) !important;
     backdrop-filter: blur(8px);
 }
 
@@ -628,7 +628,7 @@ html[data-enc-density='compact'] .fi-ta-table td {
 .fi-sidebar-item-button:focus-visible,
 .fi-sidebar-group-button:focus-visible,
 .fi-sidebar-item-button:focus {
-    outline: var(--enc-focus-width, 2px) solid var(--enc-focus-color, rgb(var(--primary-500))) !important;
+    outline: var(--enc-focus-width, 2px) solid var(--enc-focus-color, var(--primary-500)) !important;
     outline-offset: var(--enc-focus-offset, 2px) !important;
 }
 
@@ -647,12 +647,12 @@ html[data-enc-density='compact'] .fi-ta-table td {
 
 /* Shared active contract: Accent Color is the only source of emphasis. */
 .fi-sidebar-item-active > .fi-sidebar-item-button {
-    color: rgb(var(--primary-600)) !important;
-    box-shadow: inset 2px 0 0 rgb(var(--primary-500));
+    color: var(--primary-600) !important;
+    box-shadow: inset 2px 0 0 var(--primary-500);
 }
 
 html.dark .fi-sidebar-item-active > .fi-sidebar-item-button {
-    color: rgb(var(--primary-400)) !important;
+    color: var(--primary-400) !important;
 }
 
 /* Native sidebar groups inherit the same component rhythm. */
@@ -674,7 +674,7 @@ html.dark .fi-sidebar-item-active > .fi-sidebar-item-button {
 
 .fi-topbar button:focus-visible,
 .fi-topbar a:focus-visible {
-    outline: var(--enc-focus-width, 2px) solid var(--enc-focus-color, rgb(var(--primary-500))) !important;
+    outline: var(--enc-focus-width, 2px) solid var(--enc-focus-color, var(--primary-500)) !important;
     outline-offset: var(--enc-focus-offset, 2px) !important;
 }
 
@@ -751,14 +751,14 @@ html[data-enc-skin='glass'] .enc-preference-dialog {
     /* Glass remains recognisable, but the dialog is intentionally opaque
      * enough that the page behind it cannot compete with the settings. */
     background: rgb(255 255 255 / .97);
-    border-color: rgb(var(--primary-500) / .16);
+    border-color: color-mix(in srgb, var(--primary-500) 16%, transparent);
     backdrop-filter: blur(24px) saturate(135%);
     -webkit-backdrop-filter: blur(24px) saturate(135%);
 }
 
 html.dark[data-enc-skin='glass'] .enc-preference-dialog {
     background: rgb(15 23 42 / .96);
-    border-color: rgb(var(--primary-500) / .22);
+    border-color: color-mix(in srgb, var(--primary-500) 22%, transparent);
 }
 
 .enc-preference-header {
@@ -861,18 +861,18 @@ html.dark .enc-preference-heading p {
     align-items: center;
     min-height: 1.75rem;
     padding: .25rem .6rem;
-    border: 1px solid rgb(var(--primary-500) / .22);
+    border: 1px solid color-mix(in srgb, var(--primary-500) 22%, transparent);
     border-radius: 999px;
-    background: rgb(var(--primary-500) / .07);
-    color: rgb(var(--primary-600));
+    background: color-mix(in srgb, var(--primary-500) 7%, transparent);
+    color: var(--primary-600);
     font-size: .68rem;
     font-weight: 800;
     white-space: nowrap;
 }
 
 html.dark .enc-appearance-current {
-    color: rgb(var(--primary-400));
-    background: rgb(var(--primary-500) / .12);
+    color: var(--primary-400);
+    background: color-mix(in srgb, var(--primary-500) 12%, transparent);
 }
 
 .enc-appearance-grid {
@@ -886,9 +886,9 @@ html.dark .enc-appearance-current {
 }
 
 .enc-mode-choice.is-selected {
-    border-color: rgb(var(--primary-500) / .82);
-    background: rgb(var(--primary-500) / .085);
-    box-shadow: inset 0 0 0 1px rgb(var(--primary-500) / .10), 0 0 0 2px rgb(var(--primary-500) / .07);
+    border-color: color-mix(in srgb, var(--primary-500) 82%, transparent);
+    background: color-mix(in srgb, var(--primary-500) 8.5%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary-500) 10%, transparent), 0 0 0 2px color-mix(in srgb, var(--primary-500) 7%, transparent);
 }
 
 .enc-active-badge {
@@ -899,7 +899,7 @@ html.dark .enc-appearance-current {
     padding: .15rem .45rem;
     margin-inline-start: auto;
     border-radius: 999px;
-    background: rgb(var(--primary-500));
+    background: var(--primary-500);
     color: white;
     font-size: .58rem;
     font-weight: 800;
@@ -922,12 +922,12 @@ html.dark .enc-appearance-note {
 }
 
 .enc-mode-choice[aria-current='true'] .enc-mode-icon {
-    background: rgb(var(--primary-500) / .15);
-    color: rgb(var(--primary-600));
+    background: color-mix(in srgb, var(--primary-500) 15%, transparent);
+    color: var(--primary-600);
 }
 
 html.dark .enc-mode-choice[aria-current='true'] .enc-mode-icon {
-    color: rgb(var(--primary-400));
+    color: var(--primary-400);
 }
 
 .enc-choice-check {
@@ -935,7 +935,7 @@ html.dark .enc-mode-choice[aria-current='true'] .enc-mode-icon {
     height: 1rem;
     flex: none;
     margin-inline-start: auto;
-    color: rgb(var(--primary-600));
+    color: var(--primary-600);
 }
 
 .enc-mode-choice {
@@ -970,8 +970,8 @@ html.dark .enc-mode-choice:hover {
 }
 
 .enc-mode-choice.is-selected {
-    border-color: rgb(var(--primary-500) / .75);
-    background: rgb(var(--primary-500) / .08);
+    border-color: color-mix(in srgb, var(--primary-500) 75%, transparent);
+    background: color-mix(in srgb, var(--primary-500) 8%, transparent);
 }
 
 .enc-mode-icon {
@@ -981,8 +981,8 @@ html.dark .enc-mode-choice:hover {
     height: 2rem;
     flex: none;
     border-radius: .65rem;
-    background: rgb(var(--primary-500) / .09);
-    color: rgb(var(--primary-600));
+    background: color-mix(in srgb, var(--primary-500) 9%, transparent);
+    color: var(--primary-600);
 }
 
 .enc-mode-choice strong,
@@ -1052,8 +1052,8 @@ html.dark .enc-style-card:hover {
 }
 
 .enc-style-card.is-selected {
-    border-color: rgb(var(--primary-500) / .75);
-    background: rgb(var(--primary-500) / .07);
+    border-color: color-mix(in srgb, var(--primary-500) 75%, transparent);
+    background: color-mix(in srgb, var(--primary-500) 7%, transparent);
 }
 
 .enc-style-preview {
@@ -1188,9 +1188,9 @@ html.dark .enc-segment:hover {
 }
 
 .enc-segment.is-selected {
-    border-color: rgb(var(--primary-500) / .82);
-    box-shadow: 0 0 0 1px rgb(var(--primary-500) / .16);
-    background: rgb(var(--primary-500) / .08);
+    border-color: color-mix(in srgb, var(--primary-500) 82%, transparent);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--primary-500) 16%, transparent);
+    background: color-mix(in srgb, var(--primary-500) 8%, transparent);
 }
 
 .enc-behavior-option {
@@ -1237,9 +1237,9 @@ html.dark .enc-accent-choice:hover {
 }
 
 .enc-accent-choice.is-selected {
-    border-color: rgb(var(--primary-500) / .82);
-    box-shadow: 0 0 0 1px rgb(var(--primary-500) / .16);
-    background: rgb(var(--primary-500) / .08);
+    border-color: color-mix(in srgb, var(--primary-500) 82%, transparent);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--primary-500) 16%, transparent);
+    background: color-mix(in srgb, var(--primary-500) 8%, transparent);
 }
 
 .enc-accent-choice strong {
@@ -1301,9 +1301,9 @@ html.dark .enc-layout-card:hover {
 }
 
 .enc-layout-card.is-selected {
-    border-color: rgb(var(--primary-500) / .84);
-    box-shadow: 0 0 0 1px rgb(var(--primary-500) / .16);
-    background: rgb(var(--primary-500) / .08);
+    border-color: color-mix(in srgb, var(--primary-500) 84%, transparent);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--primary-500) 16%, transparent);
+    background: color-mix(in srgb, var(--primary-500) 8%, transparent);
 }
 
 .enc-layout-preview {
@@ -1448,8 +1448,8 @@ html.dark .enc-layout-preview {
     opacity: 0;
     transform: scaleX(0);
     transform-origin: left center;
-    background: rgb(var(--primary-500));
-    box-shadow: 0 0 10px rgb(var(--primary-500) / .35);
+    background: var(--primary-500);
+    box-shadow: 0 0 10px color-mix(in srgb, var(--primary-500) 35%, transparent);
     transition: transform 180ms ease, opacity 120ms ease;
 }
 
@@ -1568,7 +1568,7 @@ html.dark .enc-navigation-surface {
     position: absolute;
     inset: 0;
     transform: translateX(-100%);
-    background: linear-gradient(90deg, transparent, rgb(var(--primary-500) / .10), transparent);
+    background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--primary-500) 10%, transparent), transparent);
     animation: enc-content-skeleton-shimmer 1.15s ease-in-out infinite;
 }
 
@@ -1749,7 +1749,7 @@ html.dark .enc-command-item {
 
 .enc-command-item:hover,
 .enc-command-item.is-selected {
-    background: rgb(var(--primary-500) / .09);
+    background: color-mix(in srgb, var(--primary-500) 9%, transparent);
 }
 
 .enc-command-empty {
@@ -1784,8 +1784,8 @@ body.enc-command-open {
     height: 3.5rem;
     margin-bottom: .9rem;
     border-radius: 1.1rem;
-    background: rgb(var(--primary-500) / .08);
-    color: rgb(var(--primary-500));
+    background: color-mix(in srgb, var(--primary-500) 8%, transparent);
+    color: var(--primary-500);
 }
 
 .fi-dropdown-panel,
@@ -1889,7 +1889,7 @@ html.dark[data-enc-skin='glass'] .fi-modal-window {
 .enc-accent-choice:focus-visible,
 .enc-layout-card:focus-visible,
 .enc-group-chip:focus-visible {
-    outline: 2px solid rgb(var(--primary-500) / .65);
+    outline: 2px solid color-mix(in srgb, var(--primary-500) 65%, transparent);
     outline-offset: 2px;
 }
 
@@ -1944,10 +1944,10 @@ html.dark .enc-command-scope { border-color: var(--enc-border-dark); background:
     cursor: pointer;
 }
 .enc-command-scope button.is-active {
-    background: rgb(var(--primary-500) / .12);
-    color: rgb(var(--primary-700));
+    background: color-mix(in srgb, var(--primary-500) 12%, transparent);
+    color: var(--primary-700);
 }
-html.dark .enc-command-scope button.is-active { color: rgb(var(--primary-300)); }
+html.dark .enc-command-scope button.is-active { color: var(--primary-300); }
 .enc-command-group-label {
     padding: .65rem .85rem .35rem;
     color: rgb(100 116 139);
@@ -1974,8 +1974,8 @@ html.dark .enc-command-group-label { color: rgb(148 163 184); }
     color: rgb(100 116 139);
 }
 .enc-command-item.is-selected .enc-command-item-icon {
-    background: rgb(var(--primary-500) / .13);
-    color: rgb(var(--primary-600));
+    background: color-mix(in srgb, var(--primary-500) 13%, transparent);
+    color: var(--primary-600);
 }
 .enc-command-item-copy { min-width: 0; text-align: left; }
 .enc-command-item-copy strong { display: block; font-size: .78rem; font-weight: 700; }
@@ -2035,19 +2035,19 @@ html.dark .enc-command-item-copy small { color: rgb(148 163 184); }
     cursor: pointer;
 }
 .enc-mode-choice.is-selected {
-    border-color: rgb(var(--primary-500) / .95) !important;
-    box-shadow: inset 0 0 0 1px rgb(var(--primary-500) / .16), 0 0 0 1px rgb(var(--primary-500) / .10) !important;
-    background: rgb(var(--primary-500) / .07) !important;
+    border-color: color-mix(in srgb, var(--primary-500) 95%, transparent) !important;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary-500) 16%, transparent), 0 0 0 1px color-mix(in srgb, var(--primary-500) 10%, transparent) !important;
+    background: color-mix(in srgb, var(--primary-500) 7%, transparent) !important;
 }
 html.dark .enc-mode-choice {
     border-color: var(--enc-border-dark);
 }
 html.dark .enc-mode-choice.is-selected {
-    border-color: rgb(var(--primary-400) / .92) !important;
-    background: rgb(var(--primary-500) / .10) !important;
+    border-color: color-mix(in srgb, var(--primary-400) 92%, transparent) !important;
+    background: color-mix(in srgb, var(--primary-500) 10%, transparent) !important;
 }
 .enc-mode-choice.is-selected .enc-mode-icon {
-    background: rgb(var(--primary-500) / .16) !important;
+    background: color-mix(in srgb, var(--primary-500) 16%, transparent) !important;
 }
 .enc-appearance-note {
     margin-top: .7rem;
@@ -2236,12 +2236,12 @@ html.dark[data-enc-layout='no_topbar'] .fi-sidebar-footer {
     width: min(760px, calc(100vw - 1.5rem));
     margin-top: clamp(2rem, 8vh, 5.5rem);
     border-radius: 1.1rem;
-    border-color: rgb(var(--primary-500) / .12);
+    border-color: color-mix(in srgb, var(--primary-500) 12%, transparent);
     box-shadow: 0 28px 80px rgb(2 6 23 / .24), 0 2px 12px rgb(2 6 23 / .08);
 }
 
 html.dark .enc-command-dialog {
-    border-color: rgb(var(--primary-400) / .16);
+    border-color: color-mix(in srgb, var(--primary-400) 16%, transparent);
     box-shadow: 0 32px 90px rgb(0 0 0 / .48), 0 2px 16px rgb(0 0 0 / .28);
 }
 
@@ -2268,8 +2268,8 @@ html.dark .enc-command-search-wrap {
 }
 
 .enc-command-search-wrap:focus-within {
-    border-color: rgb(var(--primary-500) / .5);
-    box-shadow: 0 0 0 3px rgb(var(--primary-500) / .08);
+    border-color: color-mix(in srgb, var(--primary-500) 50%, transparent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary-500) 8%, transparent);
 }
 
 .enc-command-search-icon {
@@ -2279,12 +2279,12 @@ html.dark .enc-command-search-wrap {
     height: 2rem;
     flex: 0 0 2rem;
     border-radius: .65rem;
-    background: rgb(var(--primary-500) / .10);
-    color: rgb(var(--primary-600));
+    background: color-mix(in srgb, var(--primary-500) 10%, transparent);
+    color: var(--primary-600);
 }
 
 html.dark .enc-command-search-icon {
-    color: rgb(var(--primary-300));
+    color: var(--primary-300);
 }
 
 .enc-command-search-copy {
@@ -2345,14 +2345,14 @@ html.dark .enc-command-scope button kbd {
 
 .enc-command-scope button.is-active,
 .enc-command-data-filter button.is-active {
-    background: rgb(var(--primary-500) / .11);
-    color: rgb(var(--primary-700));
-    box-shadow: inset 0 0 0 1px rgb(var(--primary-500) / .10);
+    background: color-mix(in srgb, var(--primary-500) 11%, transparent);
+    color: var(--primary-700);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary-500) 10%, transparent);
 }
 
 html.dark .enc-command-scope button.is-active,
 html.dark .enc-command-data-filter button.is-active {
-    color: rgb(var(--primary-300));
+    color: var(--primary-300);
 }
 
 .enc-command-data-filter {
@@ -2422,12 +2422,12 @@ html.dark .enc-command-data-filter button.is-active {
 .enc-command-item:hover,
 .enc-command-item:focus-visible,
 .enc-command-item.is-selected {
-    border-color: rgb(var(--primary-500) / .10);
-    background: rgb(var(--primary-500) / .075);
+    border-color: color-mix(in srgb, var(--primary-500) 10%, transparent);
+    background: color-mix(in srgb, var(--primary-500) 7.5%, transparent);
 }
 
 .enc-command-item:focus-visible {
-    outline: 2px solid rgb(var(--primary-500) / .48);
+    outline: 2px solid color-mix(in srgb, var(--primary-500) 48%, transparent);
     outline-offset: -2px;
 }
 
@@ -2440,8 +2440,8 @@ html.dark .enc-command-data-filter button.is-active {
 .enc-command-item:hover .enc-command-item-icon,
 .enc-command-item:focus-visible .enc-command-item-icon,
 .enc-command-item.is-selected .enc-command-item-icon {
-    background: rgb(var(--primary-500) / .13);
-    color: rgb(var(--primary-600));
+    background: color-mix(in srgb, var(--primary-500) 13%, transparent);
+    color: var(--primary-600);
 }
 
 .enc-command-empty {
@@ -2460,8 +2460,8 @@ html.dark .enc-command-data-filter button.is-active {
     height: 2.5rem;
     margin-bottom: .25rem;
     border-radius: .8rem;
-    background: rgb(var(--primary-500) / .10);
-    color: rgb(var(--primary-600));
+    background: color-mix(in srgb, var(--primary-500) 10%, transparent);
+    color: var(--primary-600);
 }
 
 .enc-command-empty span {
@@ -2666,9 +2666,9 @@ html.dark .enc-command-empty span {
 
 .enc-command-shortcuts-toggle:hover,
 .enc-command-shortcuts-toggle:focus-visible {
-    border-color: rgb(var(--primary-500) / .30);
-    background: rgb(var(--primary-500) / .07);
-    color: rgb(var(--primary-700));
+    border-color: color-mix(in srgb, var(--primary-500) 30%, transparent);
+    background: color-mix(in srgb, var(--primary-500) 7%, transparent);
+    color: var(--primary-700);
 }
 
 html.dark .enc-command-shortcuts-toggle {
@@ -2678,9 +2678,9 @@ html.dark .enc-command-shortcuts-toggle {
 
 html.dark .enc-command-shortcuts-toggle:hover,
 html.dark .enc-command-shortcuts-toggle:focus-visible {
-    border-color: rgb(var(--primary-400) / .35);
-    background: rgb(var(--primary-500) / .10);
-    color: rgb(var(--primary-300));
+    border-color: color-mix(in srgb, var(--primary-400) 35%, transparent);
+    background: color-mix(in srgb, var(--primary-500) 10%, transparent);
+    color: var(--primary-300);
 }
 
 .enc-command-shortcuts-toggle svg {
@@ -2739,8 +2739,8 @@ html.dark .enc-command-shortcuts-toggle:focus-visible {
 
 .enc-command-clear:hover,
 .enc-command-clear:focus-visible {
-    background: rgb(var(--primary-500) / .09);
-    color: rgb(var(--primary-700));
+    background: color-mix(in srgb, var(--primary-500) 9%, transparent);
+    color: var(--primary-700);
 }
 
 .enc-command-clear:active {
@@ -2753,7 +2753,7 @@ html.dark .enc-command-clear {
 
 html.dark .enc-command-clear:hover,
 html.dark .enc-command-clear:focus-visible {
-    color: rgb(var(--primary-300));
+    color: var(--primary-300);
 }
 
 .enc-command-scope-shortcut {
@@ -2807,18 +2807,18 @@ html.dark .enc-command-shortcut-hints {
 
 .enc-command-item-favorite:hover,
 .enc-command-item-favorite:focus-visible {
-    background: rgb(var(--primary-500) / .09);
-    color: rgb(var(--primary-600));
+    background: color-mix(in srgb, var(--primary-500) 9%, transparent);
+    color: var(--primary-600);
 }
 
 .enc-command-item-favorite.is-active {
-    color: rgb(var(--primary-600));
+    color: var(--primary-600);
 }
 
 html.dark .enc-command-item-favorite:hover,
 html.dark .enc-command-item-favorite:focus-visible,
 html.dark .enc-command-item-favorite.is-active {
-    color: rgb(var(--primary-300));
+    color: var(--primary-300);
 }
 
 .enc-command-item-favorite:active {
@@ -2969,12 +2969,12 @@ html.dark .enc-command-data-start > span {
 }
 
 .enc-command-clear:hover {
-    background: rgb(var(--primary-500) / .09);
-    color: rgb(var(--primary-600));
+    background: color-mix(in srgb, var(--primary-500) 9%, transparent);
+    color: var(--primary-600);
 }
 
 .enc-command-clear:focus-visible {
-    outline: 2px solid rgb(var(--primary-500) / .45);
+    outline: 2px solid color-mix(in srgb, var(--primary-500) 45%, transparent);
     outline-offset: 1px;
 }
 
@@ -2983,8 +2983,8 @@ html.dark .enc-command-clear {
 }
 
 html.dark .enc-command-clear:hover {
-    background: rgb(var(--primary-400) / .12);
-    color: rgb(var(--primary-300));
+    background: color-mix(in srgb, var(--primary-400) 12%, transparent);
+    color: var(--primary-300);
 }
 
 /* Favorite is an action, not decoration: keep it visible in both themes and
@@ -3009,21 +3009,21 @@ html.dark .enc-command-clear:hover {
 }
 
 .enc-command-item-favorite:hover {
-    border-color: rgb(var(--primary-500) / .18);
-    background: rgb(var(--primary-500) / .09);
-    color: rgb(var(--primary-600));
+    border-color: color-mix(in srgb, var(--primary-500) 18%, transparent);
+    background: color-mix(in srgb, var(--primary-500) 9%, transparent);
+    color: var(--primary-600);
     transform: translateY(-1px);
 }
 
 .enc-command-item-favorite:focus-visible {
-    outline: 2px solid rgb(var(--primary-500) / .48);
+    outline: 2px solid color-mix(in srgb, var(--primary-500) 48%, transparent);
     outline-offset: 1px;
 }
 
 .enc-command-item-favorite.is-active {
-    border-color: rgb(var(--primary-500) / .20);
-    background: rgb(var(--primary-500) / .10);
-    color: rgb(var(--primary-600));
+    border-color: color-mix(in srgb, var(--primary-500) 20%, transparent);
+    background: color-mix(in srgb, var(--primary-500) 10%, transparent);
+    color: var(--primary-600);
 }
 
 html.dark .enc-command-item-favorite {
@@ -3032,9 +3032,9 @@ html.dark .enc-command-item-favorite {
 
 html.dark .enc-command-item-favorite:hover,
 html.dark .enc-command-item-favorite.is-active {
-    border-color: rgb(var(--primary-400) / .24);
-    background: rgb(var(--primary-400) / .12);
-    color: rgb(var(--primary-300));
+    border-color: color-mix(in srgb, var(--primary-400) 24%, transparent);
+    background: color-mix(in srgb, var(--primary-400) 12%, transparent);
+    color: var(--primary-300);
 }
 
 /* The row action stays reachable without stealing the row's navigation hit
@@ -3072,13 +3072,13 @@ html.dark .enc-command-item-favorite.is-active {
 
 .enc-command-shortcuts-toggle:hover,
 .enc-command-shortcuts-toggle:focus-visible {
-    border-color: rgb(var(--primary-500) / .16);
-    background: rgb(var(--primary-500) / .08);
-    color: rgb(var(--primary-600));
+    border-color: color-mix(in srgb, var(--primary-500) 16%, transparent);
+    background: color-mix(in srgb, var(--primary-500) 8%, transparent);
+    color: var(--primary-600);
 }
 
 .enc-command-shortcuts-toggle:focus-visible {
-    outline: 2px solid rgb(var(--primary-500) / .42);
+    outline: 2px solid color-mix(in srgb, var(--primary-500) 42%, transparent);
     outline-offset: 1px;
 }
 
@@ -3088,9 +3088,9 @@ html.dark .enc-command-shortcuts-toggle {
 
 html.dark .enc-command-shortcuts-toggle:hover,
 html.dark .enc-command-shortcuts-toggle:focus-visible {
-    border-color: rgb(var(--primary-400) / .20);
-    background: rgb(var(--primary-400) / .10);
-    color: rgb(var(--primary-300));
+    border-color: color-mix(in srgb, var(--primary-400) 20%, transparent);
+    background: color-mix(in srgb, var(--primary-400) 10%, transparent);
+    color: var(--primary-300);
 }
 
 .enc-command-shortcut-hints {
@@ -3167,19 +3167,19 @@ html.dark .enc-command-shortcut-hints {
 }
 
 .enc-command-results.is-scrolling {
-    scrollbar-color: rgb(var(--primary-500) / .38) transparent;
+    scrollbar-color: color-mix(in srgb, var(--primary-500) 38%, transparent) transparent;
 }
 
 .enc-command-results.is-scrolling::-webkit-scrollbar-thumb {
-    background: rgb(var(--primary-500) / .38);
+    background: color-mix(in srgb, var(--primary-500) 38%, transparent);
 }
 
 html.dark .enc-command-results.is-scrolling {
-    scrollbar-color: rgb(var(--primary-400) / .46) transparent;
+    scrollbar-color: color-mix(in srgb, var(--primary-400) 46%, transparent) transparent;
 }
 
 html.dark .enc-command-results.is-scrolling::-webkit-scrollbar-thumb {
-    background: rgb(var(--primary-400) / .46);
+    background: color-mix(in srgb, var(--primary-400) 46%, transparent);
 }
 
 .enc-command-results:not(.is-scrolling)::-webkit-scrollbar-thumb:hover {
@@ -3268,13 +3268,13 @@ html.dark .enc-command-all-shortcuts {
     flex: 0 0 1.45rem;
     border: 1px solid var(--enc-border-light);
     border-radius: .4rem;
-    color: rgb(var(--primary-600));
+    color: var(--primary-600);
     font-weight: 800;
 }
 
 html.dark .enc-command-all-shortcuts::before {
     border-color: var(--enc-border-dark);
-    color: rgb(var(--primary-300));
+    color: var(--primary-300);
 }
 
 /* =========================================================================
@@ -3286,7 +3286,7 @@ html.dark .enc-command-all-shortcuts::before {
    ========================================================================= */
 
 :root {
-    --enc-color-primary: rgb(var(--primary-500));
+    --enc-color-primary: var(--primary-500);
     --enc-color-success: rgb(var(--success-500));
     --enc-color-warning: rgb(var(--warning-500));
     --enc-color-danger: rgb(var(--danger-500));
@@ -3298,7 +3298,7 @@ html.dark .enc-command-all-shortcuts::before {
     --enc-surface-elevated: var(--enc-surface-light);
     --enc-surface-overlay: var(--enc-surface-light);
     --enc-surface-hover: rgb(15 23 42 / .035);
-    --enc-surface-active: rgb(var(--primary-500) / .08);
+    --enc-surface-active: color-mix(in srgb, var(--primary-500) 8%, transparent);
 
     --enc-text-primary: rgb(15 23 42);
     --enc-text-secondary: rgb(71 85 105);
@@ -3308,7 +3308,7 @@ html.dark .enc-command-all-shortcuts::before {
     --enc-border-subtle: rgb(15 23 42 / .06);
     --enc-border-default: rgb(15 23 42 / .10);
     --enc-border-strong: rgb(15 23 42 / .16);
-    --enc-border-focus: rgb(var(--primary-500));
+    --enc-border-focus: var(--primary-500);
 
     --enc-focus-width: 2px;
     --enc-focus-offset: 2px;
@@ -3327,7 +3327,7 @@ html.dark {
     --enc-surface-elevated: #172033;
     --enc-surface-overlay: #111827;
     --enc-surface-hover: rgb(255 255 255 / .045);
-    --enc-surface-active: rgb(var(--primary-500) / .13);
+    --enc-surface-active: color-mix(in srgb, var(--primary-500) 13%, transparent);
 
     --enc-text-primary: rgb(241 245 249);
     --enc-text-secondary: rgb(203 213 225);
@@ -3337,7 +3337,7 @@ html.dark {
     --enc-border-subtle: rgb(255 255 255 / .055);
     --enc-border-default: rgb(255 255 255 / .09);
     --enc-border-strong: rgb(255 255 255 / .15);
-    --enc-border-focus: rgb(var(--primary-400));
+    --enc-border-focus: var(--primary-400);
 }
 
 /* Skin-level semantic overrides. Components do not need to know which skin
@@ -3507,7 +3507,7 @@ html.dark[data-enc-skin='glass'] {
     line-height: 1;
 }
 .enc-badge-neutral { color: var(--enc-text-secondary); background: var(--enc-surface-subtle); border-color: var(--enc-border-default); }
-.enc-badge-primary { color: var(--enc-color-primary); background: rgb(var(--primary-500) / .08); }
+.enc-badge-primary { color: var(--enc-color-primary); background: color-mix(in srgb, var(--primary-500) 8%, transparent); }
 .enc-badge-success { color: var(--enc-color-success); background: rgb(var(--success-500) / .08); }
 .enc-badge-warning { color: var(--enc-color-warning); background: rgb(var(--warning-500) / .10); }
 .enc-badge-danger { color: var(--enc-color-danger); background: rgb(var(--danger-500) / .08); }
@@ -3712,7 +3712,7 @@ html.dark .enc-skeleton::after { background: linear-gradient(90deg, transparent,
     }
 
     .fi-sidebar.is-enc-scrolling {
-        scrollbar-color: rgb(var(--primary-500) / .48) transparent;
+        scrollbar-color: color-mix(in srgb, var(--primary-500) 48%, transparent) transparent;
     }
 
     .fi-sidebar::-webkit-scrollbar {
@@ -3729,7 +3729,7 @@ html.dark .enc-skeleton::after { background: linear-gradient(90deg, transparent,
     }
 
     .fi-sidebar.is-enc-scrolling::-webkit-scrollbar-thumb {
-        background: rgb(var(--primary-500) / .48);
+        background: color-mix(in srgb, var(--primary-500) 48%, transparent);
     }
 
     .fi-sidebar-nav {
@@ -3817,7 +3817,7 @@ html.dark[data-enc-skin='glass'] .fi-sidebar-footer {
 }
 
 .enc-btn {
-    --enc-btn-bg: rgb(var(--primary-500));
+    --enc-btn-bg: var(--primary-500);
     --enc-btn-fg: rgb(var(--primary-500-contrast-color, 255 255 255));
     --enc-btn-border: transparent;
     display: inline-flex;
@@ -3844,14 +3844,14 @@ html.dark[data-enc-skin='glass'] .fi-sidebar-footer {
 .enc-icon-btn:focus-visible,
 .enc-nav-item:focus-visible,
 .enc-topbar-action:focus-visible {
-    outline: 2px solid rgb(var(--primary-500));
+    outline: 2px solid var(--primary-500);
     outline-offset: 2px;
 }
 .enc-btn:disabled { opacity: .55; cursor: not-allowed; }
 .enc-btn-sm { min-height: 2.125rem; padding-inline: .75rem; font-size: .8125rem; }
 .enc-btn-lg { min-height: 2.75rem; padding-inline: 1.125rem; }
 .enc-btn-secondary { --enc-btn-bg: var(--enc-surface-subtle); --enc-btn-fg: var(--enc-text-primary); --enc-btn-border: var(--enc-border-default); }
-.enc-btn-outline { --enc-btn-bg: transparent; --enc-btn-fg: rgb(var(--primary-600)); --enc-btn-border: rgb(var(--primary-500) / .35); }
+.enc-btn-outline { --enc-btn-bg: transparent; --enc-btn-fg: var(--primary-600); --enc-btn-border: color-mix(in srgb, var(--primary-500) 35%, transparent); }
 .enc-btn-ghost { --enc-btn-bg: transparent; --enc-btn-fg: var(--enc-text-secondary); }
 .enc-btn-danger { --enc-btn-bg: var(--enc-color-danger); }
 .enc-btn-success { --enc-btn-bg: var(--enc-color-success); }
@@ -3875,7 +3875,7 @@ html.dark[data-enc-skin='glass'] .fi-sidebar-footer {
                 border-color var(--enc-duration-fast, 140ms) var(--enc-ease-standard, ease);
 }
 .enc-icon-btn:hover { background: var(--enc-surface-hover); color: var(--enc-text-primary); transform: translateY(-1px); }
-.enc-icon-btn-primary { background: rgb(var(--primary-500)); color: white; }
+.enc-icon-btn-primary { background: var(--primary-500); color: white; }
 .enc-icon-btn-danger { color: var(--enc-color-danger); }
 .enc-icon-btn-outline { border-color: var(--enc-border-default); }
 .enc-icon-btn-sm { width: 2.125rem; height: 2.125rem; }
@@ -3895,7 +3895,7 @@ html.dark[data-enc-skin='glass'] .fi-sidebar-footer {
     white-space: nowrap;
 }
 .enc-badge-neutral { background: var(--enc-surface-hover); color: var(--enc-text-secondary); border-color: var(--enc-border-subtle); }
-.enc-badge-primary { background: rgb(var(--primary-500) / .12); color: rgb(var(--primary-600)); border-color: rgb(var(--primary-500) / .2); }
+.enc-badge-primary { background: color-mix(in srgb, var(--primary-500) 12%, transparent); color: var(--primary-600); border-color: color-mix(in srgb, var(--primary-500) 20%, transparent); }
 .enc-badge-success { background: color-mix(in srgb, var(--enc-color-success) 12%, transparent); color: var(--enc-color-success); }
 .enc-badge-warning { background: color-mix(in srgb, var(--enc-color-warning) 14%, transparent); color: var(--enc-color-warning); }
 .enc-badge-danger { background: color-mix(in srgb, var(--enc-color-danger) 12%, transparent); color: var(--enc-color-danger); }
@@ -3932,8 +3932,8 @@ html.dark[data-enc-skin='glass'] .fi-sidebar-footer {
 .enc-nav-group-toggle svg.is-rotated { transform: rotate(-90deg); }
 .enc-nav-item { position: relative; display: flex; align-items: center; min-width: 0; min-height: 2.5rem; gap: .75rem; padding: .5rem .75rem; border: 1px solid transparent; border-radius: var(--enc-radius-md, .75rem); color: var(--enc-text-secondary); text-decoration: none; transition: background-color var(--enc-duration-fast, 140ms) var(--enc-ease-standard, ease), color var(--enc-duration-fast, 140ms) var(--enc-ease-standard, ease), border-color var(--enc-duration-fast, 140ms) var(--enc-ease-standard, ease), transform var(--enc-duration-fast, 140ms) var(--enc-ease-standard, ease); }
 .enc-nav-item:hover { background: var(--enc-surface-hover); color: var(--enc-text-primary); }
-.enc-nav-item.is-active { background: var(--enc-surface-active); border-color: rgb(var(--primary-500) / .18); color: rgb(var(--primary-600)); font-weight: 650; }
-.enc-nav-item.is-active::before { content: ''; position: absolute; inset-block: .45rem; inset-inline-start: -.0625rem; width: 2px; border-radius: 999px; background: rgb(var(--primary-500)); }
+.enc-nav-item.is-active { background: var(--enc-surface-active); border-color: color-mix(in srgb, var(--primary-500) 18%, transparent); color: var(--primary-600); font-weight: 650; }
+.enc-nav-item.is-active::before { content: ''; position: absolute; inset-block: .45rem; inset-inline-start: -.0625rem; width: 2px; border-radius: 999px; background: var(--primary-500); }
 .enc-nav-item-icon { display: grid; place-items: center; width: 1.25rem; height: 1.25rem; flex: 0 0 1.25rem; }
 .enc-nav-item-icon svg { width: 1.25rem; height: 1.25rem; }
 .enc-nav-item-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -3943,7 +3943,7 @@ html.dark[data-enc-skin='glass'] .fi-sidebar-footer {
 
 .enc-topbar-action { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 2.5rem; padding: .5rem .625rem; border: 1px solid transparent; border-radius: var(--enc-radius-md, .75rem); background: transparent; color: var(--enc-text-secondary); text-decoration: none; transition: background-color var(--enc-duration-fast, 140ms) var(--enc-ease-standard, ease), color var(--enc-duration-fast, 140ms) var(--enc-ease-standard, ease), border-color var(--enc-duration-fast, 140ms) var(--enc-ease-standard, ease); }
 .enc-topbar-action:hover { background: var(--enc-surface-hover); color: var(--enc-text-primary); }
-.enc-topbar-action.is-primary { background: rgb(var(--primary-500) / .1); color: rgb(var(--primary-600)); border-color: rgb(var(--primary-500) / .18); }
+.enc-topbar-action.is-primary { background: color-mix(in srgb, var(--primary-500) 10%, transparent); color: var(--primary-600); border-color: color-mix(in srgb, var(--primary-500) 18%, transparent); }
 .enc-topbar-action-icon { width: 1.125rem; height: 1.125rem; }
 .enc-topbar-action-label { font-size: .8125rem; font-weight: 600; }
 
@@ -3971,16 +3971,16 @@ html.dark[data-enc-skin='glass'] .fi-sidebar-footer {
     padding: .75rem;
     transition: border-color var(--enc-motion-fast, 150ms) var(--enc-motion-easing, ease), background-color var(--enc-motion-fast, 150ms) var(--enc-motion-easing, ease), transform var(--enc-motion-fast, 150ms) var(--enc-motion-easing, ease);
 }
-.enc-choice:hover { border-color: rgb(var(--primary-500) / .45); background: var(--enc-surface-hover, rgb(15 23 42 / .035)); }
-.enc-choice:focus-visible { outline: var(--enc-focus-width, 2px) solid var(--enc-focus-color, rgb(var(--primary-500))); outline-offset: var(--enc-focus-offset, 2px); }
-.enc-choice.is-selected { border-color: rgb(var(--primary-500) / .72); box-shadow: 0 0 0 1px rgb(var(--primary-500) / .10); background: var(--enc-surface-active, rgb(var(--primary-500) / .08)); }
-.enc-choice-icon { flex: 0 0 2rem; width: 2rem; height: 2rem; display: grid; place-items: center; border-radius: var(--enc-radius-sm, .375rem); background: var(--enc-surface-subtle, rgb(15 23 42 / .035)); color: rgb(var(--primary-600)); }
+.enc-choice:hover { border-color: color-mix(in srgb, var(--primary-500) 45%, transparent); background: var(--enc-surface-hover, rgb(15 23 42 / .035)); }
+.enc-choice:focus-visible { outline: var(--enc-focus-width, 2px) solid var(--enc-focus-color, var(--primary-500)); outline-offset: var(--enc-focus-offset, 2px); }
+.enc-choice.is-selected { border-color: color-mix(in srgb, var(--primary-500) 72%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--primary-500) 10%, transparent); background: var(--enc-surface-active, color-mix(in srgb, var(--primary-500) 8%, transparent)); }
+.enc-choice-icon { flex: 0 0 2rem; width: 2rem; height: 2rem; display: grid; place-items: center; border-radius: var(--enc-radius-sm, .375rem); background: var(--enc-surface-subtle, rgb(15 23 42 / .035)); color: var(--primary-600); }
 .enc-choice-copy { min-width: 0; flex: 1 1 auto; display: grid; gap: .12rem; }
 .enc-choice-copy strong { font-size: .78rem; font-weight: 700; line-height: 1.25; }
 .enc-choice-copy small { color: var(--enc-text-secondary, rgb(71 85 105)); font-size: .68rem; line-height: 1.4; }
-.enc-choice-indicator { flex: 0 0 auto; display: grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: 999px; background: rgb(var(--primary-500)); color: white; }
+.enc-choice-indicator { flex: 0 0 auto; display: grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: 999px; background: var(--primary-500); color: white; }
 html.dark .enc-choice { background: var(--enc-surface-panel, rgb(15 23 42)); border-color: var(--enc-border-default, rgb(255 255 255 / .10)); color: var(--enc-text-primary, rgb(241 245 249)); }
-html.dark .enc-choice:hover { border-color: rgb(var(--primary-400) / .55); background: var(--enc-surface-hover, rgb(255 255 255 / .04)); }
+html.dark .enc-choice:hover { border-color: color-mix(in srgb, var(--primary-400) 55%, transparent); background: var(--enc-surface-hover, rgb(255 255 255 / .04)); }
 html.dark .enc-choice-copy small { color: var(--enc-text-secondary, rgb(148 163 184)); }
 .enc-user-menu-surface,
 .enc-notification-surface { border-color: var(--enc-border-default, rgb(15 23 42 / .10)); border-radius: var(--enc-radius-lg, 1rem); box-shadow: var(--enc-shadow-lg, 0 12px 24px -4px rgb(0 0 0 / .10)); }
@@ -3991,8 +3991,8 @@ html[data-enc-skin='glass'] .enc-notification-surface { background: rgb(255 255 
 html.dark[data-enc-skin='glass'] .enc-user-menu-surface,
 html.dark[data-enc-skin='glass'] .enc-notification-surface { background: rgb(15 23 42 / .94); }
 .enc-command-item-favorite { flex: 0 0 2rem; min-width: 2rem; min-height: 2rem; display: grid; place-items: center; border-radius: var(--enc-radius-sm, .375rem); color: var(--enc-text-muted, rgb(100 116 139)); }
-.enc-command-item-favorite:hover, .enc-command-item-favorite:focus-visible { color: rgb(var(--primary-600)); background: rgb(var(--primary-500) / .08); }
-.enc-command-item-favorite.is-active { color: rgb(var(--primary-600)); background: rgb(var(--primary-500) / .10); }
+.enc-command-item-favorite:hover, .enc-command-item-favorite:focus-visible { color: var(--primary-600); background: color-mix(in srgb, var(--primary-500) 8%, transparent); }
+.enc-command-item-favorite.is-active { color: var(--primary-600); background: color-mix(in srgb, var(--primary-500) 10%, transparent); }
 @media (prefers-reduced-motion: reduce) {
     .enc-choice { transition: none !important; }
 }
@@ -4175,7 +4175,7 @@ html.dark[data-enc-skin='glass'] .enc-notification-surface { background: rgb(15 
     --enc-a11y-focus-width: 2px;
     --enc-a11y-focus-offset: 2px;
     --enc-a11y-target-min: 2.75rem;
-    --enc-a11y-focus-color: rgb(var(--primary-500));
+    --enc-a11y-focus-color: var(--primary-500);
 }
 
 /* A consistent, high-visibility keyboard focus ring. */
@@ -4197,7 +4197,7 @@ html.dark[data-enc-skin='glass'] .enc-notification-surface { background: rgb(15 
 .fi-topbar button:focus-visible {
     outline: var(--enc-a11y-focus-width) solid var(--enc-a11y-focus-color) !important;
     outline-offset: var(--enc-a11y-focus-offset) !important;
-    box-shadow: 0 0 0 3px rgb(var(--primary-500) / .16) !important;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary-500) 16%, transparent) !important;
 }
 
 /* Interactive controls meet a comfortable touch target without changing
@@ -4237,7 +4237,7 @@ html.dark[data-enc-skin='glass'] .enc-notification-surface { background: rgb(15 
     inset-block-end: .18rem;
     height: 2px;
     border-radius: 999px;
-    background: rgb(var(--primary-500));
+    background: var(--primary-500);
 }
 
 /* Keyboard navigation should not depend on hover-only affordances. */
@@ -4331,8 +4331,8 @@ html.dark .enc-nav-item:focus-visible,
 html.dark .enc-topbar-action:focus-visible,
 html.dark .enc-choice:focus-visible,
 html.dark .enc-command-item:focus-visible {
-    --enc-a11y-focus-color: rgb(var(--primary-400));
-    box-shadow: 0 0 0 3px rgb(var(--primary-400) / .20) !important;
+    --enc-a11y-focus-color: var(--primary-400);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary-400) 20%, transparent) !important;
 }
 
 
@@ -4478,7 +4478,7 @@ body { overflow-x: hidden; }
 
 #enc-command-results:hover,
 #enc-command-results:focus-within {
-    scrollbar-color: rgb(var(--primary-500) / .42) transparent;
+    scrollbar-color: color-mix(in srgb, var(--primary-500) 42%, transparent) transparent;
 }
 
 #enc-command-results::-webkit-scrollbar { width: 6px; }
@@ -4489,7 +4489,7 @@ body { overflow-x: hidden; }
 }
 #enc-command-results:hover::-webkit-scrollbar-thumb,
 #enc-command-results:focus-within::-webkit-scrollbar-thumb {
-    background: rgb(var(--primary-500) / .42);
+    background: color-mix(in srgb, var(--primary-500) 42%, transparent);
 }
 
 /* Overlays always sit above the navigation shell. */
@@ -4499,8 +4499,8 @@ body { overflow-x: hidden; }
 .enc-command-dialog { position: relative; isolation: isolate; }
 
 /* Consistent focus contract for native Filament controls. */
-:where(button, a, input, select, textarea, [role='button'], [tabindex]):focus-visible {
-    outline: var(--enc-focus-width, 2px) solid rgb(var(--primary-500)) !important;
+:where(button, a, [role='button']):focus-visible {
+    outline: var(--enc-focus-width, 2px) solid var(--enc-brand-primary) !important;
     outline-offset: var(--enc-focus-offset, 2px) !important;
 }
 
@@ -4536,10 +4536,10 @@ body { overflow-x: hidden; }
    one-off colors. Filament remains the owner of its primary color scale.
 */
 :root {
-    --enc-brand-primary: rgb(var(--primary-500));
-    --enc-brand-primary-hover: rgb(var(--primary-600));
-    --enc-brand-primary-soft: rgb(var(--primary-500) / .08);
-    --enc-brand-primary-border: rgb(var(--primary-500) / .28);
+    --enc-brand-primary: var(--primary-500);
+    --enc-brand-primary-hover: var(--primary-600);
+    --enc-brand-primary-soft: color-mix(in srgb, var(--primary-500) 8%, transparent);
+    --enc-brand-primary-border: color-mix(in srgb, var(--primary-500) 28%, transparent);
     --enc-canvas: var(--enc-canvas-light);
     --enc-surface: var(--enc-surface-light);
     --enc-surface-soft: var(--enc-surface-soft-light);
@@ -4550,7 +4550,7 @@ body { overflow-x: hidden; }
     --enc-interactive-hover: rgb(15 23 42 / .035);
     --enc-control-height: 2.5rem;
     --enc-control-radius: var(--enc-radius-md, .75rem);
-    --enc-focus-ring: 0 0 0 var(--enc-focus-width, 2px) rgb(var(--primary-500) / .24);
+    --enc-focus-ring: 0 0 0 var(--enc-focus-width, 2px) color-mix(in srgb, var(--primary-500) 24%, transparent);
 }
 
 html.dark {
@@ -4646,22 +4646,7 @@ body,
     --c-700: var(--primary-700);
 }
 
-/* Inputs: quieter borders, stronger focus, identical light/dark geometry. */
-.fi-input,
-.fi-select,
-.fi-textarea,
-.fi-input-wrp {
-    border-radius: var(--enc-radius-md, .75rem) !important;
-    border-color: var(--enc-border) !important;
-}
-
-.fi-input:focus,
-.fi-select:focus,
-.fi-textarea:focus,
-.fi-input-wrp:focus-within {
-    border-color: var(--enc-brand-primary) !important;
-    box-shadow: var(--enc-focus-ring) !important;
-}
+/* Filament controls retain their native radius and focus ring behavior. */
 
 html:not(.dark) .fi-input,
 html:not(.dark) .fi-select,
@@ -4726,7 +4711,7 @@ html.dark[data-enc-skin='glass'] .fi-popover {
 .enc-accent-choice.is-selected,
 .enc-layout-card.is-selected {
     border-color: var(--enc-brand-primary) !important;
-    box-shadow: inset 0 0 0 1px rgb(var(--primary-500) / .10), 0 0 0 1px rgb(var(--primary-500) / .08);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary-500) 10%, transparent), 0 0 0 1px color-mix(in srgb, var(--primary-500) 8%, transparent);
 }
 
 .enc-mode-choice:hover,
@@ -4734,7 +4719,7 @@ html.dark[data-enc-skin='glass'] .fi-popover {
 .enc-segment:hover,
 .enc-accent-choice:hover,
 .enc-layout-card:hover {
-    border-color: rgb(var(--primary-500) / .30);
+    border-color: color-mix(in srgb, var(--primary-500) 30%, transparent);
 }
 
 /* Compact navigation must preserve icon optical size. */
