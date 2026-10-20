@@ -98,9 +98,9 @@ class SurveyFormImportService
         $audience = (string) ($data['audience'] ?? 'pengawas');
         $questions = $data['questions'] ?? [];
 
-        $form = new SurveyForm();
+        $form = new SurveyForm;
         $form->forceFill([
-            'code' => 'FORM-' . Str::upper(Str::random(10)),
+            'code' => 'FORM-'.Str::upper(Str::random(10)),
             'name' => $name,
             'description' => self::toNullableString($data['description'] ?? null),
             'assessment_session_id' => $data['assessment_session_id'] ?? null,
@@ -112,7 +112,7 @@ class SurveyFormImportService
 
         SurveyFormBuilder::saveSections($form, [[
             'title' => $data['section_title'] ?? 'Pertanyaan hasil import',
-            'description' => 'Diimpor dari file ' . self::toString($data['filename'] ?? null, 'Excel/CSV') . '.',
+            'description' => 'Diimpor dari file '.self::toString($data['filename'] ?? null, 'Excel/CSV').'.',
             'questions' => array_values(array_map(static function (array $question): array {
                 return [
                     'label' => self::toString($question['label'] ?? null),
@@ -140,6 +140,7 @@ class SurveyFormImportService
             if (array_key_exists('path', $value)) {
                 return self::toString($value['path'], $default);
             }
+
             return $default;
         }
         if ($value instanceof \Stringable) {
@@ -148,12 +149,14 @@ class SurveyFormImportService
         if ($value === null) {
             return $default;
         }
+
         return trim((string) $value);
     }
 
     private static function toNullableString(mixed $value): ?string
     {
         $value = self::toString($value);
+
         return $value === '' ? null : $value;
     }
 
@@ -170,10 +173,23 @@ class SurveyFormImportService
         $options = [];
         $config = [];
 
+        $hasAffirmative = count(array_intersect($normalized, ['ya', 'iya', 'yes'])) > 0;
+        $hasNegative = count(array_intersect($normalized, ['tidak', 'no'])) > 0;
+        $hasExplicitBinaryValue = $hasAffirmative || $hasNegative;
+        $hasNumericOutlier = count(array_filter($normalized, static fn (string $value): bool => is_numeric(str_replace(',', '.', $value)))) > 0;
+
         if (str_contains(Str::lower($header), 'tanggal') || self::looksLikeDate($values)) {
             $type = 'date';
         } elseif (str_contains(Str::lower($header), 'waktu') || str_contains(Str::lower($header), 'jam') || self::looksLikeTime($values)) {
             $type = 'time';
+        } elseif ($hasAffirmative && $hasNegative) {
+            $type = 'radio';
+            $options = in_array('iya', $normalized, true) && ! in_array('ya', $normalized, true)
+                ? ['Iya', 'Tidak']
+                : ['Ya', 'Tidak'];
+        } elseif ($hasExplicitBinaryValue && $hasNumericOutlier) {
+            $type = 'radio';
+            $options = $hasAffirmative ? ['Ya', 'Tidak'] : ['Iya', 'Tidak'];
         } elseif ($displayValues !== [] && count(array_filter($displayValues, static fn ($value): bool => is_numeric(str_replace(',', '.', $value)))) === count($displayValues)) {
             $numericValues = array_map(static fn ($value): float => (float) str_replace(',', '.', $value), $displayValues);
             $minimum = min($numericValues);
@@ -186,12 +202,6 @@ class SurveyFormImportService
                 $config = ['scale_min' => (int) $minimum, 'scale_max' => (int) $maximum, 'min_label' => 'Minimum', 'max_label' => 'Maksimum'];
             } else {
                 $type = 'number';
-            }
-        } elseif ($normalized !== [] && count($normalized) <= 4 && count(array_diff($normalized, ['ya', 'iya', 'tidak', 'yes', 'no'])) === 0) {
-            $type = 'radio';
-            $options = ['Ya', 'Tidak'];
-            if (in_array('iya', $normalized, true) && ! in_array('ya', $normalized, true)) {
-                $options = ['Iya', 'Tidak'];
             }
         } elseif (count($displayValues) >= 2 && count($displayValues) <= 8 && count($values) >= 5) {
             $type = 'select';
@@ -209,7 +219,9 @@ class SurveyFormImportService
 
     private static function looksLikeDate(array $values): bool
     {
-        if ($values === []) return false;
+        if ($values === []) {
+            return false;
+        }
         $checked = array_slice($values, 0, 20);
         $valid = 0;
         foreach ($checked as $value) {
@@ -218,17 +230,23 @@ class SurveyFormImportService
                 $valid++;
             }
         }
+
         return $valid === count($checked);
     }
 
     private static function looksLikeTime(array $values): bool
     {
-        if ($values === []) return false;
+        if ($values === []) {
+            return false;
+        }
         $checked = array_slice($values, 0, 20);
         $valid = 0;
         foreach ($checked as $value) {
-            if (preg_match('/^\d{1,2}:\d{2}(:\d{2})?/', trim((string) $value))) $valid++;
+            if (preg_match('/^\d{1,2}:\d{2}(:\d{2})?/', trim((string) $value))) {
+                $valid++;
+            }
         }
+
         return $valid === count($checked);
     }
 
@@ -236,26 +254,32 @@ class SurveyFormImportService
     {
         $seen = [];
         foreach ($headers as $i => $header) {
-            $base = $header !== '' ? $header : 'Kolom ' . ($i + 1);
+            $base = $header !== '' ? $header : 'Kolom '.($i + 1);
             $key = Str::lower($base);
             if (isset($seen[$key])) {
                 $seen[$key]++;
-                $headers[$i] = $base . ' (' . $seen[$key] . ')';
+                $headers[$i] = $base.' ('.$seen[$key].')';
             } else {
                 $seen[$key] = 1;
                 $headers[$i] = $base;
             }
         }
+
         return $headers;
     }
 
     private static function readCsv(string $path): array
     {
         $handle = fopen($path, 'rb');
-        if ($handle === false) throw new RuntimeException('CSV tidak dapat dibaca.');
+        if ($handle === false) {
+            throw new RuntimeException('CSV tidak dapat dibaca.');
+        }
         $rows = [];
-        while (($row = fgetcsv($handle)) !== false) $rows[] = $row;
+        while (($row = fgetcsv($handle)) !== false) {
+            $rows[] = $row;
+        }
         fclose($handle);
+
         return $rows;
     }
 
@@ -304,7 +328,9 @@ class SurveyFormImportService
             if ($values !== []) {
                 $max = max(array_keys($values));
                 $out = array_fill(0, $max + 1, '');
-                foreach ($values as $column => $value) $out[$column] = $value;
+                foreach ($values as $column => $value) {
+                    $out[$column] = $value;
+                }
                 $rows[] = $out;
             }
         }
@@ -315,10 +341,14 @@ class SurveyFormImportService
         if ($rows !== []) {
             $headers = array_map(static fn ($v) => Str::lower(trim((string) $v)), $rows[0]);
             foreach ($rows as $r => $row) {
-                if ($r === 0) continue;
+                if ($r === 0) {
+                    continue;
+                }
                 foreach ($row as $c => $value) {
                     $header = $headers[$c] ?? '';
-                    if (! is_numeric($value)) continue;
+                    if (! is_numeric($value)) {
+                        continue;
+                    }
 
                     if (self::isTimestampColumn($header)) {
                         $rows[$r][$c] = self::excelSerialToDateTime((float) $value);
@@ -337,16 +367,18 @@ class SurveyFormImportService
     private static function readZipEntry(string $path, string $entry): ?string
     {
         if (class_exists(\ZipArchive::class)) {
-            $zip = new \ZipArchive();
+            $zip = new \ZipArchive;
             if ($zip->open($path) === true) {
                 $content = $zip->getFromName($entry);
                 $zip->close();
+
                 return $content === false ? null : $content;
             }
         }
 
-        $command = 'unzip -p ' . escapeshellarg($path) . ' ' . escapeshellarg($entry) . ' 2>/dev/null';
+        $command = 'unzip -p '.escapeshellarg($path).' '.escapeshellarg($entry).' 2>/dev/null';
         $content = shell_exec($command);
+
         return is_string($content) && $content !== '' ? $content : null;
     }
 
@@ -363,28 +395,34 @@ class SurveyFormImportService
     private static function excelSerialToDateTime(float $serial): string
     {
         $seconds = (int) round($serial * 86400);
+
         return (new \DateTimeImmutable('1899-12-30 00:00:00'))
-            ->modify('+' . $seconds . ' seconds')
+            ->modify('+'.$seconds.' seconds')
             ->format('n/j/Y g:i:s A');
     }
 
     private static function excelSerialToDate(float $serial): string
     {
         $days = (int) floor($serial);
-        return (new \DateTimeImmutable('1899-12-30'))->modify('+' . $days . ' days')->format('Y-m-d');
+
+        return (new \DateTimeImmutable('1899-12-30'))->modify('+'.$days.' days')->format('Y-m-d');
     }
 
     private static function excelSerialToTime(float $serial): string
     {
         $seconds = (int) round(($serial - floor($serial)) * 86400);
         $seconds = max(0, min(86399, $seconds));
+
         return gmdate('H:i:s', $seconds);
     }
 
     private static function columnNumber(string $letters): int
     {
         $n = 0;
-        foreach (str_split($letters) as $letter) $n = $n * 26 + ord($letter) - 64;
+        foreach (str_split($letters) as $letter) {
+            $n = $n * 26 + ord($letter) - 64;
+        }
+
         return $n - 1;
     }
 }

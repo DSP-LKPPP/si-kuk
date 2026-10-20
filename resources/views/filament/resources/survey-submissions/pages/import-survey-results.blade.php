@@ -4,7 +4,7 @@
             <div>
                 <span class="import-eyebrow">MIGRASI DATA LAMA</span>
                 <h1>Import hasil kuesioner</h1>
-                <p>Unggah file Google Forms / Excel, tinjau kolom dan kualitas data, cocokkan pertanyaan, lalu jalankan proses di background. Hasil berhasil dan gagal bisa dipantau sampai selesai.</p>
+                <p>Unggah file Google Forms / Excel, bersihkan jawaban yang tidak konsisten, cocokkan pertanyaan, lalu tinjau hasil sebelum import. Setiap perubahan hanya diterapkan pada data yang disimpan; file sumber tetap utuh.</p>
             </div>
             <div class="import-hero-icon" aria-hidden="true">⇧</div>
         </section>
@@ -12,9 +12,10 @@
         <x-filament::section heading="Alur import" description="Ikuti urutan ini agar data lama masuk ke program dan pertanyaan yang benar.">
             <div class="import-steps">
                 <div><span>01</span><strong>Unggah file</strong><small>XLSX atau CSV</small></div>
-                <div><span>02</span><strong>Preview & pemetaan</strong><small>Periksa skor dan kolom</small></div>
-                <div><span>03</span><strong>Jalankan import</strong><small>Background queue</small></div>
-                <div><span>04</span><strong>Verifikasi hasil</strong><small>Berhasil / gagal</small></div>
+                <div><span>02</span><strong>Bersihkan data</strong><small>Samakan / kosongkan nilai</small></div>
+                <div><span>03</span><strong>Persiapan data</strong><small>Cocokkan kolom dan tipe jawaban</small></div>
+                <div><span>04</span><strong>Preview & import</strong><small>Tinjau sebelum diproses</small></div>
+                <div><span>05</span><strong>Verifikasi</strong><small>Periksa hasil dan kegagalan</small></div>
             </div>
         </x-filament::section>
 
@@ -39,6 +40,7 @@
             @php
                 $analysis = $preview['analysis'] ?? [];
                 $scoreColumns = $analysis['score_columns'] ?? [];
+                $cleaningProfiles = $this->cleaningProfiles();
                 $maxScore = max(1, (float) collect($scoreColumns)->max('average'));
                 $excelColumnName = function (int $number): string {
                     $name = '';
@@ -64,11 +66,22 @@
                     @if(! $previewDialogMinimized)
                         <nav class="import-preview-tabs" aria-label="Tab preview">
                             <button type="button" wire:click="setPreviewTab('analysis')" class="{{ $previewTab === 'analysis' ? 'is-active' : '' }}"><span>◔</span> Analisis awal</button>
-                            <button type="button" wire:click="setPreviewTab('configuration')" class="{{ $previewTab === 'configuration' ? 'is-active' : '' }}"><span>⚙</span> Konfigurasi</button>
+                            <button type="button" wire:click="setPreviewTab('cleaning')" class="{{ $previewTab === 'cleaning' ? 'is-active' : '' }}"><span>✎</span> Pembersihan data <small>{{ $this->cleaningIssueCount() > 0 ? $this->cleaningIssueCount().' perlu ditinjau' : count($cleaningProfiles).' kolom' }}</small></button>
+                            <button type="button" wire:click="setPreviewTab('configuration')" class="{{ $previewTab === 'configuration' ? 'is-active' : '' }}"><span>⚙</span> Persiapan data</button>
                             <button type="button" wire:click="setPreviewTab('preview')" class="{{ $previewTab === 'preview' ? 'is-active' : '' }}"><span>▦</span> Preview file <small>{{ count($preview['headers'] ?? []) }} kolom</small></button>
                             @if($importBatchId)<button type="button" wire:click="setPreviewTab('progress')" class="{{ $previewTab === 'progress' ? 'is-active' : '' }}"><span>↗</span> Progres import</button>@endif
                         </nav>
                         <div class="import-preview-dialog-body">
+                            @if($cleaningReviewDialogOpen)
+                                <div class="import-cleaning-alert-backdrop">
+                                    <section class="import-cleaning-alert" role="alertdialog" aria-modal="true" aria-labelledby="cleaning-alert-title">
+                                        <span aria-hidden="true">!</span>
+                                        <h2 id="cleaning-alert-title">Data perlu diperbaiki</h2>
+                                        <p>{{ number_format($this->cleaningIssueCount(), 0, ',', '.') }} nilai belum valid untuk tipe pertanyaan tujuan. Persiapan data tetap terkunci sampai setiap nilai diperbaiki atau dikosongkan.</p>
+                                        <button type="button" wire:click="closeCleaningReviewDialog">Tinjau nilai sekarang</button>
+                                    </section>
+                                </div>
+                            @endif
                             @if($previewTab === 'analysis')
                                 <div class="import-analysis-tab">
                                     <div class="import-kpis">
@@ -100,9 +113,62 @@
                                         <div class="import-warning"><strong>Perhatian:</strong> {{ count($analysis['empty_columns']) }} kolom tidak memiliki nilai. Periksa sebelum import.</div>
                                     @endif
                                 </div>
+                            @elseif($previewTab === 'cleaning')
+                                <div class="import-cleaning-tab">
+                                    <div class="import-cleaning-intro">
+                                        <strong>Tinjau jawaban berdasarkan tipe pertanyaan tujuan</strong>
+                                        <p>Pemeriksaan tidak hanya untuk jawaban Iya/Tidak. Pilihan harus cocok dengan opsi, angka dan skala harus valid, tanggal/waktu harus benar, dan jawaban kotak centang/kisi harus cocok dengan pilihannya. Nilai yang belum jelas dapat dikoreksi atau dijadikan kosong tanpa menghapus baris responden.</p>
+                                        @if($this->cleaningIssueCount() > 0)
+                                            <div id="cleaning-continue-help" class="import-cleaning-issue-summary" role="status"><strong>{{ number_format($this->cleaningIssueCount(), 0, ',', '.') }} nilai perlu ditinjau.</strong> Persiapan data terkunci sampai semua nilai valid, dikoreksi, atau dikosongkan.</div>
+                                        @else
+                                            <div id="cleaning-continue-help" class="import-cleaning-ready" role="status"><strong>Semua nilai sudah sesuai.</strong> Anda dapat melanjutkan ke Persiapan data.</div>
+                                        @endif
+                                    </div>
+                                    @forelse($cleaningProfiles as $profileIndex => $profile)
+                                        <section class="import-cleaning-question">
+                                            <header><div><small>{{ strtoupper($this->cleaningTypeLabel($profile['type'])) }} · KOLOM JAWABAN</small><strong>{{ $profile['source'] }}</strong></div><span>{{ count($profile['options']) }} pilihan tujuan</span></header>
+                                            @if(count($profile['options']))
+                                                <div class="import-cleaning-options"><span>Pilihan yang akan dipakai:</span>@foreach($profile['options'] as $option)<strong>{{ $option }}</strong>@endforeach</div>
+                                            @endif
+                                            @if($profile['omitted_distinct_count'] > 0)
+                                                <div class="import-warning"><strong>Perlu tindakan:</strong> {{ number_format($profile['omitted_distinct_count'], 0, ',', '.') }} nilai unik tambahan tidak dapat ditampilkan sekaligus. Persiapan data dikunci agar nilai tersebut tidak lolos tanpa pemeriksaan. Pecah file menjadi beberapa bagian dengan header yang sama, lalu unggah setiap bagian secara terpisah.</div>
+                                            @endif
+                                            <div class="import-cleaning-table-wrap">
+                                                <table class="import-cleaning-table">
+                                                    <thead><tr><th>Nilai pada file</th><th>Jumlah baris</th><th>Status</th><th>Tindakan</th></tr></thead>
+                                                    <tbody>
+                                                        @foreach($profile['values'] as $valueIndex => $value)
+                                                            <tr>
+                                                                <td><code>{{ $value['value'] }}</code></td>
+                                                                <td>{{ number_format((int) $value['count'], 0, ',', '.') }}</td>
+                                                                <td><span class="import-cleaning-status {{ $this->isCleaningValueResolved($profileIndex, $valueIndex) ? 'is-resolved' : 'is-review' }}">{{ $this->cleaningValueStatusLabel($profileIndex, $valueIndex) }}</span></td>
+                                                                <td>
+                                                                    <select wire:model.live="data.cleaning_actions.{{ $profileIndex }}.{{ $valueIndex }}" aria-label="Tindakan untuk nilai {{ $value['value'] }}">
+                                                                        <option value="review">Pilih tindakan</option>
+                                                                        <option value="keep" @disabled(! $value['is_valid'])>Pertahankan nilai asli</option>
+                                                                        <option value="skip">Jadikan jawaban kosong</option>
+                                                                        @foreach($profile['options'] as $optionIndex => $option)
+                                                                            <option value="map:{{ $optionIndex }}">Samakan menjadi “{{ $option }}”</option>
+                                                                        @endforeach
+                                                                        <option value="replace">Koreksi dengan nilai lain</option>
+                                                                    </select>
+                                                                    @if(($data['cleaning_actions'][$profileIndex][$valueIndex] ?? '') === 'replace')
+                                                                        <input type="text" class="import-cleaning-replacement" wire:model.live.debounce.300ms="data.cleaning_replacements.{{ $profileIndex }}.{{ $valueIndex }}" placeholder="{{ $profile['type'] === 'date' ? 'Contoh: 2026-10-20' : ($profile['type'] === 'time' ? 'Contoh: 09:30' : (in_array($profile['type'], ['number', 'linear_scale', 'rating'], true) ? 'Masukkan angka yang valid' : (in_array($profile['type'], ['checkbox', 'checkbox_grid'], true) ? 'Pisahkan setiap pilihan dengan koma' : 'Masukkan nilai yang sesuai tipe jawaban'))) }}" aria-label="Nilai koreksi untuk {{ $value['value'] }}" />
+                                                                    @endif
+                                                                </td>
+                                                            </tr>
+                                                        @endforeach
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                        </section>
+                                    @empty
+                                        <div class="import-empty-analysis"><strong>Tidak ada kolom bertipe khusus yang perlu dibersihkan</strong><p>Jawaban teks bebas tetap dipertahankan. Kolom lain akan diperiksa setelah dipetakan ke pertanyaan tujuan pada tahap Persiapan data.</p></div>
+                                    @endforelse
+                                </div>
                             @elseif($previewTab === 'configuration')
                                 <div class="import-config-tab">
-                                    <div class="import-config-intro"><strong>Konfigurasi data sebelum import</strong><p>Pilih tipe jawaban yang sesuai untuk setiap kolom. Untuk form yang sudah ada, cocokkan kolom sumber dengan pertanyaan tujuan.</p></div>
+                                    <div class="import-config-intro"><strong>Persiapan data sebelum import</strong><p>Cocokkan kolom sumber dengan pertanyaan tujuan dan pastikan jenis jawabannya sesuai. Jika pemetaan atau tipe jawaban berubah, kembali ke Pembersihan data untuk memeriksa ulang nilainya.</p></div>
                                     @if(($data['mode'] ?? 'existing') === 'existing')
                                         <div class="import-config-list">
                                             @forelse(($data['mapping'] ?? []) as $index => $mapping)
@@ -160,11 +226,12 @@
                             @endif
                         </div>
                         <footer class="import-preview-dialog-footer">
-                            <div><span class="import-status-dot"></span> @if($previewTab === 'progress') Batch #{{ $importBatchId }} · {{ $importFinished ? 'proses selesai' : 'proses berjalan' }} @else Tahap {{ ['analysis' => '1 dari 3 · Analisis', 'configuration' => '2 dari 3 · Konfigurasi', 'preview' => '3 dari 3 · Preview'][$previewTab] ?? 'Preview file' }} @endif</div>
+                            <div><span class="import-status-dot"></span> @if($previewTab === 'progress') Batch #{{ $importBatchId }} · {{ $importFinished ? 'proses selesai' : 'proses berjalan' }} @else {{ ['analysis' => 'Tahap 1 · Analisis', 'cleaning' => 'Tahap 2 · Pembersihan data', 'configuration' => 'Tahap 3 · Persiapan data', 'preview' => 'Tahap 4 · Preview'][$previewTab] ?? 'Preview file' }} @endif</div>
                             <div>
-                                @if($previewTab === 'analysis')<button type="button" class="import-secondary-btn" wire:click="closePreviewDialog">Tutup</button><button type="button" class="import-primary-btn" wire:click="setPreviewTab('configuration')">Lanjut konfigurasi →</button>
-                                @elseif($previewTab === 'configuration')<button type="button" class="import-secondary-btn" wire:click="setPreviewTab('analysis')">← Analisis awal</button><button type="button" class="import-primary-btn" wire:click="setPreviewTab('preview')">Periksa preview →</button>
-                                @elseif($previewTab === 'preview')<button type="button" class="import-secondary-btn" wire:click="setPreviewTab('configuration')">← Konfigurasi</button><button type="button" class="import-primary-btn" wire:click="importResults">Mulai import</button>
+                                @if($previewTab === 'analysis')<button type="button" class="import-secondary-btn" wire:click="closePreviewDialog">Tutup</button><button type="button" class="import-primary-btn" wire:click="setPreviewTab('cleaning')">Bersihkan data →</button>
+                                @elseif($previewTab === 'cleaning')<button type="button" class="import-secondary-btn" wire:click="setPreviewTab('analysis')">← Analisis awal</button><button type="button" class="import-primary-btn" wire:click="setPreviewTab('configuration')" aria-disabled="{{ $this->hasCleaningIssues() ? 'true' : 'false' }}" aria-describedby="cleaning-continue-help">Lanjut Persiapan data →</button>
+                                @elseif($previewTab === 'configuration')<button type="button" class="import-secondary-btn" wire:click="setPreviewTab('cleaning')">← Pembersihan data</button><button type="button" class="import-primary-btn" wire:click="setPreviewTab('preview')">Periksa preview →</button>
+                                @elseif($previewTab === 'preview')<button type="button" class="import-secondary-btn" wire:click="setPreviewTab('configuration')">← Persiapan data</button><button type="button" class="import-primary-btn" wire:click="importResults">Mulai import</button>
                                 @else<button type="button" class="import-secondary-btn" wire:click="closePreviewDialog">Tutup dialog</button><button type="button" class="import-primary-btn" wire:click="setPreviewTab('preview')">Kembali ke preview</button>@endif
                             </div>
                         </footer>
@@ -179,13 +246,15 @@
     </div>
 
     <style>
+        .import-cleaning-tab{display:grid;gap:14px}.import-cleaning-intro{padding:14px 16px;border:1px solid color-mix(in srgb,var(--enc-brand-primary,#4169e1) 22%,#dce7fa);border-radius:12px;background:color-mix(in srgb,var(--enc-brand-primary,#4169e1) 5%,#fff)}.import-cleaning-intro strong{font-size:13px}.import-cleaning-intro p{margin:5px 0 0;font-size:11px;line-height:1.7;color:#6f8098}.import-cleaning-question{overflow:hidden;border:1px solid #e2e8f1;border-radius:12px;background:#fff}.import-cleaning-question>header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:13px 15px;border-bottom:1px solid #e8edf4}.import-cleaning-question>header>div{display:grid;gap:4px;min-width:0}.import-cleaning-question>header small{font-size:9px;letter-spacing:.08em;color:#8090a5;font-weight:800}.import-cleaning-question>header strong{font-size:12px;overflow-wrap:anywhere}.import-cleaning-question>header>span{flex:none;padding:5px 8px;border-radius:999px;background:color-mix(in srgb,var(--enc-brand-primary,#4169e1) 10%,#fff);color:var(--enc-brand-primary,#315fe8);font-size:9px;font-weight:800}.import-cleaning-options{display:flex;flex-wrap:wrap;align-items:center;gap:7px;padding:11px 15px;border-bottom:1px solid #e8edf4;font-size:10px;color:#708099}.import-cleaning-options strong{padding:5px 8px;border:1px solid #dfe8f5;border-radius:7px;background:#f8faff;color:#31506f;font-size:10px}.import-cleaning-table-wrap{overflow:auto}.import-cleaning-table{width:100%;border-collapse:collapse;font-size:11px}.import-cleaning-table th,.import-cleaning-table td{padding:10px 15px;border-bottom:1px solid #edf1f6;text-align:left;vertical-align:middle}.import-cleaning-table th{background:#f8faff;color:#71819a;font-size:9px;letter-spacing:.04em;text-transform:uppercase}.import-cleaning-table code{display:inline-block;max-width:320px;padding:4px 7px;border-radius:6px;background:#f1f4f9;color:#29466d;font-size:10px;overflow-wrap:anywhere;white-space:pre-wrap}.import-cleaning-table td:nth-child(2){width:110px;color:#60718a}.import-cleaning-table td:last-child{min-width:250px;width:42%}.import-cleaning-table select{width:100%;min-width:0;padding:8px 9px;border:1px solid #d7e0ec;border-radius:8px;background:#fff;color:#273b57;font-size:10px}.import-cleaning-footnote{display:block;padding:9px 15px;color:#8090a5;font-size:10px}.dark .import-cleaning-intro,.dark .import-cleaning-question{background:#172235;border-color:#344258}.dark .import-cleaning-intro p,.dark .import-cleaning-question>header small,.dark .import-cleaning-options,.dark .import-cleaning-table td:nth-child(2),.dark .import-cleaning-footnote{color:#a1b0c4}.dark .import-cleaning-question>header,.dark .import-cleaning-options,.dark .import-cleaning-table th,.dark .import-cleaning-table td{border-color:#344258}.dark .import-cleaning-options strong,.dark .import-cleaning-table code{background:#111b2b;border-color:#344258;color:#d7e3f4}.dark .import-cleaning-table th{background:#111b2b;color:#a1b0c4}.dark .import-cleaning-table select{background:#111b2b;border-color:#344258;color:#e6edf8}
+        .import-cleaning-issue-summary,.import-cleaning-ready{margin-top:10px;padding:10px 12px;border-radius:9px;font-size:11px;line-height:1.6}.import-cleaning-issue-summary{border:1px solid #f1d7a0;background:#fffbeb;color:#8a5a0a}.import-cleaning-ready{border:1px solid #bfe8d3;background:#effcf5;color:#187044}.import-cleaning-status{display:inline-block;padding:4px 7px;border-radius:999px;font-size:9px;font-weight:800;white-space:nowrap}.import-cleaning-status.is-resolved{background:#e8f8ef;color:#187044}.import-cleaning-status.is-review{background:#fff4dc;color:#8a5a0a}.import-cleaning-replacement{display:block;width:100%;min-width:0;margin-top:7px;padding:8px 9px;border:1px solid #d7e0ec;border-radius:8px;background:#fff;color:#273b57;font-size:10px}.import-cleaning-alert-backdrop{position:fixed;inset:0;z-index:10001;display:grid;place-items:center;padding:20px;background:rgba(15,23,42,.58)}.import-cleaning-alert{width:min(100%,410px);padding:24px;border:1px solid #e2e8f0;border-radius:16px;background:#fff;color:#1c2e49;box-shadow:0 24px 70px rgba(15,23,42,.3);text-align:center}.import-cleaning-alert>span{display:grid;place-items:center;width:38px;height:38px;margin:0 auto 12px;border-radius:50%;background:#fff2d7;color:#a16207;font-size:22px;font-weight:800}.import-cleaning-alert h2{margin:0;font-size:17px;font-weight:800}.import-cleaning-alert p{margin:8px 0 18px;color:#61738d;font-size:12px;line-height:1.7}.import-cleaning-alert button{padding:9px 14px;border:0;border-radius:8px;background:var(--enc-brand-primary,#4169e1);color:#fff;font-size:11px;font-weight:800}.import-primary-btn[aria-disabled="true"]{cursor:not-allowed;opacity:.48;filter:grayscale(.25)}.dark .import-cleaning-issue-summary{border-color:#765927;background:#332b1b;color:#f5d68a}.dark .import-cleaning-ready{border-color:#285a43;background:#162e25;color:#a4e5bf}.dark .import-cleaning-status.is-resolved{background:#163326;color:#a4e5bf}.dark .import-cleaning-status.is-review{background:#3b301c;color:#f5d68a}.dark .import-cleaning-replacement,.dark .import-cleaning-alert{border-color:#344258;background:#172235;color:#e6edf8}.dark .import-cleaning-alert p{color:#a1b0c4}
         .kuk-import{--ki-ink:#1c2e49;--ki-muted:#708099;--ki-line:#e3eaf3;color:var(--ki-ink)}
         .import-hero{position:relative;display:flex;justify-content:space-between;gap:24px;align-items:center;padding:28px 30px;border:1px solid #dce7fa;border-radius:22px;background:radial-gradient(circle at 95% 0%,rgba(100,137,244,.16),transparent 33%),linear-gradient(135deg,#fff,#f4f8ff)}
         .import-eyebrow,.import-chart-heading>div>span,.import-outcome-chart-wrap>div:first-child>span{font-size:10px;letter-spacing:.13em;font-weight:850;color:#4268d5}
         .import-hero h1{font-size:clamp(24px,3vw,34px);font-weight:800;letter-spacing:-.04em;margin:8px 0;color:#172b49}
         .import-hero p{max-width:850px;font-size:13px;line-height:1.8;color:#61738d;margin:0}
         .import-hero-icon{display:grid;place-items:center;flex:none;width:74px;height:74px;border-radius:22px;background:#e9efff;color:#4169e1;font-size:42px;font-weight:300}
-        .import-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+        .import-steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
         .import-steps>div{display:flex;flex-direction:column;gap:5px;padding:15px;border:1px solid #e4ebf5;border-radius:13px;background:#fbfcff}
         .import-steps span{font-size:10px;font-weight:850;color:#4268d5}.import-steps strong{font-size:12px}.import-steps small{font-size:10px;color:#7b8ba1}
         .import-command-list{display:grid;gap:10px}.import-command-list>div{display:flex;align-items:flex-start;gap:12px;padding:13px;border:1px solid #e5ebf4;border-radius:12px}.import-command-list>div>span{display:grid;place-items:center;width:26px;height:26px;flex:none;border-radius:8px;background:#eef3ff;color:#4169e1;font-size:11px;font-weight:800}.import-command-list>div>div{display:grid;gap:5px;flex:1;min-width:0}.import-command-list strong{font-size:12px}.import-command-list code{width:fit-content;max-width:100%;padding:5px 8px;border-radius:6px;background:#f1f4f9;color:#29466d;font-size:11px;overflow-wrap:anywhere}.import-command-list small{font-size:10px;line-height:1.6;color:#77869b}.import-command-list button{padding:6px 9px;border:1px solid #dfe7f2;border-radius:7px;font-size:10px;font-weight:700;color:#49607e}

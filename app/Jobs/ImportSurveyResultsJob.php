@@ -19,6 +19,7 @@ class ImportSurveyResultsJob implements ShouldQueue
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
     public int $timeout = 3600;
+
     public int $tries = 1;
 
     public function __construct(
@@ -27,6 +28,7 @@ class ImportSurveyResultsJob implements ShouldQueue
         public array $mapping,
         public mixed $assessmentSessionId,
         public string $audience,
+        public array $cleaningRules = [],
     ) {}
 
     public function handle(): void
@@ -45,6 +47,7 @@ class ImportSurveyResultsJob implements ShouldQueue
                 $this->mapping,
                 $this->assessmentSessionId,
                 $this->audience,
+                $this->cleaningRules,
             );
         } catch (Throwable $exception) {
             // Do not leave the UI stuck forever at a stale percentage.
@@ -52,7 +55,7 @@ class ImportSurveyResultsJob implements ShouldQueue
             $batch->update([
                 'status' => 'failed',
                 'finished_at' => now(),
-                'error_summary' => mb_substr('Import terhenti: ' . $exception->getMessage(), 0, 2000),
+                'error_summary' => mb_substr('Import terhenti: '.$exception->getMessage(), 0, 2000),
             ]);
             throw $exception;
         }
@@ -61,12 +64,14 @@ class ImportSurveyResultsJob implements ShouldQueue
     public function failed(Throwable $exception): void
     {
         $batch = SurveyImportBatch::find($this->batchId);
-        if (! $batch) return;
+        if (! $batch) {
+            return;
+        }
 
         $batch->update([
             'status' => 'failed',
             'finished_at' => now(),
-            'error_summary' => mb_substr('Import gagal: ' . $exception->getMessage(), 0, 2000),
+            'error_summary' => mb_substr('Import gagal: '.$exception->getMessage(), 0, 2000),
         ]);
     }
 }

@@ -4,13 +4,12 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Jobs\ImportSurveyResultsJob;
 use App\Models\SurveyForm;
 use App\Models\SurveyFormVersion;
 use App\Models\SurveyImportBatch;
-use App\Models\SurveyImportRow;
 use App\Models\SurveyQuestion;
 use App\Models\SurveySubmission;
-use App\Jobs\ImportSurveyResultsJob;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -28,15 +27,33 @@ class SurveyResultImportService
         $metadataColumns = [];
         $textColumns = [];
         $emptyColumns = [];
+        $valueProfiles = [];
 
         foreach ($data['headers'] as $index => $header) {
             $values = array_values(array_filter(array_map(fn ($row) => trim((string) ($row[$index] ?? '')), $data['rows']), fn ($v) => $v !== ''));
             $inferred = SurveyFormImportService::inferForResult($header, $values);
             $questions[] = $inferred;
+            $valueCounts = [];
+            foreach ($values as $value) {
+                $key = 'value:'.$value;
+                if (! isset($valueCounts[$key])) {
+                    $valueCounts[$key] = ['value' => $value, 'count' => 0];
+                }
+                $valueCounts[$key]['count']++;
+            }
+            $distinctValues = array_values($valueCounts);
+            $valueProfiles[] = [
+                'source' => $header,
+                'values' => array_slice($distinctValues, 0, 50),
+                'distinct_count' => count($distinctValues),
+                'omitted_distinct_count' => max(0, count($distinctValues) - 50),
+                'omitted_answer_count' => array_sum(array_column(array_slice($distinctValues, 50), 'count')),
+            ];
 
             $metadataTarget = self::metadataTargetForHeader($header);
             if ($metadataTarget !== null || self::isTimestampHeader(self::normalize($header)) || self::isNameHeader(self::normalize($header)) || self::isEmailHeader(self::normalize($header))) {
                 $metadataColumns[] = ['label' => $header, 'filled' => count($values), 'target' => $metadataTarget ?? (self::isTimestampHeader(self::normalize($header)) ? 'timestamp' : (self::isEmailHeader(self::normalize($header)) ? 'respondent_email' : 'respondent_name'))];
+
                 continue;
             }
 
@@ -73,6 +90,7 @@ class SurveyResultImportService
             'headers' => $data['headers'],
             'total_rows' => $data['total_rows'],
             'questions' => $questions,
+            'value_profiles' => $valueProfiles,
             'sample_rows' => array_slice($data['rows'], 0, 12),
             'analysis' => [
                 'audience_hint' => $audienceHint,
@@ -100,14 +118,151 @@ class SurveyResultImportService
             || self::isEmailHeader($normalized);
     }
 
+    public static function suggestedChoiceIndex(string $value, array $options): ?int
+    {
+        $normalizedValue = self::normalize($value);
+        foreach ($options as $index => $option) {
+            if (self::normalize((string) $option) === $normalizedValue) {
+                return $index;
+            }
+        }
+
+        $polarity = match ($normalizedValue) {
+            'ya', 'iya', 'yes' => 'affirmative',
+            'tidak', 'no' => 'negative',
+            default => null,
+        };
+        if ($polarity === null) {
+            return null;
+        }
+
+        foreach ($options as $index => $option) {
+            $normalizedOption = self::normalize((string) $option);
+            $optionPolarity = match ($normalizedOption) {
+                'ya', 'iya', 'yes' => 'affirmative',
+                'tidak', 'no' => 'negative',
+                default => null,
+            };
+            if ($optionPolarity === $polarity) {
+                return $index;
+            }
+        }
+
+        return null;
+    }
+
+    public static function isValidImportedAnswer(string $type, string $value, array $options = [], array $config = []): bool
+    {
+        $value = trim($value);
+        if ($value === '') {
+            return false;
+        }
+
+        if (in_array($type, ['radio', 'select', 'multiple_grid'], true)) {
+            return self::suggestedChoiceIndex($value, $options) !== null;
+        }
+
+        if (in_array($type, ['checkbox', 'checkbox_grid'], true)) {
+            return self::canonicalChoiceValues($value, $options) !== null;
+        }
+
+        if (in_array($type, ['number', 'linear_scale', 'rating'], true)) {
+            $numericValue = str_replace(',', '.', $value);
+            if (! is_numeric($numericValue)) {
+                return false;
+            }
+
+            $number = (float) $numericValue;
+            if (in_array($type, ['linear_scale', 'rating'], true) && floor($number) !== $number) {
+                return false;
+            }
+
+            $minimum = match ($type) {
+                'linear_scale' => (float) ($config['scale_min'] ?? 1),
+                'rating' => 1.0,
+                default => null,
+            };
+            $maximum = match ($type) {
+                'linear_scale' => (float) ($config['scale_max'] ?? 5),
+                'rating' => (float) ($config['rating_max'] ?? 5),
+                default => null,
+            };
+
+            return ($minimum === null || $number >= $minimum)
+                && ($maximum === null || $number <= $maximum);
+        }
+
+        if ($type === 'date') {
+            return self::parseDate($value) !== null;
+        }
+
+        if ($type === 'time') {
+            if (preg_match('/^(\d{1,2}):([0-5]\d)(?::([0-5]\d))?$/', $value, $matches) !== 1) {
+                return false;
+            }
+
+            return (int) $matches[1] <= 23;
+        }
+
+        return true;
+    }
+
+    public static function normalizeImportedAnswer(string $type, string $value, array $options = []): ?string
+    {
+        if (in_array($type, ['radio', 'select', 'multiple_grid'], true)) {
+            $optionIndex = self::suggestedChoiceIndex($value, $options);
+
+            return $optionIndex === null ? null : (string) $options[$optionIndex];
+        }
+
+        if (in_array($type, ['checkbox', 'checkbox_grid'], true)) {
+            $canonicalValues = self::canonicalChoiceValues($value, $options);
+
+            return $canonicalValues === null ? null : implode(', ', $canonicalValues);
+        }
+
+        return trim($value);
+    }
+
+    private static function canonicalChoiceValues(string $value, array $options): ?array
+    {
+        $parts = array_values(array_filter(
+            array_map('trim', preg_split('/\s*(?:,|;|\n)\s*/', $value) ?: []),
+            static fn (string $part): bool => $part !== '',
+        ));
+        if ($parts === []) {
+            return null;
+        }
+
+        $canonicalValues = [];
+        foreach ($parts as $part) {
+            $optionIndex = self::suggestedChoiceIndex($part, $options);
+            if ($optionIndex === null) {
+                return null;
+            }
+
+            $canonicalValues[] = (string) $options[$optionIndex];
+        }
+
+        return array_values(array_unique($canonicalValues));
+    }
+
     private static function metadataTargetForHeader(string $header): ?string
     {
         $normalized = self::normalize($header);
 
-        if ($normalized === 'pelaksana uji kompetensi') return 'metadata:pelaksana';
-        if ($normalized === 'tanggal pelaksanaan uji') return 'metadata:assessment_date';
-        if ($normalized === 'lokasi pelaksanaan uji') return 'metadata:location';
-        if ($normalized === 'pengajar fasilitator pelatihan' || $normalized === 'pengajar fasilitator' || $normalized === 'fasilitator pelatihan') return 'metadata:facilitator';
+        if ($normalized === 'pelaksana uji kompetensi') {
+            return 'metadata:pelaksana';
+        }
+        if ($normalized === 'tanggal pelaksanaan uji') {
+            return 'metadata:assessment_date';
+        }
+        if ($normalized === 'lokasi pelaksanaan uji') {
+            return 'metadata:location';
+        }
+        if ($normalized === 'pengajar fasilitator pelatihan' || $normalized === 'pengajar fasilitator' || $normalized === 'fasilitator pelatihan') {
+            return 'metadata:facilitator';
+        }
 
         return null;
     }
@@ -115,6 +270,7 @@ class SurveyResultImportService
     public static function buildMapping(array $headers, ?SurveyFormVersion $version): array
     {
         $questions = $version?->sections()->with('questions')->get()->flatMap->questions->where('is_active', true)->values() ?? collect();
+
         return array_map(function (string $header) use ($questions): array {
             $normalized = self::normalize($header);
             $target = 'ignore';
@@ -129,9 +285,10 @@ class SurveyResultImportService
             } else {
                 $best = $questions->first(fn (SurveyQuestion $q) => self::normalize($q->label) === $normalized);
                 if ($best) {
-                    $target = 'question:' . $best->id;
+                    $target = 'question:'.$best->id;
                 }
             }
+
             return ['source' => $header, 'target' => $target];
         }, $headers);
     }
@@ -140,7 +297,9 @@ class SurveyResultImportService
     {
         $questions = [];
         foreach (($data['questions'] ?? []) as $question) {
-            if (! ($question['include'] ?? true)) continue;
+            if (! ($question['include'] ?? true)) {
+                continue;
+            }
             $questions[] = [
                 'label' => (string) ($question['label'] ?? ''),
                 'type' => (string) ($question['type'] ?? 'text'),
@@ -149,6 +308,7 @@ class SurveyResultImportService
                 'options' => array_map(fn ($v) => ['label' => (string) $v], $question['options'] ?? []),
             ];
         }
+
         return SurveyFormImportService::createFormFromImport([
             'name' => $data['name'] ?? 'Form hasil import',
             'assessment_session_id' => $data['assessment_session_id'] ?? null,
@@ -193,10 +353,18 @@ class SurveyResultImportService
 
         foreach ($priorBatches as $priorBatch) {
             $options = $priorBatch->options ?? [];
-            if (($options['fingerprint'] ?? null) !== $fingerprint) continue;
-            if ((int) ($options['form_id'] ?? 0) !== (int) $form->id) continue;
-            if ((string) ($options['assessment_session_id'] ?? '') !== (string) ($sessionId ?? '')) continue;
-            if ((string) ($options['audience'] ?? '') !== (string) ($data['audience'] ?? $form->audience)) continue;
+            if (($options['fingerprint'] ?? null) !== $fingerprint) {
+                continue;
+            }
+            if ((int) ($options['form_id'] ?? 0) !== (int) $form->id) {
+                continue;
+            }
+            if ((string) ($options['assessment_session_id'] ?? '') !== (string) ($sessionId ?? '')) {
+                continue;
+            }
+            if ((string) ($options['audience'] ?? '') !== (string) ($data['audience'] ?? $form->audience)) {
+                continue;
+            }
 
             if (in_array($priorBatch->status, ['queued', 'processing'], true)) {
                 if ($priorBatch->updated_at && $priorBatch->updated_at->lt(now()->subMinutes(30))) {
@@ -205,17 +373,18 @@ class SurveyResultImportService
                         'finished_at' => now(),
                         'error_summary' => 'Batch ditandai gagal otomatis karena tidak ada pembaruan progres selama lebih dari 30 menit. Periksa baris yang sudah berhasil sebelum mencoba ulang.',
                     ]);
+
                     continue;
                 }
-                throw new RuntimeException('File ini masih sedang diproses pada Batch Import #' . $priorBatch->id . '. Tunggu sampai statusnya selesai sebelum mencoba lagi.');
+                throw new RuntimeException('File ini masih sedang diproses pada Batch Import #'.$priorBatch->id.'. Tunggu sampai statusnya selesai sebelum mencoba lagi.');
             }
             if ((int) $priorBatch->success_rows > 0) {
-                throw new RuntimeException('File identik sudah pernah menghasilkan ' . number_format((int) $priorBatch->success_rows, 0, ',', '.') . ' baris berhasil pada Batch #' . $priorBatch->id . '. Import ulang diblokir untuk mencegah data ganda. Buka Riwayat Import untuk memeriksa hasil atau baris yang gagal.');
+                throw new RuntimeException('File identik sudah pernah menghasilkan '.number_format((int) $priorBatch->success_rows, 0, ',', '.').' baris berhasil pada Batch #'.$priorBatch->id.'. Import ulang diblokir untuk mencegah data ganda. Buka Riwayat Import untuk memeriksa hasil atau baris yang gagal.');
             }
         }
 
         $totalRows = (int) ($data['total_rows'] ?? 0);
-        $batch = SurveyImportBatch::create([            'uploaded_by' => $userId,
+        $batch = SurveyImportBatch::create(['uploaded_by' => $userId,
             'original_filename' => basename((string) ($data['filename'] ?? $path)),
             'disk' => $disk,
             'path' => $path,
@@ -231,6 +400,7 @@ class SurveyResultImportService
                 'assessment_session_id' => $sessionId,
                 'audience' => $data['audience'] ?? $form->audience,
                 'mapping' => $data['mapping'] ?? [],
+                'cleaning_rules' => $data['cleaning_rules'] ?? [],
             ],
         ]);
 
@@ -240,6 +410,7 @@ class SurveyResultImportService
             $data['mapping'] ?? [],
             $sessionId,
             $data['audience'] ?? $form->audience,
+            $data['cleaning_rules'] ?? [],
         );
 
         return $batch;
@@ -251,8 +422,8 @@ class SurveyResultImportService
         array $mapping,
         mixed $assessmentSessionId,
         string $audience,
-    ): void
-    {
+        array $cleaningRules = [],
+    ): void {
         $path = $batch->path;
         $disk = $batch->disk;
         $version = $form->versions()->where('status', 'published')->orderByDesc('version')->first()
@@ -287,6 +458,7 @@ class SurveyResultImportService
                 if ((($index + 1) % 25) === 0) {
                     $batch->update(['processed_rows' => $index + 1, 'success_rows' => $success, 'failed_rows' => $failed]);
                 }
+
                 continue;
             }
 
@@ -297,7 +469,7 @@ class SurveyResultImportService
             ]);
 
             try {
-                $submission = DB::transaction(function () use ($source, $row, $mapping, $version, $assessmentSessionId, $audience, $batch, $questions): SurveySubmission {
+                $submission = DB::transaction(function () use ($source, $row, $mapping, $version, $assessmentSessionId, $audience, $batch, $questions, $cleaningRules): SurveySubmission {
                     $timestamp = self::mappedValue($source['headers'], $row, $mapping, 'timestamp');
                     $name = self::mappedValue($source['headers'], $row, $mapping, 'respondent_name');
                     $email = self::mappedValue($source['headers'], $row, $mapping, 'respondent_email');
@@ -324,10 +496,14 @@ class SurveyResultImportService
                     ];
                     foreach ($mapping as $sourceHeader => $map) {
                         $target = (string) ($map['target'] ?? 'ignore');
-                        if (! Str::startsWith($target, 'metadata:')) continue;
+                        if (! Str::startsWith($target, 'metadata:')) {
+                            continue;
+                        }
                         $metaKey = Str::after($target, 'metadata:');
                         $metaValue = self::valueForHeader($source['headers'], $row, $sourceHeader);
-                        if ($metaValue !== '') $legacyMetadata[$metaKey] = $metaValue;
+                        if ($metaValue !== '') {
+                            $legacyMetadata[$metaKey] = $metaValue;
+                        }
                     }
 
                     $submission = SurveySubmission::create([
@@ -345,13 +521,21 @@ class SurveyResultImportService
 
                     foreach ($mapping as $sourceHeader => $map) {
                         $target = (string) ($map['target'] ?? 'ignore');
-                        if (! Str::startsWith($target, 'question:')) continue;
+                        if (! Str::startsWith($target, 'question:')) {
+                            continue;
+                        }
                         $question = $questions->get((int) Str::after($target, 'question:'));
-                        if (! $question) continue;
+                        if (! $question) {
+                            continue;
+                        }
                         $value = self::valueForHeader($source['headers'], $row, $sourceHeader);
-                        if ($value === '') continue;
+                        $value = self::cleanImportedValue($sourceHeader, $value, $cleaningRules);
+                        if ($value === null) {
+                            continue;
+                        }
                         self::storeAnswer($submission, $question, $value);
                     }
+
                     return $submission;
                 });
 
@@ -385,13 +569,19 @@ class SurveyResultImportService
     {
         $path = (string) ($data['path'] ?? '');
         $disk = (string) ($data['disk'] ?? 'local');
-        if ($path === '') throw new RuntimeException('File import tidak ditemukan.');
+        if ($path === '') {
+            throw new RuntimeException('File import tidak ditemukan.');
+        }
 
         $form = $data['form'];
-        if (! $form instanceof SurveyForm) throw new RuntimeException('Form tujuan tidak valid.');
+        if (! $form instanceof SurveyForm) {
+            throw new RuntimeException('Form tujuan tidak valid.');
+        }
         $version = $form->versions()->where('status', 'published')->orderByDesc('version')->first()
             ?? $form->versions()->orderByDesc('version')->first();
-        if (! $version) throw new RuntimeException('Form tujuan belum memiliki versi pertanyaan.');
+        if (! $version) {
+            throw new RuntimeException('Form tujuan belum memiliki versi pertanyaan.');
+        }
 
         $source = SurveyFormImportService::readData($path, $disk);
         $mapping = collect($data['mapping'] ?? [])->keyBy('source');
@@ -441,10 +631,14 @@ class SurveyResultImportService
                     ];
                     foreach ($mapping as $sourceHeader => $map) {
                         $target = (string) ($map['target'] ?? 'ignore');
-                        if (! Str::startsWith($target, 'metadata:')) continue;
+                        if (! Str::startsWith($target, 'metadata:')) {
+                            continue;
+                        }
                         $metaKey = Str::after($target, 'metadata:');
                         $metaValue = self::valueForHeader($source['headers'], $row, $sourceHeader);
-                        if ($metaValue !== '') $legacyMetadata[$metaKey] = $metaValue;
+                        if ($metaValue !== '') {
+                            $legacyMetadata[$metaKey] = $metaValue;
+                        }
                     }
 
                     $submission = SurveySubmission::create([
@@ -463,13 +657,20 @@ class SurveyResultImportService
                     $questions = $version->sections()->with('questions.options')->get()->flatMap->questions->where('is_active', true)->keyBy('id');
                     foreach ($mapping as $sourceHeader => $map) {
                         $target = (string) ($map['target'] ?? 'ignore');
-                        if (! Str::startsWith($target, 'question:')) continue;
+                        if (! Str::startsWith($target, 'question:')) {
+                            continue;
+                        }
                         $question = $questions->get((int) Str::after($target, 'question:'));
-                        if (! $question) continue;
+                        if (! $question) {
+                            continue;
+                        }
                         $value = self::valueForHeader($source['headers'], $row, $sourceHeader);
-                        if ($value === '') continue;
+                        if ($value === '') {
+                            continue;
+                        }
                         self::storeAnswer($submission, $question, $value);
                     }
+
                     return $submission;
                 });
 
@@ -493,6 +694,7 @@ class SurveyResultImportService
             'finished_at' => now(),
             'error_summary' => $failed > 0 ? "{$failed} baris gagal diimport. Periksa detail batch." : null,
         ]);
+
         return $batch;
     }
 
@@ -550,15 +752,15 @@ class SurveyResultImportService
         ]));
 
         $columnText = $matchedColumns !== []
-            ? implode(' dan ', array_map(fn (string $column): string => '"' . $column . '"', $matchedColumns))
+            ? implode(' dan ', array_map(fn (string $column): string => '"'.$column.'"', $matchedColumns))
             : 'kolom email/timestamp';
 
         $reason = $sameTimestamp
             ? 'email dan timestamp sama persis dengan data yang sudah tersimpan'
-            : 'email yang sama sudah memiliki submission pada tanggal ' . $submittedAt->format('d-m-Y');
+            : 'email yang sama sudah memiliki submission pada tanggal '.$submittedAt->format('d-m-Y');
 
         throw new RuntimeException(
-            'Duplikat terdeteksi pada ' . $columnText . ': ' . $reason . '. Baris ini dilewati agar tidak membuat data ganda.'
+            'Duplikat terdeteksi pada '.$columnText.': '.$reason.'. Baris ini dilewati agar tidak membuat data ganda.'
         );
     }
 
@@ -581,6 +783,7 @@ class SurveyResultImportService
 
     private static function storeAnswer(SurveySubmission $submission, SurveyQuestion $question, string $value): void
     {
+        $singleChoiceOption = null;
         $answer = [
             'survey_submission_id' => $submission->id,
             'survey_question_id' => $question->id,
@@ -592,17 +795,43 @@ class SurveyResultImportService
             'value_json' => null,
         ];
 
-        if (in_array($question->type, ['checkbox', 'checkbox_grid'], true)) {
-            $parts = array_values(array_filter(array_map('trim', preg_split('/\s*(?:,|;|\n)\s*/', $value) ?: [])));
+        if (in_array($question->type, ['radio', 'select'], true)) {
+            $optionIndex = self::suggestedChoiceIndex($value, $question->options->pluck('label')->all());
+            $singleChoiceOption = $optionIndex === null ? null : $question->options->values()->get($optionIndex);
+            if (! $singleChoiceOption) {
+                throw new RuntimeException('Jawaban "'.Str::limit($value, 80).'" tidak termasuk pilihan untuk pertanyaan "'.Str::limit($question->label, 100).'". Bersihkan nilai pada tahap Pembersihan data atau sesuaikan pilihan jawaban.');
+            }
+            $answer['value_text'] = $singleChoiceOption->label;
+        } elseif (in_array($question->type, ['checkbox', 'checkbox_grid'], true)) {
+            $choiceOptions = $question->type === 'checkbox'
+                ? $question->options->pluck('label')->all()
+                : collect($question->config['grid_columns'] ?? [])->pluck('label')->all();
+            $normalizedValue = self::normalizeImportedAnswer($question->type, $value, $choiceOptions);
+            if ($normalizedValue === null) {
+                throw new RuntimeException('Terdapat jawaban yang bukan pilihan tersedia untuk pertanyaan "'.Str::limit($question->label, 100).'". Bersihkan nilai pada tahap Pembersihan data.');
+            }
+            $parts = array_values(array_filter(array_map('trim', preg_split('/\s*(?:,|;|\n)\s*/', $normalizedValue) ?: [])));
             $answer['value_json'] = $parts;
             $answer['value_text'] = implode(', ', $parts);
+        } elseif ($question->type === 'multiple_grid') {
+            $options = collect($question->config['grid_columns'] ?? [])->pluck('label')->all();
+            $normalizedValue = self::normalizeImportedAnswer($question->type, $value, $options);
+            if ($normalizedValue === null) {
+                throw new RuntimeException('Jawaban "'.Str::limit($value, 80).'" tidak termasuk pilihan kisi untuk pertanyaan "'.Str::limit($question->label, 100).'". Bersihkan nilai pada tahap Pembersihan data.');
+            }
+            $answer['value_text'] = $normalizedValue;
         } elseif ($question->type === 'number' || $question->type === 'linear_scale' || $question->type === 'rating') {
-            $answer['value_number'] = is_numeric($value) ? (float) $value : null;
-            $answer['value_text'] = $answer['value_number'] === null ? $value : null;
+            $numericValue = str_replace(',', '.', $value);
+            if (! is_numeric($numericValue)) {
+                throw new RuntimeException('Jawaban "'.Str::limit($value, 80).'" bukan angka untuk pertanyaan "'.Str::limit($question->label, 100).'".');
+            }
+            $answer['value_number'] = (float) $numericValue;
         } elseif ($question->type === 'date') {
             $date = self::parseDate($value);
-            $answer['value_date'] = $date?->format('Y-m-d');
-            $answer['value_text'] = $date ? null : $value;
+            if (! $date) {
+                throw new RuntimeException('Jawaban "'.Str::limit($value, 80).'" bukan tanggal yang valid untuk pertanyaan "'.Str::limit($question->label, 100).'".');
+            }
+            $answer['value_date'] = $date->format('Y-m-d');
         } elseif ($question->type === 'time') {
             $answer['value_text'] = $value;
         } else {
@@ -610,46 +839,85 @@ class SurveyResultImportService
         }
 
         $answerModel = $submission->answers()->create($answer);
-        if (in_array($question->type, ['radio', 'select'], true)) {
-            $normalized = self::normalize($value);
-            $optionIds = $question->options->filter(fn ($option) => self::normalize($option->label) === $normalized)->pluck('id')->all();
-            if ($optionIds) $answerModel->options()->sync($optionIds);
+        if ($singleChoiceOption) {
+            $answerModel->options()->sync([$singleChoiceOption->id]);
         } elseif ($question->type === 'checkbox') {
             $parts = array_map(fn ($v) => self::normalize($v), $answer['value_json'] ?? []);
             $optionIds = $question->options->filter(fn ($option) => in_array(self::normalize($option->label), $parts, true))->pluck('id')->all();
-            if ($optionIds) $answerModel->options()->sync($optionIds);
+            $answerModel->options()->sync($optionIds);
         }
+    }
+
+    public static function cleanImportedValue(string $source, string $value, array $cleaningRules): ?string
+    {
+        $value = trim($value);
+        if ($value === '') {
+            return null;
+        }
+
+        $sourceRules = $cleaningRules[$source] ?? [];
+        if (! is_array($sourceRules) || ! array_key_exists($value, $sourceRules)) {
+            return $value;
+        }
+
+        $cleanedValue = $sourceRules[$value];
+        if (! is_string($cleanedValue) || trim($cleanedValue) === '') {
+            return null;
+        }
+
+        return trim($cleanedValue);
     }
 
     private static function rowAsAssoc(array $headers, array $row): array
     {
         $out = [];
-        foreach ($headers as $i => $header) $out[$header] = $row[$i] ?? '';
+        foreach ($headers as $i => $header) {
+            $out[$header] = $row[$i] ?? '';
+        }
+
         return $out;
     }
 
     private static function mappedValue(array $headers, array $row, $mapping, string $target): string
     {
-        foreach ($mapping as $source => $map) if (($map['target'] ?? null) === $target) return self::valueForHeader($headers, $row, $source);
+        foreach ($mapping as $source => $map) {
+            if (($map['target'] ?? null) === $target) {
+                return self::valueForHeader($headers, $row, $source);
+            }
+        }
+
         return '';
     }
 
     private static function valueForHeader(array $headers, array $row, string $header): string
     {
         $index = array_search($header, $headers, true);
+
         return $index === false ? '' : trim((string) ($row[$index] ?? ''));
     }
 
     private static function parseDateTime(string $value): ?Carbon
     {
-        if ($value === '') return null;
-        if (is_numeric($value) && (float) $value > 20000) return Carbon::create(1899, 12, 30)->addDays((int) floor((float) $value))->addSeconds((int) round(((float) $value - floor((float) $value)) * 86400));
-        try { return Carbon::parse($value); } catch (Throwable) { return null; }
+        if ($value === '') {
+            return null;
+        }
+        if (is_numeric($value) && (float) $value > 20000) {
+            return Carbon::create(1899, 12, 30)->addDays((int) floor((float) $value))->addSeconds((int) round(((float) $value - floor((float) $value)) * 86400));
+        }
+        try {
+            return Carbon::parse($value);
+        } catch (Throwable) {
+            return null;
+        }
     }
 
     private static function parseDate(string $value): ?Carbon
     {
-        try { return Carbon::parse($value); } catch (Throwable) { return null; }
+        try {
+            return Carbon::parse($value);
+        } catch (Throwable) {
+            return null;
+        }
     }
 
     private static function normalize(string $value): string
