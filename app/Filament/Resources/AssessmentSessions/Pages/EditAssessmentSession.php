@@ -25,6 +25,11 @@ class EditAssessmentSession extends EditRecord
     {
         unset($data['pelaksana_ids'], $data['pengawas_ids']);
 
+        if (isset($data['present_participants']) && $data['present_participants'] !== $this->record->present_participants) {
+            $data['attendance_recorded_by'] = auth()->id();
+            $data['attendance_recorded_at'] = now();
+        }
+
         return $data;
     }
 
@@ -48,6 +53,6 @@ class EditAssessmentSession extends EditRecord
 
     public function getTitle(): string
     {
-        return 'Program · '.$this->record->name;
+        return 'Data Pelaksana · '.$this->record->name;
     }
 }

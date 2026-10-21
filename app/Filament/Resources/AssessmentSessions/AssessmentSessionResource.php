@@ -7,6 +7,7 @@ namespace App\Filament\Resources\AssessmentSessions;
 use App\Filament\Resources\AssessmentSessions\Pages\CreateAssessmentSession;
 use App\Filament\Resources\AssessmentSessions\Pages\EditAssessmentSession;
 use App\Filament\Resources\AssessmentSessions\Pages\ListAssessmentSessions;
+use App\Filament\Resources\AssessmentSessions\RelationManagers\IssuesRelationManager;
 use App\Filament\Resources\AssessmentSessions\RelationManagers\PelaksanaRelationManager;
 use App\Filament\Resources\AssessmentSessions\RelationManagers\PengawasRelationManager;
 use App\Filament\Resources\AssessmentSessions\RelationManagers\PesertaRelationManager;
@@ -21,11 +22,11 @@ class AssessmentSessionResource extends Resource
 {
     protected static ?string $model = AssessmentSession::class;
 
-    protected static ?string $navigationLabel = 'Program Ujian';
+    protected static ?string $navigationLabel = 'Data Pelaksana Ujian';
 
-    protected static ?string $modelLabel = 'Program Ujian';
+    protected static ?string $modelLabel = 'Data Pelaksana Ujian';
 
-    protected static ?string $pluralModelLabel = 'Program Ujian';
+    protected static ?string $pluralModelLabel = 'Data Pelaksana Ujian';
 
     protected static string|\UnitEnum|null $navigationGroup = 'Ujian';
 
@@ -45,7 +46,12 @@ class AssessmentSessionResource extends Resource
 
     public static function getRelations(): array
     {
-        return [PesertaRelationManager::class, PelaksanaRelationManager::class, PengawasRelationManager::class];
+        return [
+            PesertaRelationManager::class,
+            PelaksanaRelationManager::class,
+            PengawasRelationManager::class,
+            IssuesRelationManager::class,
+        ];
     }
 
     public static function getPages(): array

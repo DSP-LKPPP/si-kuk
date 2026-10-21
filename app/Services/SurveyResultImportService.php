@@ -5,11 +5,15 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Jobs\ImportSurveyResultsJob;
+use App\Models\AssessmentSession;
+use App\Models\QuestionnaireLevel;
+use App\Models\QuestionnaireType;
 use App\Models\SurveyForm;
 use App\Models\SurveyFormVersion;
 use App\Models\SurveyImportBatch;
 use App\Models\SurveyQuestion;
 use App\Models\SurveySubmission;
+use App\Models\SurveySubmissionIssue;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -80,12 +84,66 @@ class SurveyResultImportService
         }
 
         $normalizedHeaders = array_map(fn (string $header): string => self::normalize($header), $data['headers']);
-        $audienceHint = null;
-        if (count(array_filter($normalizedHeaders, fn (string $header): bool => str_contains($header, 'pengawas ujian'))) >= 2) {
-            $audienceHint = 'pengawas';
-        } elseif (count(array_filter($normalizedHeaders, fn (string $header): bool => str_contains($header, 'pelaksana uji kompetensi'))) >= 2) {
-            $audienceHint = 'pelaksana';
+        $audienceHint = self::detectAudienceFromHeaders($normalizedHeaders, basename($path));
+
+        $deliveryModeHint = null;
+        $hasOnlineHeader = in_array('data pelaksanaan ujian', $normalizedHeaders, true)
+            || count(array_filter($normalizedHeaders, fn (string $header): bool => str_contains($header, 'breakoutroom') || str_contains($header, 'tersebar sewaktu') || str_contains($header, 'secara online') || str_contains($header, 'aplikasi zoom'))) > 0;
+        if ($hasOnlineHeader) {
+            $deliveryModeHint = 'online';
+        } elseif (in_array('pelaksana uji kompetensi', $normalizedHeaders, true)) {
+            $deliveryModeHint = 'ujian_daerah';
         }
+
+        $executionTypes = [];
+        $organizers = [];
+        $institutions = [];
+        $parsedDates = [];
+
+        foreach ($data['headers'] as $index => $header) {
+            $metaTarget = self::metadataTargetForHeader($header, $audienceHint);
+            $normHeader = self::normalize($header);
+            $colValues = array_values(array_filter(array_map(fn ($row) => trim((string) ($row[$index] ?? '')), $data['rows']), fn ($v) => $v !== '' && ! in_array($v, ['-', '—', '–'], true)));
+
+            if ($metaTarget === 'metadata:execution_type') {
+                $executionTypes = array_values(array_unique(array_map(fn (string $v): string => self::normalizeOrganizerName($v), $colValues)));
+            } elseif ($metaTarget === 'metadata:pelaksana') {
+                $organizers = array_values(array_unique(array_map(fn (string $v): string => self::normalizeOrganizerName($v), $colValues)));
+            } elseif ($metaTarget === 'metadata:institution') {
+                $institutions = array_values(array_unique(array_map(fn (string $v): string => self::normalizeOrganizerName($v), $colValues)));
+            } elseif ($metaTarget === 'metadata:location' && $deliveryModeHint === null) {
+                foreach (array_slice($colValues, 0, 20) as $locVal) {
+                    if (str_contains(Str::lower($locVal), 'daring') || str_contains(Str::lower($locVal), 'online')) {
+                        $deliveryModeHint = 'online';
+                        break;
+                    }
+                }
+            } elseif ($metaTarget === 'metadata:assessment_date' || self::isTimestampHeader($normHeader)) {
+                foreach (array_slice($colValues, 0, 200) as $rawDateVal) {
+                    $dt = $metaTarget === 'metadata:assessment_date'
+                        ? self::parseDate($rawDateVal)
+                        : self::parseDateTime($rawDateVal);
+                    if ($dt) {
+                        $parsedDates[] = $dt->toDateString();
+                    }
+                }
+            }
+        }
+
+        $primaryGroupValues = $executionTypes !== [] ? $executionTypes : $organizers;
+
+        sort($parsedDates);
+        $minDate = $parsedDates !== [] ? $parsedDates[0] : null;
+        $maxDate = $parsedDates !== [] ? $parsedDates[count($parsedDates) - 1] : null;
+
+        $suggestedProgramName = count($primaryGroupValues) === 1
+            ? $primaryGroupValues[0]
+            : match ($audienceHint) {
+                'peserta' => $deliveryModeHint === 'online' ? 'Data Pelaksanaan Ujian Online' : 'Pelaksana Uji Kompetensi Daerah',
+                'pengawas' => 'Pelaksana Uji Kompetensi Daerah',
+                'pelaksana' => 'Pelaksana Uji Kompetensi Daerah',
+                default => 'Data Pelaksana Ujian',
+            };
 
         return [
             'headers' => $data['headers'],
@@ -95,6 +153,15 @@ class SurveyResultImportService
             'sample_rows' => array_slice($data['rows'], 0, 12),
             'analysis' => [
                 'audience_hint' => $audienceHint,
+                'delivery_mode_hint' => $deliveryModeHint,
+                'execution_types' => $primaryGroupValues,
+                'organizers' => $organizers,
+                'institutions_count' => count($institutions),
+                'date_range' => [
+                    'min' => $minDate,
+                    'max' => $maxDate,
+                ],
+                'suggested_program_name' => $suggestedProgramName,
                 'column_count' => count($data['headers']),
                 'row_count' => count($data['rows']),
                 'metadata_count' => count($metadataColumns),
@@ -107,6 +174,60 @@ class SurveyResultImportService
                 'empty_columns' => $emptyColumns,
             ],
         ];
+    }
+
+    public static function detectAudienceFromHeaders(array $headers, ?string $contextHint = null): ?string
+    {
+        $normalizedHeaders = array_map(fn (string $header): string => self::normalize($header), $headers);
+
+        if ($contextHint !== null) {
+            $lowerCtx = Str::lower($contextHint);
+            if (str_contains($lowerCtx, 'penyelenggara') || str_contains($lowerCtx, 'pelaksana')) {
+                return 'pelaksana';
+            }
+            if (str_contains($lowerCtx, 'pengawas')) {
+                return 'pengawas';
+            }
+        }
+
+        // 1. Peserta memiliki kolom demografi peserta yang eksklusif
+        $hasPesertaDemographic = in_array('asal instansi', $normalizedHeaders, true)
+            || in_array('nik nip', $normalizedHeaders, true)
+            || in_array('nik', $normalizedHeaders, true)
+            || in_array('nip', $normalizedHeaders, true)
+            || in_array('pekerjaan', $normalizedHeaders, true)
+            || in_array('pendidikan terakhir', $normalizedHeaders, true)
+            || in_array('data pelaksanaan ujian', $normalizedHeaders, true)
+            || in_array('nama pengawas utama di breakoutroom', $normalizedHeaders, true)
+            || in_array('nama lengkap', $normalizedHeaders, true)
+            || in_array('nama lengkap tanpa gelar', $normalizedHeaders, true);
+
+        if ($hasPesertaDemographic) {
+            return 'peserta';
+        }
+
+        // 2. Penyelenggara (Pelaksana) memiliki kolom Fasilitator atau evaluasi staf LKPP / pengajuan
+        $hasPelaksanaSignature = in_array('pengajar fasilitator pelatihan', $normalizedHeaders, true)
+            || in_array('pengajar fasilitator', $normalizedHeaders, true)
+            || count(array_filter($normalizedHeaders, fn (string $header): bool => str_contains($header, 'staf lkpp') || str_contains($header, 'direktorat sertifikasi profesi') || str_contains($header, 'pengawas ujian melakukan koordinasi dengan panitia') || str_contains($header, 'prosedur pengajuan uji kompetensi'))) > 0;
+
+        if ($hasPelaksanaSignature) {
+            return 'pelaksana';
+        }
+
+        // 3. Pengawas Ujian memiliki kolom Pengawas Ujian (tanpa demografi peserta & tanpa fasilitator) atau indikator ruang/kecurangan
+        if (
+            in_array('pengawas ujian', $normalizedHeaders, true)
+            || count(array_filter($normalizedHeaders, fn (string $header): bool => str_contains($header, 'indikasi kecurangan') || str_contains($header, 'layout ruang ujian') || str_contains($header, 'user tambahan waktu digunakan'))) > 0
+        ) {
+            return 'pengawas';
+        }
+
+        if (count(array_filter($normalizedHeaders, fn (string $header): bool => str_contains($header, 'pelaksana uji kompetensi'))) >= 2) {
+            return 'pelaksana';
+        }
+
+        return null;
     }
 
     public static function isNonQuestionHeader(string $header): bool
@@ -248,18 +369,78 @@ class SurveyResultImportService
         return array_values(array_unique($canonicalValues));
     }
 
-    private static function metadataTargetForHeader(string $header): ?string
+    public static function metadataTargetLabels(): array
+    {
+        return [
+            'metadata:pelaksana' => 'Template Tabel · Pelaksana Uji Kompetensi (Onsite/Daerah)',
+            'metadata:execution_type' => 'Template Tabel · Data Pelaksanaan Ujian (Online)',
+            'metadata:assessment_date' => 'Template Tabel · Tanggal Pelaksanaan Ujian',
+            'metadata:location' => 'Template Tabel · Lokasi Pelaksanaan / TUK',
+            'metadata:identity_number' => 'Template Tabel · NIK / NIP Peserta',
+            'metadata:institution' => 'Template Tabel · Asal Instansi',
+            'metadata:age_group' => 'Template Tabel · Usia Responden',
+            'metadata:occupation' => 'Template Tabel · Pekerjaan Responden',
+            'metadata:education' => 'Template Tabel · Pendidikan Terakhir',
+            'metadata:main_proctor' => 'Template Tabel · Nama Pengawas Ujian / BreakoutRoom',
+            'metadata:facilitator' => 'Template Tabel · Pengajar / Fasilitator Pelatihan',
+            'metadata:issue_proctor' => 'Tabel Kendala · Siapa yang Menangani Kendala (Pengawas)',
+            'metadata:issue_notes' => 'Tabel Kendala · Detail / Catatan Kendala Ujian',
+        ];
+    }
+
+    public static function metadataTargetForHeader(string $header, ?string $audience = null): ?string
     {
         $normalized = self::normalize($header);
 
-        if ($normalized === 'pelaksana uji kompetensi') {
-            return 'metadata:pelaksana';
+        if (in_array($normalized, ['data pelaksanaan ujian', 'data pelaksanaan uji', 'jenis pelaksanaan ujian', 'skema pelaksanaan ujian'], true)) {
+            return 'metadata:execution_type';
         }
-        if ($normalized === 'tanggal pelaksanaan uji') {
+        if (in_array($normalized, ['tanggal pelaksanaan uji', 'tanggal pelaksanaan ujian', 'tanggal pelaksanaan', 'tanggal ujian'], true)) {
             return 'metadata:assessment_date';
         }
-        if ($normalized === 'lokasi pelaksanaan uji') {
+        if (in_array($normalized, ['lokasi pelaksanaan uji', 'lokasi pelaksanaan ujian', 'lokasi pelaksanaan', 'lokasi ujian'], true)) {
             return 'metadata:location';
+        }
+        if (in_array($normalized, ['nik nip', 'nik', 'nip', 'nomor induk kependudukan'], true)) {
+            return 'metadata:identity_number';
+        }
+        if (in_array($normalized, ['asal instansi', 'instansi', 'nama instansi', 'instansi asal'], true)) {
+            return 'metadata:institution';
+        }
+        if (
+            in_array($normalized, ['usia', 'usia diisi dengan angka saja', 'rentang usia', 'kelompok usia'], true)
+            || str_starts_with($normalized, 'usia ')
+        ) {
+            return 'metadata:age_group';
+        }
+        if (in_array($normalized, ['pekerjaan', 'profesi', 'status pekerjaan'], true)) {
+            return 'metadata:occupation';
+        }
+        if (in_array($normalized, ['pendidikan terakhir', 'pendidikan', 'jenjang pendidikan'], true)) {
+            return 'metadata:education';
+        }
+        if (
+            in_array($normalized, ['nama pengawas ujian', 'nama pengawas utama di breakoutroom', 'nama pengawas utama di breakout room', 'nama pengawas utama', 'pengawas utama breakoutroom'], true)
+            || str_starts_with($normalized, 'nama pengawas utama')
+            || ($normalized === 'pengawas ujian' && in_array($audience, ['pelaksana', 'peserta'], true))
+        ) {
+            return 'metadata:main_proctor';
+        }
+        if (
+            in_array($normalized, ['nama pengawas penanganan kendala bila ada kendala', 'nama pengawas penanganan kendala'], true)
+            || str_starts_with($normalized, 'nama pengawas penanganan kendala')
+        ) {
+            return 'metadata:issue_proctor';
+        }
+        if (
+            in_array($normalized, ['catatan kendala yang dialami bila ada kendala', 'catatan kendala yang dialami', 'catatan kendala'], true)
+            || str_starts_with($normalized, 'catatan kendala yang dialami')
+            || str_starts_with($normalized, 'tuliskan kendala yang terjadi pada saat pelaksanaan uji kompetensi')
+        ) {
+            return 'metadata:issue_notes';
+        }
+        if ($normalized === 'pelaksana uji kompetensi') {
+            return 'metadata:pelaksana';
         }
         if ($normalized === 'pengajar fasilitator pelatihan' || $normalized === 'pengajar fasilitator' || $normalized === 'fasilitator pelatihan') {
             return 'metadata:facilitator';
@@ -268,21 +449,22 @@ class SurveyResultImportService
         return null;
     }
 
-    public static function buildMapping(array $headers, ?SurveyFormVersion $version): array
+    public static function buildMapping(array $headers, ?SurveyFormVersion $version, ?string $audience = null): array
     {
+        $resolvedAudience = $audience ?? $version?->form?->audience;
         $questions = $version?->sections()->with('questions')->get()->flatMap->questions->where('is_active', true)->values() ?? collect();
 
-        return array_map(function (string $header) use ($questions): array {
+        return array_map(function (string $header) use ($questions, $resolvedAudience): array {
             $normalized = self::normalize($header);
             $target = 'ignore';
             if (self::isTimestampHeader($normalized)) {
                 $target = 'timestamp';
-            } elseif (self::isNameHeader($normalized)) {
+            } elseif (self::metadataTargetForHeader($header, $resolvedAudience) !== null) {
+                $target = self::metadataTargetForHeader($header, $resolvedAudience);
+            } elseif (self::isNameHeader($normalized, $resolvedAudience)) {
                 $target = 'respondent_name';
             } elseif (self::isEmailHeader($normalized)) {
                 $target = 'respondent_email';
-            } elseif (self::metadataTargetForHeader($header) !== null) {
-                $target = self::metadataTargetForHeader($header);
             } else {
                 $best = $questions->first(fn (SurveyQuestion $q) => self::normalize($q->label) === $normalized);
                 if ($best) {
@@ -399,6 +581,11 @@ class SurveyResultImportService
                 'form_name' => $form->name,
                 'fingerprint' => $fingerprint,
                 'assessment_session_id' => $sessionId,
+                'session_mode' => $data['session_mode'] ?? 'existing',
+                'session_prefix' => $data['session_prefix'] ?? null,
+                'delivery_mode' => $data['delivery_mode'] ?? 'online',
+                'questionnaire_type_id' => $data['questionnaire_type_id'] ?? null,
+                'questionnaire_level_id' => $data['questionnaire_level_id'] ?? null,
                 'audience' => $data['audience'] ?? $form->audience,
                 'mapping' => $data['mapping'] ?? [],
                 'cleaning_rules' => $data['cleaning_rules'] ?? [],
@@ -440,6 +627,20 @@ class SurveyResultImportService
         $questions = $version->sections()->with('questions.options')->get()->flatMap->questions
             ->where('is_active', true)->keyBy('id');
 
+        $batchOptions = is_array($batch->options) ? $batch->options : [];
+        $detectedAudience = self::detectAudienceFromHeaders($source['headers'], $form->name.' '.($batch->original_filename ?? ''));
+        if ($detectedAudience && in_array($detectedAudience, ['pengawas', 'pelaksana'], true) && $audience === 'peserta') {
+            $audience = $detectedAudience;
+        }
+        if (in_array($audience, ['pengawas', 'pelaksana'], true) && $form->audience !== $audience) {
+            $form->update(['audience' => $audience]);
+        }
+        $sessionMode = (string) ($batchOptions['session_mode'] ?? 'existing');
+        $touchedSessionIds = [];
+        if ($assessmentSessionId) {
+            $touchedSessionIds[(int) $assessmentSessionId] = true;
+        }
+
         $batch->update(['status' => 'processing', 'started_at' => now()]);
         $success = (int) $batch->success_rows;
         $failed = (int) $batch->failed_rows;
@@ -470,25 +671,12 @@ class SurveyResultImportService
             ]);
 
             try {
-                $submission = DB::transaction(function () use ($source, $row, $mapping, $version, $assessmentSessionId, $audience, $batch, $questions, $cleaningRules): SurveySubmission {
+                $submission = DB::transaction(function () use ($source, $row, $mapping, $version, $assessmentSessionId, $audience, $batch, $questions, $cleaningRules, $sessionMode, $batchOptions, &$touchedSessionIds): SurveySubmission {
                     $timestamp = self::mappedValue($source['headers'], $row, $mapping, 'timestamp');
                     $name = self::normalizeRespondentName(self::mappedValue($source['headers'], $row, $mapping, 'respondent_name'));
                     $email = self::normalizeRespondentEmail(self::mappedValue($source['headers'], $row, $mapping, 'respondent_email'));
                     $submittedAt = self::parseDateTime($timestamp);
                     $startedAt = $submittedAt?->copy()->subMinute();
-
-                    // Tolak duplikat sebelum membuat submission:
-                    // 1) email yang sama pada tanggal yang sama dalam form/sesi yang sama;
-                    // 2) timestamp yang sama persis untuk email yang sama.
-                    $sessionId = $assessmentSessionId;
-                    self::assertNotDuplicate(
-                        $version->id,
-                        $sessionId,
-                        $email,
-                        $submittedAt,
-                        $source['headers'],
-                        $row,
-                    );
 
                     $legacyMetadata = [
                         'source' => 'legacy_import',
@@ -501,24 +689,71 @@ class SurveyResultImportService
                             continue;
                         }
                         $metaKey = Str::after($target, 'metadata:');
-                        $metaValue = self::valueForHeader($source['headers'], $row, $sourceHeader);
-                        if ($metaValue !== '') {
-                            $legacyMetadata[$metaKey] = $metaValue;
+                        $metaValue = self::valueForHeader($source['headers'], $row, (string) $sourceHeader);
+                        if ($metaValue !== '' && ! in_array($metaValue, ['-', '—', '–'], true)) {
+                            $legacyMetadata[$metaKey] = self::normalizeMetadataValue($metaKey, $metaValue);
                         }
                     }
 
-                    $submission = SurveySubmission::create([
+                    if ($audience === 'pengawas') {
+                        if ($name === '' && ! empty($legacyMetadata['main_proctor'])) {
+                            $name = (string) $legacyMetadata['main_proctor'];
+                        } elseif ($name !== '' && empty($legacyMetadata['main_proctor'])) {
+                            $legacyMetadata['main_proctor'] = $name;
+                        }
+                    }
+                    if ($audience === 'pelaksana') {
+                        if ($name === '' && ! empty($legacyMetadata['pelaksana'])) {
+                            $name = (string) $legacyMetadata['pelaksana'];
+                        } elseif ($name !== '' && empty($legacyMetadata['pelaksana'])) {
+                            $legacyMetadata['pelaksana'] = $name;
+                        }
+                    }
+
+                    $resolvedSessionId = $assessmentSessionId;
+                    $primaryGroupKey = $legacyMetadata['pelaksana'] ?? $legacyMetadata['execution_type'] ?? null;
+                    if ($sessionMode === 'split_by_execution' && ! empty($primaryGroupKey)) {
+                        $rowOptions = $batchOptions;
+                        if (! empty($legacyMetadata['pelaksana'])) {
+                            $rowOptions['delivery_mode'] = 'ujian_daerah';
+                        } elseif (! empty($legacyMetadata['execution_type'])) {
+                            $rowOptions['delivery_mode'] = 'online';
+                        }
+                        if (! empty($legacyMetadata['location'])) {
+                            $rowOptions['location'] = (string) $legacyMetadata['location'];
+                        }
+                        $resolvedSessionId = self::resolveOrCreateSessionForExecutionType(
+                            (string) $primaryGroupKey,
+                            $rowOptions,
+                            (int) ($batch->uploaded_by ?: 0) ?: null,
+                        );
+                    }
+
+                    if ($resolvedSessionId) {
+                        $touchedSessionIds[(int) $resolvedSessionId] = true;
+                    }
+
+                    // Tolak duplikat sebelum membuat submission:
+                    // 1) email yang sama pada tanggal yang sama dalam form/sesi yang sama;
+                    // 2) timestamp yang sama persis untuk email yang sama.
+                    self::assertNotDuplicate(
+                        $version->id,
+                        $resolvedSessionId,
+                        $email,
+                        $submittedAt,
+                        $source['headers'],
+                        $row,
+                    );
+
+                    $submission = self::persistNormalizedSubmission([
                         'survey_form_version_id' => $version->id,
-                        'assessment_session_id' => $assessmentSessionId,
+                        'assessment_session_id' => $resolvedSessionId,
                         'respondent_type' => $audience,
                         'respondent_name' => $name !== '' ? $name : null,
                         'respondent_email' => $email !== '' ? $email : null,
-                        'status' => 'submitted',
-                        'completion_percentage' => 100,
                         'started_at' => $startedAt,
                         'submitted_at' => $submittedAt ?? now(),
-                        'metadata' => $legacyMetadata,
-                    ]);
+                    ], $legacyMetadata);
 
                     foreach ($mapping as $sourceHeader => $map) {
                         $target = (string) ($map['target'] ?? 'ignore');
@@ -529,8 +764,8 @@ class SurveyResultImportService
                         if (! $question) {
                             continue;
                         }
-                        $value = self::valueForHeader($source['headers'], $row, $sourceHeader);
-                        $value = self::cleanImportedValue($sourceHeader, $value, $cleaningRules);
+                        $value = self::valueForHeader($source['headers'], $row, (string) $sourceHeader);
+                        $value = self::cleanImportedValue((string) $sourceHeader, $value, $cleaningRules);
                         if ($value === null) {
                             continue;
                         }
@@ -556,6 +791,10 @@ class SurveyResultImportService
             }
         }
 
+        foreach (array_keys($touchedSessionIds) as $syncedSessionId) {
+            self::syncAssessmentSessionFromSubmissions((int) $syncedSessionId, $batch->id);
+        }
+
         $batch->update([
             'status' => $failed > 0 ? ($success > 0 ? 'completed_with_errors' : 'failed') : 'completed',
             'processed_rows' => $totalRows,
@@ -566,7 +805,7 @@ class SurveyResultImportService
         ]);
     }
 
-    public static function import(array $data, int $userId): SurveyImportBatch
+    public static function import(array $data, ?int $userId = null): SurveyImportBatch
     {
         $path = (string) ($data['path'] ?? '');
         $disk = (string) ($data['disk'] ?? 'local');
@@ -599,6 +838,12 @@ class SurveyResultImportService
         $batch->update(['status' => 'processing']);
         $success = 0;
         $failed = 0;
+        $sessionMode = (string) ($data['session_mode'] ?? 'existing');
+        $touchedSessionIds = [];
+        $initialSessionId = $data['assessment_session_id'] ?? $version->form->assessment_session_id;
+        if ($initialSessionId) {
+            $touchedSessionIds[(int) $initialSessionId] = true;
+        }
 
         foreach ($source['rows'] as $index => $row) {
             $rowNumber = $index + 2;
@@ -609,22 +854,12 @@ class SurveyResultImportService
             ]);
 
             try {
-                $submission = DB::transaction(function () use ($source, $row, $mapping, $version, $data): SurveySubmission {
+                $submission = DB::transaction(function () use ($source, $row, $mapping, $version, $data, $sessionMode, $userId, &$touchedSessionIds): SurveySubmission {
                     $timestamp = self::mappedValue($source['headers'], $row, $mapping, 'timestamp');
                     $name = self::normalizeRespondentName(self::mappedValue($source['headers'], $row, $mapping, 'respondent_name'));
                     $email = self::normalizeRespondentEmail(self::mappedValue($source['headers'], $row, $mapping, 'respondent_email'));
                     $submittedAt = self::parseDateTime($timestamp);
                     $startedAt = $submittedAt?->copy()->subMinute();
-
-                    $sessionId = $data['assessment_session_id'] ?? $version->form->assessment_session_id;
-                    self::assertNotDuplicate(
-                        $version->id,
-                        $sessionId,
-                        $email,
-                        $submittedAt,
-                        $source['headers'],
-                        $row,
-                    );
 
                     $legacyMetadata = [
                         'source' => 'legacy_import',
@@ -636,24 +871,76 @@ class SurveyResultImportService
                             continue;
                         }
                         $metaKey = Str::after($target, 'metadata:');
-                        $metaValue = self::valueForHeader($source['headers'], $row, $sourceHeader);
-                        if ($metaValue !== '') {
-                            $legacyMetadata[$metaKey] = $metaValue;
+                        $metaValue = self::valueForHeader($source['headers'], $row, (string) $sourceHeader);
+                        if ($metaValue !== '' && ! in_array($metaValue, ['-', '—', '–'], true)) {
+                            $legacyMetadata[$metaKey] = self::normalizeMetadataValue($metaKey, $metaValue);
                         }
                     }
 
-                    $submission = SurveySubmission::create([
+                    $resolvedAudience = (string) ($data['audience'] ?? $version->form->audience);
+                    $detectedAudience = self::detectAudienceFromHeaders($source['headers'], $version->form->name.' '.($data['filename'] ?? ''));
+                    if ($detectedAudience && in_array($detectedAudience, ['pengawas', 'pelaksana'], true) && $resolvedAudience === 'peserta') {
+                        $resolvedAudience = $detectedAudience;
+                    }
+                    if (in_array($resolvedAudience, ['pengawas', 'pelaksana'], true) && $version->form->audience !== $resolvedAudience) {
+                        $version->form->update(['audience' => $resolvedAudience]);
+                    }
+                    if ($resolvedAudience === 'pengawas') {
+                        if ($name === '' && ! empty($legacyMetadata['main_proctor'])) {
+                            $name = (string) $legacyMetadata['main_proctor'];
+                        } elseif ($name !== '' && empty($legacyMetadata['main_proctor'])) {
+                            $legacyMetadata['main_proctor'] = $name;
+                        }
+                    }
+                    if ($resolvedAudience === 'pelaksana') {
+                        if ($name === '' && ! empty($legacyMetadata['pelaksana'])) {
+                            $name = (string) $legacyMetadata['pelaksana'];
+                        } elseif ($name !== '' && empty($legacyMetadata['pelaksana'])) {
+                            $legacyMetadata['pelaksana'] = $name;
+                        }
+                    }
+
+                    $sessionId = $data['assessment_session_id'] ?? $version->form->assessment_session_id;
+                    $primaryGroupKey = $legacyMetadata['pelaksana'] ?? $legacyMetadata['execution_type'] ?? null;
+                    if ($sessionMode === 'split_by_execution' && ! empty($primaryGroupKey)) {
+                        $rowOptions = $data;
+                        if (! empty($legacyMetadata['pelaksana'])) {
+                            $rowOptions['delivery_mode'] = 'ujian_daerah';
+                        } elseif (! empty($legacyMetadata['execution_type'])) {
+                            $rowOptions['delivery_mode'] = 'online';
+                        }
+                        if (! empty($legacyMetadata['location'])) {
+                            $rowOptions['location'] = (string) $legacyMetadata['location'];
+                        }
+                        $sessionId = self::resolveOrCreateSessionForExecutionType(
+                            (string) $primaryGroupKey,
+                            $rowOptions,
+                            $userId,
+                        );
+                    }
+
+                    if ($sessionId) {
+                        $touchedSessionIds[(int) $sessionId] = true;
+                    }
+
+                    self::assertNotDuplicate(
+                        $version->id,
+                        $sessionId,
+                        $email,
+                        $submittedAt,
+                        $source['headers'],
+                        $row,
+                    );
+
+                    $submission = self::persistNormalizedSubmission([
                         'survey_form_version_id' => $version->id,
-                        'assessment_session_id' => $data['assessment_session_id'] ?? $version->form->assessment_session_id,
-                        'respondent_type' => $data['audience'] ?? $version->form->audience,
+                        'assessment_session_id' => $sessionId,
+                        'respondent_type' => $resolvedAudience,
                         'respondent_name' => $name !== '' ? $name : null,
                         'respondent_email' => $email !== '' ? $email : null,
-                        'status' => 'submitted',
-                        'completion_percentage' => 100,
                         'started_at' => $startedAt,
                         'submitted_at' => $submittedAt ?? now(),
-                        'metadata' => $legacyMetadata,
-                    ]);
+                    ], $legacyMetadata);
 
                     $questions = $version->sections()->with('questions.options')->get()->flatMap->questions->where('is_active', true)->keyBy('id');
                     foreach ($mapping as $sourceHeader => $map) {
@@ -665,7 +952,7 @@ class SurveyResultImportService
                         if (! $question) {
                             continue;
                         }
-                        $value = self::valueForHeader($source['headers'], $row, $sourceHeader);
+                        $value = self::valueForHeader($source['headers'], $row, (string) $sourceHeader);
                         if ($value === '') {
                             continue;
                         }
@@ -687,6 +974,10 @@ class SurveyResultImportService
             }
         }
 
+        foreach (array_keys($touchedSessionIds) as $syncedSessionId) {
+            self::syncAssessmentSessionFromSubmissions((int) $syncedSessionId, $batch->id);
+        }
+
         $batch->update([
             'status' => $failed > 0 ? ($success > 0 ? 'completed_with_errors' : 'failed') : 'completed',
             'processed_rows' => count($source['rows']),
@@ -697,6 +988,321 @@ class SurveyResultImportService
         ]);
 
         return $batch;
+    }
+
+    /**
+     * Buat Data Pelaksana / Pelaksanaan Ujian (AssessmentSession) baru langsung dari alur Import.
+     */
+    public static function createAssessmentSessionForImport(array $config, ?int $userId = null): AssessmentSession
+    {
+        $name = self::normalizeOrganizerName((string) ($config['name'] ?? '')) ?: 'Pelaksana Uji Kompetensi (Import)';
+        $deliveryMode = in_array(($config['delivery_mode'] ?? 'online'), ['online', 'ujian_daerah'], true)
+            ? (string) $config['delivery_mode']
+            : 'online';
+
+        $typeId = $config['questionnaire_type_id'] ?? QuestionnaireType::query()->where('is_active', true)->orderBy('id')->value('id');
+        $levelId = $config['questionnaire_level_id'] ?? QuestionnaireLevel::query()->where('is_active', true)->orderBy('sort_order')->orderBy('id')->value('id');
+
+        $startsAt = isset($config['starts_at']) && $config['starts_at'] !== null
+            ? Carbon::parse((string) $config['starts_at'])
+            : now()->startOfDay();
+        $endsAt = isset($config['ends_at']) && $config['ends_at'] !== null
+            ? Carbon::parse((string) $config['ends_at'])
+            : $startsAt->copy()->endOfDay()->addDay();
+
+        return AssessmentSession::query()->create([
+            'questionnaire_type_id' => $typeId ?: null,
+            'questionnaire_level_id' => $levelId ?: null,
+            'name' => $name,
+            'delivery_mode' => $deliveryMode,
+            'location' => $deliveryMode === 'online' ? null : (isset($config['location']) && trim((string) $config['location']) !== '' ? trim((string) $config['location']) : null),
+            'status' => 'open',
+            'starts_at' => $startsAt,
+            'ends_at' => $endsAt->lte($startsAt) ? $startsAt->copy()->addHours(8) : $endsAt,
+            'created_by' => $userId,
+            'metadata' => [
+                'created_via' => 'survey_result_import',
+            ],
+        ]);
+    }
+
+    /**
+     * Cari atau buat Data Pelaksana Ujian (Onsite: Pelaksana Uji Kompetensi) atau
+     * Data Pelaksanaan Ujian (Online: Data pelaksanaan Ujian) dengan normalisasi anti-duplikat.
+     */
+    public static function resolveOrCreateSessionForExecutionType(
+        string $executionType,
+        array $options = [],
+        ?int $userId = null,
+    ): int {
+        $executionType = self::normalizeOrganizerName($executionType);
+        $prefix = trim((string) ($options['session_prefix'] ?? ''));
+        $targetName = $prefix !== '' && ! str_contains(Str::lower($executionType), Str::lower($prefix))
+            ? $prefix.' · '.$executionType
+            : $executionType;
+
+        $targetSlug = Str::limit(Str::slug($targetName) ?: 'program-ujian', 80, '');
+        $rawSlug = Str::limit(Str::slug($executionType) ?: 'program-ujian', 80, '');
+
+        $existing = AssessmentSession::query()
+            ->where(function ($query) use ($targetName, $executionType, $targetSlug, $rawSlug): void {
+                $query->whereRaw('LOWER(TRIM(name)) = ?', [Str::lower($targetName)])
+                    ->orWhereRaw('LOWER(TRIM(name)) = ?', [Str::lower($executionType)])
+                    ->orWhere('code', $targetSlug)
+                    ->orWhere('code', $rawSlug);
+            })
+            ->first();
+
+        if ($existing) {
+            return (int) $existing->id;
+        }
+
+        $created = self::createAssessmentSessionForImport([
+            'name' => $targetName,
+            'delivery_mode' => $options['delivery_mode'] ?? 'online',
+            'location' => $options['location'] ?? null,
+            'questionnaire_type_id' => $options['questionnaire_type_id'] ?? null,
+            'questionnaire_level_id' => $options['questionnaire_level_id'] ?? null,
+        ], $userId);
+
+        return (int) $created->id;
+    }
+
+    /**
+     * Simpan SurveySubmission dengan kolom atribut melekat yang telah dinormalisasi
+     * dan pisahkan data kendala ke tabel survey_submission_issues.
+     */
+    private static function persistNormalizedSubmission(array $baseAttributes, array $legacyMetadata): SurveySubmission
+    {
+        $parsedDate = null;
+        if (! empty($legacyMetadata['assessment_date'])) {
+            $parsedDate = self::parseDate((string) $legacyMetadata['assessment_date'])?->format('Y-m-d');
+        }
+
+        $issueNotes = isset($legacyMetadata['issue_notes']) ? trim((string) $legacyMetadata['issue_notes']) : '';
+        $issueProctor = isset($legacyMetadata['issue_proctor']) ? trim((string) $legacyMetadata['issue_proctor']) : '';
+        $hasMeaningfulIssue = SurveySubmissionIssue::isMeaningfulIssueDescription($issueNotes);
+
+        $executionLabel = $legacyMetadata['pelaksana'] ?? $legacyMetadata['execution_type'] ?? null;
+
+        $submission = SurveySubmission::create(array_merge($baseAttributes, [
+            'assessment_date' => $parsedDate,
+            'identity_number' => isset($legacyMetadata['identity_number']) ? Str::limit((string) $legacyMetadata['identity_number'], 50, '') : null,
+            'institution' => isset($legacyMetadata['institution']) ? Str::limit((string) $legacyMetadata['institution'], 255, '') : null,
+            'location' => isset($legacyMetadata['location']) ? Str::limit((string) $legacyMetadata['location'], 255, '') : null,
+            'execution_label' => $executionLabel ? Str::limit((string) $executionLabel, 255, '') : null,
+            'main_proctor_name' => isset($legacyMetadata['main_proctor']) ? Str::limit((string) $legacyMetadata['main_proctor'], 255, '') : null,
+            'facilitator_name' => isset($legacyMetadata['facilitator']) ? Str::limit((string) $legacyMetadata['facilitator'], 255, '') : null,
+            'age_group' => isset($legacyMetadata['age_group']) ? Str::limit((string) $legacyMetadata['age_group'], 60, '') : null,
+            'occupation' => isset($legacyMetadata['occupation']) ? Str::limit((string) $legacyMetadata['occupation'], 100, '') : null,
+            'education' => isset($legacyMetadata['education']) ? Str::limit((string) $legacyMetadata['education'], 100, '') : null,
+            'has_issue' => $hasMeaningfulIssue,
+            'status' => 'submitted',
+            'completion_percentage' => 100,
+            'metadata' => $legacyMetadata,
+        ]));
+
+        if (empty($submission->user_id)) {
+            $matchedUser = AccountLinkingService::resolveMatchingUserForSubmission($submission);
+            if ($matchedUser) {
+                AccountLinkingService::linkSubmissionToUser($submission, $matchedUser);
+            }
+        }
+
+        if ($hasMeaningfulIssue) {
+            SurveySubmissionIssue::updateOrCreate(
+                ['survey_submission_id' => $submission->id],
+                [
+                    'assessment_session_id' => $submission->assessment_session_id,
+                    'respondent_type' => $submission->respondent_type ?: 'peserta',
+                    'has_issue' => true,
+                    'issue_handler_name' => $issueProctor !== ''
+                        ? $issueProctor
+                        : ($submission->main_proctor_name ?: null),
+                    'issue_description' => $issueNotes,
+                    'reported_at' => $submission->submitted_at ?? now(),
+                ],
+            );
+        }
+
+        return $submission;
+    }
+
+    /**
+     * Sinkronkan jadwal (starts_at / ends_at), lokasi, dan ringkasan metadata terstandarisasi
+     * pada AssessmentSession berdasarkan submission hasil import.
+     */
+    public static function syncAssessmentSessionFromSubmissions(int $sessionId, ?int $batchId = null): void
+    {
+        $session = AssessmentSession::find($sessionId);
+        if (! $session) {
+            return;
+        }
+
+        $submissions = SurveySubmission::query()
+            ->where('assessment_session_id', $session->id)
+            ->get([
+                'id', 'respondent_type', 'submitted_at', 'assessment_date',
+                'location', 'institution', 'execution_label', 'main_proctor_name',
+                'facilitator_name', 'has_issue', 'metadata',
+            ]);
+
+        if ($submissions->isEmpty()) {
+            return;
+        }
+
+        $organizers = [];
+        $executionTypes = [];
+        $locations = [];
+        $institutions = [];
+        $proctors = [];
+        $facilitators = [];
+        $dates = [];
+
+        foreach ($submissions as $sub) {
+            if ($sub->submitted_at) {
+                $dates[] = $sub->submitted_at->copy();
+            }
+            if ($sub->assessment_date) {
+                $dates[] = $sub->assessment_date->copy();
+            }
+            $meta = is_array($sub->metadata) ? $sub->metadata : [];
+            if (! empty($meta['pelaksana'])) {
+                $organizers[] = self::normalizeOrganizerName((string) $meta['pelaksana']);
+            }
+            if (! empty($meta['execution_type'])) {
+                $executionTypes[] = self::normalizeOrganizerName((string) $meta['execution_type']);
+            }
+            $loc = $sub->location ?: ($meta['location'] ?? null);
+            if (! empty($loc)) {
+                $locations[] = trim((string) preg_replace('/\s+/u', ' ', (string) $loc));
+            }
+            $inst = $sub->institution ?: ($meta['institution'] ?? null);
+            if (! empty($inst)) {
+                $institutions[] = self::normalizeOrganizerName((string) $inst);
+            }
+            $proc = $sub->main_proctor_name ?: ($meta['main_proctor'] ?? null);
+            if (! empty($proc)) {
+                $proctors[] = self::normalizeProctorName((string) $proc);
+            }
+            $fac = $sub->facilitator_name ?: ($meta['facilitator'] ?? null);
+            if (! empty($fac)) {
+                $facilitators[] = self::normalizeProctorName((string) $fac);
+            }
+            if (! $sub->assessment_date && ! empty($meta['assessment_date'])) {
+                $parsed = self::parseDate((string) $meta['assessment_date']);
+                if ($parsed) {
+                    $dates[] = $parsed;
+                }
+            }
+        }
+
+        $uniqueLocations = array_values(array_unique(array_filter($locations)));
+
+        $sessionMeta = is_array($session->metadata) ? $session->metadata : [];
+        $sessionMeta['organizers'] = array_values(array_unique(array_filter($organizers)));
+        $sessionMeta['execution_types'] = array_values(array_unique(array_filter($executionTypes)));
+        $sessionMeta['locations'] = $uniqueLocations;
+        $sessionMeta['institutions_count'] = count(array_unique(array_filter($institutions)));
+        $sessionMeta['proctors'] = array_values(array_unique(array_filter($proctors)));
+        $sessionMeta['facilitators'] = array_values(array_unique(array_filter($facilitators)));
+        $sessionMeta['total_submissions'] = $submissions->count();
+        $sessionMeta['peserta_count'] = $submissions->where('respondent_type', 'peserta')->count();
+        $sessionMeta['pengawas_count'] = $submissions->where('respondent_type', 'pengawas')->count();
+        $sessionMeta['pelaksana_count'] = $submissions->where('respondent_type', 'pelaksana')->count();
+        $sessionMeta['issues_count'] = $submissions->where('has_issue', true)->count();
+        if ($batchId !== null) {
+            $sessionMeta['last_import_batch_id'] = $batchId;
+        }
+
+        $updates = ['metadata' => $sessionMeta];
+
+        if ($session->delivery_mode === 'ujian_daerah' && $uniqueLocations !== [] && (empty($session->location) || $session->location === 'Lokasi Ujian')) {
+            $updates['location'] = Str::limit(implode(' · ', array_slice($uniqueLocations, 0, 2)), 255, '');
+        }
+
+        if ($dates !== []) {
+            usort($dates, static fn (Carbon $a, Carbon $b): int => $a->timestamp <=> $b->timestamp);
+            $earliest = $dates[0]->copy()->startOfDay();
+            $latest = $dates[count($dates) - 1]->copy()->endOfDay();
+
+            if (! $session->starts_at || $earliest->lt($session->starts_at)) {
+                $updates['starts_at'] = $earliest;
+            }
+            if (! $session->ends_at || $latest->gt($session->ends_at)) {
+                $updates['ends_at'] = $latest;
+            }
+        }
+
+        if ($session->status === 'draft') {
+            $updates['status'] = 'open';
+        }
+
+        $session->update($updates);
+    }
+
+    /**
+     * Standarisasi nama Pelaksana Uji Kompetensi / Data Pelaksanaan Ujian / Instansi
+     * agar tidak terjadi duplikasi akibat spasi berlebih atau perbedaan huruf besar-kecil.
+     */
+    public static function normalizeOrganizerName(string $value): string
+    {
+        $value = trim((string) preg_replace('/\s+/u', ' ', $value));
+        if ($value === '' || in_array($value, ['-', '—', '–', '.'], true)) {
+            return '';
+        }
+
+        $acronyms = [
+            'lpkn' => 'LPKN', 'lkpp' => 'LKPP', 'kkp' => 'KKP', 'dpd' => 'DPD', 'dpp' => 'DPP',
+            'dpc' => 'DPC', 'iapi' => 'IAPI', 'jatim' => 'JATIM', 'jabar' => 'JABAR', 'jateng' => 'JATENG',
+            'dki' => 'DKI', 'diy' => 'DIY', 'bpsdmd' => 'BPSDMD', 'bkpsdm' => 'BKPSDM', 'bpsdm' => 'BPSDM',
+            'pusdiklat' => 'Pusdiklat', 'rsud' => 'RSUD', 'rsd' => 'RSD', 'asn' => 'ASN', 'pns' => 'PNS',
+            'tni' => 'TNI', 'polri' => 'POLRI', 'pbj' => 'PBJ', 'pbjp' => 'PBJP', 'tuk' => 'TUK',
+            'bawaslu' => 'Bawaslu', 'kpu' => 'KPU', 'bpkp' => 'BPKP', 'bpk' => 'BPK', 'kpk' => 'KPK',
+            'upt' => 'UPT', 'uptd' => 'UPTD', 'pt' => 'PT', 'cv' => 'CV', 'sdm' => 'SDM', 'it' => 'IT',
+            'ii' => 'II', 'iii' => 'III', 'iv' => 'IV',
+        ];
+        $lowercaseWords = ['di', 'ke', 'dari', 'dan', 'atau', 'untuk', 'pada', 'satu', 'dalam'];
+
+        $words = explode(' ', $value);
+        $normalizedWords = [];
+        foreach ($words as $index => $word) {
+            $cleanLower = Str::lower(trim($word, '(),.-/'));
+            if (isset($acronyms[$cleanLower])) {
+                $normalizedWords[] = preg_replace('/'.preg_quote($word, '/').'/iu', $acronyms[$cleanLower], $word, 1) ?: $acronyms[$cleanLower];
+            } elseif ($index > 0 && in_array($cleanLower, $lowercaseWords, true)) {
+                $normalizedWords[] = Str::lower($word);
+            } elseif ($word === Str::lower($word) || $word === Str::upper($word)) {
+                $normalizedWords[] = Str::title(Str::lower($word));
+            } else {
+                $normalizedWords[] = $word;
+            }
+        }
+
+        return implode(' ', $normalizedWords);
+    }
+
+    /**
+     * Standarisasi nama Pengawas Ujian & Fasilitator agar seragam dan tidak redundan.
+     */
+    public static function normalizeProctorName(string $name): string
+    {
+        return self::normalizeRespondentName($name);
+    }
+
+    public static function normalizeMetadataValue(string $metaKey, string $metaValue): string
+    {
+        $metaValue = trim((string) preg_replace('/\s+/u', ' ', $metaValue));
+        if ($metaValue === '') {
+            return '';
+        }
+
+        return match ($metaKey) {
+            'assessment_date' => self::parseDate($metaValue)?->format('Y-m-d') ?? $metaValue,
+            'pelaksana', 'execution_type', 'institution' => self::normalizeOrganizerName($metaValue),
+            'main_proctor', 'issue_proctor', 'facilitator' => self::normalizeProctorName($metaValue),
+            default => $metaValue,
+        };
     }
 
     /**
@@ -876,7 +1482,10 @@ class SurveyResultImportService
     {
         foreach ($mapping as $source => $map) {
             if (($map['target'] ?? null) === $target) {
-                return self::valueForHeader($headers, $row, $source);
+                $value = self::valueForHeader($headers, $row, (string) $source);
+                if ($value !== '' && ! in_array($value, ['-', '—', '–'], true)) {
+                    return $value;
+                }
             }
         }
 
@@ -1350,9 +1959,20 @@ class SurveyResultImportService
         return str_contains($value, 'timestamp') || str_contains($value, 'stempel waktu') || str_contains($value, 'waktu pengisian') || $value === 'waktu';
     }
 
-    private static function isNameHeader(string $value): bool
+    private static function isNameHeader(string $value, ?string $audience = null): bool
     {
-        return in_array($value, ['nama', 'nama lengkap', 'nama pengawas', 'nama responden', 'pengawas ujian'], true);
+        if (
+            in_array($value, ['nama', 'nama lengkap', 'nama lengkap tanpa gelar', 'nama responden', 'nama peserta'], true)
+            || str_starts_with($value, 'nama lengkap ')
+        ) {
+            return true;
+        }
+
+        if ($audience === null || $audience === 'pengawas') {
+            return in_array($value, ['nama pengawas', 'pengawas ujian'], true);
+        }
+
+        return false;
     }
 
     private static function isEmailHeader(string $value): bool

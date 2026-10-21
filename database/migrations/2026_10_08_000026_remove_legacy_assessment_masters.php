@@ -4,11 +4,19 @@ declare(strict_types=1);
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
     private function dropLegacyObject(string $name): void
     {
+        if (DB::getDriverName() === 'sqlite') {
+            DB::statement("DROP VIEW IF EXISTS \"{$name}\"");
+            Schema::dropIfExists($name);
+
+            return;
+        }
+
         $database = DB::getDatabaseName();
 
         $object = DB::table('information_schema.TABLES')

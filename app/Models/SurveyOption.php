@@ -22,7 +22,7 @@ class SurveyOption extends Model
 
     public function question()
     {
-        return $this->belongsTo(SurveyQuestion::class);
+        return $this->belongsTo(SurveyQuestion::class, 'survey_question_id');
     }
 
     public function answers()

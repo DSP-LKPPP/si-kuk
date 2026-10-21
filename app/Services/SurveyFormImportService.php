@@ -110,22 +110,283 @@ class SurveyFormImportService
         ]);
         $form->save();
 
-        SurveyFormBuilder::saveSections($form, [[
-            'title' => $data['section_title'] ?? 'Pertanyaan hasil import',
-            'description' => 'Diimpor dari file '.self::toString($data['filename'] ?? null, 'Excel/CSV').'.',
-            'questions' => array_values(array_map(static function (array $question): array {
-                return [
-                    'label' => self::toString($question['label'] ?? null),
-                    'type' => self::toString($question['type'] ?? null, 'text'),
-                    'help_text' => self::toNullableString($question['help_text'] ?? null),
-                    'is_required' => (bool) ($question['is_required'] ?? false),
-                    'config' => is_array($question['config'] ?? null) ? $question['config'] : [],
-                    'options' => array_values(array_filter(array_map(static fn ($label): array => ['label' => self::toString(is_array($label) && array_key_exists('label', $label) ? $label['label'] : $label)], is_array($question['options'] ?? null) ? $question['options'] : []), static fn (array $option): bool => $option['label'] !== '')),
-                ];
-            }, $questions)),
-        ]]);
+        $normalizedQuestions = array_values(array_map(static function (array $question): array {
+            return [
+                'label' => self::toString($question['label'] ?? null),
+                'type' => self::toString($question['type'] ?? null, 'text'),
+                'help_text' => self::toNullableString($question['help_text'] ?? null),
+                'is_required' => (bool) ($question['is_required'] ?? false),
+                'config' => is_array($question['config'] ?? null) ? $question['config'] : [],
+                'options' => array_values(array_filter(array_map(static fn ($label): array => ['label' => self::toString(is_array($label) && array_key_exists('label', $label) ? $label['label'] : $label)], is_array($question['options'] ?? null) ? $question['options'] : []), static fn (array $option): bool => $option['label'] !== '')),
+            ];
+        }, $questions));
+
+        $sections = self::groupQuestionsIntoSections(
+            $normalizedQuestions,
+            $audience,
+            self::toString($data['section_title'] ?? null, 'Pertanyaan hasil import'),
+            'Diimpor dari file '.self::toString($data['filename'] ?? null, 'Excel/CSV').'.',
+        );
+
+        SurveyFormBuilder::saveSections($form, $sections);
 
         return $form;
+    }
+
+    /**
+     * Kelompokkan pertanyaan ke dalam bagian (section) yang terstruktur
+     * untuk instrumen Peserta (Online & Daerah), Pengawas, dan Penyelenggara (Pelaksana).
+     */
+    public static function groupQuestionsIntoSections(
+        array $questions,
+        string $audience = 'peserta',
+        string $defaultTitle = 'Pertanyaan hasil import',
+        string $defaultDescription = '',
+    ): array {
+        if (count($questions) < 4) {
+            return [[
+                'title' => $defaultTitle,
+                'description' => $defaultDescription,
+                'questions' => $questions,
+            ]];
+        }
+
+        if ($audience === 'pengawas') {
+            return self::groupPengawasQuestions($questions, $defaultTitle, $defaultDescription);
+        }
+
+        if ($audience === 'pelaksana') {
+            return self::groupPelaksanaQuestions($questions, $defaultTitle, $defaultDescription);
+        }
+
+        $sectionBuckets = [
+            'pendaftaran' => [
+                'title' => 'Pendaftaran & Akun PPSDM',
+                'description' => 'Evaluasi kemudahan pembuatan akun, login, dan pendaftaran ujian pada ppsdm.lkpp.go.id.',
+                'questions' => [],
+            ],
+            'pelayanan_pelaksana' => [
+                'title' => 'Pelayanan Pelaksana Uji Kompetensi',
+                'description' => 'Evaluasi bantuan informasi, pendampingan pendaftaran, dan integritas Pelaksana Uji Kompetensi.',
+                'questions' => [],
+            ],
+            'tuk_online' => [
+                'title' => 'Kesiapan Tempat Uji Kompetensi (TUK) Tersebar-Sewaktu',
+                'description' => 'Evaluasi surat pernyataan dan persyaratan kesiapan TUK untuk ujian secara online.',
+                'questions' => [],
+            ],
+            'sarana_pelaksanaan' => [
+                'title' => 'Sarana, Jaringan & Administrasi Ujian',
+                'description' => 'Kondisi ruangan/jaringan, kelistrikan, daftar hadir, dan kelancaran fasilitas selama ujian berlangsung.',
+                'questions' => [],
+            ],
+            'pengawas' => [
+                'title' => 'Kinerja Pengawas Ujian',
+                'description' => 'Evaluasi pemaparan, pemeriksaan identitas/modul, pengaturan perangkat, dan ketanggapan Pengawas Ujian.',
+                'questions' => [],
+            ],
+            'hasil' => [
+                'title' => 'Hasil Uji Kompetensi & Evaluasi Materi Ujian',
+                'description' => 'Informasi hasil kelulusan, kesiapan mandiri, kecukupan waktu, dan kesesuaian materi soal.',
+                'questions' => [],
+            ],
+            'umum' => [
+                'title' => $defaultTitle,
+                'description' => $defaultDescription,
+                'questions' => [],
+            ],
+        ];
+
+        $matchedSpecializedCount = 0;
+
+        foreach ($questions as $question) {
+            $labelLower = Str::lower(trim((string) ($question['label'] ?? '')));
+
+            if (str_starts_with($labelLower, 'pelaksana uji kompetensi ')) {
+                $sectionBuckets['pelayanan_pelaksana']['questions'][] = $question;
+                $matchedSpecializedCount++;
+            } elseif (
+                str_contains($labelLower, 'ppsdm.lkpp.go.id')
+                || str_contains($labelLower, 'pembuatan akun')
+                || str_contains($labelLower, 'membuat akun')
+                || str_contains($labelLower, 'pendaftaran ujian')
+                || str_contains($labelLower, 'mendaftar ujian')
+                || str_contains($labelLower, 'perbaikan data diri')
+                || str_contains($labelLower, 'mengisi data diri')
+                || str_contains($labelLower, 'persyaratan mengikuti uji kompetensi')
+            ) {
+                $sectionBuckets['pendaftaran']['questions'][] = $question;
+                $matchedSpecializedCount++;
+            } elseif (
+                str_contains($labelLower, 'tersebar-sewaktu')
+                || str_contains($labelLower, 'tersebar sewaktu')
+            ) {
+                $sectionBuckets['tuk_online']['questions'][] = $question;
+                $matchedSpecializedCount++;
+            } elseif (
+                str_contains($labelLower, 'pengawas ujian')
+                || str_contains($labelLower, 'breakout')
+                || str_contains($labelLower, 'mikrofon')
+                || str_contains($labelLower, 'posisi kamera')
+                || str_contains($labelLower, 'tata tertib')
+            ) {
+                $sectionBuckets['pengawas']['questions'][] = $question;
+                $matchedSpecializedCount++;
+            } elseif (
+                str_contains($labelLower, 'jaringan yang digunakan')
+                || str_contains($labelLower, 'pemadaman listrik')
+                || str_contains($labelLower, 'tanda tangan pada daftar hadir')
+                || str_contains($labelLower, 'sarana utama')
+                || str_contains($labelLower, 'sarana pendukung')
+                || str_contains($labelLower, 'bersih dan nyaman')
+            ) {
+                $sectionBuckets['sarana_pelaksanaan']['questions'][] = $question;
+                $matchedSpecializedCount++;
+            } elseif (
+                str_contains($labelLower, 'apakah anda lulus')
+                || str_contains($labelLower, 'kelulusan')
+                || str_contains($labelLower, 'tidak lulus')
+                || str_contains($labelLower, 'lulus ujian')
+                || str_contains($labelLower, 'saya sudah optimal')
+                || str_contains($labelLower, 'menjawab soal')
+                || str_contains($labelLower, 'soal ujian')
+                || str_contains($labelLower, 'soal yang diujikan')
+                || str_contains($labelLower, 'waktu ujian')
+                || str_contains($labelLower, 'waktu ideal')
+                || str_contains($labelLower, 'mengerjakan ujian')
+            ) {
+                $sectionBuckets['hasil']['questions'][] = $question;
+                $matchedSpecializedCount++;
+            } else {
+                $sectionBuckets['umum']['questions'][] = $question;
+            }
+        }
+
+        if ($matchedSpecializedCount < 2) {
+            return [[
+                'title' => $defaultTitle,
+                'description' => $defaultDescription,
+                'questions' => $questions,
+            ]];
+        }
+
+        // Gunakan judul singkat 'Hasil Uji Kompetensi' bila hanya berisi 1 pertanyaan kelulusan (Peserta Online)
+        if (count($sectionBuckets['hasil']['questions']) === 1) {
+            $sectionBuckets['hasil']['title'] = 'Hasil Uji Kompetensi';
+        }
+        if ($sectionBuckets['pelayanan_pelaksana']['questions'] === [] && $sectionBuckets['tuk_online']['questions'] !== []) {
+            $sectionBuckets['pengawas']['title'] = 'Kinerja Pengawas Ujian (Breakout Room)';
+        }
+
+        $finalSections = [];
+        foreach ($sectionBuckets as $bucket) {
+            if ($bucket['questions'] !== []) {
+                $finalSections[] = $bucket;
+            }
+        }
+
+        return $finalSections;
+    }
+
+    private static function groupPengawasQuestions(array $questions, string $defaultTitle, string $defaultDescription): array
+    {
+        $buckets = [
+            'kesiapan' => [
+                'title' => 'Koordinasi & Kesiapan Sarana TUK',
+                'description' => 'Evaluasi koordinasi penyelenggara, kesiapan perangkat, spesifikasi TUK, layout ruangan, dan teknisi IT.',
+                'questions' => [],
+            ],
+            'administrasi' => [
+                'title' => 'Ketertiban Administrasi & Kendala Pelaksanaan',
+                'description' => 'Pemeriksaan identitas peserta, daftar hadir, perubahan jadwal/TUK, dan kendala teknis.',
+                'questions' => [],
+            ],
+            'integritas' => [
+                'title' => 'Integritas & Kepatuhan Ujian',
+                'description' => 'Pemantauan indikasi kecurangan, janji kelulusan, atau penggunaan aplikasi remote.',
+                'questions' => [],
+            ],
+            'umum' => [
+                'title' => $defaultTitle,
+                'description' => $defaultDescription,
+                'questions' => [],
+            ],
+        ];
+
+        $matched = 0;
+        foreach ($questions as $q) {
+            $l = Str::lower(trim((string) ($q['label'] ?? '')));
+            if (str_contains($l, 'kecurangan') || str_contains($l, 'menjanjikan kelulusan') || str_contains($l, 'remote') || str_contains($l, 'vnc')) {
+                $buckets['integritas']['questions'][] = $q;
+                $matched++;
+            } elseif (str_contains($l, 'identitas diri') || str_contains($l, 'daftar hadir') || str_contains($l, 'perubahan tuk') || str_contains($l, 'perubahan jadwal') || str_contains($l, 'kendala teknis') || str_contains($l, 'tambahan waktu')) {
+                $buckets['administrasi']['questions'][] = $q;
+                $matched++;
+            } elseif (str_contains($l, 'komunikatif') || str_contains($l, 'sarana dan prasarana') || str_contains($l, 'layout ruang') || str_contains($l, 'teknisi it')) {
+                $buckets['kesiapan']['questions'][] = $q;
+                $matched++;
+            } else {
+                $buckets['umum']['questions'][] = $q;
+            }
+        }
+
+        if ($matched < 2) {
+            return [[
+                'title' => $defaultTitle,
+                'description' => $defaultDescription,
+                'questions' => $questions,
+            ]];
+        }
+
+        return array_values(array_filter($buckets, static fn (array $b): bool => $b['questions'] !== []));
+    }
+
+    private static function groupPelaksanaQuestions(array $questions, string $defaultTitle, string $defaultDescription): array
+    {
+        $buckets = [
+            'pengawas' => [
+                'title' => 'Evaluasi Kinerja Pengawas Ujian',
+                'description' => 'Penilaian penyelenggara terhadap koordinasi, kedisiplinan, dan integritas Pengawas Ujian.',
+                'questions' => [],
+            ],
+            'layanan_lkpp' => [
+                'title' => 'Evaluasi Layanan & Portal Sertifikasi LKPP',
+                'description' => 'Penilaian terhadap kemudahan informasi, respons staf LKPP, dan portal ppsdm.lkpp.go.id.',
+                'questions' => [],
+            ],
+            'masukan' => [
+                'title' => 'Masukan & Saran',
+                'description' => 'Saran dan masukan penyelenggara untuk peningkatan layanan uji kompetensi.',
+                'questions' => [],
+            ],
+        ];
+
+        $matched = 0;
+        foreach ($questions as $q) {
+            $l = Str::lower(trim((string) ($q['label'] ?? '')));
+            if (str_starts_with($l, 'pengawas ujian ')) {
+                $buckets['pengawas']['questions'][] = $q;
+                $matched++;
+            } elseif (str_contains($l, 'masukan') || str_contains($l, 'saran')) {
+                $buckets['masukan']['questions'][] = $q;
+                $matched++;
+            } else {
+                $buckets['layanan_lkpp']['questions'][] = $q;
+                if (str_contains($l, 'lkpp') || str_contains($l, 'direktorat sertifikasi') || str_contains($l, 'permohonan uji kompetensi')) {
+                    $matched++;
+                }
+            }
+        }
+
+        if ($matched < 2) {
+            return [[
+                'title' => $defaultTitle,
+                'description' => $defaultDescription,
+                'questions' => $questions,
+            ]];
+        }
+
+        return array_values(array_filter($buckets, static fn (array $b): bool => $b['questions'] !== []));
     }
 
     private static function toString(mixed $value, string $default = ''): string
@@ -185,11 +446,17 @@ class SurveyFormImportService
         $hasExplicitBinaryValue = $hasAffirmative || $hasNegative;
         $allBinaryValues = $normalized !== [] && count(array_diff($normalized, ['ya', 'iya', 'yes', 'tidak', 'no'])) === 0;
         $hasNumericOutlier = count(array_filter($normalized, static fn (string $value): bool => is_numeric(str_replace(',', '.', $value)))) > 0;
+        $agreementSet = ['sangat setuju', 'setuju', 'kurang setuju', 'tidak setuju', 'sangat tidak setuju'];
+        $allAgreementValues = $normalized !== [] && count(array_diff($normalized, $agreementSet)) === 0;
         $headerLower = Str::lower(trim($header));
         $isQuestionSentence = str_starts_with($headerLower, 'apakah ')
             || str_starts_with($headerLower, 'bagaimana ')
             || str_starts_with($headerLower, 'seberapa ')
-            || str_contains($headerLower, '?');
+            || str_starts_with($headerLower, 'menurut saya')
+            || str_starts_with($headerLower, 'selama ')
+            || str_starts_with($headerLower, 'terdapat ')
+            || str_contains($headerLower, '?')
+            || mb_strlen($headerLower) > 35;
 
         if ($hasAffirmative && $hasNegative) {
             $type = 'radio';
@@ -206,6 +473,9 @@ class SurveyFormImportService
             $options = in_array('iya', $normalized, true) && ! in_array('ya', $normalized, true)
                 ? ['Iya', 'Tidak']
                 : ['Ya', 'Tidak'];
+        } elseif ($allAgreementValues) {
+            $type = 'radio';
+            $options = array_values(array_unique(array_merge(['Sangat Setuju', 'Setuju', 'Tidak Setuju', 'Sangat Tidak Setuju'], $displayValues)));
         } elseif (self::looksLikeDate($effectiveValues) || ($effectiveValues === [] && str_contains($headerLower, 'tanggal') && ! $isQuestionSentence)) {
             $type = 'date';
         } elseif (self::looksLikeTime($effectiveValues) || ($effectiveValues === [] && (str_contains($headerLower, 'waktu') || str_contains($headerLower, 'jam')) && ! $isQuestionSentence)) {

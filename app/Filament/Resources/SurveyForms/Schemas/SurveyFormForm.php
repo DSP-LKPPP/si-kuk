@@ -6,6 +6,7 @@ namespace App\Filament\Resources\SurveyForms\Schemas;
 
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Hidden;
+use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\Select;
@@ -25,10 +26,25 @@ class SurveyFormForm
                 ->description('Atur nama, tujuan, dan siapa yang akan mengisi form ini.')
                 ->schema([
                     TextInput::make('name')->label('Nama form')->placeholder('Contoh: Evaluasi Uji Kompetensi')->required()->maxLength(255)->columnSpanFull(),
-                    Select::make('assessment_session_id')->label('Program terkait')->relationship('assessmentSession', 'name')->searchable()->preload()->helperText('Program Ujian Daerah memiliki Peserta, Pelaksana, dan Pengawas. Program Online hanya memiliki Peserta.'),
-                    Select::make('audience')->label('Diisi oleh')->options(['peserta' => 'Peserta', 'pengawas' => 'Pengawas', 'pelaksana' => 'Pelaksana'])->native(false)->required()->helperText('Pilih siapa yang akan mengisi form ini.'),
+                    Select::make('assessment_session_id')->label('Data Pelaksana Ujian terkait (Opsional)')->relationship('assessmentSession', 'name')->searchable()->preload()->helperText('Kosongkan jika form ini dipakai sebagai Template Umum lintas Pelaksana Uji Kompetensi.'),
+                    Select::make('audience')->label('Diisi oleh')->options(['peserta' => 'Peserta', 'pengawas' => 'Pengawas', 'pelaksana' => 'Penyelenggara / Pelaksana'])->live()->native(false)->required()->helperText('Pilih siapa yang akan mengisi form ini.'),
                     RichEditor::make('description')->label('Petunjuk untuk pengisi')->placeholder('Jelaskan tujuan form atau cara mengisinya…')->toolbarButtons([['bold', 'italic', 'underline', 'strike', 'link'], ['bulletList', 'orderedList'], ['attachFiles'], ['undo', 'redo']])->fileAttachmentsDisk('public')->fileAttachmentsDirectory('survey-form-content')->columnSpanFull(),
                 ])->columns(1),
+
+            Section::make('Template Atribut Melekat & Tabel Kendala Terstruktur (Otomatis)')
+                ->description('Atribut profil responden dan kendala ujian di bawah ini sudah distandarisasi menjadi kolom & tabel ter-index di database. Anda TIDAK perlu membuatnya ulang sebagai butir pertanyaan di bawah.')
+                ->schema([
+                    Placeholder::make('normalized_template_fields')
+                        ->label('Kolom Identitas & Pelaksanaan Melekat (Tabel survey_submissions)')
+                        ->content(fn (Get $get): string => match ($get('audience')) {
+                            'pengawas' => 'Timestamp Mengisi · Tanggal Pelaksanaan · Nama Pengawas Ujian · Pelaksana Uji Kompetensi · Lokasi Pelaksanaan (TUK)',
+                            'pelaksana' => 'Timestamp Mengisi · Pelaksana Uji Kompetensi · Tanggal Pelaksanaan · Pengawas Ujian · Pengajar/Fasilitator Pelatihan · Lokasi Pelaksanaan (TUK)',
+                            default => 'Timestamp Mengisi · Email · Nama Lengkap · NIK/NIP · Tanggal Pelaksanaan · Lokasi Ujian/TUK · Pelaksana / Data Pelaksanaan Ujian · Asal Instansi · Usia · Pekerjaan · Pendidikan Terakhir · Nama Pengawas Ujian/BreakoutRoom',
+                        }),
+                    Placeholder::make('normalized_issue_table')
+                        ->label('Tabel Kendala Terpisah (Tabel survey_submission_issues)')
+                        ->content('Apakah Ada Kendala (Ya/Tidak) · Siapa yang Menangani Kendala (Pengawas Penanganan Kendala) · Detail / Catatan Kendala yang Dialami'),
+                ])->columns(2),
 
             Section::make('Pembuat pertanyaan')
                 ->description('Setiap kartu adalah satu pertanyaan. Pilih jenis jawaban; kolom yang diperlukan akan muncul otomatis. Kode dan nomor urut dikelola sistem.')

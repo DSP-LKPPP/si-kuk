@@ -6,6 +6,7 @@ namespace App\Http\Controllers;
 
 use App\Models\AssessmentSession;
 use App\Models\SurveySubmission;
+use App\Services\AccountLinkingService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -36,6 +37,9 @@ class PortalHomeController extends Controller
         if (! in_array($tab, ['beranda', 'survei', 'riwayat', 'bantuan'], true)) {
             $tab = 'beranda';
         }
+
+        // Sinkronkan otomatis riwayat kuesioner lama & penugasan program saat pengguna masuk ke portal
+        AccountLinkingService::linkUserToLegacyData($user);
 
         $userRoles = $user->getRoleNames()->all();
         $respondentTypes = array_values(array_intersect(['peserta', 'pengawas', 'pelaksana'], $userRoles));

@@ -14,8 +14,16 @@ class UserForm
     public static function configure(Schema $schema): Schema
     {
         return $schema->components([
-            TextInput::make('name')->label('Nama')->required()->maxLength(255),
+            TextInput::make('name')->label('Nama Lengkap / Nama Pengawas / Pelaksana')->required()->maxLength(255),
             TextInput::make('email')->label('Email')->email()->required()->maxLength(255),
+            TextInput::make('identity_number')
+                ->label('NIK / NIP (Opsional)')
+                ->maxLength(50)
+                ->helperText('Digunakan untuk mencocokkan otomatis riwayat kuesioner Peserta Daerah (Onsite).'),
+            TextInput::make('institution')
+                ->label('Instansi / Pelaksana Uji Kompetensi (Opsional)')
+                ->maxLength(255)
+                ->helperText('Digunakan untuk mencocokkan otomatis akun Penyelenggara dengan Pelaksana Uji Kompetensi.'),
             TextInput::make('phone')->label('Telepon')->maxLength(30),
             Select::make('roles')
                 ->label('Role / Peran')
@@ -31,6 +39,5 @@ class UserForm
             Select::make('account_status')->label('Status akun')->options(['pending' => 'Menunggu verifikasi', 'approved' => 'Disetujui', 'rejected' => 'Ditolak', 'suspended' => 'Ditangguhkan'])->native(false)->default('approved')->required(),
             TextInput::make('password')->label('Password')->password()->revealable()->dehydrated(fn ($state) => filled($state))->required(fn (string $operation): bool => $operation === 'create'),
         ]);
-
     }
 }

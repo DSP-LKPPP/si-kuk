@@ -4,31 +4,205 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\AssessmentSessions\Tables;
 
+use App\Models\AssessmentSession;
+use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
+use Filament\Notifications\Notification;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 
 class AssessmentSessionTable
 {
     public static function configure(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn (Builder $query) => $query->withCount([
+                'submissions as peserta_submissions_count' => fn (Builder $q) => $q->where('respondent_type', 'peserta'),
+                'submissions as pengawas_submissions_count' => fn (Builder $q) => $q->where('respondent_type', 'pengawas'),
+                'submissions as pelaksana_submissions_count' => fn (Builder $q) => $q->where('respondent_type', 'pelaksana'),
+                'issues as issues_count' => fn (Builder $q) => $q->where('has_issue', true),
+            ]))
             ->columns([
-                TextColumn::make('name')->label('Program')->searchable()->sortable()->weight('bold'),
-                TextColumn::make('questionnaireType.name')->label('Jenis Kuesioner')->searchable()->toggleable(),
-                TextColumn::make('questionnaireLevel.name')->label('Level')->badge()->toggleable(),
-                TextColumn::make('delivery_mode')->label('Pelaksanaan')->badge()->formatStateUsing(fn (?string $state): string => $state === 'online' ? 'Online' : 'Ujian Daerah'),
-                TextColumn::make('location')->label('Lokasi')->placeholder('Online')->toggleable(),
+                TextColumn::make('name')
+                    ->label('Pelaksana Uji / Data Pelaksanaan')
+                    ->searchable()
+                    ->sortable()
+                    ->weight('bold')
+                    ->description(function (AssessmentSession $record): ?string {
+                        $proctors = $record->metadata['proctors'] ?? [];
+                        if (is_array($proctors) && $proctors !== []) {
+                            return 'Pengawas: '.implode(', ', array_slice($proctors, 0, 3)).(count($proctors) > 3 ? ' (+'.(count($proctors) - 3).')' : '');
+                        }
+
+                        return null;
+                    }),
+                TextColumn::make('delivery_mode')
+                    ->label('Mode')
+                    ->badge()
+                    ->color(fn (?string $state): string => $state === 'online' ? 'info' : 'success')
+                    ->formatStateUsing(fn (?string $state): string => $state === 'online' ? 'Online · Data Pelaksanaan' : 'Daerah · Pelaksana Uji'),
+                TextColumn::make('registered_participants')
+                    ->label('Terdaftar')
+                    ->numeric()
+                    ->placeholder('—')
+                    ->sortable()
+                    ->toggleable(),
+                TextColumn::make('present_participants')
+                    ->label('Hadir (Pengawas)')
+                    ->badge()
+                    ->color(fn (AssessmentSession $record): string => match ($record->is_attendance_matched) {
+                        true => 'success',
+                        false => 'warning',
+                        default => 'gray',
+                    })
+                    ->formatStateUsing(function ($state, AssessmentSession $record): string {
+                        if ($state === null) {
+                            return 'Belum diisi';
+                        }
+                        $status = match ($record->is_attendance_matched) {
+                            true => '✓ Sesuai',
+                            false => '⚠ Selisih',
+                            default => '',
+                        };
+
+                        return number_format((int) $state, 0, ',', '.').($status !== '' ? " ({$status})" : '');
+                    })
+                    ->sortable(),
+                TextColumn::make('peserta_submissions_count')
+                    ->label('Mengisi Kuesioner')
+                    ->badge()
+                    ->color('primary')
+                    ->formatStateUsing(function ($state, AssessmentSession $record): string {
+                        $count = (int) $state;
+                        $rate = $record->participationRate($count);
+
+                        return $rate !== null
+                            ? number_format($count, 0, ',', '.')." ({$rate}%)"
+                            : number_format($count, 0, ',', '.');
+                    })
+                    ->sortable(),
+                TextColumn::make('pengawas_submissions_count')
+                    ->label('Pengawas')
+                    ->badge()
+                    ->color(fn (AssessmentSession $record): string => $record->delivery_mode === 'online' ? 'gray' : 'warning')
+                    ->formatStateUsing(fn ($state, AssessmentSession $record): string => $record->delivery_mode === 'online' ? '—' : (string) ((int) $state))
+                    ->sortable(),
+                TextColumn::make('pelaksana_submissions_count')
+                    ->label('Penyelenggara')
+                    ->badge()
+                    ->color(fn (AssessmentSession $record): string => $record->delivery_mode === 'online' ? 'gray' : 'success')
+                    ->formatStateUsing(fn ($state, AssessmentSession $record): string => $record->delivery_mode === 'online' ? '—' : (string) ((int) $state))
+                    ->sortable(),
+                TextColumn::make('issues_count')
+                    ->label('Kendala')
+                    ->badge()
+                    ->color(fn ($state): string => (int) $state > 0 ? 'danger' : 'gray')
+                    ->formatStateUsing(fn ($state): string => (int) $state > 0 ? $state.' kendala' : '0')
+                    ->sortable(),
+                TextColumn::make('location')
+                    ->label('Lokasi TUK')
+                    ->placeholder('Daring (Online)')
+                    ->limit(36)
+                    ->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('questionnaireLevel.name')->label('Level')->badge()->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('status')->label('Status')->badge()->formatStateUsing(fn (?string $state): string => match ($state) {
                     'scheduled' => 'Terjadwal', 'open' => 'Dibuka', 'closed' => 'Ditutup', 'cancelled' => 'Dibatalkan', default => 'Draft',
-                }),
-                TextColumn::make('starts_at')->label('Mulai')->dateTime('d M Y, H:i')->sortable(),
+                })->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('starts_at')->label('Tanggal Pelaksanaan')->dateTime('d M Y')->sortable(),
+            ])
+            ->filters([
+                SelectFilter::make('delivery_mode')
+                    ->label('Mode Pelaksanaan')
+                    ->options([
+                        'ujian_daerah' => 'Ujian Daerah · Onsite (Pelaksana Uji Kompetensi)',
+                        'online' => 'Online · Daring (Data Pelaksanaan Ujian)',
+                    ]),
+                SelectFilter::make('is_attendance_matched')
+                    ->label('Verifikasi Kehadiran Pengawas')
+                    ->options([
+                        '1' => 'Sesuai Daftar',
+                        '0' => 'Tidak Sesuai / Ada Selisih',
+                    ]),
             ])
             ->defaultSort('starts_at', 'desc')
             ->recordActions([
-                EditAction::make()->label('Buka'),
+                Action::make('verify_attendance')
+                    ->label('Verifikasi Kehadiran')
+                    ->icon('heroicon-o-user-group')
+                    ->color('info')
+                    ->modalHeading(fn (AssessmentSession $record): string => 'Verifikasi Kehadiran Peserta · '.$record->name)
+                    ->modalDescription('Isi jumlah peserta terdaftar dan jumlah peserta yang hadir menurut Pengawas untuk mengevaluasi rasio partisipasi pengisian kuesioner.')
+                    ->modalWidth('lg')
+                    ->fillForm(fn (AssessmentSession $record): array => [
+                        'registered_participants' => $record->registered_participants,
+                        'present_participants' => $record->present_participants,
+                        'is_attendance_matched' => $record->is_attendance_matched === null ? null : ($record->is_attendance_matched ? 1 : 0),
+                        'attendance_notes' => $record->attendance_notes,
+                    ])
+                    ->schema([
+                        TextInput::make('registered_participants')
+                            ->label('Jumlah Peserta Terdaftar')
+                            ->numeric()
+                            ->minValue(0)
+                            ->suffix('peserta')
+                            ->live(debounce: 200)
+                            ->afterStateUpdated(function ($state, Get $get, Set $set): void {
+                                $present = $get('present_participants');
+                                if ($state !== null && $state !== '' && $present !== null && $present !== '') {
+                                    $set('is_attendance_matched', (int) $state === (int) $present ? 1 : 0);
+                                }
+                            }),
+                        TextInput::make('present_participants')
+                            ->label('Jumlah Total Peserta Hadir (Diisi Pengawas)')
+                            ->numeric()
+                            ->minValue(0)
+                            ->required()
+                            ->suffix('peserta')
+                            ->live(debounce: 200)
+                            ->afterStateUpdated(function ($state, Get $get, Set $set): void {
+                                $registered = $get('registered_participants');
+                                if ($state !== null && $state !== '' && $registered !== null && $registered !== '') {
+                                    $set('is_attendance_matched', (int) $registered === (int) $state ? 1 : 0);
+                                }
+                            }),
+                        Select::make('is_attendance_matched')
+                            ->label('Apakah Kehadiran Sesuai Daftar?')
+                            ->options([
+                                1 => 'Sesuai (Seluruh peserta terdaftar hadir)',
+                                0 => 'Tidak Sesuai (Terdapat peserta tidak hadir / selisih)',
+                            ])
+                            ->native(false)
+                            ->required(),
+                        Textarea::make('attendance_notes')
+                            ->label('Catatan Kehadiran / Selisih (Opsional)')
+                            ->rows(2)
+                            ->maxLength(1000),
+                    ])
+                    ->action(function (AssessmentSession $record, array $data): void {
+                        $record->update([
+                            'registered_participants' => isset($data['registered_participants']) && $data['registered_participants'] !== '' ? (int) $data['registered_participants'] : null,
+                            'present_participants' => isset($data['present_participants']) && $data['present_participants'] !== '' ? (int) $data['present_participants'] : null,
+                            'is_attendance_matched' => isset($data['is_attendance_matched']) && $data['is_attendance_matched'] !== '' ? (bool) $data['is_attendance_matched'] : null,
+                            'attendance_notes' => $data['attendance_notes'] ?? null,
+                            'attendance_recorded_by' => auth()->id(),
+                            'attendance_recorded_at' => now(),
+                        ]);
+
+                        Notification::make()
+                            ->title('Data kehadiran berhasil diverifikasi')
+                            ->success()
+                            ->send();
+                    }),
+                EditAction::make()->label('Kelola'),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([

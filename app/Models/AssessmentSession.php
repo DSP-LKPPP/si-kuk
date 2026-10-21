@@ -23,12 +23,18 @@ class AssessmentSession extends Model
                 $session->name,
                 $session->exists ? $session->getKey() : null,
             );
+
+            if ($session->registered_participants !== null && $session->present_participants !== null && $session->isDirty(['registered_participants', 'present_participants']) && ! $session->isDirty('is_attendance_matched')) {
+                $session->is_attendance_matched = ((int) $session->registered_participants === (int) $session->present_participants);
+            }
         });
     }
 
     protected $fillable = [
         'questionnaire_type_id', 'questionnaire_level_id', 'code', 'name', 'description', 'location',
         'status', 'delivery_mode', 'starts_at', 'ends_at',
+        'registered_participants', 'present_participants', 'is_attendance_matched',
+        'attendance_notes', 'attendance_recorded_by', 'attendance_recorded_at',
         'created_by', 'metadata',
     ];
 
@@ -54,8 +60,46 @@ class AssessmentSession extends Model
         return [
             'starts_at' => 'datetime',
             'ends_at' => 'datetime',
+            'registered_participants' => 'integer',
+            'present_participants' => 'integer',
+            'is_attendance_matched' => 'boolean',
+            'attendance_recorded_at' => 'datetime',
             'metadata' => 'array',
         ];
+    }
+
+    public function attendanceRecorder()
+    {
+        return $this->belongsTo(User::class, 'attendance_recorded_by');
+    }
+
+    public function issues()
+    {
+        return $this->hasMany(SurveySubmissionIssue::class, 'assessment_session_id');
+    }
+
+    public function participationDenominator(): ?int
+    {
+        if ($this->present_participants !== null && $this->present_participants > 0) {
+            return (int) $this->present_participants;
+        }
+        if ($this->registered_participants !== null && $this->registered_participants > 0) {
+            return (int) $this->registered_participants;
+        }
+
+        return null;
+    }
+
+    public function participationRate(?int $pesertaResponsesCount = null): ?float
+    {
+        $denominator = $this->participationDenominator();
+        if (! $denominator || $denominator <= 0) {
+            return null;
+        }
+
+        $responses = $pesertaResponsesCount ?? (int) ($this->peserta_submissions_count ?? $this->submissions()->where('respondent_type', 'peserta')->count());
+
+        return round(($responses / $denominator) * 100, 1);
     }
 
     public function questionnaireType()
