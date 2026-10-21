@@ -9,6 +9,8 @@ use App\Models\AssessmentSession;
 use App\Models\SurveyForm;
 use App\Services\SurveyFormBuilder;
 use Filament\Actions\Action;
+use Filament\Forms\Components\Placeholder;
+use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\Page;
 
@@ -20,41 +22,97 @@ class EditSurveyForm extends Page
 
     protected static ?string $title = 'Ubah Template Form';
 
-    public SurveyForm $record;
+    public SurveyForm|int|string $record;
 
-    public function mount(SurveyForm $record): void
+    public function mount(SurveyForm|int|string $record): void
     {
-        $this->record = $record;
+        $this->record = $record instanceof SurveyForm ? $record : SurveyForm::query()->findOrFail($record);
     }
 
     protected function getHeaderActions(): array
     {
         return [
             Action::make('publishForm')
-                ->label('Publikasikan')
+                ->label(fn (): string => 'Publikasikan Versi #'.($this->record->versions()->orderByDesc('version')->value('version') ?? 1))
                 ->icon('heroicon-o-paper-airplane')
                 ->color('success')
-                ->requiresConfirmation()
-                ->visible(fn (): bool => $this->record->versions()->exists())
-                ->action(function (): void {
-                    $version = $this->record->versions()->orderByDesc('version')->first();
-                    if (! $version) {
+                ->modalHeading(fn (): string => 'Review & Publikasikan Versi #'.($this->record->versions()->orderByDesc('version')->value('version') ?? 1))
+                ->modalDescription('Periksa ringkasan penambahan, pengurangan, atau perubahan pertanyaan berikut serta catat alasan edit sebelum mempublikasikan.')
+                ->modalSubmitActionLabel('Publikasikan Versi Ini')
+                ->modalWidth('2xl')
+                ->visible(fn (): bool => $this->record->versions()->orderByDesc('version')->value('status') === 'draft')
+                ->schema(function (): array {
+                    $latestVersion = $this->record->versions()->with(['sections.questions.options'])->orderByDesc('version')->first();
+                    $previousVersion = $latestVersion
+                        ? $this->record->versions()
+                            ->with(['sections.questions.options'])
+                            ->where('version', '<', $latestVersion->version)
+                            ->orderByDesc('version')
+                            ->first()
+                        : null;
+
+                    $diff = $latestVersion
+                        ? SurveyFormBuilder::compareVersions($previousVersion, $latestVersion)
+                        : [];
+
+                    $isFirstVersion = ($latestVersion?->version ?? 1) <= 1;
+
+                    return [
+                        Placeholder::make('diff_review')
+                            ->hiddenLabel()
+                            ->content(view('filament.resources.survey-forms.partials.publish-review-summary', [
+                                'diff' => $diff,
+                            ])),
+                        Textarea::make('change_summary')
+                            ->label($isFirstVersion ? 'Catatan Publikasi Perdana' : 'Alasan Edit / Catatan Perubahan Versi')
+                            ->placeholder($isFirstVersion
+                                ? 'Contoh: Publikasi perdana standar kuesioner evaluasi pelaksanaan ujian.'
+                                : 'Jelaskan alasan perubahan pada versi ini (contoh: Menambahkan pertanyaan evaluasi kendala teknis dan menghapus pertanyaan duplikat)...')
+                            ->helperText('Catatan ini akan tersimpan permanen di Riwayat Versi sebagai bahan monitoring.')
+                            ->default($isFirstVersion ? 'Publikasi perdana template form kuesioner.' : '')
+                            ->required()
+                            ->minLength(5)
+                            ->maxLength(1000)
+                            ->rows(3),
+                    ];
+                })
+                ->action(function (array $data): void {
+                    $latestVersion = $this->record->versions()->orderByDesc('version')->first();
+                    if (! $latestVersion) {
                         Notification::make()->title('Belum ada versi template')->warning()->send();
 
                         return;
                     }
-                    $version->update([
-                        'status' => 'published',
-                        'published_at' => now(),
-                        'published_by' => auth()->id(),
-                    ]);
-                    Notification::make()->title('Template berhasil dipublikasikan')->success()->send();
+
+                    $published = SurveyFormBuilder::publishVersion(
+                        $this->record,
+                        (string) ($data['change_summary'] ?? ''),
+                        auth()->id(),
+                    );
+
+                    $this->record->refresh();
+
+                    Notification::make()
+                        ->title("Versi #{$published->version} berhasil dipublikasikan")
+                        ->body('Versi ini sekarang aktif ditayangkan untuk pengisian kuesioner.')
+                        ->success()
+                        ->send();
                 }),
         ];
     }
 
     public function getViewData(): array
     {
+        $latestVersion = $this->record->versions()->with(['publisher', 'sections.questions.options'])->orderByDesc('version')->first();
+        $publishedVersion = $this->record->versions()->with(['publisher'])->where('status', 'published')->orderByDesc('version')->first();
+        $previousVersion = $latestVersion
+            ? $this->record->versions()
+                ->with(['sections.questions.options'])
+                ->where('version', '<', $latestVersion->version)
+                ->orderByDesc('version')
+                ->first()
+            : null;
+
         return [
             'programs' => AssessmentSession::query()->with(['questionnaireType', 'questionnaireLevel'])
                 ->orderByDesc('starts_at')->orderByDesc('id')
@@ -64,9 +122,15 @@ class EditSurveyForm extends Page
                     'delivery_mode' => $program->delivery_mode, 'status' => $program->status,
                     'type' => $program->questionnaireType?->name, 'level' => $program->questionnaireLevel?->name,
                 ])->all(),
-            'initialSections' => SurveyFormBuilder::loadSections($this->record),
+            'initialSections' => SurveyFormBuilder::loadSections($this->record, $latestVersion),
             'form' => $this->record,
             'mode' => 'edit',
+            'latestVersion' => $latestVersion,
+            'publishedVersion' => $publishedVersion,
+            'draftDiff' => ($latestVersion && $latestVersion->status === 'draft')
+                ? SurveyFormBuilder::compareVersions($previousVersion, $latestVersion)
+                : null,
+            'versionHistory' => SurveyFormBuilder::versionHistory($this->record),
         ];
     }
 }

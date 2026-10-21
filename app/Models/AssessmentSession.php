@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
@@ -147,5 +149,193 @@ class AssessmentSession extends Model
     public function submissions()
     {
         return $this->hasMany(SurveySubmission::class);
+    }
+
+    public function scopeOpenAndWithinSchedule(Builder $query, ?CarbonInterface $now = null): Builder
+    {
+        $now ??= now();
+
+        return $query
+            ->where('status', 'open')
+            ->where(function (Builder $q) use ($now): void {
+                $q->whereNull('starts_at')->orWhere('starts_at', '<=', $now);
+            })
+            ->where(function (Builder $q) use ($now): void {
+                $q->whereNull('ends_at')->orWhere('ends_at', '>=', $now);
+            });
+    }
+
+    public function isCurrentlyOpen(?CarbonInterface $now = null): bool
+    {
+        $now ??= now();
+
+        if ($this->status !== 'open') {
+            return false;
+        }
+
+        if ($this->starts_at !== null && $now->lessThan($this->starts_at)) {
+            return false;
+        }
+
+        if ($this->ends_at !== null && $now->greaterThan($this->ends_at)) {
+            return false;
+        }
+
+        return true;
+    }
+
+    public function closedReasonMessage(?CarbonInterface $now = null): string
+    {
+        $now ??= now();
+
+        if ($this->status !== 'open') {
+            return 'Kuesioner untuk pelaksanaan ujian ini sedang tidak dibuka (status: '.strtoupper((string) $this->status).').';
+        }
+
+        if ($this->starts_at !== null && $now->lessThan($this->starts_at)) {
+            return 'Waktu pengisian kuesioner belum dimulai. Jadwal mulai: '.$this->starts_at->translatedFormat('d M Y, H:i').'.';
+        }
+
+        if ($this->ends_at !== null && $now->greaterThan($this->ends_at)) {
+            return 'Waktu pengisian kuesioner telah berakhir pada '.$this->ends_at->translatedFormat('d M Y, H:i').'.';
+        }
+
+        return 'Kuesioner tidak dapat diakses saat ini.';
+    }
+
+    public function allowsAudience(string $audience): bool
+    {
+        if ($this->delivery_mode === 'online') {
+            return $audience === 'peserta';
+        }
+
+        return in_array($audience, ['peserta', 'pengawas', 'pelaksana'], true);
+    }
+
+    public function resolveActiveFormVersion(string $audience): ?SurveyFormVersion
+    {
+        if ($this->exists && $this->id !== null) {
+            $sessionVersion = SurveyFormVersion::query()
+                ->whereHas('form', fn (Builder $q) => $q
+                    ->where('assessment_session_id', $this->id)
+                    ->where('audience', $audience)
+                    ->where('is_active', true))
+                ->whereHas('sections.questions', fn (Builder $q) => $q->where('is_active', true))
+                ->orderByRaw("CASE WHEN status = 'published' THEN 0 ELSE 1 END")
+                ->orderByDesc('version')
+                ->orderByDesc('id')
+                ->first();
+
+            if ($sessionVersion) {
+                return $sessionVersion;
+            }
+        }
+
+        $templateForms = SurveyForm::query()
+            ->whereNull('assessment_session_id')
+            ->where('audience', $audience)
+            ->where('is_active', true)
+            ->whereHas('versions.sections.questions', fn (Builder $q) => $q->where('is_active', true))
+            ->latest('id')
+            ->get();
+
+        if ($templateForms->isNotEmpty()) {
+            $preferredForm = $templateForms->first(function (SurveyForm $form) use ($audience): bool {
+                if ($audience !== 'peserta') {
+                    return true;
+                }
+                $haystack = Str::lower($form->code.' '.$form->name);
+                $isOnlineTemplate = str_contains($haystack, 'online') || str_contains($haystack, 'daring');
+                $isDaerahTemplate = str_contains($haystack, 'daerah') || str_contains($haystack, 'onsite');
+
+                if ($this->delivery_mode === 'online') {
+                    return $isOnlineTemplate || ! $isDaerahTemplate;
+                }
+
+                return $isDaerahTemplate || ! $isOnlineTemplate;
+            });
+
+            return $preferredForm?->versions()
+                ->whereHas('sections.questions', fn (Builder $q) => $q->where('is_active', true))
+                ->orderByRaw("CASE WHEN status = 'published' THEN 0 ELSE 1 END")
+                ->orderByDesc('version')
+                ->first();
+        }
+
+        return null;
+    }
+
+    /**
+     * Daftar pilihan Dropdown Nama Pengawas Ujian / BreakoutRoom yang dikelola oleh Pengelola.
+     *
+     * @return list<string>
+     */
+    public function availableProctorOptions(): array
+    {
+        $metaProctors = is_array($this->metadata['proctors'] ?? null)
+            ? $this->metadata['proctors']
+            : [];
+
+        $memberProctors = $this->exists
+            ? $this->pengawas()->orderBy('users.name')->pluck('users.name')->all()
+            : [];
+
+        $submissionProctors = $this->exists
+            ? $this->submissions()
+                ->whereNotNull('main_proctor_name')
+                ->where('main_proctor_name', '!=', '')
+                ->distinct()
+                ->pluck('main_proctor_name')
+                ->all()
+            : [];
+
+        $combined = array_values(array_unique(array_filter(array_map(
+            static fn ($name): string => trim((string) $name),
+            array_merge($metaProctors, $memberProctors, $submissionProctors),
+        ))));
+
+        if ($combined !== []) {
+            return $combined;
+        }
+
+        return User::role('pengawas')
+            ->where('account_status', 'approved')
+            ->orderBy('name')
+            ->pluck('name')
+            ->map(static fn ($name): string => trim((string) $name))
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Daftar pilihan Dropdown Tim / Petugas Penanganan Kendala (KHUSUS Ujian Online, terpisah dari Pengawas).
+     *
+     * @return list<string>
+     */
+    public function availableIssueHandlerOptions(): array
+    {
+        if ($this->delivery_mode !== 'online') {
+            return [];
+        }
+
+        $metaHandlers = is_array($this->metadata['issue_handlers'] ?? null)
+            ? $this->metadata['issue_handlers']
+            : [];
+
+        $recordedHandlers = $this->exists
+            ? $this->issues()
+                ->whereNotNull('issue_handler_name')
+                ->where('issue_handler_name', '!=', '')
+                ->distinct()
+                ->pluck('issue_handler_name')
+                ->all()
+            : [];
+
+        return array_values(array_unique(array_filter(array_map(
+            static fn ($name): string => trim((string) $name),
+            array_merge($metaHandlers, $recordedHandlers),
+        ))));
     }
 }

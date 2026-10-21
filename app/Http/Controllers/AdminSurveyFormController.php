@@ -30,12 +30,14 @@ class AdminSurveyFormController extends Controller
                 'allow_guest' => false,
                 'is_active' => true,
             ]);
-            SurveyFormBuilder::saveSections($form, $sections);
+            SurveyFormBuilder::saveSections($form, $sections, true);
 
             return $form;
         });
 
-        return redirect()->to(SurveyFormResource::getUrl('edit', ['record' => $form]))->with('success', 'Template form berhasil dibuat.');
+        return redirect()
+            ->to(SurveyFormResource::getUrl('edit', ['record' => $form]))
+            ->with('success', 'Draf Versi #1 berhasil dibuat. Klik tombol Publikasikan di kanan atas jika siap ditayangkan.');
     }
 
     public function update(Request $request, SurveyForm $surveyForm): RedirectResponse
@@ -43,17 +45,34 @@ class AdminSurveyFormController extends Controller
         $payload = $this->validated($request);
         $sections = $this->decodeSections($payload['sections']);
 
-        DB::transaction(function () use ($payload, $sections, $surveyForm): void {
+        $savedVersion = DB::transaction(function () use ($payload, $sections, $surveyForm) {
+            $newSessionId = filled($payload['assessment_session_id'] ?? null) ? (int) $payload['assessment_session_id'] : null;
+            $newName = trim($payload['name']);
+            $newDescription = filled($payload['description'] ?? null) ? trim($payload['description']) : null;
+            $newAudience = $payload['audience'];
+
+            $metadataChanged = (int) ($surveyForm->assessment_session_id ?? 0) !== (int) ($newSessionId ?? 0)
+                || $surveyForm->name !== $newName
+                || ($surveyForm->description ?? null) !== $newDescription
+                || $surveyForm->audience !== $newAudience;
+
             $surveyForm->update([
-                'assessment_session_id' => filled($payload['assessment_session_id'] ?? null) ? (int) $payload['assessment_session_id'] : null,
-                'name' => trim($payload['name']),
-                'description' => filled($payload['description'] ?? null) ? trim($payload['description']) : null,
-                'audience' => $payload['audience'],
+                'assessment_session_id' => $newSessionId,
+                'name' => $newName,
+                'description' => $newDescription,
+                'audience' => $newAudience,
             ]);
-            SurveyFormBuilder::saveSections($surveyForm->fresh(), $sections);
+
+            return SurveyFormBuilder::saveSections($surveyForm->fresh(), $sections, $metadataChanged);
         });
 
-        return redirect()->to(SurveyFormResource::getUrl('edit', ['record' => $surveyForm->fresh()]))->with('success', 'Perubahan template berhasil disimpan.');
+        $message = $savedVersion->status === 'draft'
+            ? "Perubahan disimpan pada Draf Versi #{$savedVersion->version}. Selama belum dipublikasikan, versi tayang tidak terpengaruh."
+            : "Versi #{$savedVersion->version} sudah sesuai dan tetap berstatus Dipublikasikan.";
+
+        return redirect()
+            ->to(SurveyFormResource::getUrl('edit', ['record' => $surveyForm->fresh()]))
+            ->with('success', $message);
     }
 
     private function validated(Request $request): array
@@ -102,6 +121,7 @@ class AdminSurveyFormController extends Controller
 
                 return [
                     'id' => isset($question['id']) ? (int) $question['id'] : null,
+                    'code' => filled($question['code'] ?? null) ? trim((string) $question['code']) : null,
                     'label' => self::cleanRichText((string) $question['label']),
                     'type' => in_array($type, $allowedTypes, true) ? $type : 'text',
                     'help_text' => filled($question['help_text'] ?? null) ? self::cleanRichText((string) $question['help_text']) : null,
@@ -111,7 +131,13 @@ class AdminSurveyFormController extends Controller
                 ];
             }, is_array($section['questions'] ?? null) ? $section['questions'] : [])));
 
-            return ['id' => isset($section['id']) ? (int) $section['id'] : null, 'title' => trim((string) ($section['title'] ?? 'Bagian pertanyaan')) ?: 'Bagian pertanyaan', 'description' => filled(strip_tags((string) ($section['description'] ?? ''))) ? self::cleanRichText((string) $section['description']) : null, 'questions' => $questions];
+            return [
+                'id' => isset($section['id']) ? (int) $section['id'] : null,
+                'code' => filled($section['code'] ?? null) ? trim((string) $section['code']) : null,
+                'title' => trim((string) ($section['title'] ?? 'Bagian pertanyaan')) ?: 'Bagian pertanyaan',
+                'description' => filled(strip_tags((string) ($section['description'] ?? ''))) ? self::cleanRichText((string) $section['description']) : null,
+                'questions' => $questions,
+            ];
         }, $sections), static fn (?array $section): bool => $section !== null));
     }
 

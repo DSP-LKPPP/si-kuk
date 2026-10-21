@@ -7,12 +7,15 @@ namespace App\Http\Controllers;
 use App\Models\AssessmentSession;
 use App\Models\SurveySubmission;
 use App\Services\AccountLinkingService;
+use App\Services\SurveySubmissionService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\View\View;
 
 class PortalHomeController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request): View|RedirectResponse
     {
         if (! Auth::check()) {
             return view('welcome');
@@ -57,29 +60,12 @@ class PortalHomeController extends Controller
                     ->where(fn ($query) => $query->whereNull('max_submissions')->orWhereColumn('submission_count', '<', 'max_submissions'))
                     ->with('formVersion.form'),
             ])
-            ->where('status', 'open')
-            ->where(fn ($query) => $query->whereNull('starts_at')->orWhere('starts_at', '<=', $now))
-            ->where(fn ($query) => $query->whereNull('ends_at')->orWhere('ends_at', '>=', $now))
-            ->whereHas('accessLinks', fn ($query) => $query
-                ->whereIn('respondent_type', $respondentTypes)
-                ->where('is_active', true)
-                ->where(fn ($query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', $now))
-                ->where(fn ($query) => $query->whereNull('max_submissions')->orWhereColumn('submission_count', '<', 'max_submissions')))
+            ->openAndWithinSchedule($now)
             ->latest('starts_at')
             ->get()
-            ->filter(function (AssessmentSession $program) use ($user, $userRoles): bool {
-                $programTypes = $program->accessLinks->pluck('respondent_type')->unique()->all();
-                $staffRoles = array_values(array_intersect(['pengawas', 'pelaksana'], $userRoles));
-
-                if (in_array('peserta', $programTypes, true) && in_array('peserta', $userRoles, true)) {
-                    return true;
-                }
-
-                foreach ($staffRoles as $role) {
-                    if (in_array($role, $programTypes, true) && $user->assessmentPrograms()
-                        ->where('assessment_sessions.id', $program->id)
-                        ->wherePivot('role', $role)
-                        ->exists()) {
+            ->filter(function (AssessmentSession $program) use ($respondentTypes): bool {
+                foreach ($respondentTypes as $role) {
+                    if ($program->allowsAudience($role)) {
                         return true;
                     }
                 }
@@ -95,8 +81,17 @@ class PortalHomeController extends Controller
             ->latest('submitted_at')
             ->get();
 
-        $completedProgramIds = $history->pluck('assessment_session_id')->filter()->unique()->all();
-        $surveys = $programs->filter(fn (AssessmentSession $program) => ! in_array($program->id, $completedProgramIds, true))->values();
+        $completedProgramIds = $history
+            ->whereIn('respondent_type', $respondentTypes)
+            ->pluck('assessment_session_id')
+            ->filter()
+            ->unique()
+            ->all();
+
+        $surveys = $programs
+            ->filter(fn (AssessmentSession $program) => ! in_array($program->id, $completedProgramIds, true))
+            ->values();
+
         $greeting = match (true) {
             (int) $now->format('G') < 11 => 'Selamat pagi',
             (int) $now->format('G') < 15 => 'Selamat siang',
@@ -106,47 +101,137 @@ class PortalHomeController extends Controller
         $avatarUrl = $user->socialAccounts()->whereNotNull('avatar_url')->value('avatar_url');
 
         return view('welcome', compact(
-            'user', 'tab', 'programs', 'surveys', 'history', 'completedProgramIds', 'greeting', 'avatarUrl', 'respondentTypes'
+            'user',
+            'tab',
+            'programs',
+            'surveys',
+            'history',
+            'completedProgramIds',
+            'greeting',
+            'avatarUrl',
+            'respondentTypes',
         ));
     }
 
-    public function openProgram(Request $request, AssessmentSession $assessmentSession)
-    {
+    public function openProgram(
+        Request $request,
+        AssessmentSession $assessmentSession,
+        SurveySubmissionService $submissionService,
+    ): View|RedirectResponse {
         $user = $request->user();
         abort_unless($user && $user->account_status === 'approved', 403);
-        abort_unless($assessmentSession->status === 'open', 403, 'Program belum dibuka atau sudah ditutup.');
-        abort_if($assessmentSession->starts_at && now()->lt($assessmentSession->starts_at), 403, 'Program belum dimulai.');
-        abort_if($assessmentSession->ends_at && now()->gt($assessmentSession->ends_at), 403, 'Waktu pengisian sudah berakhir.');
 
-        $roles = $user->getRoleNames()->all();
-        $allowedTypes = [];
-        if (in_array('peserta', $roles, true)) {
-            $allowedTypes[] = 'peserta';
-        }
-        foreach (['pengawas', 'pelaksana'] as $role) {
-            if (in_array($role, $roles, true) && $user->assessmentPrograms()
-                ->where('assessment_sessions.id', $assessmentSession->id)
-                ->wherePivot('role', $role)->exists()) {
-                $allowedTypes[] = $role;
-            }
+        if (! $assessmentSession->isCurrentlyOpen()) {
+            return redirect()
+                ->route('home', ['tab' => 'survei'])
+                ->withErrors(['survey' => $assessmentSession->closedReasonMessage()]);
         }
 
-        abort_if($allowedTypes === [], 403, 'Anda tidak memiliki akses ke program ini.');
+        $audience = $this->resolveUserAudienceForSession($user, $assessmentSession, (string) $request->query('role', ''));
+        if (! $audience) {
+            return redirect()
+                ->route('home', ['tab' => 'survei'])
+                ->withErrors(['survey' => 'Peran akun Anda tidak dapat mengisi kuesioner pada mode pelaksanaan ini.']);
+        }
+
+        if ($submissionService->findExistingSubmission($assessmentSession, $user, $audience)) {
+            return redirect()
+                ->route('home', ['tab' => 'riwayat'])
+                ->with('status', 'Anda sudah mengirimkan kuesioner untuk pelaksanaan ujian ini.');
+        }
 
         $link = $assessmentSession->accessLinks()
-            ->with(['formVersion.form', 'formVersion.sections'])
-            ->whereIn('respondent_type', $allowedTypes)
+            ->with(['formVersion.form', 'formVersion.sections.questions.options'])
+            ->where('respondent_type', $audience)
             ->where('is_active', true)
+            ->whereHas('formVersion.form', fn ($query) => $query->where('audience', $audience)->where('is_active', true))
+            ->whereHas('formVersion.sections.questions', fn ($query) => $query->where('is_active', true))
             ->where(fn ($query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', now()))
             ->where(fn ($query) => $query->whereNull('max_submissions')->orWhereColumn('submission_count', '<', 'max_submissions'))
             ->first();
 
-        abort_unless($link, 404, 'Kuesioner aktif untuk peran Anda belum tersedia.');
+        $version = $link?->formVersion?->loadMissing(['form', 'sections.questions.options'])
+            ?? $submissionService->resolveOrCreateFormVersion($assessmentSession, $audience);
 
         return view('survey.access', [
             'link' => $link,
             'program' => $assessmentSession->load(['questionnaireType', 'questionnaireLevel']),
-            'form' => $link->formVersion?->form,
+            'form' => $version->form,
+            'version' => $version,
+            'audience' => $audience,
+            'user' => $user,
+            'submitUrl' => route('portal.program.submit', ['assessmentSession' => $assessmentSession, 'role' => $audience]),
         ]);
+    }
+
+    public function submitProgram(
+        Request $request,
+        AssessmentSession $assessmentSession,
+        SurveySubmissionService $submissionService,
+    ): RedirectResponse {
+        $user = $request->user();
+        abort_unless($user && $user->account_status === 'approved', 403);
+
+        if (! $assessmentSession->isCurrentlyOpen()) {
+            return redirect()
+                ->route('home', ['tab' => 'survei'])
+                ->withErrors(['survey' => $assessmentSession->closedReasonMessage()]);
+        }
+
+        $audience = $this->resolveUserAudienceForSession($user, $assessmentSession, (string) $request->query('role', $request->input('audience', '')));
+        if (! $audience) {
+            return redirect()
+                ->route('home', ['tab' => 'survei'])
+                ->withErrors(['survey' => 'Peran akun Anda tidak dapat mengisi kuesioner pada mode pelaksanaan ini.']);
+        }
+
+        $link = $assessmentSession->accessLinks()
+            ->where('respondent_type', $audience)
+            ->where('is_active', true)
+            ->whereHas('formVersion.form', fn ($query) => $query->where('audience', $audience)->where('is_active', true))
+            ->whereHas('formVersion.sections.questions', fn ($query) => $query->where('is_active', true))
+            ->where(fn ($query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', now()))
+            ->where(fn ($query) => $query->whereNull('max_submissions')->orWhereColumn('submission_count', '<', 'max_submissions'))
+            ->first();
+
+        $version = $link?->formVersion?->loadMissing(['form', 'sections.questions.options'])
+            ?? $submissionService->resolveOrCreateFormVersion($assessmentSession, $audience);
+
+        $submissionService->validateAndSubmit(
+            $request,
+            $assessmentSession,
+            $version,
+            $user,
+            $audience,
+            $link,
+        );
+
+        return redirect()
+            ->route('home', ['tab' => 'riwayat'])
+            ->with('status', "Terima kasih! Jawaban kuesioner Anda untuk \"{$assessmentSession->name}\" berhasil disimpan.");
+    }
+
+    private function resolveUserAudienceForSession($user, AssessmentSession $session, string $preferredRole = ''): ?string
+    {
+        $roles = $user->getRoleNames()->all();
+        $candidateRoles = array_values(array_intersect(['peserta', 'pengawas', 'pelaksana'], $roles));
+        if ($candidateRoles === []) {
+            $candidateRoles = ['peserta'];
+        }
+
+        $allowedRoles = array_values(array_filter(
+            $candidateRoles,
+            fn (string $role): bool => $session->allowsAudience($role)
+        ));
+
+        if ($allowedRoles === []) {
+            return null;
+        }
+
+        if ($preferredRole !== '' && in_array($preferredRole, $allowedRoles, true)) {
+            return $preferredRole;
+        }
+
+        return $allowedRoles[0];
     }
 }

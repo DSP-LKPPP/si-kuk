@@ -5,28 +5,17 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Models\SurveyAccessLink;
+use App\Services\SurveySubmissionService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\View\View;
 
 class SurveyAccessController extends Controller
 {
-    public function __invoke(Request $request, string $token)
+    public function __invoke(Request $request, string $token, SurveySubmissionService $submissionService): View|RedirectResponse
     {
-        $link = SurveyAccessLink::query()
-            ->with(['assessmentSession.questionnaireType', 'assessmentSession.questionnaireLevel', 'formVersion.form'])
-            ->where('token_hash', hash('sha256', $token))
-            ->where('is_active', true)
-            ->firstOrFail();
-
-        abort_if($link->expires_at && now()->greaterThan($link->expires_at), 410, 'Link sudah kedaluwarsa.');
-
-        $program = $link->assessmentSession;
-        abort_if(! $program, 404, 'Program tidak ditemukan.');
-        abort_if($program->status !== 'open', 403, 'Program belum dibuka atau sudah ditutup.');
-        abort_if($program->starts_at && now()->lt($program->starts_at), 403, 'Program belum dimulai.');
-        abort_if($program->ends_at && now()->gt($program->ends_at), 403, 'Waktu pengisian sudah berakhir.');
-
-        // Seluruh pengisian KUK harus memakai akun, termasuk tautan QR.
+        // Seluruh pengisian KUK wajib login menggunakan akun (Google OAuth / akun terdaftar).
         if (! Auth::check()) {
             $request->session()->put('url.intended', $request->fullUrl());
 
@@ -44,30 +33,125 @@ class SurveyAccessController extends Controller
             ]);
         }
 
-        $respondentType = $link->respondent_type;
-        abort_unless(
-            in_array($respondentType, ['peserta', 'pengawas', 'pelaksana'], true)
-                && $user->hasRole($respondentType),
-            403,
-            'Tautan ini tidak ditujukan untuk peran akun Anda.',
-        );
+        $link = SurveyAccessLink::query()
+            ->with(['assessmentSession.questionnaireType', 'assessmentSession.questionnaireLevel', 'formVersion.form', 'formVersion.sections.questions.options'])
+            ->where('token_hash', hash('sha256', $token))
+            ->where('is_active', true)
+            ->firstOrFail();
 
-        // Pengawas/Penyelenggara hanya dapat membuka form program yang ditugaskan kepadanya.
-        if (in_array($respondentType, ['pengawas', 'pelaksana'], true)) {
-            abort_unless(
-                $user->assessmentPrograms()
-                    ->where('assessment_sessions.id', $program->id)
-                    ->wherePivot('role', $respondentType)
-                    ->exists(),
-                403,
-                'Anda tidak ditugaskan pada program ini.',
-            );
+        if ($link->expires_at && now()->greaterThan($link->expires_at)) {
+            return redirect()
+                ->route('home', ['tab' => 'survei'])
+                ->withErrors(['survey' => 'Tautan kuesioner ini sudah kedaluwarsa.']);
         }
+
+        if ($link->max_submissions !== null && $link->submission_count >= $link->max_submissions) {
+            return redirect()
+                ->route('home', ['tab' => 'survei'])
+                ->withErrors(['survey' => 'Kuota pengisian pada tautan kuesioner ini sudah penuh.']);
+        }
+
+        $program = $link->assessmentSession;
+        abort_if(! $program, 404, 'Data Pelaksana Ujian tidak ditemukan.');
+
+        if (! $program->isCurrentlyOpen()) {
+            return redirect()
+                ->route('home', ['tab' => 'survei'])
+                ->withErrors(['survey' => $program->closedReasonMessage()]);
+        }
+
+        $audience = $link->respondent_type;
+        if (! $program->allowsAudience($audience)) {
+            return redirect()
+                ->route('home', ['tab' => 'survei'])
+                ->withErrors(['survey' => 'Tautan ini tidak berlaku untuk mode pelaksanaan ujian ini.']);
+        }
+
+        if ($submissionService->findExistingSubmission($program, $user, $audience)) {
+            return redirect()
+                ->route('home', ['tab' => 'riwayat'])
+                ->with('status', 'Anda sudah mengirimkan kuesioner untuk pelaksanaan ujian ini.');
+        }
+
+        $linkVersion = $link->formVersion?->loadMissing(['form', 'sections.questions.options']);
+        $hasValidLinkVersion = $linkVersion
+            && $linkVersion->form?->audience === $audience
+            && $linkVersion->sections->flatMap->questions->where('is_active', true)->isNotEmpty();
+
+        $version = $hasValidLinkVersion
+            ? $linkVersion
+            : $submissionService->resolveOrCreateFormVersion($program, $audience);
 
         return view('survey.access', [
             'link' => $link,
             'program' => $program,
-            'form' => $link->formVersion?->form,
+            'form' => $version->form,
+            'version' => $version,
+            'audience' => $audience,
+            'user' => $user,
+            'submitUrl' => route('survey.access.submit', ['token' => $token]),
         ]);
+    }
+
+    public function submit(Request $request, string $token, SurveySubmissionService $submissionService): RedirectResponse
+    {
+        if (! Auth::check()) {
+            $request->session()->put('url.intended', route('survey.access', ['token' => $token]));
+
+            return redirect()->route('portal.login');
+        }
+
+        $user = $request->user();
+        abort_unless($user && $user->account_status === 'approved', 403);
+
+        $link = SurveyAccessLink::query()
+            ->with(['assessmentSession', 'formVersion.form', 'formVersion.sections.questions.options'])
+            ->where('token_hash', hash('sha256', $token))
+            ->where('is_active', true)
+            ->firstOrFail();
+
+        if ($link->expires_at && now()->greaterThan($link->expires_at)) {
+            return redirect()
+                ->route('home', ['tab' => 'survei'])
+                ->withErrors(['survey' => 'Tautan kuesioner ini sudah kedaluwarsa.']);
+        }
+
+        if ($link->max_submissions !== null && $link->submission_count >= $link->max_submissions) {
+            return redirect()
+                ->route('home', ['tab' => 'survei'])
+                ->withErrors(['survey' => 'Kuota pengisian pada tautan kuesioner ini sudah penuh.']);
+        }
+
+        $program = $link->assessmentSession;
+        abort_if(! $program, 404, 'Data Pelaksana Ujian tidak ditemukan.');
+
+        if (! $program->isCurrentlyOpen()) {
+            return redirect()
+                ->route('home', ['tab' => 'survei'])
+                ->withErrors(['survey' => $program->closedReasonMessage()]);
+        }
+
+        $audience = $link->respondent_type;
+        $linkVersion = $link->formVersion?->loadMissing(['form', 'sections.questions.options']);
+        $hasValidLinkVersion = $linkVersion
+            && $linkVersion->form?->audience === $audience
+            && $linkVersion->sections->flatMap->questions->where('is_active', true)->isNotEmpty();
+
+        $version = $hasValidLinkVersion
+            ? $linkVersion
+            : $submissionService->resolveOrCreateFormVersion($program, $audience);
+
+        $submissionService->validateAndSubmit(
+            $request,
+            $program,
+            $version,
+            $user,
+            $audience,
+            $link,
+        );
+
+        return redirect()
+            ->route('home', ['tab' => 'riwayat'])
+            ->with('status', "Terima kasih! Jawaban kuesioner Anda untuk \"{$program->name}\" berhasil disimpan.");
     }
 }

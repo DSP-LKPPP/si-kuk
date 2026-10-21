@@ -3,12 +3,16 @@
     $action = $isEdit ? route('admin.survey-forms.update', ['surveyForm' => $form]) : route('admin.survey-forms.store');
     $initial = old('sections') ? json_decode(old('sections'), true) : $initialSections;
     if (! is_array($initial) || count($initial) === 0) $initial = $initialSections;
+    $latestVersion = $latestVersion ?? null;
+    $publishedVersion = $publishedVersion ?? null;
+    $draftDiff = $draftDiff ?? null;
+    $versionHistory = $versionHistory ?? [];
 @endphp
 
 <style>
     .kuk-builder{--kb-bg:var(--fi-bg, #f8fafc);--kb-card:var(--fi-bg, #fff);--kb-line:color-mix(in srgb,var(--fi-border,#e5e7eb) 90%,transparent);--kb-muted:var(--fi-text-muted-color,#64748b);--kb-text:var(--fi-text-color,#0f172a);--kb-primary:var(--enc-brand-primary,var(--fi-primary-color,#2563eb));--kb-soft:color-mix(in srgb,var(--kb-primary) 7%,var(--kb-card));}
     .dark .kuk-builder{--kb-bg:#0b0f17;--kb-card:#111827;--kb-line:#263244;--kb-text:#f8fafc;--kb-muted:#94a3b8;}
-    .kuk-builder{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:18px;padding-bottom:90px}
+    .kuk-builder{display:grid;grid-template-columns:minmax(0,1fr) 295px;gap:18px;padding-bottom:90px}
     .kb-card{background:var(--kb-card);border:1px solid var(--kb-line);border-radius:16px;box-shadow:0 8px 30px rgba(15,23,42,.045);overflow:hidden}
     .kb-head{padding:22px 24px;border-bottom:1px solid var(--kb-line);display:flex;align-items:center;justify-content:space-between;gap:16px}.kb-head h2{margin:0;font-size:16px;font-weight:750;color:var(--kb-text)}.kb-head p{margin:5px 0 0;color:var(--kb-muted);font-size:12px}
     .kb-body{padding:22px 24px}.kb-grid{display:grid;grid-template-columns:1.4fr .8fr;gap:15px}.kb-grid .full{grid-column:1/-1}
@@ -23,16 +27,84 @@
 
 <div class="kuk-builder" id="kukBuilder">
     <div>
+        @if (session('success'))
+            <div style="margin-bottom:14px;border:1px solid #16a34a55;background:#16a34a12;color:#15803d;padding:12px 14px;border-radius:12px;font-size:12px;font-weight:600">
+                ✓ {{ session('success') }}
+            </div>
+        @endif
+
         @if ($errors->any())
             <div class="kb-error"><strong>Belum bisa disimpan.</strong><ul style="margin:5px 0 0 18px">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>
         @endif
 
+        @if ($isEdit && $latestVersion)
+            @if ($latestVersion->status === 'draft')
+                <div style="margin-bottom:14px;border:1px solid #f59e0b55;background:#f59e0b12;padding:14px 16px;border-radius:14px;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap">
+                    <div>
+                        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                            <span style="padding:3px 9px;border-radius:999px;font-size:10px;font-weight:800;background:#f59e0b24;color:#b45309;border:1px solid #f59e0b55">
+                                DRAF VERSI #{{ $latestVersion->version }} · BELUM DIPUBLIKASIKAN
+                            </span>
+                            @if($publishedVersion)
+                                <span style="padding:3px 9px;border-radius:999px;font-size:10px;font-weight:700;background:#16a34a18;color:#15803d;border:1px solid #16a34a40">
+                                    Versi Tayang Saat Ini: Versi #{{ $publishedVersion->version }}
+                                </span>
+                            @endif
+                        </div>
+                        <div style="font-size:12px;color:var(--kb-text);margin-top:6px;line-height:1.5">
+                            @if($publishedVersion)
+                                Anda sedang mengedit <b>Draf Versi #{{ $latestVersion->version }}</b>. Selama belum dipublikasikan, responden tetap melihat <b>Versi #{{ $publishedVersion->version }}</b> sehingga perubahan draf Anda aman.
+                            @else
+                                Template ini masih berstatus <b>Draf Versi #{{ $latestVersion->version }}</b>. Klik tombol <b>Publikasikan Versi #{{ $latestVersion->version }}</b> di kanan atas untuk menayangkannya.
+                            @endif
+                        </div>
+                        @if($draftDiff && !empty($draftDiff['summary_line']))
+                            <div style="font-size:11px;color:#b45309;font-weight:700;margin-top:4px">
+                                Ringkasan perubahan draf: {{ $draftDiff['summary_line'] }}
+                            </div>
+                        @endif
+                    </div>
+                </div>
+            @else
+                <div style="margin-bottom:14px;border:1px solid #16a34a45;background:#16a34a0f;padding:14px 16px;border-radius:14px;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap">
+                    <div>
+                        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                            <span style="padding:3px 9px;border-radius:999px;font-size:10px;font-weight:800;background:#16a34a20;color:#15803d;border:1px solid #16a34a45">
+                                VERSI #{{ $latestVersion->version }} · SUDAH DIPUBLIKASIKAN (TAYANG AKTIF)
+                            </span>
+                            @if($latestVersion->published_at)
+                                <span style="font-size:11px;color:var(--kb-muted)">
+                                    Dipublikasikan {{ $latestVersion->published_at->translatedFormat('d M Y, H:i') }}
+                                    @if($latestVersion->publisher) oleh {{ $latestVersion->publisher->name }} @endif
+                                </span>
+                            @endif
+                        </div>
+                        <div style="font-size:12px;color:var(--kb-text);margin-top:6px;line-height:1.5">
+                            Versi ini sudah dipublikasikan sehingga tombol <b>Publikasikan</b> disembunyikan otomatis. Apabila Anda melakukan edit dan menekan <b>Simpan perubahan</b>, sistem akan membuat <b>Draf Versi #{{ $latestVersion->version + 1 }}</b> terlebih dahulu tanpa mengganggu versi yang sedang tayang.
+                        </div>
+                    </div>
+                </div>
+            @endif
+        @endif
+
         <section class="kb-card">
-            <div class="kb-head"><div><h2>{{ $isEdit ? 'Pengaturan template' : 'Informasi template' }}</h2><p>Identitas template dan konteks penggunaannya.</p></div><span class="kb-chip">{{ $isEdit ? 'Mode ubah' : 'Draf baru' }}</span></div>
+            <div class="kb-head">
+                <div>
+                    <h2>{{ $isEdit ? 'Pengaturan template' : 'Informasi template' }}</h2>
+                    <p>Identitas template dan konteks penggunaannya.</p>
+                </div>
+                <span class="kb-chip">
+                    @if($isEdit && $latestVersion)
+                        Versi #{{ $latestVersion->version }} · {{ $latestVersion->status === 'published' ? 'Dipublikasikan' : 'Draf' }}
+                    @else
+                        Draf baru
+                    @endif
+                </span>
+            </div>
             <div class="kb-body">
                 <div class="kb-grid">
                     <div class="kb-field"><label>Nama template <b style="color:#ef4444">*</b></label><input class="kb-input" id="kbName" name="name" form="kbForm" value="{{ old('name', $form?->name) }}" placeholder="Contoh: Kuesioner Pelaksana Ujian Daerah" required></div>
-                    <div class="kb-field"><label>Diisi oleh <b style="color:#ef4444">*</b></label><select class="kb-select" id="kbAudience" name="audience" form="kbForm" required><option value="pelaksana" @selected(old('audience',$form?->audience)==='pelaksana')>Penyelenggara</option><option value="pengawas" @selected(old('audience',$form?->audience)==='pengawas')>Pengawas</option><option value="peserta" @selected(old('audience',$form?->audience)==='peserta')>Peserta</option></select></div>
+                    <div class="kb-field"><label>Diisi oleh <b style="color:#ef4444">*</b></label><select class="kb-select" id="kbAudience" name="audience" form="kbForm" required><option value="peserta" @selected(old('audience',$form?->audience ?? 'peserta')==='peserta')>Peserta</option><option value="pengawas" @selected(old('audience',$form?->audience)==='pengawas')>Pengawas</option><option value="pelaksana" @selected(old('audience',$form?->audience)==='pelaksana')>Penyelenggara</option></select></div>
                     <div class="kb-field full"><label>Program Ujian <span class="kb-help" style="display:inline">opsional · kosongkan jika template master</span></label><select class="kb-select" name="assessment_session_id" form="kbForm"><option value="">Template master — tidak terikat program</option>@foreach($programs as $program)<option value="{{ $program['id'] }}" @selected((string)old('assessment_session_id',$form?->assessment_session_id)===(string)$program['id'])>{{ $program['name'] }} · {{ $program['code'] }}{{ $program['type'] ? ' · '.$program['type'] : '' }}{{ $program['level'] ? ' · '.$program['level'] : '' }}</option>@endforeach</select></div>
                     <div class="kb-field full"><label>Deskripsi</label><textarea class="kb-textarea" name="description" form="kbForm" placeholder="Tujuan, konteks, atau catatan internal template.">{{ old('description',$form?->description) }}</textarea></div>
                 </div>
@@ -45,10 +117,25 @@
                 <div id="kbSections"></div>
             </div>
         </section>
+
+        @if ($isEdit)
+            @include('filament.resources.survey-forms.partials.version-history-panel', ['versionHistory' => $versionHistory])
+        @endif
     </div>
 
     <aside class="kb-side">
-        <div class="kb-card"><div class="kb-head"><div><h2>Struktur</h2><p>Ringkasan isi template.</p></div></div><div class="kb-outline" id="kbOutline"></div><div class="kb-tip">Gunakan bagian untuk memisahkan konteks seperti <b>Identitas</b>, <b>Penilaian Pengawas</b>, dan <b>Masukan</b>. Informasi yang sudah tersedia dari Program Ujian tidak perlu ditanyakan ulang.</div></div>
+        <div class="kb-card">
+            <div class="kb-head"><div><h2>Struktur</h2><p>Ringkasan isi template.</p></div></div>
+            <div class="kb-outline" id="kbOutline"></div>
+            <div class="kb-tip">
+                Gunakan bagian untuk memisahkan konteks seperti <b>Identitas</b>, <b>Penilaian Pengawas</b>, dan <b>Masukan</b>.
+                @if($isEdit && $latestVersion)
+                    <hr style="border:0;border-top:1px solid var(--kb-line);margin:10px 0">
+                    <div><b>Status Versi:</b> Versi #{{ $latestVersion->version }} ({{ $latestVersion->status === 'published' ? 'Tayang' : 'Draf' }})</div>
+                    <div style="margin-top:4px">Total Riwayat: <b>{{ count($versionHistory) }} versi</b></div>
+                @endif
+            </div>
+        </div>
     </aside>
 </div>
 
@@ -58,7 +145,22 @@
     <input type="hidden" name="sections" id="kbSectionsInput">
 </form>
 
-<div class="kb-sticky"><div class="meta"><span id="kbCount">0 pertanyaan</span> · Perubahan disimpan sebagai versi draf.</div><div class="kb-actions"><a class="kb-btn" href="{{ $isEdit ? \App\Filament\Resources\SurveyForms\SurveyFormResource::getUrl('view',['record'=>$form]) : \App\Filament\Resources\SurveyForms\SurveyFormResource::getUrl('index') }}">Batal</a><button class="kb-btn kb-btn-primary" type="submit" form="kbForm">{{ $isEdit ? 'Simpan perubahan' : 'Simpan template' }}</button></div></div>
+<div class="kb-sticky">
+    <div class="meta">
+        <span id="kbCount">0 pertanyaan</span> ·
+        @if($isEdit && $latestVersion && $latestVersion->status === 'published')
+            Menyimpan perubahan akan membuat <b>Draf Versi #{{ $latestVersion->version + 1 }}</b> (Versi #{{ $latestVersion->version }} tetap tayang aman).
+        @elseif($isEdit && $latestVersion)
+            Menyimpan ke <b>Draf Versi #{{ $latestVersion->version }}</b> (belum dipublikasikan).
+        @else
+            Perubahan disimpan sebagai versi draf.
+        @endif
+    </div>
+    <div class="kb-actions">
+        <a class="kb-btn" href="{{ $isEdit ? \App\Filament\Resources\SurveyForms\SurveyFormResource::getUrl('view',['record'=>$form]) : \App\Filament\Resources\SurveyForms\SurveyFormResource::getUrl('index') }}">Batal</a>
+        <button class="kb-btn kb-btn-primary" type="submit" form="kbForm">{{ $isEdit ? 'Simpan perubahan (Draf)' : 'Simpan template (Draf)' }}</button>
+    </div>
+</div>
 
 <script>
 (() => {
@@ -156,8 +258,28 @@
     window.kbSetQ=(si,qi,k,v)=>{state[si].questions[qi][k]=v;if(k==='type'){state[si].questions[qi].options=state[si].questions[qi].options||[{label:''},{label:''}];state[si].questions[qi].config=state[si].questions[qi].config||{};render();return;}syncState()};
     window.kbCfg=(si,qi,k,v)=>{state[si].questions[qi].config=state[si].questions[qi].config||{};state[si].questions[qi].config[k]=v;kbRefreshAnswer(si,qi);syncState();};
     window.kbSetO=(si,qi,oi,v)=>{state[si].questions[qi].options[oi].label=v;kbRefreshAnswer(si,qi);syncState()};
-    window.kbAddSection=()=>{state.push(defS());render()}; window.kbDelS=i=>{if(state.length>1)state.splice(i,1);else state=[];render()}; window.kbDupS=i=>{state.splice(i+1,0,structuredClone(state[i]));render()}; window.kbMoveS=(i,d)=>{const j=i+d;if(j<0||j>=state.length)return;[state[i],state[j]]=[state[j],state[i]];render()};
-    window.kbAddQ=si=>{state[si].questions.push(defQ());render()}; window.kbDelQ=(si,qi)=>{state[si].questions.splice(qi,1);render()}; window.kbDupQ=(si,qi)=>{state[si].questions.splice(qi+1,0,structuredClone(state[si].questions[qi]));render()}; window.kbMoveQ=(si,qi,d)=>{const a=state[si].questions,j=qi+d;if(j<0||j>=a.length)return;[a[qi],a[j]]=[a[j],a[qi]];render()}; window.kbAddO=(si,qi)=>{state[si].questions[qi].options.push({label:''});render()}; window.kbDelO=(si,qi,oi)=>{state[si].questions[qi].options.splice(oi,1);render()};
+    window.kbAddSection=()=>{state.push(defS());render()};
+    window.kbDelS=i=>{if(state.length>1)state.splice(i,1);else state=[];render()};
+    window.kbDupS=i=>{
+        const clone=structuredClone(state[i]);
+        delete clone.id; delete clone.code;
+        (clone.questions||[]).forEach(q=>{delete q.id; delete q.code; (q.options||[]).forEach(o=>{delete o.id;});});
+        state.splice(i+1,0,clone);
+        render();
+    };
+    window.kbMoveS=(i,d)=>{const j=i+d;if(j<0||j>=state.length)return;[state[i],state[j]]=[state[j],state[i]];render()};
+    window.kbAddQ=si=>{state[si].questions.push(defQ());render()};
+    window.kbDelQ=(si,qi)=>{state[si].questions.splice(qi,1);render()};
+    window.kbDupQ=(si,qi)=>{
+        const clone=structuredClone(state[si].questions[qi]);
+        delete clone.id; delete clone.code;
+        (clone.options||[]).forEach(o=>{delete o.id;});
+        state[si].questions.splice(qi+1,0,clone);
+        render();
+    };
+    window.kbMoveQ=(si,qi,d)=>{const a=state[si].questions,j=qi+d;if(j<0||j>=a.length)return;[a[qi],a[j]]=[a[j],a[qi]];render()};
+    window.kbAddO=(si,qi)=>{state[si].questions[qi].options.push({label:''});render()};
+    window.kbDelO=(si,qi,oi)=>{state[si].questions[qi].options.splice(oi,1);render()};
     el('kbForm').addEventListener('submit',e=>{el('kbSectionsInput').value=JSON.stringify(state);});
     render();
 })();

@@ -138,8 +138,8 @@
                 <h1>Suara Anda membantu <span>layanan terus bertumbuh.</span></h1>
                 <p class="hero-lead">Satu ruang sederhana untuk memberi masukan, mengevaluasi kegiatan, dan membantu layanan publik menjadi lebih baik—tanpa proses yang berbelit.</p>
                 <div class="hero-actions">
-                    <a href="{{ route('portal.login') }}" class="landing-btn landing-btn-primary">Masuk ke akun <span aria-hidden="true">↗</span></a>
-                    <a href="{{ route('portal.register') }}" class="landing-btn landing-btn-light">Buat akun <span aria-hidden="true">→</span></a>
+                    <a href="{{ route('portal.auth.google') }}" class="landing-btn landing-btn-primary">Masuk dengan Google <span aria-hidden="true">↗</span></a>
+                    <a href="{{ route('portal.login') }}" class="landing-btn landing-btn-light">Masuk Email <span aria-hidden="true">→</span></a>
                 </div>
                 <div class="hero-trust"><span class="trust-avatars" aria-hidden="true"><i>✓</i><i>◎</i><i>↗</i></span><span><strong>Singkat, terarah, dan bermakna.</strong><br>Masukan Anda menjadi bagian dari evaluasi.</span></div>
             </div>
@@ -199,6 +199,7 @@
 @else
     <main class="shell main">
         @if(session('status'))<div class="portal-flash" role="status">{{ session('status') }}</div>@endif
+        @if($errors->any())<div class="portal-flash" role="alert" style="background:#fff1f1;border-color:#f1b4b4;color:#a11b1b">{{ $errors->first() }}</div>@endif
         @if($activeTab === 'beranda')
             <div class="page-heading"><div><span class="eyebrow">Ruang kerja Anda</span><h1>Beranda</h1><p>Pantau kegiatan dan selesaikan kuesioner Anda di sini.</p></div><span class="date-chip"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>{{ now()->translatedFormat('l, d F Y') }}</span></div>
             <section class="welcome-banner"><div class="banner-copy"><span class="mini">{{ $greeting }}, {{ explode(' ', trim($displayName))[0] }} 👋</span><h2>Ayo selesaikan kuesioner Anda.</h2><p>Pastikan jawaban sudah lengkap sebelum tenggat berakhir. Semua kegiatan aktif dan riwayat pengisian dapat Anda temukan di sini.</p></div><a class="banner-action" href="{{ route('home', ['tab' => 'survei']) }}">Lihat kuesioner <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14m-7-7 7 7-7 7"/></svg></a></section>

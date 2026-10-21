@@ -43,9 +43,10 @@ class EditAssessmentSession extends EditRecord
             foreach (($state['pelaksana_ids'] ?? []) as $userId) {
                 $session->members()->attach((int) $userId, ['role' => 'pelaksana', 'assigned_by' => auth()->id()]);
             }
-            foreach (($state['pengawas_ids'] ?? []) as $userId) {
-                $session->members()->attach((int) $userId, ['role' => 'pengawas', 'assigned_by' => auth()->id()]);
-            }
+        }
+
+        foreach (($state['pengawas_ids'] ?? []) as $userId) {
+            $session->members()->attach((int) $userId, ['role' => 'pengawas', 'assigned_by' => auth()->id()]);
         }
 
         $this->record->forms()->whereNotIn('audience', $session->delivery_mode === 'online' ? ['peserta'] : ['peserta', 'pelaksana', 'pengawas'])->update(['is_active' => false]);

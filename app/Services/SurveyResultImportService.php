@@ -1200,12 +1200,21 @@ class SurveyResultImportService
         $uniqueLocations = array_values(array_unique(array_filter($locations)));
 
         $sessionMeta = is_array($session->metadata) ? $session->metadata : [];
+        $existingProctors = is_array($sessionMeta['proctors'] ?? null) ? $sessionMeta['proctors'] : [];
+        $existingFacilitators = is_array($sessionMeta['facilitators'] ?? null) ? $sessionMeta['facilitators'] : [];
+        $existingIssueHandlers = is_array($sessionMeta['issue_handlers'] ?? null) ? $sessionMeta['issue_handlers'] : [];
+        $importedIssueHandlers = $session->delivery_mode === 'online'
+            ? $session->issues()->whereNotNull('issue_handler_name')->where('issue_handler_name', '!=', '')->distinct()->pluck('issue_handler_name')->all()
+            : [];
         $sessionMeta['organizers'] = array_values(array_unique(array_filter($organizers)));
         $sessionMeta['execution_types'] = array_values(array_unique(array_filter($executionTypes)));
         $sessionMeta['locations'] = $uniqueLocations;
         $sessionMeta['institutions_count'] = count(array_unique(array_filter($institutions)));
-        $sessionMeta['proctors'] = array_values(array_unique(array_filter($proctors)));
-        $sessionMeta['facilitators'] = array_values(array_unique(array_filter($facilitators)));
+        $sessionMeta['proctors'] = array_values(array_unique(array_filter(array_merge($existingProctors, $proctors))));
+        $sessionMeta['facilitators'] = array_values(array_unique(array_filter(array_merge($existingFacilitators, $facilitators))));
+        if ($session->delivery_mode === 'online') {
+            $sessionMeta['issue_handlers'] = array_values(array_unique(array_filter(array_merge($existingIssueHandlers, $importedIssueHandlers))));
+        }
         $sessionMeta['total_submissions'] = $submissions->count();
         $sessionMeta['peserta_count'] = $submissions->where('respondent_type', 'peserta')->count();
         $sessionMeta['pengawas_count'] = $submissions->where('respondent_type', 'pengawas')->count();

@@ -21,7 +21,7 @@ class SurveyFormTable
                     ->description(fn ($record): ?string => $record->description),
                 TextColumn::make('assessmentSession.name')
                     ->label('Program')
-                    ->placeholder('Belum ditautkan')
+                    ->placeholder('Template master')
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('audience')
@@ -29,16 +29,50 @@ class SurveyFormTable
                     ->formatStateUsing(fn (?string $state): string => match ($state) {
                         'peserta' => 'Peserta',
                         'pengawas' => 'Pengawas',
-                        'pelaksana' => 'Pelaksana',
+                        'pelaksana' => 'Penyelenggara',
 
                         default => ucfirst((string) $state),
                     })
                     ->badge(),
                 TextColumn::make('latest_version_status')
-                    ->label('Status versi terakhir')
-                    ->state(fn ($record): string => (string) ($record->versions()->orderByDesc('version')->value('status') ?? 'Belum dibuat'))
+                    ->label('Versi & Status Publikasi')
+                    ->state(function ($record): string {
+                        $latest = $record->versions()->orderByDesc('version')->first();
+                        if (! $latest) {
+                            return 'Belum dibuat';
+                        }
+
+                        $statusText = match ($latest->status) {
+                            'published' => 'Dipublikasikan',
+                            'draft' => 'Draf (Belum Dipublikasikan)',
+                            'archived' => 'Diarsipkan',
+                            default => ucfirst((string) $latest->status),
+                        };
+
+                        return "Versi #{$latest->version} · {$statusText}";
+                    })
+                    ->description(function ($record): ?string {
+                        $latest = $record->versions()->orderByDesc('version')->first();
+                        if (! $latest) {
+                            return null;
+                        }
+
+                        if ($latest->status === 'draft') {
+                            $published = $record->versions()->where('status', 'published')->orderByDesc('version')->first();
+
+                            return $published
+                                ? "Versi #{$published->version} masih tayang aktif · Draf #{$latest->version} menunggu publikasi"
+                                : 'Draf belum pernah dipublikasikan';
+                        }
+
+                        return $latest->change_summary ?: null;
+                    })
                     ->badge()
-                    ->color(fn (string $state): string => $state === 'published' ? 'success' : 'gray'),
+                    ->color(fn (string $state): string => match (true) {
+                        str_contains($state, 'Dipublikasikan') && ! str_contains($state, 'Belum') => 'success',
+                        str_contains($state, 'Draf') => 'warning',
+                        default => 'gray',
+                    }),
                 TextColumn::make('updated_at')->label('Terakhir diubah')->dateTime('d M Y, H:i')->sortable(),
             ])
             ->defaultSort('updated_at', 'desc')

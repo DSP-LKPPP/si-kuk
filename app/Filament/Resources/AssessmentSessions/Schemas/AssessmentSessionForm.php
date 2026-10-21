@@ -11,6 +11,7 @@ use App\Models\User;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TagsInput;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Section;
@@ -167,46 +168,49 @@ class AssessmentSessionForm
                 ])->columns(3),
 
             Section::make(fn (Get $get): string => $get('delivery_mode') === 'online'
-                ? 'Ringkasan Pengawas BreakoutRoom & Pelaksanaan Online'
-                : 'Tim Ujian & Ringkasan Pengawas Terstandarisasi')
+                ? 'Master Dropdown Pengawas BreakoutRoom & Tim Kendala (Ujian Online)'
+                : 'Master Dropdown Pengawas Ujian & Tim Pelaksana (Ujian Daerah)')
                 ->description(fn (Get $get): string => $get('delivery_mode') === 'online'
-                    ? 'Pelaksanaan online hanya mencakup kuesioner Peserta. Nama Pengawas BreakoutRoom otomatis dinormalisasi dari data import.'
-                    : 'Nama Pengawas Ujian dan Fasilitator dari hasil import distandarisasi otomatis untuk mencegah redundansi penulisan.')
-                ->schema(fn (Get $get): array => $get('delivery_mode') === 'online'
-                    ? [
-                        Placeholder::make('online_proctors_summary')
-                            ->label('Pengawas BreakoutRoom Terdeteksi')
-                            ->content(fn (?AssessmentSession $record): string => ! empty($record?->metadata['proctors'])
-                                ? implode(', ', (array) $record->metadata['proctors'])
-                                : 'Otomatis direkap dari kolom "Nama Pengawas Utama di BreakoutRoom" saat import.'),
-                        Placeholder::make('online_institutions_summary')
-                            ->label('Jumlah Instansi Peserta')
-                            ->content(fn (?AssessmentSession $record): string => isset($record?->metadata['institutions_count'])
-                                ? number_format((int) $record->metadata['institutions_count'], 0, ',', '.').' instansi'
-                                : 'Otomatis direkap dari kolom "Asal Instansi" saat import.'),
-                    ]
-                    : [
-                        Placeholder::make('onsite_proctors_summary')
-                            ->label('Pengawas Ujian Terdeteksi (Terstandarisasi)')
-                            ->content(fn (?AssessmentSession $record): string => ! empty($record?->metadata['proctors'])
-                                ? implode(', ', (array) $record->metadata['proctors'])
-                                : 'Otomatis direkap & dinormalisasi dari hasil import Peserta, Pengawas, dan Penyelenggara.'),
-                        Placeholder::make('onsite_locations_summary')
-                            ->label('Daftar Lokasi TUK Terdeteksi')
-                            ->content(fn (?AssessmentSession $record): string => ! empty($record?->metadata['locations'])
-                                ? implode(' · ', (array) $record->metadata['locations'])
-                                : 'Otomatis direkap dari kolom "Lokasi Pelaksanaan Uji" saat import.'),
-                        Select::make('pelaksana_ids')
-                            ->label('Akun Penyelenggara (Opsional)')
-                            ->options(fn (): array => User::role('pelaksana')->where('account_status', 'approved')->orderBy('name')->pluck('name', 'id')->all())
-                            ->multiple()->searchable()->preload()->native(false)
-                            ->helperText('Opsional jika penyelenggara mengisi langsung melalui akun portal.'),
-                        Select::make('pengawas_ids')
-                            ->label('Akun Pengawas (Opsional)')
-                            ->options(fn (): array => User::role('pengawas')->where('account_status', 'approved')->orderBy('name')->pluck('name', 'id')->all())
-                            ->multiple()->searchable()->preload()->native(false)
-                            ->helperText('Opsional jika pengawas mengisi langsung melalui akun portal.'),
-                    ])
+                    ? 'Pengawas BreakoutRoom dan Tim Penanganan Kendala adalah dua daftar berbeda yang khusus dipilih Peserta melalui dropdown pada Ujian Online.'
+                    : 'Daftar Nama Pengawas Ujian di bawah ini akan menjadi pilihan Dropdown bagi Peserta dan Penyelenggara pada Ujian Daerah.')
+                ->schema([
+                    TagsInput::make('metadata.proctors')
+                        ->label(fn (Get $get): string => $get('delivery_mode') === 'online'
+                            ? 'Daftar Nama Pengawas Utama di BreakoutRoom (Dropdown Peserta)'
+                            : 'Daftar Nama Pengawas Ujian (Dropdown Peserta & Penyelenggara)')
+                        ->placeholder('Ketik nama pengawas lalu tekan Enter (bisa lebih dari 1)…')
+                        ->helperText('Peserta akan memilih nama pengawas dari daftar dropdown ini dan tidak dapat mengetik manual.')
+                        ->columnSpanFull(),
+                    TagsInput::make('metadata.issue_handlers')
+                        ->label('Daftar Tim / Petugas Penanganan Kendala (Khusus Ujian Online)')
+                        ->placeholder('Ketik nama petugas/tim kendala lalu tekan Enter…')
+                        ->visible(fn (Get $get): bool => $get('delivery_mode') === 'online')
+                        ->helperText('Khusus Ujian Online: Daftar ini terpisah dari Pengawas BreakoutRoom dan muncul sebagai dropdown saat peserta memilih "Ya, terdapat kendala".')
+                        ->columnSpanFull(),
+                    Select::make('pengawas_ids')
+                        ->label('Kaitkan Akun Pengawas Terdaftar (Opsional)')
+                        ->options(fn (): array => User::role('pengawas')->where('account_status', 'approved')->orderBy('name')->pluck('name', 'id')->all())
+                        ->multiple()->searchable()->preload()->native(false)
+                        ->helperText('Nama akun pengawas yang dipilih di sini juga otomatis masuk ke dalam pilihan dropdown pengawas.'),
+                    Select::make('pelaksana_ids')
+                        ->label('Kaitkan Akun Penyelenggara Terdaftar (Opsional)')
+                        ->options(fn (): array => User::role('pelaksana')->where('account_status', 'approved')->orderBy('name')->pluck('name', 'id')->all())
+                        ->multiple()->searchable()->preload()->native(false)
+                        ->visible(fn (Get $get): bool => $get('delivery_mode') === 'ujian_daerah')
+                        ->helperText('Opsional jika penyelenggara mengisi langsung melalui akun portal.'),
+                    Placeholder::make('onsite_locations_summary')
+                        ->label('Daftar Lokasi TUK Terdeteksi dari Import')
+                        ->visible(fn (Get $get): bool => $get('delivery_mode') === 'ujian_daerah')
+                        ->content(fn (?AssessmentSession $record): string => ! empty($record?->metadata['locations'])
+                            ? implode(' · ', (array) $record->metadata['locations'])
+                            : 'Otomatis direkap dari kolom "Lokasi Pelaksanaan Uji" saat import.'),
+                    Placeholder::make('online_institutions_summary')
+                        ->label('Jumlah Instansi Peserta Terdeteksi')
+                        ->visible(fn (Get $get): bool => $get('delivery_mode') === 'online')
+                        ->content(fn (?AssessmentSession $record): string => isset($record?->metadata['institutions_count'])
+                            ? number_format((int) $record->metadata['institutions_count'], 0, ',', '.').' instansi'
+                            : 'Otomatis direkap dari kolom "Asal Instansi" saat import.'),
+                ])
                 ->columns(2),
 
         ]);

@@ -61,7 +61,7 @@ class AccountLinkingService
 
         $byName = User::query()
             ->whereRaw('LOWER(TRIM(name)) = ?', [$normalizedTarget])
-            ->when($type === 'pelaksana', fn($q) => $q->orWhereRaw('LOWER(TRIM(institution)) = ?', [$normalizedTarget]))
+            ->when($type === 'pelaksana', fn ($q) => $q->orWhereRaw('LOWER(TRIM(institution)) = ?', [$normalizedTarget]))
             ->first();
 
         return $byName;
@@ -198,10 +198,15 @@ class AccountLinkingService
         $nameLower = Str::lower(trim((string) $user->name));
         $instLower = Str::lower(trim((string) $user->institution));
 
-        $query = SurveySubmission::query()->whereNull('user_id');
+        $existingRoles = array_values(array_intersect(['peserta', 'pengawas', 'pelaksana'], $user->getRoleNames()->all()));
+        $allowedRespondentTypes = $existingRoles !== [] ? $existingRoles : ['peserta'];
+
+        $query = SurveySubmission::query()
+            ->whereNull('user_id')
+            ->whereIn('respondent_type', $allowedRespondentTypes);
         $hasCondition = false;
 
-        $query->where(function ($q) use ($email, $identity, $nameLower, $instLower, &$hasCondition): void {
+        $query->where(function ($q) use ($email, $identity, $nameLower, $instLower, $allowedRespondentTypes, &$hasCondition): void {
             if ($email !== '' && ! str_ends_with($email, '@kuk.local')) {
                 $q->orWhereRaw('LOWER(TRIM(respondent_email)) = ?', [$email]);
                 $hasCondition = true;
@@ -214,7 +219,7 @@ class AccountLinkingService
                 $q->orWhereRaw('LOWER(TRIM(respondent_name)) = ?', [$nameLower]);
                 $hasCondition = true;
             }
-            if ($instLower !== '') {
+            if ($instLower !== '' && in_array('pelaksana', $allowedRespondentTypes, true)) {
                 $q->orWhere(function ($subQ) use ($instLower): void {
                     $subQ->where('respondent_type', 'pelaksana')
                         ->where(function ($inner) use ($instLower): void {
@@ -228,18 +233,8 @@ class AccountLinkingService
 
         $linkedSubmissions = $hasCondition ? $query->update(['user_id' => $user->id]) : 0;
 
-        // Pastikan role pada user sesuai dengan submission yang terhubung
-        $types = SurveySubmission::query()
-            ->where('user_id', $user->id)
-            ->distinct()
-            ->pluck('respondent_type')
-            ->filter()
-            ->all();
-
-        foreach ($types as $type) {
-            if (in_array($type, ['peserta', 'pengawas', 'pelaksana'], true)) {
-                self::ensureUserHasRole($user, (string) $type);
-            }
+        if ($existingRoles === []) {
+            self::ensureUserHasRole($user, 'peserta');
         }
 
         // Sinkronkan penugasan assessment_session_members untuk pengawas dan pelaksana
@@ -250,7 +245,7 @@ class AccountLinkingService
             $sessionIds = SurveySubmission::query()
                 ->whereNotNull('assessment_session_id')
                 ->where(function ($q) use ($user, $nameLower): void {
-                    $q->where(fn($sub) => $sub->where('user_id', $user->id)->where('respondent_type', 'pengawas'))
+                    $q->where(fn ($sub) => $sub->where('user_id', $user->id)->where('respondent_type', 'pengawas'))
                         ->orWhereRaw('LOWER(TRIM(main_proctor_name)) = ?', [$nameLower]);
                 })
                 ->distinct()
@@ -286,7 +281,7 @@ class AccountLinkingService
                         foreach ($matchNames as $mn) {
                             $q->orWhereRaw('LOWER(TRIM(name)) = ?', [$mn]);
                         }
-                        $q->orWhereHas('submissions', fn($sub) => $sub->where('user_id', $user->id)->where('respondent_type', 'pelaksana'));
+                        $q->orWhereHas('submissions', fn ($sub) => $sub->where('user_id', $user->id)->where('respondent_type', 'pelaksana'));
                     })
                     ->pluck('id')
                     ->all();
@@ -346,7 +341,7 @@ class AccountLinkingService
             $unlinkedStaff = SurveySubmission::query()
                 ->whereNull('user_id')
                 ->whereIn('respondent_type', ['pengawas', 'pelaksana'])
-                ->when($onlySessionId, fn($q) => $q->where('assessment_session_id', $onlySessionId))
+                ->when($onlySessionId, fn ($q) => $q->where('assessment_session_id', $onlySessionId))
                 ->get();
 
             foreach ($unlinkedStaff as $sub) {
@@ -366,7 +361,7 @@ class AccountLinkingService
             $unlinkedParticipants = SurveySubmission::query()
                 ->whereNull('user_id')
                 ->where('respondent_type', 'peserta')
-                ->when($onlySessionId, fn($q) => $q->where('assessment_session_id', $onlySessionId))
+                ->when($onlySessionId, fn ($q) => $q->where('assessment_session_id', $onlySessionId))
                 ->get();
 
             foreach ($unlinkedParticipants as $sub) {

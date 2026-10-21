@@ -14,6 +14,8 @@
         .auth-error{padding:12px 14px;background:#fff1f1;border:1px solid #f1b4b4;color:#a11b1b;border-radius:12px;font-size:13px;font-weight:600;margin-bottom:18px}
         .auth-form{display:grid;gap:14px}.field{display:grid;gap:6px}.field-label{font-size:12px;font-weight:750;color:var(--ink)}.field-label .optional{font-weight:500;color:var(--muted)}.field-input,.field-select{width:100%;height:46px;border:1px solid var(--line);border-radius:12px;background:var(--canvas);color:var(--ink);padding:0 14px;font:inherit;font-size:13px;transition:border-color .15s,outline .15s;appearance:none}.field-select{background-image:url("data:image/svg+xml,%3Csvg width='12' height='8' viewBox='0 0 12 8' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M1 1.5L6 6.5L11 1.5' stroke='%2366758b' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;padding-right:36px}.field-input:focus,.field-select:focus{outline:2px solid #8bb5ff;border-color:#8bb5ff}.field-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
         .auth-submit{width:100%;min-height:46px;border:0;border-radius:12px;background:var(--brand);color:#fff;font-weight:750;font-size:14px;cursor:pointer;transition:background .15s,transform .15s;box-shadow:0 5px 12px #155eef20;margin-top:4px}.auth-submit:hover{background:var(--brand-dark)}.auth-submit:active{transform:scale(.98)}
+        .btn-google{width:100%;min-height:46px;border:1px solid var(--line);border-radius:12px;background:var(--paper);color:var(--ink);font-weight:750;font-size:14px;display:inline-flex;align-items:center;justify-content:center;gap:10px;text-decoration:none;transition:border-color .15s,background .15s,transform .15s;box-shadow:0 2px 8px rgba(15,23,42,.04)}.btn-google:hover{text-decoration:none;border-color:#b6c7e0;background:var(--canvas);transform:scale(.99)}
+        .auth-divider{display:flex;align-items:center;gap:12px;margin:18px 0;color:var(--muted);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em}.auth-divider::before,.auth-divider::after{content:"";flex:1;height:1px;background:var(--line)}
         .auth-footer{text-align:center;margin-top:22px;font-size:13px;color:var(--muted)}.auth-footer a{font-weight:700}
         .page-footer{text-align:center;padding:18px 16px;color:var(--muted);font-size:11px}
         :root[data-theme="dark"]{color-scheme:dark;--ink:#e6edf7;--muted:#a0aec2;--line:#2a374b;--paper:#151e2d;--canvas:#0c1422;--brand:#80aaff;--brand-dark:#a1beff;--brand-soft:#1b2d4a;--green:#68d5a0;--green-soft:#15382e;--shadow:0 12px 32px rgba(0,0,0,.25)}:root[data-theme="dark"] .topbar{background:rgba(16,25,39,.96);border-color:var(--line)}:root[data-theme="dark"] .btn-secondary{background:var(--paper);border-color:var(--line);color:var(--ink)}:root[data-theme="dark"] .auth-note{background:#162943;border-color:#2a4164}:root[data-theme="dark"] .auth-error{background:#3b1f27;color:#ffc6cb;border-color:#71323d}
@@ -46,10 +48,22 @@
 
         <div class="auth-note">
             <span class="auth-note-icon">i</span>
-            <span>Akun Peserta dapat langsung digunakan. Akun Penyelenggara dan Pengawas perlu diverifikasi admin sebelum fitur petugas dapat digunakan.</span>
+            <span>Pendaftaran melalui halaman ini otomatis terdaftar sebagai akun <strong>Peserta</strong> dan dapat langsung digunakan untuk mengisi kuesioner.</span>
         </div>
 
         @if($errors->any())<div class="auth-error" role="alert">{{ $errors->first() }}</div>@endif
+
+        <a href="{{ route('portal.auth.google') }}" class="btn-google">
+            <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
+                <path fill="#FFC107" d="M43.611 20.083H42V20H24v8h11.303c-1.649 4.657-6.08 8-11.303 8-6.627 0-12-5.373-12-12s5.373-12 12-12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 12.955 4 4 12.955 4 24s8.955 20 20 20 20-8.955 20-20c0-1.341-.138-2.65-.389-3.917z"/>
+                <path fill="#FF3D00" d="m6.306 14.691 6.571 4.819C14.655 15.108 18.961 12 24 12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 16.318 4 9.656 8.337 6.306 14.691z"/>
+                <path fill="#4CAF50" d="M24 44c5.166 0 9.86-1.977 13.409-5.192l-6.19-5.238A11.91 11.91 0 0 1 24 36c-5.202 0-9.619-3.317-11.283-7.946l-6.522 5.025C9.505 39.556 16.227 44 24 44z"/>
+                <path fill="#1976D2" d="M43.611 20.083H42V20H24v8h11.303a12.04 12.04 0 0 1-4.087 5.571l.003-.002 6.19 5.238C36.971 39.205 44 34 44 24c0-1.341-.138-2.65-.389-3.917z"/>
+            </svg>
+            <span>Daftar / Masuk Cepat dengan Google</span>
+        </a>
+
+        <div class="auth-divider">atau daftar manual</div>
 
         <form method="post" action="{{ route('portal.register.store') }}" class="auth-form">
             @csrf
@@ -66,14 +80,6 @@
                     <label class="field-label" for="phone">Telepon <span class="optional">(opsional)</span></label>
                     <input class="field-input" id="phone" name="phone" value="{{ old('phone') }}">
                 </div>
-            </div>
-            <div class="field">
-                <label class="field-label" for="role">Peran</label>
-                <select class="field-select" id="role" name="role" required>
-                    <option value="peserta">Peserta</option>
-                    <option value="pelaksana" @selected(old('role')==='pelaksana')>Penyelenggara</option>
-                    <option value="pengawas" @selected(old('role')==='pengawas')>Pengawas</option>
-                </select>
             </div>
             <div class="field-row">
                 <div class="field">

@@ -5,11 +5,17 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Enums\Security\RoleName;
+use App\Models\SocialAccount;
 use App\Models\User;
+use App\Services\AccountLinkingService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
+use Spatie\Permission\Models\Role;
 
 class PortalAuthController extends Controller
 {
@@ -42,6 +48,7 @@ class PortalAuthController extends Controller
         Auth::login($user, $request->boolean('remember'));
         $request->session()->regenerate();
         $user->forceFill(['last_login_at' => now()])->save();
+        AccountLinkingService::linkUserToLegacyData($user);
 
         return $this->redirectForUser($request, $user);
     }
@@ -56,25 +63,26 @@ class PortalAuthController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
+            'identity_number' => ['nullable', 'string', 'max:60'],
+            'institution' => ['nullable', 'string', 'max:191'],
             'phone' => ['nullable', 'string', 'max:30'],
-            'role' => ['required', 'in:peserta,pelaksana,pengawas'],
             'password' => ['required', 'confirmed', Password::defaults()],
         ]);
 
-        $status = $data['role'] === RoleName::Peserta->value ? 'approved' : 'pending';
+        $role = RoleName::Peserta->value;
+        Role::findOrCreate($role, 'web');
         $user = User::create([
             'name' => $data['name'],
             'email' => $data['email'],
+            'identity_number' => $data['identity_number'] ?? null,
+            'institution' => $data['institution'] ?? null,
             'phone' => $data['phone'] ?? null,
             'password' => $data['password'],
-            'account_status' => $status,
-            'approved_at' => $status === 'approved' ? now() : null,
+            'account_status' => 'approved',
+            'approved_at' => now(),
         ]);
-        $user->syncRoles([$data['role']]);
-
-        if ($status === 'pending') {
-            return redirect()->route('portal.login')->with('status', 'Pendaftaran berhasil. Akun Penyelenggara/Pengawas menunggu verifikasi admin sebelum fitur petugas dapat digunakan.');
-        }
+        $user->syncRoles([$role]);
+        AccountLinkingService::linkUserToLegacyData($user);
 
         Auth::login($user);
         $request->session()->regenerate();
@@ -108,12 +116,180 @@ class PortalAuthController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email,'.$user->id],
+            'identity_number' => ['nullable', 'string', 'max:60'],
+            'institution' => ['nullable', 'string', 'max:191'],
             'phone' => ['nullable', 'string', 'max:30'],
         ]);
 
         $user->fill($data)->save();
+        $linkedStats = AccountLinkingService::linkUserToLegacyData($user);
+        $linkedCount = (int) ($linkedStats['linked_submissions'] ?? 0);
 
-        return redirect()->route('home')->with('status', 'Profil berhasil diperbarui.');
+        $message = $linkedCount > 0
+            ? "Profil berhasil diperbarui dan {$linkedCount} riwayat kuesioner lama berhasil disinkronkan."
+            : 'Profil berhasil diperbarui.';
+
+        return redirect()->route('home')->with('status', $message);
+    }
+
+    public function syncLegacyAccount(Request $request): RedirectResponse
+    {
+        $user = $request->user();
+        $linkedStats = AccountLinkingService::linkUserToLegacyData($user);
+        $linkedCount = (int) ($linkedStats['linked_submissions'] ?? 0);
+
+        $message = $linkedCount > 0
+            ? "Berhasil mengaitkan {$linkedCount} data kuesioner lama ke akun Anda."
+            : 'Tidak ditemukan data kuesioner lama tambahan yang belum terkait dengan akun Anda.';
+
+        return redirect()->route('home', ['tab' => 'riwayat'])->with('status', $message);
+    }
+
+    public function redirectToGoogle(Request $request): RedirectResponse
+    {
+        $clientId = trim((string) config('services.google.client_id'));
+        $clientSecret = trim((string) config('services.google.client_secret'));
+        $redirectUri = trim((string) (config('services.google.redirect') ?: route('portal.auth.google.callback')));
+
+        if ($clientId === '' || $clientSecret === '') {
+            return redirect()
+                ->route('portal.login')
+                ->withErrors([
+                    'email' => 'Konfigurasi Google OAuth (GOOGLE_CLIENT_ID & GOOGLE_CLIENT_SECRET) belum diisi pada file .env.',
+                ]);
+        }
+
+        $state = Str::random(40);
+        $requestedRole = (string) $request->query('role', '');
+        $request->session()->put('oauth_google_state', $state);
+        if (in_array($requestedRole, ['peserta', 'pelaksana', 'pengawas'], true)) {
+            $request->session()->put('oauth_google_role', $requestedRole);
+        }
+
+        $query = http_build_query([
+            'client_id' => $clientId,
+            'redirect_uri' => $redirectUri,
+            'response_type' => 'code',
+            'scope' => 'openid email profile',
+            'state' => $state,
+            'prompt' => 'select_account',
+        ]);
+
+        return redirect()->away('https://accounts.google.com/o/oauth2/v2/auth?'.$query);
+    }
+
+    public function handleGoogleCallback(Request $request): RedirectResponse
+    {
+        $expectedState = (string) $request->session()->pull('oauth_google_state', '');
+        $requestedRole = (string) $request->session()->pull('oauth_google_role', '');
+
+        if ($request->filled('error') || $expectedState === '' || ! hash_equals($expectedState, (string) $request->query('state', ''))) {
+            return redirect()
+                ->route('portal.login')
+                ->withErrors(['email' => 'Autentikasi Google dibatalkan atau sesi tidak valid. Silakan coba lagi.']);
+        }
+
+        $code = (string) $request->query('code', '');
+        if ($code === '') {
+            return redirect()
+                ->route('portal.login')
+                ->withErrors(['email' => 'Kode otorisasi Google tidak ditemukan.']);
+        }
+
+        $clientId = trim((string) config('services.google.client_id'));
+        $clientSecret = trim((string) config('services.google.client_secret'));
+        $redirectUri = trim((string) (config('services.google.redirect') ?: route('portal.auth.google.callback')));
+
+        $tokenResponse = Http::asForm()->timeout(15)->post('https://oauth2.googleapis.com/token', [
+            'client_id' => $clientId,
+            'client_secret' => $clientSecret,
+            'redirect_uri' => $redirectUri,
+            'grant_type' => 'authorization_code',
+            'code' => $code,
+        ]);
+
+        if (! $tokenResponse->successful() || blank($tokenResponse->json('access_token'))) {
+            return redirect()
+                ->route('portal.login')
+                ->withErrors(['email' => 'Gagal menukar token akses Google OAuth. Pastikan GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, dan GOOGLE_REDIRECT_URI sudah sesuai.']);
+        }
+
+        $userResponse = Http::withToken((string) $tokenResponse->json('access_token'))
+            ->timeout(15)
+            ->get('https://www.googleapis.com/oauth2/v3/userinfo');
+
+        $googleId = trim((string) $userResponse->json('sub', ''));
+        $email = mb_strtolower(trim((string) $userResponse->json('email', '')));
+        $name = trim((string) ($userResponse->json('name') ?: Str::before($email, '@')));
+        $avatar = trim((string) $userResponse->json('picture', '')) ?: null;
+
+        if (! $userResponse->successful() || $googleId === '' || $email === '') {
+            return redirect()
+                ->route('portal.login')
+                ->withErrors(['email' => 'Gagal mengambil profil email dari akun Google Anda.']);
+        }
+
+        $socialAccount = SocialAccount::query()
+            ->where('provider', 'google')
+            ->where('provider_user_id', $googleId)
+            ->first();
+
+        $user = $socialAccount?->user
+            ?? User::query()->whereRaw('LOWER(email) = ?', [$email])->first();
+
+        if (! $user) {
+            Role::findOrCreate(RoleName::Peserta->value, 'web');
+
+            $user = User::create([
+                'name' => $name,
+                'email' => $email,
+                'password' => Hash::make(Str::random(32)),
+                'account_status' => 'approved',
+                'approved_at' => now(),
+            ]);
+            $user->forceFill(['email_verified_at' => now()])->save();
+            $user->syncRoles([RoleName::Peserta->value]);
+        } else {
+            if (in_array($user->account_status, ['rejected', 'suspended'], true)) {
+                return redirect()
+                    ->route('portal.login')
+                    ->withErrors(['email' => 'Akun Anda sedang ditolak atau ditangguhkan oleh administrator.']);
+            }
+
+            if ($user->account_status === 'pending') {
+                $user->forceFill([
+                    'account_status' => 'approved',
+                    'approved_at' => now(),
+                    'email_verified_at' => $user->email_verified_at ?? now(),
+                ])->save();
+            }
+        }
+
+        SocialAccount::updateOrCreate(
+            [
+                'provider' => 'google',
+                'provider_user_id' => $googleId,
+            ],
+            [
+                'user_id' => $user->id,
+                'provider_email' => $email,
+                'provider_name' => $name,
+                'avatar_url' => $avatar,
+            ],
+        );
+
+        $user->forceFill(['last_login_at' => now()])->save();
+        $linkedStats = AccountLinkingService::linkUserToLegacyData($user);
+        $linkedCount = (int) ($linkedStats['linked_submissions'] ?? 0);
+
+        Auth::login($user, true);
+        $request->session()->regenerate();
+
+        $statusMessage = $linkedCount > 0
+            ? "Berhasil masuk dengan Google dan menyinkronkan {$linkedCount} riwayat pengisian kuesioner lama Anda."
+            : 'Berhasil masuk menggunakan akun Google.';
+
+        return $this->redirectForUser($request, $user)->with('status', $statusMessage);
     }
 
     public function logout(Request $request)
