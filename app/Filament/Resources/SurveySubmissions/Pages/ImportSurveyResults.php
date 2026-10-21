@@ -8,6 +8,7 @@ use App\Filament\Resources\SurveySubmissions\SurveySubmissionResource;
 use App\Models\AssessmentSession;
 use App\Models\SurveyForm;
 use App\Models\SurveyImportBatch;
+use App\Services\SurveyFormImportService;
 use App\Services\SurveyResultImportService;
 use Filament\Actions\Action;
 use Filament\Forms\Components\FileUpload;
@@ -21,7 +22,9 @@ use Filament\Resources\Pages\Page;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Throwable;
 
 class ImportSurveyResults extends Page implements HasForms
@@ -49,6 +52,26 @@ class ImportSurveyResults extends Page implements HasForms
     public bool $cleaningReviewDialogOpen = false;
 
     public string $previewTab = 'analysis';
+
+    public string $cleaningFilterTab = 'review';
+
+    public bool $rawDataModalOpen = false;
+
+    public array $rawRowsData = [];
+
+    public int $rawDataPage = 1;
+
+    public ?int $rawInspectionProfileIndex = null;
+
+    public ?int $rawInspectionValueIndex = null;
+
+    public string $rawInspectionColumn = '';
+
+    public ?string $rawInspectionValue = null;
+
+    public bool $rowDetailModalOpen = false;
+
+    public array $selectedRowDetail = [];
 
     public ?int $importBatchId = null;
 
@@ -83,6 +106,7 @@ class ImportSurveyResults extends Page implements HasForms
                         $this->preview = [];
                         $this->data['cleaning_actions'] = [];
                         $this->data['cleaning_replacements'] = [];
+                        $this->data['cleaning_keep_original'] = [];
                         $this->previewDialogOpen = false;
                         $this->cleaningReviewDialogOpen = false;
                     })->acceptedFileTypes([
@@ -148,6 +172,7 @@ class ImportSurveyResults extends Page implements HasForms
             // Keep only a small sample in Livewire state; never serialize every source row to the browser.
             $this->preview = $inspected;
             unset($this->preview['rows']);
+            $this->preview['path'] = self::pathFromState($state['file']);
             $this->hasPreview = true;
             $this->previewDialogOpen = true;
             $this->previewDialogMinimized = false;
@@ -181,6 +206,8 @@ class ImportSurveyResults extends Page implements HasForms
             unset($this->preview['value_profiles']);
             $this->data['cleaning_actions'] = $this->defaultCleaningActions($this->preview['cleaning_profiles']);
             $this->data['cleaning_replacements'] = [];
+            $this->data['cleaning_keep_original'] = [];
+            $this->cleaningFilterTab = $this->cleaningIssueCount() > 0 ? 'review' : 'all';
             $this->form->fill($this->data);
             Notification::make()->title('Preview hasil siap')->body(number_format((int) $this->preview['total_rows'], 0, ',', '.').' baris terdeteksi. Periksa pemetaan sebelum import.')->success()->send();
         } catch (Throwable $e) {
@@ -452,26 +479,17 @@ class ImportSurveyResults extends Page implements HasForms
     public function cleaningIssueCount(): int
     {
         $profiles = $this->preview['cleaning_profiles'] ?? [];
-        $actions = $this->data['cleaning_actions'] ?? [];
-        $replacements = $this->data['cleaning_replacements'] ?? [];
+        $keepOriginal = $this->data['cleaning_keep_original'] ?? [];
         $issueCount = 0;
 
         foreach ($profiles as $profileIndex => $profile) {
+            $source = (string) ($profile['source'] ?? '');
+            if (! empty($keepOriginal[$source])) {
+                continue;
+            }
             $issueCount += (int) ($profile['omitted_distinct_count'] ?? 0);
             foreach ($profile['values'] as $valueIndex => $value) {
-                $action = (string) ($actions[$profileIndex][$valueIndex] ?? 'review');
-                $cleanedValue = $this->cleaningValueForAction(
-                    $profile,
-                    $value,
-                    $action,
-                    (string) ($replacements[$profileIndex][$valueIndex] ?? ''),
-                );
-                if ($action === 'review' || ($action !== 'skip' && ($cleanedValue === null || ! SurveyResultImportService::isValidImportedAnswer(
-                    $profile['type'] ?? 'radio',
-                    $cleanedValue,
-                    $profile['options'] ?? [],
-                    $profile['config'] ?? [],
-                )))) {
+                if (! $this->isCleaningValueResolved($profileIndex, $valueIndex)) {
                     $issueCount++;
                 }
             }
@@ -488,7 +506,16 @@ class ImportSurveyResults extends Page implements HasForms
             return false;
         }
 
+        $source = (string) ($profile['source'] ?? '');
+        if ($source !== '' && ! empty($this->data['cleaning_keep_original'][$source])) {
+            return true;
+        }
+
         $action = (string) ($this->data['cleaning_actions'][$profileIndex][$valueIndex] ?? 'review');
+        if (in_array($action, ['keep', 'skip'], true)) {
+            return true;
+        }
+
         $cleanedValue = $this->cleaningValueForAction(
             $profile,
             $value,
@@ -497,12 +524,13 @@ class ImportSurveyResults extends Page implements HasForms
         );
 
         return $action !== 'review'
-            && ($action === 'skip' || ($cleanedValue !== null && SurveyResultImportService::isValidImportedAnswer(
+            && $cleanedValue !== null
+            && SurveyResultImportService::isValidImportedAnswer(
                 $profile['type'] ?? 'radio',
                 $cleanedValue,
                 $profile['options'] ?? [],
                 $profile['config'] ?? [],
-            )));
+            );
     }
 
     public function cleaningValueStatusLabel(int $profileIndex, int $valueIndex): string
@@ -511,9 +539,17 @@ class ImportSurveyResults extends Page implements HasForms
             return 'Perlu ditinjau';
         }
 
+        $profile = $this->preview['cleaning_profiles'][$profileIndex] ?? null;
+        $source = (string) ($profile['source'] ?? '');
+        if ($source !== '' && ! empty($this->data['cleaning_keep_original'][$source])) {
+            return 'Sesuai data asli';
+        }
+
+        $wasValid = (bool) ($profile['values'][$valueIndex]['is_valid'] ?? true);
+
         return match ($this->data['cleaning_actions'][$profileIndex][$valueIndex] ?? 'keep') {
             'skip' => 'Dikosongkan',
-            'keep' => 'Sesuai',
+            'keep' => $wasValid ? 'Sesuai' : 'Sesuai data asli',
             default => 'Diperbaiki',
         };
     }
@@ -535,6 +571,596 @@ class ImportSurveyResults extends Page implements HasForms
         };
     }
 
+    public function profileHasIssues(int $profileIndex): bool
+    {
+        $profile = $this->preview['cleaning_profiles'][$profileIndex] ?? null;
+        if (! $profile) {
+            return false;
+        }
+
+        $source = (string) ($profile['source'] ?? '');
+        if ($source !== '' && ! empty($this->data['cleaning_keep_original'][$source])) {
+            return false;
+        }
+
+        if ((int) ($profile['omitted_distinct_count'] ?? 0) > 0) {
+            return true;
+        }
+
+        if (empty($profile['values'])) {
+            return ! ($profile['is_all_valid'] ?? true);
+        }
+
+        foreach ($profile['values'] as $valueIndex => $value) {
+            if (! $this->isCleaningValueResolved($profileIndex, $valueIndex)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public function profileIsFixed(int $profileIndex): bool
+    {
+        if ($this->profileHasIssues($profileIndex)) {
+            return false;
+        }
+
+        $profile = $this->preview['cleaning_profiles'][$profileIndex] ?? null;
+        $source = (string) ($profile['source'] ?? '');
+        if ($source !== '' && ! empty($this->data['cleaning_keep_original'][$source])) {
+            return true;
+        }
+
+        $actions = $this->data['cleaning_actions'][$profileIndex] ?? [];
+        foreach ($actions as $valueIndex => $action) {
+            $wasValid = (bool) ($profile['values'][$valueIndex]['is_valid'] ?? true);
+            if (in_array($action, ['skip', 'replace'], true) || str_starts_with((string) $action, 'map:') || ($action === 'keep' && ! $wasValid)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public function profileIsValid(int $profileIndex): bool
+    {
+        return ! $this->profileHasIssues($profileIndex) && ! $this->profileIsFixed($profileIndex);
+    }
+
+    public function cleaningStats(): array
+    {
+        $profiles = $this->preview['cleaning_profiles'] ?? [];
+        $totalReview = 0;
+        $totalFixed = 0;
+        $totalValid = 0;
+
+        foreach (array_keys($profiles) as $idx) {
+            if ($this->profileHasIssues($idx)) {
+                $totalReview++;
+            } elseif ($this->profileIsFixed($idx)) {
+                $totalFixed++;
+            } else {
+                $totalValid++;
+            }
+        }
+
+        // Hitung total perubahan yang dilakukan
+        $appliedFixes = 0;
+        foreach ($this->data['cleaning_actions'] ?? [] as $pIdx => $profileActions) {
+            foreach ($profileActions as $vIdx => $action) {
+                $wasValid = (bool) ($profiles[$pIdx]['values'][$vIdx]['is_valid'] ?? true);
+                if (in_array($action, ['skip', 'replace'], true) || str_starts_with((string) $action, 'map:') || ($action === 'keep' && ! $wasValid)) {
+                    $appliedFixes++;
+                }
+            }
+        }
+
+        return [
+            'review' => $totalReview,
+            'fixed' => $totalFixed,
+            'valid' => $totalValid,
+            'all' => count($profiles),
+            'applied_fixes' => $appliedFixes,
+        ];
+    }
+
+    public function getCleaningSuggestions(): array
+    {
+        $profiles = $this->preview['cleaning_profiles'] ?? [];
+        $suggestions = [];
+        $counter = 1;
+
+        foreach ($profiles as $profileIndex => $profile) {
+            $source = $profile['source'];
+            $type = $profile['type'];
+            $hasIssues = $this->profileHasIssues($profileIndex);
+            $isFixed = $this->profileIsFixed($profileIndex);
+
+            if ($hasIssues) {
+                if ($type === 'date' && ! empty($profile['can_autofix_date'])) {
+                    $suggestions[] = [
+                        'number' => $counter++,
+                        'badge' => 'Perbaikan Format',
+                        'badge_color' => 'amber',
+                        'title' => "Standarisasi Format Tanggal \"{$source}\"",
+                        'description' => 'Terdeteksi format tanggal "'.($profile['detected_format'] ?? 'DD/MM/YYYY').'" yang dapat distandarisasi otomatis ke format ISO YYYY-MM-DD.',
+                        'action_label' => '⚡ Format ke YYYY-MM-DD',
+                        'action_method' => 'autoFixDateColumn('.$profileIndex.')',
+                        'profile_index' => $profileIndex,
+                        'source' => $source,
+                    ];
+                } elseif (! empty($profile['can_automatch_choices'])) {
+                    $suggestions[] = [
+                        'number' => $counter++,
+                        'badge' => 'Pencocokan Jawaban',
+                        'badge_color' => 'blue',
+                        'title' => "Pencocokan Otomatis Pilihan \"{$source}\"",
+                        'description' => 'Terdapat variasi penulisan jawaban (kapitalisasi/spasi) yang cocok dengan opsi pertanyaan yang tersedia.',
+                        'action_label' => '⚡ Cocokkan Otomatis',
+                        'action_method' => 'autoMatchChoices('.$profileIndex.')',
+                        'profile_index' => $profileIndex,
+                        'source' => $source,
+                    ];
+                } elseif (! empty($profile['has_dash_values'])) {
+                    $suggestions[] = [
+                        'number' => $counter++,
+                        'badge' => 'Simbol Nullable (-)',
+                        'badge_color' => 'indigo',
+                        'title' => "Deteksi Simbol Pengosongan (-) pada \"{$source}\"",
+                        'description' => 'Responden mengisi simbol "-" yang merupakan indikasi sengaja tidak mengisi (nullable). Simbol ini dapat otomatis dikosongkan.',
+                        'action_label' => '⚡ Kosongkan Simbol (-)',
+                        'action_method' => 'autoSkipDashValues('.$profileIndex.')',
+                        'profile_index' => $profileIndex,
+                        'source' => $source,
+                    ];
+                } else {
+                    $invalidCount = $profile['invalid_answers'] ?? count($profile['values'] ?? []);
+                    $suggestions[] = [
+                        'number' => $counter++,
+                        'badge' => 'Perlu Ditinjau',
+                        'badge_color' => 'rose',
+                        'title' => "Klarifikasi Nilai pada \"{$source}\"",
+                        'description' => "Ditemukan {$invalidCount} data yang tidak cocok dengan tipe jawaban ".$this->cleaningTypeLabel($type).'. Tentukan tindakan perbaikan atau periksa responden terkait.',
+                        'action_label' => '👁 Lihat Data Asli',
+                        'action_method' => 'inspectRawRowsByProfile('.$profileIndex.')',
+                        'profile_index' => $profileIndex,
+                        'source' => $source,
+                    ];
+                }
+            } elseif ($isFixed) {
+                $suggestions[] = [
+                    'number' => $counter++,
+                    'badge' => 'Telah Diperbaiki',
+                    'badge_color' => 'emerald',
+                    'title' => "Perbaikan Kolom \"{$source}\" Diterapkan",
+                    'description' => 'Nilai anomali pada kolom ini telah diperbaiki dan siap masuk ke tahap Persiapan Data.',
+                    'action_label' => '👁 Cek Data Asli',
+                    'action_method' => 'inspectRawRowsByProfile('.$profileIndex.')',
+                    'profile_index' => $profileIndex,
+                    'source' => $source,
+                ];
+            }
+        }
+
+        if (empty($suggestions)) {
+            $suggestions[] = [
+                'number' => 1,
+                'badge' => 'Semua Sesuai',
+                'badge_color' => 'emerald',
+                'title' => 'Semua Kolom Pertanyaan Siap Diimpor',
+                'description' => 'Tidak ditemukan inkonsistensi tipe data atau pilihan jawaban. Anda dapat langsung melanjutkan ke tahap Konfigurasi Data.',
+                'action_label' => null,
+                'action_method' => null,
+                'profile_index' => null,
+                'source' => null,
+            ];
+        }
+
+        return $suggestions;
+    }
+
+    public function autoFixDateColumn(int $profileIndex): void
+    {
+        $profile = $this->preview['cleaning_profiles'][$profileIndex] ?? null;
+        if (! $profile || $profile['type'] !== 'date') {
+            return;
+        }
+
+        $fixedCount = 0;
+        foreach ($profile['values'] as $valueIndex => $value) {
+            $rawVal = (string) ($value['value'] ?? '');
+            $parsed = SurveyResultImportService::parseDate($rawVal);
+            if ($parsed) {
+                $formatted = $parsed->format('Y-m-d');
+                $this->data['cleaning_actions'][$profileIndex][$valueIndex] = 'replace';
+                $this->data['cleaning_replacements'][$profileIndex][$valueIndex] = $formatted;
+                $fixedCount++;
+            }
+        }
+
+        Notification::make()
+            ->title('Format tanggal berhasil diperbarui')
+            ->body("{$fixedCount} nilai pada kolom \"{$profile['source']}\" disesuaikan ke format YYYY-MM-DD.")
+            ->success()
+            ->send();
+    }
+
+    public function autoMatchChoices(int $profileIndex): void
+    {
+        $profile = $this->preview['cleaning_profiles'][$profileIndex] ?? null;
+        if (! $profile) {
+            return;
+        }
+
+        $matchedCount = 0;
+        foreach ($profile['values'] as $valueIndex => $value) {
+            $rawVal = (string) ($value['value'] ?? '');
+            $choiceIdx = SurveyResultImportService::suggestedChoiceIndex($rawVal, $profile['options'] ?? []);
+            if ($choiceIdx !== null) {
+                $this->data['cleaning_actions'][$profileIndex][$valueIndex] = 'map:'.$choiceIdx;
+                $matchedCount++;
+            }
+        }
+
+        Notification::make()
+            ->title('Pencocokan otomatis selesai')
+            ->body("{$matchedCount} nilai pada kolom \"{$profile['source']}\" berhasil dicocokkan dengan opsi pilihan.")
+            ->success()
+            ->send();
+    }
+
+    public function autoSkipDashValues(int $profileIndex): void
+    {
+        $profile = $this->preview['cleaning_profiles'][$profileIndex] ?? null;
+        if (! $profile) {
+            return;
+        }
+
+        $skippedCount = 0;
+        foreach ($profile['values'] as $valueIndex => $value) {
+            $rawVal = trim((string) ($value['value'] ?? ''));
+            if (in_array($rawVal, ['-', '–', '—', 'N/A', 'n/a', 'NA', 'null', 'None', 'none'], true)) {
+                $this->data['cleaning_actions'][$profileIndex][$valueIndex] = 'skip';
+                $skippedCount++;
+            }
+        }
+
+        Notification::make()
+            ->title('Simbol (-) berhasil dikosongkan')
+            ->body("{$skippedCount} nilai simbol pada kolom \"{$profile['source']}\" diset untuk dikosongkan (nullable).")
+            ->success()
+            ->send();
+    }
+
+    public function autoFixAllQuestions(): void
+    {
+        $profiles = $this->preview['cleaning_profiles'] ?? [];
+        $totalFixed = 0;
+
+        foreach ($profiles as $profileIndex => $profile) {
+            if ($profile['type'] === 'date' && ! empty($profile['can_autofix_date'])) {
+                foreach ($profile['values'] as $valueIndex => $value) {
+                    $rawVal = (string) ($value['value'] ?? '');
+                    $parsed = SurveyResultImportService::parseDate($rawVal);
+                    if ($parsed) {
+                        $this->data['cleaning_actions'][$profileIndex][$valueIndex] = 'replace';
+                        $this->data['cleaning_replacements'][$profileIndex][$valueIndex] = $parsed->format('Y-m-d');
+                        $totalFixed++;
+                    }
+                }
+            } elseif (! empty($profile['can_automatch_choices'])) {
+                foreach ($profile['values'] as $valueIndex => $value) {
+                    $rawVal = (string) ($value['value'] ?? '');
+                    $choiceIdx = SurveyResultImportService::suggestedChoiceIndex($rawVal, $profile['options'] ?? []);
+                    if ($choiceIdx !== null) {
+                        $this->data['cleaning_actions'][$profileIndex][$valueIndex] = 'map:'.$choiceIdx;
+                        $totalFixed++;
+                    }
+                }
+            }
+
+            foreach ($profile['values'] as $valueIndex => $value) {
+                $rawVal = trim((string) ($value['value'] ?? ''));
+                if (in_array($rawVal, ['-', '–', '—', 'N/A', 'n/a', 'NA', 'null', 'None', 'none'], true)) {
+                    if (($this->data['cleaning_actions'][$profileIndex][$valueIndex] ?? 'review') === 'review') {
+                        $this->data['cleaning_actions'][$profileIndex][$valueIndex] = 'skip';
+                        $totalFixed++;
+                    }
+                }
+            }
+        }
+
+        Notification::make()
+            ->title('Perbaikan otomatis diterapkan')
+            ->body("{$totalFixed} nilai berhasil diperbaiki atau dikosongkan secara otomatis.")
+            ->success()
+            ->send();
+    }
+
+    public function applyOriginalDataForColumn(int $profileIndex): void
+    {
+        $profile = $this->preview['cleaning_profiles'][$profileIndex] ?? null;
+        if (! $profile) {
+            return;
+        }
+
+        $source = (string) ($profile['source'] ?? '');
+        if ($source !== '') {
+            $this->data['cleaning_keep_original'][$source] = true;
+        }
+
+        $this->preview['cleaning_profiles'][$profileIndex]['omitted_distinct_count'] = 0;
+
+        foreach ($profile['values'] ?? [] as $valueIndex => $value) {
+            $valStr = trim((string) ($value['value'] ?? ''));
+            if (in_array($valStr, ['-', '–', '—', 'N/A', 'n/a', 'NA', 'null', 'None', 'none'], true)) {
+                $this->data['cleaning_actions'][$profileIndex][$valueIndex] = 'skip';
+            } else {
+                $this->data['cleaning_actions'][$profileIndex][$valueIndex] = 'keep';
+            }
+        }
+
+        $this->syncNewQuestionToOriginalData($source, $profile['values'] ?? []);
+
+        if ($this->cleaningFilterTab === 'review' && $this->cleaningIssueCount() === 0) {
+            $this->cleaningFilterTab = 'all';
+        }
+
+        Notification::make()
+            ->title('Data asli diterapkan')
+            ->body("Kolom \"{$source}\" diset menggunakan nilai sesuai data asli.")
+            ->success()
+            ->send();
+    }
+
+    public function applyOriginalDataAll(): void
+    {
+        $profiles = $this->preview['cleaning_profiles'] ?? [];
+        $appliedColumns = 0;
+
+        foreach ($profiles as $profileIndex => $profile) {
+            $source = (string) ($profile['source'] ?? '');
+            if ($source !== '') {
+                $this->data['cleaning_keep_original'][$source] = true;
+            }
+            $this->preview['cleaning_profiles'][$profileIndex]['omitted_distinct_count'] = 0;
+
+            foreach ($profile['values'] ?? [] as $valueIndex => $value) {
+                $currentAction = (string) ($this->data['cleaning_actions'][$profileIndex][$valueIndex] ?? 'review');
+                $valStr = trim((string) ($value['value'] ?? ''));
+                if ($currentAction === 'review' || ! $this->isCleaningValueResolved($profileIndex, $valueIndex)) {
+                    if (in_array($valStr, ['-', '–', '—', 'N/A', 'n/a', 'NA', 'null', 'None', 'none'], true)) {
+                        $this->data['cleaning_actions'][$profileIndex][$valueIndex] = 'skip';
+                    } else {
+                        $this->data['cleaning_actions'][$profileIndex][$valueIndex] = 'keep';
+                    }
+                }
+            }
+
+            $this->syncNewQuestionToOriginalData($source, $profile['values'] ?? []);
+            $appliedColumns++;
+        }
+
+        $this->cleaningReviewDialogOpen = false;
+        if ($this->cleaningFilterTab === 'review') {
+            $this->cleaningFilterTab = 'all';
+        }
+
+        Notification::make()
+            ->title('Sesuai data asli diterapkan')
+            ->body("Seluruh kolom ({$appliedColumns} kolom) diset mengikuti data asli dari file sumber.")
+            ->success()
+            ->send();
+    }
+
+    public function applyOriginalDataAndContinue(): void
+    {
+        $this->applyOriginalDataAll();
+        $this->setPreviewTab('configuration');
+    }
+
+    private function syncNewQuestionToOriginalData(string $source, array $values): void
+    {
+        if ($source === '' || empty($this->data['new_questions']) || ! is_array($this->data['new_questions'])) {
+            return;
+        }
+
+        $rawValues = array_values(array_filter(
+            array_map(static fn (array $item): string => trim((string) ($item['value'] ?? '')), $values),
+            static fn (string $v): bool => $v !== '' && ! in_array($v, ['-', '–', '—', 'N/A', 'n/a', 'NA', 'null', 'None', 'none'], true),
+        ));
+
+        if ($rawValues === []) {
+            return;
+        }
+
+        $inferred = SurveyFormImportService::inferForResult($source, $rawValues);
+
+        foreach ($this->data['new_questions'] as $idx => $question) {
+            if (($question['source'] ?? '') !== $source) {
+                continue;
+            }
+
+            $currentType = (string) ($question['type'] ?? 'text');
+            if (in_array($currentType, ['time', 'date'], true) && $inferred['type'] !== $currentType) {
+                $this->data['new_questions'][$idx]['type'] = $inferred['type'];
+                if (! empty($inferred['options'])) {
+                    $this->data['new_questions'][$idx]['options_text'] = implode("\n", $inferred['options']);
+                }
+            } elseif (in_array($currentType, ['radio', 'select', 'checkbox'], true)) {
+                $existingOptions = preg_split('/[\r\n|]+/', (string) ($question['options_text'] ?? ''), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+                $merged = array_values(array_unique(array_merge(array_map('trim', $existingOptions), $rawValues)));
+                if (count($merged) <= 12) {
+                    $this->data['new_questions'][$idx]['options_text'] = implode("\n", $merged);
+                } else {
+                    $this->data['new_questions'][$idx]['type'] = 'text';
+                }
+            }
+        }
+    }
+
+    public function getImportFilePath(): string
+    {
+        if (! empty($this->preview['path']) && is_string($this->preview['path'])) {
+            return $this->preview['path'];
+        }
+
+        $file = $this->data['file'] ?? null;
+
+        return self::pathFromState($file);
+    }
+
+    public function loadRawRows(): void
+    {
+        $filePath = $this->getImportFilePath();
+        if ($filePath === '' || ! Storage::disk('local')->exists($filePath)) {
+            Notification::make()
+                ->title('File hasil tidak ditemukan')
+                ->body('File sumber tidak tersedia di penyimpanan. Unggah ulang file lalu klik Preview hasil.')
+                ->danger()
+                ->send();
+
+            return;
+        }
+
+        $profile = $this->preview['cleaning_profiles'][$this->rawInspectionProfileIndex] ?? [];
+
+        try {
+            $this->rawRowsData = SurveyResultImportService::getRawRows(
+                $filePath,
+                'local',
+                $this->rawInspectionColumn,
+                $this->rawInspectionValue,
+                (string) ($profile['type'] ?? 'text'),
+                is_array($profile['options'] ?? null) ? $profile['options'] : [],
+                is_array($profile['config'] ?? null) ? $profile['config'] : [],
+                $this->rawDataPage,
+                10,
+            );
+        } catch (Throwable $exception) {
+            Notification::make()
+                ->title('Gagal membaca data asli')
+                ->body($exception->getMessage())
+                ->danger()
+                ->send();
+
+            return;
+        }
+
+        $this->rawDataModalOpen = true;
+        $this->previewDialogOpen = true;
+    }
+
+    public function inspectRawRowsByProfile(int $profileIndex): void
+    {
+        $profile = $this->preview['cleaning_profiles'][$profileIndex] ?? null;
+        if (! $profile) {
+            return;
+        }
+
+        $this->rawInspectionProfileIndex = $profileIndex;
+        $this->rawInspectionValueIndex = null;
+        $this->rawInspectionColumn = (string) $profile['source'];
+        $this->rawInspectionValue = null;
+        $this->rawDataPage = 1;
+        $this->loadRawRows();
+    }
+
+    public function inspectRawRowsByProfileValue(int $profileIndex, int $valueIndex): void
+    {
+        $profile = $this->preview['cleaning_profiles'][$profileIndex] ?? null;
+        if (! $profile) {
+            return;
+        }
+
+        $value = $profile['values'][$valueIndex]['value'] ?? null;
+        $this->rawInspectionProfileIndex = $profileIndex;
+        $this->rawInspectionValueIndex = $valueIndex;
+        $this->rawInspectionColumn = (string) $profile['source'];
+        $this->rawInspectionValue = $value !== null ? (string) $value : null;
+        $this->rawDataPage = 1;
+        $this->loadRawRows();
+    }
+
+    public function nextRawDataPage(): void
+    {
+        $lastPage = (int) ($this->rawRowsData['last_page'] ?? 1);
+        if ($this->rawDataPage < $lastPage) {
+            $this->rawDataPage++;
+            $this->loadRawRows();
+        }
+    }
+
+    public function previousRawDataPage(): void
+    {
+        if ($this->rawDataPage > 1) {
+            $this->rawDataPage--;
+            $this->loadRawRows();
+        }
+    }
+
+    public function inspectRawRows(string $column = '', ?string $value = null): void
+    {
+        $this->rawInspectionProfileIndex = null;
+        $this->rawInspectionValueIndex = null;
+        $this->rawInspectionColumn = $column;
+        $this->rawInspectionValue = $value;
+        $this->rawDataPage = 1;
+        $this->loadRawRows();
+    }
+
+    public function closeRawDataModal(): void
+    {
+        $this->rawDataModalOpen = false;
+        $this->rawRowsData = [];
+        $this->previewDialogOpen = true;
+    }
+
+    public function inspectFullRowDetail(int $rowNumber): void
+    {
+        $filePath = $this->getImportFilePath();
+        if ($filePath === '' || ! Storage::disk('local')->exists($filePath)) {
+            Notification::make()
+                ->title('File hasil tidak ditemukan')
+                ->body('File sumber tidak tersedia di penyimpanan. Unggah ulang file lalu klik Preview hasil.')
+                ->danger()
+                ->send();
+
+            return;
+        }
+
+        try {
+            $detail = SurveyResultImportService::getFullRowDetails(
+                $filePath,
+                'local',
+                $rowNumber,
+                $this->preview['cleaning_profiles'] ?? [],
+            );
+        } catch (Throwable $exception) {
+            Notification::make()
+                ->title('Gagal membaca detail baris')
+                ->body($exception->getMessage())
+                ->danger()
+                ->send();
+
+            return;
+        }
+
+        if ($detail !== null) {
+            $this->selectedRowDetail = $detail;
+            $this->rowDetailModalOpen = true;
+            $this->previewDialogOpen = true;
+        }
+    }
+
+    public function closeRowDetailModal(): void
+    {
+        $this->rowDetailModalOpen = false;
+        $this->selectedRowDetail = [];
+        $this->previewDialogOpen = true;
+    }
+
     public function cleaningProfiles(): array
     {
         return $this->preview['cleaning_profiles'] ?? [];
@@ -543,7 +1169,7 @@ class ImportSurveyResults extends Page implements HasForms
     private function refreshCleaningProfiles(): void
     {
         $state = $this->data ?? [];
-        $filePath = self::pathFromState($state['file'] ?? null);
+        $filePath = $this->getImportFilePath();
         if ($filePath === '') {
             return;
         }
@@ -567,19 +1193,19 @@ class ImportSurveyResults extends Page implements HasForms
     private function buildCleaningProfiles(array $inspected, array $state): array
     {
         $cleanableTypes = ['radio', 'select', 'checkbox', 'multiple_grid', 'checkbox_grid', 'number', 'linear_scale', 'rating', 'date', 'time'];
-        $questionsBySource = [];
-        if (($state['mode'] ?? 'existing') === 'existing') {
-            foreach ($inspected['questions'] ?? [] as $index => $question) {
-                $source = (string) ($inspected['headers'][$index] ?? '');
-                if ($source !== '' && in_array($question['type'] ?? '', $cleanableTypes, true)) {
-                    $questionsBySource[$source] = [
-                        'type' => $question['type'],
-                        'options' => $question['options'] ?? [],
-                        'config' => $question['config'] ?? [],
-                    ];
-                }
+        $inferredBySource = [];
+        foreach ($inspected['questions'] ?? [] as $index => $question) {
+            $source = (string) ($inspected['headers'][$index] ?? '');
+            if ($source !== '' && in_array($question['type'] ?? '', $cleanableTypes, true)) {
+                $inferredBySource[$source] = [
+                    'type' => $question['type'],
+                    'options' => $question['options'] ?? [],
+                    'config' => $question['config'] ?? [],
+                ];
             }
         }
+
+        $questionsBySource = ($state['mode'] ?? 'existing') === 'existing' ? $inferredBySource : [];
 
         if (($state['mode'] ?? 'existing') === 'new') {
             foreach ($state['new_questions'] ?? [] as $question) {
@@ -639,6 +1265,13 @@ class ImportSurveyResults extends Page implements HasForms
                     continue;
                 }
 
+                $inferred = $inferredBySource[$source] ?? null;
+                if (in_array($question->type, ['time', 'date'], true) && ($inferred['type'] ?? null) === 'radio') {
+                    $questionsBySource[$source] = $inferred;
+
+                    continue;
+                }
+
                 $options = in_array($question->type, ['multiple_grid', 'checkbox_grid'], true)
                     ? collect($question->config['grid_columns'] ?? [])->pluck('label')->all()
                     : $question->options->pluck('label')->all();
@@ -650,6 +1283,7 @@ class ImportSurveyResults extends Page implements HasForms
             }
         }
 
+        $keepOriginalBySource = $state['cleaning_keep_original'] ?? [];
         $profiles = [];
         foreach ($inspected['value_profiles'] ?? [] as $valueProfile) {
             $source = (string) ($valueProfile['source'] ?? '');
@@ -657,25 +1291,96 @@ class ImportSurveyResults extends Page implements HasForms
             if (! $question) {
                 continue;
             }
+
+            $type = (string) $question['type'];
+            $options = $question['options'];
+            $config = $question['config'];
+
+            $rawDistinct = $valueProfile['all_values'] ?? $valueProfile['values'] ?? [];
+            $allValues = array_values(array_filter($rawDistinct, fn (array $value): bool => trim((string) ($value['value'] ?? '')) !== ''));
+
+            $validValues = [];
+            $invalidValues = [];
+            $detectedFormat = null;
+
+            if ($type === 'date') {
+                foreach ($allValues as $val) {
+                    $fmt = SurveyResultImportService::detectDateFormat((string) ($val['value'] ?? ''));
+                    if ($fmt !== null) {
+                        $detectedFormat = $fmt;
+                        break;
+                    }
+                }
+            }
+
+            foreach ($allValues as $val) {
+                $strVal = (string) ($val['value'] ?? '');
+                $isValid = SurveyResultImportService::isValidImportedAnswer($type, $strVal, $options, $config);
+                $val['is_valid'] = $isValid;
+
+                if (! $isValid && in_array($type, ['radio', 'select', 'checkbox', 'multiple_grid', 'checkbox_grid'], true)) {
+                    $val['suggested_choice_index'] = SurveyResultImportService::suggestedChoiceIndex($strVal, $options);
+                }
+
+                if ($type === 'date') {
+                    $parsed = SurveyResultImportService::parseDate($strVal);
+                    if ($parsed) {
+                        $val['suggested_date'] = $parsed->format('Y-m-d');
+                    }
+                }
+
+                if ($isValid) {
+                    $validValues[] = $val;
+                } else {
+                    $invalidValues[] = $val;
+                }
+            }
+
+            $isAllValid = empty($invalidValues);
+            $totalCount = array_sum(array_column($allValues, 'count'));
+            $validCount = array_sum(array_column($validValues, 'count'));
+            $invalidCount = array_sum(array_column($invalidValues, 'count'));
+
+            // Kolom non-pilihan yang 100% valid diringkas agar pengguna tidak scroll panjang
+            if ($isAllValid && in_array($type, ['date', 'time', 'number', 'linear_scale', 'rating'], true)) {
+                $displayValues = [];
+                $omittedDistinctCount = 0;
+            } elseif (! empty($invalidValues)) {
+                $displayValues = array_merge($invalidValues, array_slice($validValues, 0, 10));
+                $omittedDistinctCount = ! empty($keepOriginalBySource[$source]) ? 0 : max(0, count($invalidValues) - 50);
+            } else {
+                $displayValues = array_slice($validValues, 0, 50);
+                $omittedDistinctCount = 0;
+            }
+
+            $hasDashValues = false;
+            foreach ($invalidValues as $val) {
+                $valStr = trim((string) ($val['value'] ?? ''));
+                if (in_array($valStr, ['-', '–', '—', 'N/A', 'n/a', 'NA', 'null', 'None', 'none'], true)) {
+                    $hasDashValues = true;
+                    break;
+                }
+            }
+
             $profile = [
                 'source' => $source,
-                'type' => $question['type'],
-                'options' => $question['options'],
-                'config' => $question['config'],
-                'values' => array_values(array_filter($valueProfile['values'] ?? [], fn (array $value): bool => trim((string) ($value['value'] ?? '')) !== '')),
-                'omitted_distinct_count' => (int) ($valueProfile['omitted_distinct_count'] ?? 0),
-                'omitted_answer_count' => (int) ($valueProfile['omitted_answer_count'] ?? 0),
+                'type' => $type,
+                'options' => $options,
+                'config' => $config,
+                'values' => $displayValues,
+                'distinct_count' => count($allValues),
+                'total_answers' => $totalCount,
+                'valid_answers' => $validCount,
+                'invalid_answers' => $invalidCount,
+                'is_all_valid' => $isAllValid,
+                'detected_format' => $detectedFormat,
+                'can_autofix_date' => ($type === 'date' && ! empty($invalidValues) && count(array_filter($invalidValues, fn ($v) => ! empty($v['suggested_date']))) > 0),
+                'can_automatch_choices' => (in_array($type, ['radio', 'select', 'checkbox', 'multiple_grid', 'checkbox_grid'], true) && count(array_filter($invalidValues, fn ($v) => isset($v['suggested_choice_index']) && $v['suggested_choice_index'] !== null)) > 0),
+                'has_dash_values' => $hasDashValues,
+                'omitted_distinct_count' => $omittedDistinctCount,
+                'omitted_answer_count' => 0,
             ];
-            foreach ($profile['values'] as &$value) {
-                $value['is_valid'] = SurveyResultImportService::isValidImportedAnswer(
-                    $profile['type'],
-                    (string) $value['value'],
-                    $profile['options'],
-                    $profile['config'],
-                );
-            }
-            unset($value);
-            usort($profile['values'], static fn (array $left, array $right): int => (int) $left['is_valid'] <=> (int) $right['is_valid']);
+
             $profiles[] = $profile;
         }
 
@@ -687,8 +1392,15 @@ class ImportSurveyResults extends Page implements HasForms
         $actions = [];
         foreach ($profiles as $profileIndex => $profile) {
             foreach ($profile['values'] as $valueIndex => $value) {
+                $valStr = trim((string) ($value['value'] ?? ''));
+                if (in_array($valStr, ['-', '–', '—', 'N/A', 'n/a', 'NA', 'null', 'None', 'none'], true)) {
+                    $actions[$profileIndex][$valueIndex] = 'skip';
+
+                    continue;
+                }
+
                 $optionIndex = in_array($profile['type'], ['radio', 'select', 'checkbox', 'multiple_grid', 'checkbox_grid'], true)
-                    ? SurveyResultImportService::suggestedChoiceIndex((string) $value['value'], $profile['options'])
+                    ? SurveyResultImportService::suggestedChoiceIndex($valStr, $profile['options'])
                     : null;
                 $actions[$profileIndex][$valueIndex] = ! $value['is_valid']
                     ? 'review'
@@ -702,6 +1414,7 @@ class ImportSurveyResults extends Page implements HasForms
     private function reconcileCleaningActions(array $oldProfiles, array $oldActions, array $newProfiles): array
     {
         $defaultActions = $this->defaultCleaningActions($newProfiles);
+        $keepOriginal = $this->data['cleaning_keep_original'] ?? [];
         $oldProfilesBySource = [];
         foreach ($oldProfiles as $profileIndex => $profile) {
             $oldValues = [];
@@ -716,9 +1429,21 @@ class ImportSurveyResults extends Page implements HasForms
 
         $actions = [];
         foreach ($newProfiles as $profileIndex => $profile) {
+            $source = (string) ($profile['source'] ?? '');
+            $isKeepOriginalColumn = ! empty($keepOriginal[$source]);
+
             foreach ($profile['values'] as $valueIndex => $value) {
                 $sourceValue = (string) $value['value'];
-                $oldValue = $oldProfilesBySource[$profile['source']][$sourceValue] ?? null;
+                if ($isKeepOriginalColumn) {
+                    $valStr = trim($sourceValue);
+                    $actions[$profileIndex][$valueIndex] = in_array($valStr, ['-', '–', '—', 'N/A', 'n/a', 'NA', 'null', 'None', 'none'], true)
+                        ? 'skip'
+                        : 'keep';
+
+                    continue;
+                }
+
+                $oldValue = $oldProfilesBySource[$source][$sourceValue] ?? null;
                 if (! $oldValue) {
                     $actions[$profileIndex][$valueIndex] = $defaultActions[$profileIndex][$valueIndex] ?? 'review';
 
@@ -774,7 +1499,9 @@ class ImportSurveyResults extends Page implements HasForms
             return null;
         }
         if ($action === 'keep') {
-            return SurveyResultImportService::normalizeImportedAnswer($profile['type'] ?? 'radio', $sourceValue, $profile['options'] ?? []);
+            $normalized = SurveyResultImportService::normalizeImportedAnswer($profile['type'] ?? 'radio', $sourceValue, $profile['options'] ?? []);
+
+            return $normalized ?? trim($sourceValue);
         }
         if ($action === 'replace') {
             return SurveyResultImportService::normalizeImportedAnswer($profile['type'] ?? 'radio', $replacement, $profile['options'] ?? []);
@@ -789,23 +1516,31 @@ class ImportSurveyResults extends Page implements HasForms
 
     private function hasUnreviewedCleaningValues(array $profiles, array $actions, array $replacements = []): bool
     {
+        $keepOriginal = $this->data['cleaning_keep_original'] ?? [];
         $issueCount = 0;
         foreach ($profiles as $profileIndex => $profile) {
+            $source = (string) ($profile['source'] ?? '');
+            if (! empty($keepOriginal[$source])) {
+                continue;
+            }
             $issueCount += (int) ($profile['omitted_distinct_count'] ?? 0);
             foreach ($profile['values'] as $valueIndex => $value) {
                 $action = (string) ($actions[$profileIndex][$valueIndex] ?? 'review');
+                if (in_array($action, ['keep', 'skip'], true)) {
+                    continue;
+                }
                 $cleanedValue = $this->cleaningValueForAction(
                     $profile,
                     $value,
                     $action,
                     (string) ($replacements[$profileIndex][$valueIndex] ?? ''),
                 );
-                if ($action === 'review' || ($action !== 'skip' && ($cleanedValue === null || ! SurveyResultImportService::isValidImportedAnswer(
+                if ($action === 'review' || $cleanedValue === null || ! SurveyResultImportService::isValidImportedAnswer(
                     $profile['type'] ?? 'radio',
                     $cleanedValue,
                     $profile['options'] ?? [],
                     $profile['config'] ?? [],
-                )))) {
+                )) {
                     $issueCount++;
                 }
             }
@@ -816,11 +1551,17 @@ class ImportSurveyResults extends Page implements HasForms
 
     private function compileCleaningRules(array $profiles, array $actions, array $replacements = []): array
     {
+        $keepOriginal = $this->data['cleaning_keep_original'] ?? [];
         $rules = [];
         foreach ($profiles as $profileIndex => $profile) {
+            $source = (string) ($profile['source'] ?? '');
+            $isKeepOriginalColumn = ! empty($keepOriginal[$source]);
+
             foreach ($profile['values'] as $valueIndex => $value) {
                 $sourceValue = (string) ($value['value'] ?? '');
-                $action = (string) ($actions[$profileIndex][$valueIndex] ?? 'review');
+                $action = $isKeepOriginalColumn
+                    ? 'keep'
+                    : (string) ($actions[$profileIndex][$valueIndex] ?? 'review');
                 if ($action === 'review') {
                     throw new \RuntimeException('Masih ada nilai yang perlu ditinjau pada kolom "'.$profile['source'].'".');
                 }
@@ -834,7 +1575,7 @@ class ImportSurveyResults extends Page implements HasForms
                     $action,
                     (string) ($replacements[$profileIndex][$valueIndex] ?? ''),
                 );
-                if ($action !== 'skip' && ($cleanedValue === null || ! SurveyResultImportService::isValidImportedAnswer(
+                if (! in_array($action, ['skip', 'keep'], true) && ($cleanedValue === null || ! SurveyResultImportService::isValidImportedAnswer(
                     $profile['type'] ?? 'radio',
                     $cleanedValue,
                     $profile['options'] ?? [],
@@ -845,7 +1586,7 @@ class ImportSurveyResults extends Page implements HasForms
 
                 $rules[$profile['source']][$sourceValue] = $cleanedValue ?? '';
             }
-            if (($profile['omitted_distinct_count'] ?? 0) > 0) {
+            if (! $isKeepOriginalColumn && ($profile['omitted_distinct_count'] ?? 0) > 0) {
                 throw new \RuntimeException('Kolom "'.$profile['source'].'" memiliki nilai unik yang belum ditampilkan. Unggah file dengan kelompok data lebih kecil agar seluruh nilai dapat ditinjau sebelum import.');
             }
         }
@@ -915,13 +1656,18 @@ class ImportSurveyResults extends Page implements HasForms
     private static function pathFromState(mixed $file): string
     {
         if (is_array($file)) {
-            $file = $file[0] ?? null;
+            // FileUpload menyimpan state sebagai array berkunci UUID, bukan indeks numerik.
+            $file = $file === [] ? null : reset($file);
             if (is_array($file)) {
                 $file = $file['path'] ?? $file['name'] ?? null;
             }
         }
 
-        return (string) $file;
+        if ($file instanceof TemporaryUploadedFile) {
+            return '';
+        }
+
+        return is_string($file) ? $file : '';
     }
 
     public function uploadedFileName(): string

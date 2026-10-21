@@ -48,6 +48,7 @@ class SurveyResultImportService
                 'distinct_count' => count($distinctValues),
                 'omitted_distinct_count' => max(0, count($distinctValues) - 50),
                 'omitted_answer_count' => array_sum(array_column(array_slice($distinctValues, 50), 'count')),
+                'all_values' => $distinctValues,
             ];
 
             $metadataTarget = self::metadataTargetForHeader($header);
@@ -471,8 +472,8 @@ class SurveyResultImportService
             try {
                 $submission = DB::transaction(function () use ($source, $row, $mapping, $version, $assessmentSessionId, $audience, $batch, $questions, $cleaningRules): SurveySubmission {
                     $timestamp = self::mappedValue($source['headers'], $row, $mapping, 'timestamp');
-                    $name = self::mappedValue($source['headers'], $row, $mapping, 'respondent_name');
-                    $email = self::mappedValue($source['headers'], $row, $mapping, 'respondent_email');
+                    $name = self::normalizeRespondentName(self::mappedValue($source['headers'], $row, $mapping, 'respondent_name'));
+                    $email = self::normalizeRespondentEmail(self::mappedValue($source['headers'], $row, $mapping, 'respondent_email'));
                     $submittedAt = self::parseDateTime($timestamp);
                     $startedAt = $submittedAt?->copy()->subMinute();
 
@@ -610,8 +611,8 @@ class SurveyResultImportService
             try {
                 $submission = DB::transaction(function () use ($source, $row, $mapping, $version, $data): SurveySubmission {
                     $timestamp = self::mappedValue($source['headers'], $row, $mapping, 'timestamp');
-                    $name = self::mappedValue($source['headers'], $row, $mapping, 'respondent_name');
-                    $email = self::mappedValue($source['headers'], $row, $mapping, 'respondent_email');
+                    $name = self::normalizeRespondentName(self::mappedValue($source['headers'], $row, $mapping, 'respondent_name'));
+                    $email = self::normalizeRespondentEmail(self::mappedValue($source['headers'], $row, $mapping, 'respondent_email'));
                     $submittedAt = self::parseDateTime($timestamp);
                     $startedAt = $submittedAt?->copy()->subMinute();
 
@@ -798,40 +799,33 @@ class SurveyResultImportService
         if (in_array($question->type, ['radio', 'select'], true)) {
             $optionIndex = self::suggestedChoiceIndex($value, $question->options->pluck('label')->all());
             $singleChoiceOption = $optionIndex === null ? null : $question->options->values()->get($optionIndex);
-            if (! $singleChoiceOption) {
-                throw new RuntimeException('Jawaban "'.Str::limit($value, 80).'" tidak termasuk pilihan untuk pertanyaan "'.Str::limit($question->label, 100).'". Bersihkan nilai pada tahap Pembersihan data atau sesuaikan pilihan jawaban.');
-            }
-            $answer['value_text'] = $singleChoiceOption->label;
+            $answer['value_text'] = $singleChoiceOption ? $singleChoiceOption->label : $value;
         } elseif (in_array($question->type, ['checkbox', 'checkbox_grid'], true)) {
             $choiceOptions = $question->type === 'checkbox'
                 ? $question->options->pluck('label')->all()
                 : collect($question->config['grid_columns'] ?? [])->pluck('label')->all();
             $normalizedValue = self::normalizeImportedAnswer($question->type, $value, $choiceOptions);
-            if ($normalizedValue === null) {
-                throw new RuntimeException('Terdapat jawaban yang bukan pilihan tersedia untuk pertanyaan "'.Str::limit($question->label, 100).'". Bersihkan nilai pada tahap Pembersihan data.');
-            }
-            $parts = array_values(array_filter(array_map('trim', preg_split('/\s*(?:,|;|\n)\s*/', $normalizedValue) ?: [])));
+            $parts = array_values(array_filter(array_map('trim', preg_split('/\s*(?:,|;|\n)\s*/', $normalizedValue ?? $value) ?: [])));
             $answer['value_json'] = $parts;
             $answer['value_text'] = implode(', ', $parts);
         } elseif ($question->type === 'multiple_grid') {
             $options = collect($question->config['grid_columns'] ?? [])->pluck('label')->all();
             $normalizedValue = self::normalizeImportedAnswer($question->type, $value, $options);
-            if ($normalizedValue === null) {
-                throw new RuntimeException('Jawaban "'.Str::limit($value, 80).'" tidak termasuk pilihan kisi untuk pertanyaan "'.Str::limit($question->label, 100).'". Bersihkan nilai pada tahap Pembersihan data.');
-            }
-            $answer['value_text'] = $normalizedValue;
+            $answer['value_text'] = $normalizedValue ?? $value;
         } elseif ($question->type === 'number' || $question->type === 'linear_scale' || $question->type === 'rating') {
             $numericValue = str_replace(',', '.', $value);
-            if (! is_numeric($numericValue)) {
-                throw new RuntimeException('Jawaban "'.Str::limit($value, 80).'" bukan angka untuk pertanyaan "'.Str::limit($question->label, 100).'".');
+            if (is_numeric($numericValue)) {
+                $answer['value_number'] = (float) $numericValue;
+            } else {
+                $answer['value_text'] = $value;
             }
-            $answer['value_number'] = (float) $numericValue;
         } elseif ($question->type === 'date') {
             $date = self::parseDate($value);
-            if (! $date) {
-                throw new RuntimeException('Jawaban "'.Str::limit($value, 80).'" bukan tanggal yang valid untuk pertanyaan "'.Str::limit($question->label, 100).'".');
+            if ($date) {
+                $answer['value_date'] = $date->format('Y-m-d');
+            } else {
+                $answer['value_text'] = $value;
             }
-            $answer['value_date'] = $date->format('Y-m-d');
         } elseif ($question->type === 'time') {
             $answer['value_text'] = $value;
         } else {
@@ -911,13 +905,437 @@ class SurveyResultImportService
         }
     }
 
-    private static function parseDate(string $value): ?Carbon
+    public static function parseDate(string $value): ?Carbon
     {
+        $value = trim($value);
+        if ($value === '') {
+            return null;
+        }
+
+        // Excel serial date (e.g. 45231)
+        if (is_numeric($value) && (float) $value > 20000 && (float) $value < 100000) {
+            return Carbon::create(1899, 12, 30)->addDays((int) floor((float) $value));
+        }
+
+        // Standard DD/MM/YYYY or DD-MM-YYYY
+        if (preg_match('/^(\d{1,2})[\/\-\.](\d{1,2})[\/\-\.](\d{4})$/', $value, $matches)) {
+            $day = (int) $matches[1];
+            $month = (int) $matches[2];
+            $year = (int) $matches[3];
+            if (checkdate($month, $day, $year)) {
+                return Carbon::create($year, $month, $day)->startOfDay();
+            }
+        }
+
+        // Standard YYYY-MM-DD or YYYY/MM/DD
+        if (preg_match('/^(\d{4})[\/\-\.](\d{1,2})[\/\-\.](\d{1,2})$/', $value, $matches)) {
+            $year = (int) $matches[1];
+            $month = (int) $matches[2];
+            $day = (int) $matches[3];
+            if (checkdate($month, $day, $year)) {
+                return Carbon::create($year, $month, $day)->startOfDay();
+            }
+        }
+
+        // Indonesian / English month name e.g. "17 Mei 2025", "17-Mei-2025"
+        $monthMap = [
+            'januari' => 1, 'jan' => 1, 'january' => 1,
+            'februari' => 2, 'feb' => 2, 'february' => 2,
+            'maret' => 3, 'mar' => 3, 'march' => 3,
+            'april' => 4, 'apr' => 4,
+            'mei' => 5, 'may' => 5,
+            'juni' => 6, 'jun' => 6, 'june' => 6,
+            'juli' => 7, 'jul' => 7, 'july' => 7,
+            'agustus' => 8, 'ags' => 8, 'aug' => 8, 'august' => 8,
+            'september' => 9, 'sep' => 9,
+            'oktober' => 10, 'okt' => 10, 'oct' => 10, 'october' => 10,
+            'november' => 11, 'nov' => 11,
+            'desember' => 12, 'des' => 12, 'dec' => 12, 'december' => 12,
+        ];
+        if (preg_match('/^(\d{1,2})[\s\/\-\.]([a-zA-Z]+)[\s\/\-\.](\d{4})$/u', $value, $m)) {
+            $mLower = strtolower($m[2]);
+            if (isset($monthMap[$mLower])) {
+                $day = (int) $m[1];
+                $month = $monthMap[$mLower];
+                $year = (int) $m[3];
+                if (checkdate($month, $day, $year)) {
+                    return Carbon::create($year, $month, $day)->startOfDay();
+                }
+            }
+        }
+
         try {
             return Carbon::parse($value);
         } catch (Throwable) {
             return null;
         }
+    }
+
+    public static function detectDateFormat(string $value): ?string
+    {
+        $value = trim($value);
+        if ($value === '') {
+            return null;
+        }
+
+        if (is_numeric($value) && (float) $value > 20000 && (float) $value < 100000) {
+            return 'Excel Serial Date';
+        }
+
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $value)) {
+            return 'YYYY-MM-DD (ISO)';
+        }
+
+        if (preg_match('/^\d{1,2}\/\d{1,2}\/\d{4}$/', $value)) {
+            return 'DD/MM/YYYY';
+        }
+
+        if (preg_match('/^\d{1,2}-\d{1,2}-\d{4}$/', $value)) {
+            return 'DD-MM-YYYY';
+        }
+
+        if (preg_match('/^\d{4}\/\d{1,2}\/\d{1,2}$/', $value)) {
+            return 'YYYY/MM/DD';
+        }
+
+        if (preg_match('/^\d{1,2}[\s\/\-\.][a-zA-Z]+[\s\/\-\.]\d{4}$/u', $value)) {
+            return 'DD Bulan YYYY';
+        }
+
+        return null;
+    }
+
+    public static function normalizeRespondentName(string $name): string
+    {
+        $name = trim((string) preg_replace('/\s+/', ' ', $name));
+        if ($name === '' || in_array($name, ['-', '—', '–', '.'], true)) {
+            return '';
+        }
+
+        return Str::title(Str::lower($name));
+    }
+
+    public static function detectEmailTypo(string $email): ?string
+    {
+        $email = trim(Str::lower($email));
+        if ($email === '' || in_array($email, ['-', '—', '–', '.'], true)) {
+            return null;
+        }
+
+        if (! str_contains($email, '@')) {
+            return 'Tidak ada simbol @';
+        }
+
+        $parts = explode('@', $email, 2);
+        $domain = $parts[1] ?? '';
+
+        $commonTypos = [
+            'gmai.com' => 'gmail.com',
+            'gamil.com' => 'gmail.com',
+            'gmial.com' => 'gmail.com',
+            'gmaill.com' => 'gmail.com',
+            'gmaik.com' => 'gmail.com',
+            'yahooo.com' => 'yahoo.com',
+            'yaho.com' => 'yahoo.com',
+            'yaho.co.id' => 'yahoo.co.id',
+            'hotmial.com' => 'hotmail.com',
+            'hotmaill.com' => 'hotmail.com',
+            'outlok.com' => 'outlook.com',
+        ];
+
+        if (isset($commonTypos[$domain])) {
+            return "Domain '@{$domain}' kemungkinan typo (disarankan '@{$commonTypos[$domain]}')";
+        }
+
+        if (! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            return 'Format email tidak valid';
+        }
+
+        return null;
+    }
+
+    public static function normalizeRespondentEmail(string $email): string
+    {
+        $email = trim(Str::lower($email));
+        if ($email === '' || in_array($email, ['-', '—', '–', '.'], true)) {
+            return '';
+        }
+
+        $parts = explode('@', $email, 2);
+        if (count($parts) === 2) {
+            $user = $parts[0];
+            $domain = $parts[1];
+
+            $commonTypos = [
+                'gmai.com' => 'gmail.com',
+                'gamil.com' => 'gmail.com',
+                'gmial.com' => 'gmail.com',
+                'gmaill.com' => 'gmail.com',
+                'gmaik.com' => 'gmail.com',
+                'yahooo.com' => 'yahoo.com',
+                'yaho.com' => 'yahoo.com',
+                'yaho.co.id' => 'yahoo.co.id',
+                'hotmial.com' => 'hotmail.com',
+                'hotmaill.com' => 'hotmail.com',
+                'outlok.com' => 'outlook.com',
+            ];
+
+            if (isset($commonTypos[$domain])) {
+                return $user.'@'.$commonTypos[$domain];
+            }
+        }
+
+        return $email;
+    }
+
+    /**
+     * Ambil baris mentah dari file sumber dengan filter inkonsisten & pagination
+     * untuk inspeksi responden.
+     */
+    public static function getRawRows(
+        string $path,
+        string $disk = 'local',
+        string $columnHeader = '',
+        ?string $targetValue = null,
+        string $type = 'text',
+        array $options = [],
+        array $config = [],
+        int $page = 1,
+        int $perPage = 10,
+    ): array {
+        $data = SurveyFormImportService::readData($path, $disk);
+        if (empty($data['headers']) || empty($data['rows'])) {
+            return [
+                'headers' => [],
+                'rows' => [],
+                'total_matches' => 0,
+                'current_page' => 1,
+                'last_page' => 1,
+                'per_page' => $perPage,
+                'inconsistent_only' => true,
+            ];
+        }
+
+        $headers = $data['headers'];
+        $rows = $data['rows'];
+
+        // Cari header identitas responden
+        $identHeaders = [];
+        foreach ($headers as $colIndex => $hdr) {
+            $norm = self::normalize((string) $hdr);
+            if (self::isTimestampHeader($norm)) {
+                $identHeaders['timestamp'] = (int) $colIndex;
+            } elseif (self::isNameHeader($norm)) {
+                $identHeaders['name'] = (int) $colIndex;
+            } elseif (self::isEmailHeader($norm)) {
+                $identHeaders['email'] = (int) $colIndex;
+            }
+        }
+
+        $targetColIndex = false;
+        if ($columnHeader !== '') {
+            $targetColIndex = array_search($columnHeader, $headers, true);
+            if ($targetColIndex === false) {
+                $targetNorm = self::normalize($columnHeader);
+                foreach ($headers as $idx => $hdr) {
+                    if (self::normalize((string) $hdr) === $targetNorm) {
+                        $targetColIndex = $idx;
+                        break;
+                    }
+                }
+            }
+        }
+
+        $matchedRows = [];
+        $inconsistentOnly = ($targetValue === null);
+
+        foreach ($rows as $rowIndex => $row) {
+            $actualRowNumber = $rowIndex + 2;
+            $cellValue = $targetColIndex !== false ? trim((string) ($row[$targetColIndex] ?? '')) : '';
+
+            $rawName = isset($identHeaders['name']) ? trim((string) ($row[$identHeaders['name']] ?? '')) : '';
+            $rawEmail = isset($identHeaders['email']) ? trim((string) ($row[$identHeaders['email']] ?? '')) : '';
+            $timestamp = isset($identHeaders['timestamp']) ? trim((string) ($row[$identHeaders['timestamp']] ?? '')) : '-';
+
+            $name = self::normalizeRespondentName($rawName);
+            $email = $rawEmail;
+            $emailTypo = self::detectEmailTypo($rawEmail);
+
+            $isDashOrEmpty = in_array($cellValue, ['', '-', '—', '–', '.'], true);
+            $isValid = $isDashOrEmpty ? false : self::isValidImportedAnswer($type, $cellValue, $options, $config);
+
+            $match = false;
+            if ($targetValue !== null) {
+                $match = ($cellValue === $targetValue);
+            } else {
+                // Tampilkan data yang tidak konsisten saja
+                $match = (! $isValid);
+            }
+
+            if ($match) {
+                $matchedRows[] = [
+                    'row_number' => $actualRowNumber,
+                    'name' => $name !== '' ? $name : ($rawName !== '' ? $rawName : '-'),
+                    'email' => $email !== '' ? $email : '-',
+                    'email_typo' => $emailTypo,
+                    'timestamp' => $timestamp !== '' ? $timestamp : '-',
+                    'cell_value' => $cellValue,
+                    'is_dash' => in_array($cellValue, ['-', '—', '–', '.'], true),
+                    'has_inconsistency' => ! $isValid,
+                    'all_cells' => $row,
+                ];
+            }
+        }
+
+        $totalMatches = count($matchedRows);
+        $lastPage = max(1, (int) ceil($totalMatches / $perPage));
+        $page = min(max(1, $page), $lastPage);
+        $slicedRows = array_slice($matchedRows, ($page - 1) * $perPage, $perPage);
+
+        return [
+            'headers' => $headers,
+            'target_header' => $columnHeader,
+            'target_value' => $targetValue,
+            'type' => $type,
+            'total_matches' => $totalMatches,
+            'rows' => $slicedRows,
+            'page' => $page,
+            'current_page' => $page,
+            'last_page' => $lastPage,
+            'per_page' => $perPage,
+            'inconsistent_only' => $inconsistentOnly,
+        ];
+    }
+
+    /**
+     * Inspeksi detail lengkap seluruh kolom untuk satu baris tertentu,
+     * dengan penandaan warna merah pada kolom yang tidak valid / tidak lengkap.
+     */
+    public static function getFullRowDetails(
+        string $path,
+        string $disk = 'local',
+        int $rowNumber = 2,
+        array $cleaningProfiles = []
+    ): ?array {
+        $data = SurveyFormImportService::readData($path, $disk);
+        if (empty($data['headers']) || empty($data['rows'])) {
+            return null;
+        }
+
+        $headers = $data['headers'];
+        $rows = $data['rows'];
+
+        $targetRow = null;
+        foreach ($rows as $rowIndex => $r) {
+            if (($rowIndex + 2) === $rowNumber) {
+                $targetRow = $r;
+                break;
+            }
+        }
+
+        if ($targetRow === null) {
+            return null;
+        }
+
+        $profilesBySource = [];
+        foreach ($cleaningProfiles as $cp) {
+            $src = (string) ($cp['source'] ?? '');
+            if ($src !== '') {
+                $profilesBySource[$src] = $cp;
+            }
+        }
+
+        // Cari identitas
+        $rawName = '';
+        $rawEmail = '';
+        $timestamp = '-';
+        foreach ($headers as $colIndex => $hdr) {
+            $norm = self::normalize((string) $hdr);
+            if (self::isNameHeader($norm)) {
+                $rawName = trim((string) ($targetRow[$colIndex] ?? ''));
+            } elseif (self::isEmailHeader($norm)) {
+                $rawEmail = trim((string) ($targetRow[$colIndex] ?? ''));
+            } elseif (self::isTimestampHeader($norm)) {
+                $timestamp = trim((string) ($targetRow[$colIndex] ?? ''));
+            }
+        }
+
+        $cells = [];
+        $invalidCount = 0;
+        $emptyCount = 0;
+        $warningCount = 0;
+        $validCount = 0;
+
+        foreach ($headers as $colIndex => $header) {
+            $headerStr = (string) $header;
+            $val = trim((string) ($targetRow[$colIndex] ?? ''));
+            $normHdr = self::normalize($headerStr);
+
+            $status = 'valid';
+            $badge = 'Sesuai';
+            $message = 'Data konsisten';
+
+            if (self::isEmailHeader($normHdr)) {
+                $typo = self::detectEmailTypo($val);
+                if ($typo !== null) {
+                    $status = 'warning';
+                    $badge = 'Typo Email';
+                    $message = $typo;
+                    $warningCount++;
+                } else {
+                    $validCount++;
+                }
+            } elseif (in_array($val, ['', '-', '—', '–', '.'], true)) {
+                $status = 'empty';
+                $badge = ($val === '' ? 'Kosong' : 'Simbol (-) Nullable');
+                $message = 'Responden tidak mengisi atau memasukkan simbol tanda hubung';
+                $emptyCount++;
+            } elseif (isset($profilesBySource[$headerStr])) {
+                $cp = $profilesBySource[$headerStr];
+                $isValid = self::isValidImportedAnswer(
+                    (string) ($cp['type'] ?? 'text'),
+                    $val,
+                    $cp['options'] ?? [],
+                    $cp['config'] ?? []
+                );
+
+                if (! $isValid) {
+                    $status = 'invalid';
+                    $badge = 'Perlu Perbaikan';
+                    $message = 'Nilai tidak cocok dengan tipe pertanyaan '.($cp['type'] ?? 'jawaban');
+                    $invalidCount++;
+                } else {
+                    $validCount++;
+                }
+            } else {
+                $validCount++;
+            }
+
+            $cells[] = [
+                'header' => $headerStr,
+                'value' => $val,
+                'status' => $status,
+                'badge' => $badge,
+                'message' => $message,
+            ];
+        }
+
+        return [
+            'row_number' => $rowNumber,
+            'name' => self::normalizeRespondentName($rawName) ?: ($rawName ?: '-'),
+            'raw_name' => $rawName,
+            'email' => $rawEmail ?: '-',
+            'email_typo' => self::detectEmailTypo($rawEmail),
+            'timestamp' => $timestamp ?: '-',
+            'cells' => $cells,
+            'summary' => [
+                'total' => count($cells),
+                'invalid' => $invalidCount,
+                'empty' => $emptyCount,
+                'warning' => $warningCount,
+                'valid' => $validCount,
+            ],
+        ];
     }
 
     private static function normalize(string $value): string

@@ -51,3 +51,40 @@ test('normalizes choice answers to the options used by the destination form', fu
         ->and(SurveyResultImportService::normalizeImportedAnswer('checkbox', 'B; A', ['A', 'B']))->toBe('B, A')
         ->and(SurveyResultImportService::normalizeImportedAnswer('checkbox', 'A; Tidak dikenal', ['A', 'B']))->toBeNull();
 });
+
+test('detects date formats and parses varied date notations including excel serials', function () {
+    expect(SurveyResultImportService::detectDateFormat('2025-05-17'))->toBe('YYYY-MM-DD (ISO)')
+        ->and(SurveyResultImportService::detectDateFormat('17/05/2025'))->toBe('DD/MM/YYYY')
+        ->and(SurveyResultImportService::detectDateFormat('17-05-2025'))->toBe('DD-MM-YYYY')
+        ->and(SurveyResultImportService::detectDateFormat('17 Mei 2025'))->toBe('DD Bulan YYYY')
+        ->and(SurveyResultImportService::detectDateFormat('45429'))->toBe('Excel Serial Date')
+        ->and(SurveyResultImportService::detectDateFormat('bukan tanggal'))->toBeNull();
+});
+
+test('normalizes respondent name to title case', function () {
+    expect(SurveyResultImportService::normalizeRespondentName('BAMBANG SAPUTRO'))->toBe('Bambang Saputro')
+        ->and(SurveyResultImportService::normalizeRespondentName('bambang saputro'))->toBe('Bambang Saputro')
+        ->and(SurveyResultImportService::normalizeRespondentName('  Bambang   Saputro  '))->toBe('Bambang Saputro')
+        ->and(SurveyResultImportService::normalizeRespondentName(''))->toBe('');
+});
+
+test('detects and corrects common email domain typos', function () {
+    expect(SurveyResultImportService::detectEmailTypo('bambang@gmai.com'))->toContain('gmail.com')
+        ->and(SurveyResultImportService::detectEmailTypo('bambang@gmail.com'))->toBeNull()
+        ->and(SurveyResultImportService::normalizeRespondentEmail('bambang@gmai.com'))->toBe('bambang@gmail.com')
+        ->and(SurveyResultImportService::normalizeRespondentEmail('andi@yaho.com'))->toBe('andi@yahoo.com')
+        ->and(SurveyResultImportService::normalizeRespondentEmail('siti@outlok.com'))->toBe('siti@outlook.com');
+});
+
+test('treats dashes and n/a as blank or skipped nullable answers', function () {
+    $rules = [
+        'Komentar Tambahan' => [
+            '-' => '',
+            'N/A' => '',
+        ],
+    ];
+
+    expect(SurveyResultImportService::cleanImportedValue('Komentar Tambahan', '-', $rules))->toBeNull()
+        ->and(SurveyResultImportService::cleanImportedValue('Komentar Tambahan', 'N/A', $rules))->toBeNull()
+        ->and(SurveyResultImportService::cleanImportedValue('Komentar Tambahan', 'Sudah bagus', $rules))->toBe('Sudah bagus');
+});

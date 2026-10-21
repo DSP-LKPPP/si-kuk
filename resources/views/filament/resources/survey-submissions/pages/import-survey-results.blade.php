@@ -76,9 +76,12 @@
                                 <div class="import-cleaning-alert-backdrop">
                                     <section class="import-cleaning-alert" role="alertdialog" aria-modal="true" aria-labelledby="cleaning-alert-title">
                                         <span aria-hidden="true">!</span>
-                                        <h2 id="cleaning-alert-title">Data perlu diperbaiki</h2>
-                                        <p>{{ number_format($this->cleaningIssueCount(), 0, ',', '.') }} nilai belum valid untuk tipe pertanyaan tujuan. Persiapan data tetap terkunci sampai setiap nilai diperbaiki atau dikosongkan.</p>
-                                        <button type="button" wire:click="closeCleaningReviewDialog">Tinjau nilai sekarang</button>
+                                        <h2 id="cleaning-alert-title">Masih ada nilai yang perlu ditinjau</h2>
+                                        <p>{{ number_format($this->cleaningIssueCount(), 0, ',', '.') }} nilai terdeteksi berbeda dari format standar. Anda dapat langsung menerapkan sesuai data asli dari file, atau meninjaunya secara manual.</p>
+                                        <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px;">
+                                            <button type="button" style="background:#15803d" wire:click="applyOriginalDataAndContinue">✓ Terapkan sesuai data asli saja</button>
+                                            <button type="button" style="background:#eef2f7;color:#1c2e49" wire:click="closeCleaningReviewDialog">Tinjau manual</button>
+                                        </div>
                                     </section>
                                 </div>
                             @endif
@@ -114,57 +117,238 @@
                                     @endif
                                 </div>
                             @elseif($previewTab === 'cleaning')
+                                @php
+                                    $cleaningStats = $this->cleaningStats();
+                                    $hasAutoFixable = false;
+                                    foreach ($cleaningProfiles as $p) {
+                                        if (!empty($p['can_autofix_date']) || !empty($p['can_automatch_choices']) || !empty($p['has_dash_values'])) {
+                                            $hasAutoFixable = true;
+                                            break;
+                                        }
+                                    }
+                                @endphp
                                 <div class="import-cleaning-tab">
-                                    <div class="import-cleaning-intro">
-                                        <strong>Tinjau jawaban berdasarkan tipe pertanyaan tujuan</strong>
-                                        <p>Pemeriksaan tidak hanya untuk jawaban Iya/Tidak. Pilihan harus cocok dengan opsi, angka dan skala harus valid, tanggal/waktu harus benar, dan jawaban kotak centang/kisi harus cocok dengan pilihannya. Nilai yang belum jelas dapat dikoreksi atau dijadikan kosong tanpa menghapus baris responden.</p>
-                                        @if($this->cleaningIssueCount() > 0)
-                                            <div id="cleaning-continue-help" class="import-cleaning-issue-summary" role="status"><strong>{{ number_format($this->cleaningIssueCount(), 0, ',', '.') }} nilai perlu ditinjau.</strong> Persiapan data terkunci sampai semua nilai valid, dikoreksi, atau dikosongkan.</div>
-                                        @else
-                                            <div id="cleaning-continue-help" class="import-cleaning-ready" role="status"><strong>Semua nilai sudah sesuai.</strong> Anda dapat melanjutkan ke Persiapan data.</div>
+                                    <div class="import-cleaning-intro" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:14px;">
+                                        <div style="flex:1;min-width:260px;">
+                                            <strong>Pembersihan Data</strong>
+                                            <p>Pilih <strong>Terapkan sesuai data asli</strong> jika Anda ingin langsung memakai jawaban apa adanya dari file Excel/CSV tanpa mengubah format.</p>
+                                            @if($this->cleaningIssueCount() > 0)
+                                                <div id="cleaning-continue-help" class="import-cleaning-issue-summary" role="status">
+                                                    <strong>⚠️ {{ number_format($this->cleaningIssueCount(), 0, ',', '.') }} nilai perlu ditinjau.</strong> Klik <em>Terapkan sesuai data asli</em> atau pilih tindakan pada kolom di bawah.
+                                                </div>
+                                            @else
+                                                <div id="cleaning-continue-help" class="import-cleaning-ready" role="status">
+                                                    <strong>✓ Semua nilai sudah sesuai.</strong> Anda dapat langsung melanjutkan ke tahap Persiapan data.
+                                                </div>
+                                            @endif
+                                        </div>
+                                        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+                                            @if(count($cleaningProfiles) > 0)
+                                                <button type="button" class="import-autofix-all-btn" style="background:linear-gradient(135deg,#15803d,#166534)" wire:click="applyOriginalDataAll">
+                                                    ✓ Terapkan sesuai data asli saja
+                                                </button>
+                                            @endif
+                                            @if($hasAutoFixable && $this->cleaningIssueCount() > 0)
+                                                <button type="button" class="import-autofix-all-btn" wire:click="autoFixAllQuestions">
+                                                    ⚡ Perbaiki format otomatis
+                                                </button>
+                                            @endif
+                                        </div>
+                                    </div>
+
+                                    {{-- TAB FILTER PERTANYAAN (SESUAI, PERLU DITINJAU, DIPERBAIKI, SEMUA) --}}
+                                    <div class="import-cleaning-nav-bar">
+                                        <div class="import-cleaning-tabs-pill" role="tablist" aria-label="Filter status pertanyaan">
+                                            <button type="button" role="tab" aria-selected="{{ $cleaningFilterTab === 'review' ? 'true' : 'false' }}" class="import-pill-tab {{ $cleaningFilterTab === 'review' ? 'is-active is-review' : '' }}" wire:click="$set('cleaningFilterTab', 'review')">
+                                                <span>⚠️ Perlu Ditinjau</span>
+                                                <span class="import-pill-badge">{{ $cleaningStats['review'] }}</span>
+                                            </button>
+                                            <button type="button" role="tab" aria-selected="{{ $cleaningFilterTab === 'fixed' ? 'true' : 'false' }}" class="import-pill-tab {{ $cleaningFilterTab === 'fixed' ? 'is-active is-fixed' : '' }}" wire:click="$set('cleaningFilterTab', 'fixed')">
+                                                <span>✏️ Diperbaiki / Data Asli</span>
+                                                <span class="import-pill-badge">{{ $cleaningStats['fixed'] }}</span>
+                                            </button>
+                                            <button type="button" role="tab" aria-selected="{{ $cleaningFilterTab === 'valid' ? 'true' : 'false' }}" class="import-pill-tab {{ $cleaningFilterTab === 'valid' ? 'is-active is-valid' : '' }}" wire:click="$set('cleaningFilterTab', 'valid')">
+                                                <span>✓ Sesuai</span>
+                                                <span class="import-pill-badge">{{ $cleaningStats['valid'] }}</span>
+                                            </button>
+                                            <button type="button" role="tab" aria-selected="{{ $cleaningFilterTab === 'all' ? 'true' : 'false' }}" class="import-pill-tab {{ $cleaningFilterTab === 'all' ? 'is-active' : '' }}" wire:click="$set('cleaningFilterTab', 'all')">
+                                                <span>📋 Semua Kolom</span>
+                                                <span class="import-pill-badge">{{ $cleaningStats['all'] }}</span>
+                                            </button>
+                                        </div>
+                                        @if($cleaningStats['applied_fixes'] > 0)
+                                            <div class="import-cleaning-summary-chip">
+                                                <span>✓ {{ $cleaningStats['applied_fixes'] }} nilai disesuaikan</span>
+                                            </div>
                                         @endif
                                     </div>
+
+                                    {{-- DAFTAR KOLOM / PERTANYAAN --}}
+                                    @php $renderedCount = 0; @endphp
                                     @forelse($cleaningProfiles as $profileIndex => $profile)
-                                        <section class="import-cleaning-question">
-                                            <header><div><small>{{ strtoupper($this->cleaningTypeLabel($profile['type'])) }} · KOLOM JAWABAN</small><strong>{{ $profile['source'] }}</strong></div><span>{{ count($profile['options']) }} pilihan tujuan</span></header>
-                                            @if(count($profile['options']))
-                                                <div class="import-cleaning-options"><span>Pilihan yang akan dipakai:</span>@foreach($profile['options'] as $option)<strong>{{ $option }}</strong>@endforeach</div>
-                                            @endif
-                                            @if($profile['omitted_distinct_count'] > 0)
-                                                <div class="import-warning"><strong>Perlu tindakan:</strong> {{ number_format($profile['omitted_distinct_count'], 0, ',', '.') }} nilai unik tambahan tidak dapat ditampilkan sekaligus. Persiapan data dikunci agar nilai tersebut tidak lolos tanpa pemeriksaan. Pecah file menjadi beberapa bagian dengan header yang sama, lalu unggah setiap bagian secara terpisah.</div>
-                                            @endif
-                                            <div class="import-cleaning-table-wrap">
-                                                <table class="import-cleaning-table">
-                                                    <thead><tr><th>Nilai pada file</th><th>Jumlah baris</th><th>Status</th><th>Tindakan</th></tr></thead>
-                                                    <tbody>
-                                                        @foreach($profile['values'] as $valueIndex => $value)
-                                                            <tr>
-                                                                <td><code>{{ $value['value'] }}</code></td>
-                                                                <td>{{ number_format((int) $value['count'], 0, ',', '.') }}</td>
-                                                                <td><span class="import-cleaning-status {{ $this->isCleaningValueResolved($profileIndex, $valueIndex) ? 'is-resolved' : 'is-review' }}">{{ $this->cleaningValueStatusLabel($profileIndex, $valueIndex) }}</span></td>
-                                                                <td>
-                                                                    <select wire:model.live="data.cleaning_actions.{{ $profileIndex }}.{{ $valueIndex }}" aria-label="Tindakan untuk nilai {{ $value['value'] }}">
-                                                                        <option value="review">Pilih tindakan</option>
-                                                                        <option value="keep" @disabled(! $value['is_valid'])>Pertahankan nilai asli</option>
-                                                                        <option value="skip">Jadikan jawaban kosong</option>
-                                                                        @foreach($profile['options'] as $optionIndex => $option)
-                                                                            <option value="map:{{ $optionIndex }}">Samakan menjadi “{{ $option }}”</option>
-                                                                        @endforeach
-                                                                        <option value="replace">Koreksi dengan nilai lain</option>
-                                                                    </select>
-                                                                    @if(($data['cleaning_actions'][$profileIndex][$valueIndex] ?? '') === 'replace')
-                                                                        <input type="text" class="import-cleaning-replacement" wire:model.live.debounce.300ms="data.cleaning_replacements.{{ $profileIndex }}.{{ $valueIndex }}" placeholder="{{ $profile['type'] === 'date' ? 'Contoh: 2026-10-20' : ($profile['type'] === 'time' ? 'Contoh: 09:30' : (in_array($profile['type'], ['number', 'linear_scale', 'rating'], true) ? 'Masukkan angka yang valid' : (in_array($profile['type'], ['checkbox', 'checkbox_grid'], true) ? 'Pisahkan setiap pilihan dengan koma' : 'Masukkan nilai yang sesuai tipe jawaban'))) }}" aria-label="Nilai koreksi untuk {{ $value['value'] }}" />
-                                                                    @endif
-                                                                </td>
-                                                            </tr>
+                                        @php
+                                            $hasIssues = $this->profileHasIssues($profileIndex);
+                                            $isFixed = $this->profileIsFixed($profileIndex);
+                                            $isValid = $this->profileIsValid($profileIndex);
+                                            $isKeptOriginal = !empty($data['cleaning_keep_original'][$profile['source'] ?? '']);
+
+                                            if ($cleaningFilterTab === 'review' && ! $hasIssues) continue;
+                                            if ($cleaningFilterTab === 'fixed' && ! $isFixed) continue;
+                                            if ($cleaningFilterTab === 'valid' && ! $isValid) continue;
+
+                                            $renderedCount++;
+                                        @endphp
+
+                                        {{-- KOLOM YANG 100% VALID ATAU DITERAPKAN SESUAI DATA ASLI (RINGKAS) --}}
+                                        @if((($profile['is_all_valid'] ?? false) && empty($profile['values'])) || $isKeptOriginal)
+                                            <article class="import-cleaning-question is-compact-valid">
+                                                <div class="import-compact-valid-inner">
+                                                    <div class="import-compact-valid-left">
+                                                        <span class="import-valid-check-icon">✓</span>
+                                                        <div>
+                                                            <div class="import-compact-meta">
+                                                                <small>{{ strtoupper($this->cleaningTypeLabel($profile['type'])) }} · {{ $isKeptOriginal ? 'SESUAI DATA ASLI' : 'KOLOM VALID' }}</small>
+                                                                @if(!empty($profile['detected_format']))
+                                                                    <span class="import-format-tag">Format: {{ $profile['detected_format'] }}</span>
+                                                                @endif
+                                                            </div>
+                                                            <strong>{{ $profile['source'] }}</strong>
+                                                            <div class="import-compact-count">
+                                                                @if($isKeptOriginal)
+                                                                    Diterapkan sesuai data asli ({{ number_format((int) ($profile['total_answers'] ?? 0), 0, ',', '.') }} baris jawaban dipertahankan)
+                                                                @else
+                                                                    {{ number_format((int) ($profile['valid_answers'] ?? $profile['total_answers'] ?? 0), 0, ',', '.') }} baris jawaban (100%) valid & konsisten
+                                                                @endif
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                    <div class="import-compact-valid-right">
+                                                        <button type="button" class="import-inspect-btn" wire:click="inspectRawRowsByProfile({{ $profileIndex }})">
+                                                            👁 Lihat Data Asli
+                                                        </button>
+                                                        <span class="import-cleaning-status is-resolved">✓ {{ $isKeptOriginal ? 'Sesuai data asli' : 'Sesuai' }}</span>
+                                                    </div>
+                                                </div>
+                                            </article>
+                                        @else
+                                            {{-- KOLOM DENGAN NILAI PERLU DITINJAU / DIPERBAIKI --}}
+                                            <section class="import-cleaning-question {{ $hasIssues ? 'has-issues' : 'is-resolved' }}">
+                                                <header>
+                                                    <div>
+                                                        <div class="import-compact-meta">
+                                                            <small>{{ strtoupper($this->cleaningTypeLabel($profile['type'])) }} · KOLOM JAWABAN</small>
+                                                            @if(!empty($profile['detected_format']))
+                                                                <span class="import-format-tag">Format Terdeteksi: {{ $profile['detected_format'] }}</span>
+                                                            @endif
+                                                        </div>
+                                                        <strong>{{ $profile['source'] }}</strong>
+                                                    </div>
+                                                    <div class="import-cleaning-header-actions">
+                                                        <button type="button" class="import-autofix-btn" style="background:#f0fdf4;color:#15803d;border-color:#bbf7d0" wire:click="applyOriginalDataForColumn({{ $profileIndex }})">
+                                                            ✓ Terapkan sesuai data asli
+                                                        </button>
+                                                        @if(!empty($profile['can_autofix_date']))
+                                                            <button type="button" class="import-autofix-btn" wire:click="autoFixDateColumn({{ $profileIndex }})">
+                                                                ⚡ Format ke YYYY-MM-DD
+                                                            </button>
+                                                        @endif
+                                                        @if(!empty($profile['can_automatch_choices']))
+                                                            <button type="button" class="import-autofix-btn" wire:click="autoMatchChoices({{ $profileIndex }})">
+                                                                ⚡ Cocokkan Otomatis
+                                                            </button>
+                                                        @endif
+                                                        @if(!empty($profile['has_dash_values']))
+                                                            <button type="button" class="import-autofix-btn" style="background: #eef2ff; color: #4338ca; border-color: #c7d2fe" wire:click="autoSkipDashValues({{ $profileIndex }})">
+                                                                ⚡ Kosongkan Simbol (-)
+                                                            </button>
+                                                        @endif
+                                                        <button type="button" class="import-inspect-btn" wire:click="inspectRawRowsByProfile({{ $profileIndex }})">
+                                                            👁 Lihat Data Asli
+                                                        </button>
+                                                        @if(count($profile['options']))
+                                                            <span class="import-options-count-badge">{{ count($profile['options']) }} pilihan</span>
+                                                        @endif
+                                                    </div>
+                                                </header>
+
+                                                @if(count($profile['options']))
+                                                    <div class="import-cleaning-options">
+                                                        <span>Pilihan yang akan dipakai:</span>
+                                                        @foreach($profile['options'] as $option)
+                                                            <strong>{{ $option }}</strong>
                                                         @endforeach
-                                                    </tbody>
-                                                </table>
-                                            </div>
-                                        </section>
+                                                    </div>
+                                                @endif
+
+                                                @if($profile['omitted_distinct_count'] > 0)
+                                                    <div class="import-warning">
+                                                        <strong>Perhatian:</strong> {{ number_format($profile['omitted_distinct_count'], 0, ',', '.') }} nilai unik lainnya tidak ditampilkan semua. Klik <strong>✓ Terapkan sesuai data asli</strong> di atas jika ingin mempertahankan seluruh jawaban asli pada kolom ini.
+                                                    </div>
+                                                @endif
+
+                                                <div class="import-cleaning-table-wrap">
+                                                    <table class="import-cleaning-table">
+                                                        <thead>
+                                                            <tr>
+                                                                <th>Nilai pada file sumber</th>
+                                                                <th>Jumlah baris</th>
+                                                                <th>Status</th>
+                                                                <th>Tindakan perbaikan</th>
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody>
+                                                            @foreach($profile['values'] as $valueIndex => $value)
+                                                                <tr>
+                                                                    <td>
+                                                                        <div class="import-val-cell">
+                                                                            <code>{{ $value['value'] }}</code>
+                                                                            <button type="button" class="import-val-inspect-btn" title="Cari baris responden dengan nilai ini" wire:click="inspectRawRowsByProfileValue({{ $profileIndex }}, {{ $valueIndex }})">
+                                                                                👁 Responden
+                                                                            </button>
+                                                                        </div>
+                                                                    </td>
+                                                                    <td><strong>{{ number_format((int) $value['count'], 0, ',', '.') }}</strong> baris</td>
+                                                                    <td>
+                                                                        <span class="import-cleaning-status {{ $this->isCleaningValueResolved($profileIndex, $valueIndex) ? 'is-resolved' : 'is-review' }}">
+                                                                            {{ $this->cleaningValueStatusLabel($profileIndex, $valueIndex) }}
+                                                                        </span>
+                                                                    </td>
+                                                                    <td>
+                                                                        <div class="import-action-cell">
+                                                                            <select wire:model.live="data.cleaning_actions.{{ $profileIndex }}.{{ $valueIndex }}" aria-label="Tindakan untuk nilai {{ $value['value'] }}">
+                                                                                <option value="review">Pilih tindakan</option>
+                                                                                <option value="keep">Terapkan sesuai data asli</option>
+                                                                                <option value="skip">Jadikan jawaban kosong</option>
+                                                                                @foreach($profile['options'] as $optionIndex => $option)
+                                                                                    <option value="map:{{ $optionIndex }}">Samakan menjadi “{{ $option }}”</option>
+                                                                                @endforeach
+                                                                                <option value="replace">Koreksi dengan nilai lain</option>
+                                                                            </select>
+                                                                            @if(($data['cleaning_actions'][$profileIndex][$valueIndex] ?? '') === 'replace')
+                                                                                <input type="text" class="import-cleaning-replacement" wire:model.live.debounce.300ms="data.cleaning_replacements.{{ $profileIndex }}.{{ $valueIndex }}" placeholder="{{ $profile['type'] === 'date' ? 'Contoh: 2026-10-20' : ($profile['type'] === 'time' ? 'Contoh: 09:30' : (in_array($profile['type'], ['number', 'linear_scale', 'rating'], true) ? 'Masukkan angka yang valid' : (in_array($profile['type'], ['checkbox', 'checkbox_grid'], true) ? 'Pisahkan setiap pilihan dengan koma' : 'Masukkan nilai yang sesuai tipe jawaban'))) }}" aria-label="Nilai koreksi untuk {{ $value['value'] }}" />
+                                                                            @endif
+                                                                        </div>
+                                                                    </td>
+                                                                </tr>
+                                                            @endforeach
+                                                        </tbody>
+                                                    </table>
+                                                </div>
+                                            </section>
+                                        @endif
                                     @empty
-                                        <div class="import-empty-analysis"><strong>Tidak ada kolom bertipe khusus yang perlu dibersihkan</strong><p>Jawaban teks bebas tetap dipertahankan. Kolom lain akan diperiksa setelah dipetakan ke pertanyaan tujuan pada tahap Persiapan data.</p></div>
+                                        <div class="import-empty-analysis">
+                                            <strong>Tidak ada kolom bertipe khusus yang perlu dibersihkan</strong>
+                                            <p>Jawaban teks bebas tetap dipertahankan. Anda dapat langsung melanjutkan ke tahap Persiapan data.</p>
+                                        </div>
                                     @endforelse
+
+                                    @if(count($cleaningProfiles) > 0 && $renderedCount === 0)
+                                        <div class="import-empty-analysis" style="padding: 30px; text-align: center;">
+                                            <strong>✓ Tidak ada lagi kolom yang perlu ditinjau pada tab ini.</strong>
+                                            <p>Semua kolom sudah sesuai atau telah diterapkan sesuai data asli.</p>
+                                        </div>
+                                    @endif
                                 </div>
                             @elseif($previewTab === 'configuration')
                                 <div class="import-config-tab">
@@ -242,12 +426,337 @@
             </div>
         @endif
 
+        {{-- MODAL INSPEKSI DATA ASLI RESPONDEN (HANYA DATA ANOMALI / INKONSISTEN & BERPAGINASI) --}}
+        @if($rawDataModalOpen)
+            <div class="import-cleaning-alert-backdrop" style="z-index: 10002" wire:click.self="closeRawDataModal">
+                <section class="import-raw-data-modal" role="dialog" aria-modal="true">
+                    <header class="import-raw-modal-header">
+                        <div>
+                            <span class="import-eyebrow">INSPEKSI DATA ASLI</span>
+                            <h3>Data Responden pada File Sumber</h3>
+                            <p>
+                                Kolom: <strong>{{ $rawRowsData['target_header'] ?? '-' }}</strong>
+                                @if(!empty($rawRowsData['target_value']))
+                                    · Nilai Spesifik: <code>{{ $rawRowsData['target_value'] }}</code>
+                                @else
+                                    · <span class="import-inconsistent-tag">Menampilkan data inkonsisten saja</span>
+                                @endif
+                                (Ditemukan {{ number_format($rawRowsData['total_matches'] ?? 0, 0, ',', '.') }} baris)
+                            </p>
+                        </div>
+                        <button type="button" class="import-modal-close" wire:click="closeRawDataModal" aria-label="Tutup dialog">×</button>
+                    </header>
+                    <div class="import-raw-modal-body">
+                        @if(empty($rawRowsData['rows']))
+                            <div class="import-empty-analysis">
+                                <strong>Tidak ada baris anomali pada kolom ini</strong>
+                                <p>Semua baris responden telah terisi dengan format valid atau nilai yang konsisten.</p>
+                            </div>
+                        @else
+                            <div class="import-raw-table-wrap">
+                                <table class="import-raw-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Baris</th>
+                                            <th>Nama Responden</th>
+                                            <th>Email</th>
+                                            <th>Waktu Pengisian</th>
+                                            <th>Nilai Kolom Ini</th>
+                                            <th style="text-align: right">Aksi</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach($rawRowsData['rows'] as $r)
+                                            <tr class="{{ !empty($r['has_inconsistency']) ? 'is-row-flagged' : '' }}">
+                                                <td><span class="import-row-badge">#{{ $r['row_number'] }}</span></td>
+                                                <td><strong>{{ $r['name'] }}</strong></td>
+                                                <td><span class="import-email-text">{{ $r['email'] }}</span></td>
+                                                <td><small class="import-time-text">{{ $r['timestamp'] }}</small></td>
+                                                <td>
+                                                    <code class="{{ !empty($r['has_inconsistency']) ? 'is-invalid-code' : '' }}">
+                                                        {{ $r['cell_value'] !== '' ? $r['cell_value'] : '(kosong / simbol -)' }}
+                                                    </code>
+                                                </td>
+                                                <td style="text-align: right">
+                                                    <button type="button" class="import-inspect-row-btn" wire:click="inspectFullRowDetail({{ $r['row_number'] }})">
+                                                        Lihat Semua Kolom →
+                                                    </button>
+                                                </td>
+                                            </tr>
+                                        @endforeach
+                                    </tbody>
+                                </table>
+                            </div>
+                        @endif
+                    </div>
+                    <footer class="import-raw-modal-footer">
+                        <div class="import-pagination-controls">
+                            <span class="import-page-indicator">
+                                Halaman <strong>{{ $rawRowsData['page'] ?? 1 }}</strong> dari <strong>{{ max(1, $rawRowsData['last_page'] ?? 1) }}</strong>
+                                ({{ number_format($rawRowsData['total_matches'] ?? 0, 0, ',', '.') }} baris)
+                            </span>
+                            <div class="import-page-buttons">
+                                <button type="button" class="import-page-btn" wire:click="previousRawDataPage" @if(($rawRowsData['page'] ?? 1) <= 1) disabled @endif>
+                                    ← Sebelumnya
+                                </button>
+                                <button type="button" class="import-page-btn" wire:click="nextRawDataPage" @if(($rawRowsData['page'] ?? 1) >= ($rawRowsData['last_page'] ?? 1)) disabled @endif>
+                                    Berikutnya →
+                                </button>
+                            </div>
+                        </div>
+                        <button type="button" class="import-secondary-btn" wire:click="closeRawDataModal">Tutup</button>
+                    </footer>
+                </section>
+            </div>
+        @endif
+
+        {{-- MODAL DETAIL LENGKAP SEMUA KOLOM (DENGAN PENANDAAN MERAH UNTUK KOLOM TIDAK SESUAI) --}}
+        @if($rowDetailModalOpen)
+            <div class="import-cleaning-alert-backdrop" style="z-index: 10005" wire:click.self="closeRowDetailModal">
+                <section class="import-raw-data-modal" style="width: min(100%, 820px)" role="dialog" aria-modal="true">
+                    <header class="import-raw-modal-header">
+                        <div>
+                            <span class="import-eyebrow">DETAIL BARIS LENGKAP RESPONDEN</span>
+                            <h3>Baris #{{ $selectedRowDetail['row_number'] ?? '-' }} · {{ $selectedRowDetail['name'] ?? '-' }}</h3>
+                            <p>
+                                Email: <strong>{{ $selectedRowDetail['email'] ?? '-' }}</strong>
+                                @if(!empty($selectedRowDetail['email_has_typo']))
+                                    <span class="import-typo-warning">⚠️ Typo Domain (Asli: {{ $selectedRowDetail['raw_email'] }})</span>
+                                @endif
+                                · Waktu: {{ $selectedRowDetail['timestamp'] ?? '-' }}
+                            </p>
+                            @if(($selectedRowDetail['invalid_count'] ?? 0) > 0)
+                                <div class="import-row-error-summary">
+                                    ⚠️ Ditemukan <strong>{{ $selectedRowDetail['invalid_count'] }} kolom</strong> tidak sesuai / inkonsisten (ditandai merah).
+                                </div>
+                            @else
+                                <div class="import-row-valid-summary">
+                                    ✓ Semua data pada baris responden ini konsisten dan valid.
+                                </div>
+                            @endif
+                        </div>
+                        <button type="button" class="import-modal-close" wire:click="closeRowDetailModal" aria-label="Tutup">×</button>
+                    </header>
+                    <div class="import-raw-modal-body" style="max-height: 55vh; overflow-y: auto;">
+                        <div class="import-raw-table-wrap">
+                            <table class="import-raw-table import-detail-table">
+                                <thead>
+                                    <tr>
+                                        <th style="width: 38%">Nama Kolom / Header</th>
+                                        <th style="width: 14%">Tipe Kolom</th>
+                                        <th>Nilai Sumber</th>
+                                        <th style="width: 18%">Status Data</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach($selectedRowDetail['cells'] ?? [] as $cell)
+                                        <tr class="import-detail-row status-{{ $cell['status'] ?? 'valid' }}">
+                                            <td><strong>{{ $cell['header'] }}</strong></td>
+                                            <td><span class="import-type-badge">{{ $this->cleaningTypeLabel($cell['type'] ?? 'text') }}</span></td>
+                                            <td>
+                                                @if(($cell['status'] ?? '') === 'invalid')
+                                                    <code class="import-invalid-value">{{ $cell['value'] !== '' ? $cell['value'] : '(kosong / tidak sesuai)' }}</code>
+                                                @elseif(($cell['status'] ?? '') === 'warning')
+                                                    <code class="import-warning-value">{{ $cell['value'] }}</code>
+                                                @else
+                                                    <code>{{ $cell['value'] !== '' ? $cell['value'] : '-' }}</code>
+                                                @endif
+                                            </td>
+                                            <td>
+                                                @if(($cell['status'] ?? '') === 'invalid')
+                                                    <span class="import-badge-invalid">⚠️ Tidak Sesuai</span>
+                                                @elseif(($cell['status'] ?? '') === 'warning')
+                                                    <span class="import-badge-warning">⚠️ Typo Email</span>
+                                                @elseif(($cell['status'] ?? '') === 'empty')
+                                                    <span class="import-badge-empty">Dikosongkan (-)</span>
+                                                @else
+                                                    <span class="import-badge-valid">✓ Sesuai</span>
+                                                @endif
+                                            </td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <footer class="import-raw-modal-footer">
+                        <button type="button" class="import-secondary-btn" wire:click="closeRowDetailModal">← Kembali</button>
+                    </footer>
+                </section>
+            </div>
+        @endif
+
 
     </div>
 
     <style>
         .import-cleaning-tab{display:grid;gap:14px}.import-cleaning-intro{padding:14px 16px;border:1px solid color-mix(in srgb,var(--enc-brand-primary,#4169e1) 22%,#dce7fa);border-radius:12px;background:color-mix(in srgb,var(--enc-brand-primary,#4169e1) 5%,#fff)}.import-cleaning-intro strong{font-size:13px}.import-cleaning-intro p{margin:5px 0 0;font-size:11px;line-height:1.7;color:#6f8098}.import-cleaning-question{overflow:hidden;border:1px solid #e2e8f1;border-radius:12px;background:#fff}.import-cleaning-question>header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:13px 15px;border-bottom:1px solid #e8edf4}.import-cleaning-question>header>div{display:grid;gap:4px;min-width:0}.import-cleaning-question>header small{font-size:9px;letter-spacing:.08em;color:#8090a5;font-weight:800}.import-cleaning-question>header strong{font-size:12px;overflow-wrap:anywhere}.import-cleaning-question>header>span{flex:none;padding:5px 8px;border-radius:999px;background:color-mix(in srgb,var(--enc-brand-primary,#4169e1) 10%,#fff);color:var(--enc-brand-primary,#315fe8);font-size:9px;font-weight:800}.import-cleaning-options{display:flex;flex-wrap:wrap;align-items:center;gap:7px;padding:11px 15px;border-bottom:1px solid #e8edf4;font-size:10px;color:#708099}.import-cleaning-options strong{padding:5px 8px;border:1px solid #dfe8f5;border-radius:7px;background:#f8faff;color:#31506f;font-size:10px}.import-cleaning-table-wrap{overflow:auto}.import-cleaning-table{width:100%;border-collapse:collapse;font-size:11px}.import-cleaning-table th,.import-cleaning-table td{padding:10px 15px;border-bottom:1px solid #edf1f6;text-align:left;vertical-align:middle}.import-cleaning-table th{background:#f8faff;color:#71819a;font-size:9px;letter-spacing:.04em;text-transform:uppercase}.import-cleaning-table code{display:inline-block;max-width:320px;padding:4px 7px;border-radius:6px;background:#f1f4f9;color:#29466d;font-size:10px;overflow-wrap:anywhere;white-space:pre-wrap}.import-cleaning-table td:nth-child(2){width:110px;color:#60718a}.import-cleaning-table td:last-child{min-width:250px;width:42%}.import-cleaning-table select{width:100%;min-width:0;padding:8px 9px;border:1px solid #d7e0ec;border-radius:8px;background:#fff;color:#273b57;font-size:10px}.import-cleaning-footnote{display:block;padding:9px 15px;color:#8090a5;font-size:10px}.dark .import-cleaning-intro,.dark .import-cleaning-question{background:#172235;border-color:#344258}.dark .import-cleaning-intro p,.dark .import-cleaning-question>header small,.dark .import-cleaning-options,.dark .import-cleaning-table td:nth-child(2),.dark .import-cleaning-footnote{color:#a1b0c4}.dark .import-cleaning-question>header,.dark .import-cleaning-options,.dark .import-cleaning-table th,.dark .import-cleaning-table td{border-color:#344258}.dark .import-cleaning-options strong,.dark .import-cleaning-table code{background:#111b2b;border-color:#344258;color:#d7e3f4}.dark .import-cleaning-table th{background:#111b2b;color:#a1b0c4}.dark .import-cleaning-table select{background:#111b2b;border-color:#344258;color:#e6edf8}
         .import-cleaning-issue-summary,.import-cleaning-ready{margin-top:10px;padding:10px 12px;border-radius:9px;font-size:11px;line-height:1.6}.import-cleaning-issue-summary{border:1px solid #f1d7a0;background:#fffbeb;color:#8a5a0a}.import-cleaning-ready{border:1px solid #bfe8d3;background:#effcf5;color:#187044}.import-cleaning-status{display:inline-block;padding:4px 7px;border-radius:999px;font-size:9px;font-weight:800;white-space:nowrap}.import-cleaning-status.is-resolved{background:#e8f8ef;color:#187044}.import-cleaning-status.is-review{background:#fff4dc;color:#8a5a0a}.import-cleaning-replacement{display:block;width:100%;min-width:0;margin-top:7px;padding:8px 9px;border:1px solid #d7e0ec;border-radius:8px;background:#fff;color:#273b57;font-size:10px}.import-cleaning-alert-backdrop{position:fixed;inset:0;z-index:10001;display:grid;place-items:center;padding:20px;background:rgba(15,23,42,.58)}.import-cleaning-alert{width:min(100%,410px);padding:24px;border:1px solid #e2e8f0;border-radius:16px;background:#fff;color:#1c2e49;box-shadow:0 24px 70px rgba(15,23,42,.3);text-align:center}.import-cleaning-alert>span{display:grid;place-items:center;width:38px;height:38px;margin:0 auto 12px;border-radius:50%;background:#fff2d7;color:#a16207;font-size:22px;font-weight:800}.import-cleaning-alert h2{margin:0;font-size:17px;font-weight:800}.import-cleaning-alert p{margin:8px 0 18px;color:#61738d;font-size:12px;line-height:1.7}.import-cleaning-alert button{padding:9px 14px;border:0;border-radius:8px;background:var(--enc-brand-primary,#4169e1);color:#fff;font-size:11px;font-weight:800}.import-primary-btn[aria-disabled="true"]{cursor:not-allowed;opacity:.48;filter:grayscale(.25)}.dark .import-cleaning-issue-summary{border-color:#765927;background:#332b1b;color:#f5d68a}.dark .import-cleaning-ready{border-color:#285a43;background:#162e25;color:#a4e5bf}.dark .import-cleaning-status.is-resolved{background:#163326;color:#a4e5bf}.dark .import-cleaning-status.is-review{background:#3b301c;color:#f5d68a}.dark .import-cleaning-replacement,.dark .import-cleaning-alert{border-color:#344258;background:#172235;color:#e6edf8}.dark .import-cleaning-alert p{color:#a1b0c4}
+        .import-cleaning-suggestions{border:1px solid #dce7fa;border-radius:14px;background:#fbfdff;overflow:hidden}
+        .import-suggestions-header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 16px;background:#f3f7fd;border-bottom:1px solid #e3ecf8}
+        .import-suggestions-title{display:flex;align-items:center;gap:10px}
+        .import-suggestions-icon{display:grid;place-items:center;width:24px;height:24px;border-radius:6px;background:var(--enc-brand-primary,#4169e1);color:#fff;font-size:12px}
+        .import-suggestions-title strong{font-size:12px;color:#1c2e49}
+        .import-suggestions-title small{display:block;font-size:10px;color:#718299}
+        .import-autofix-all-btn{padding:7px 12px;border:0;border-radius:8px;background:linear-gradient(135deg,var(--enc-brand-primary,#4169e1),#3054c4);color:#fff;font-size:10px;font-weight:800;cursor:pointer;box-shadow:0 2px 6px rgba(49,95,232,.25)}
+        .import-suggestions-list{display:grid;gap:8px;padding:12px 16px}
+        .import-suggestion-item{display:flex;align-items:flex-start;gap:12px;padding:10px 12px;border:1px solid #e7edf6;border-radius:10px;background:#fff}
+        .import-suggestion-item.is-amber{border-color:#faecc8;background:#fffdf7}
+        .import-suggestion-item.is-blue{border-color:#d7e5fa;background:#f8fbff}
+        .import-suggestion-item.is-rose{border-color:#fbd4d8;background:#fffafa}
+        .import-suggestion-item.is-emerald{border-color:#c8ebd8;background:#f7fdfa}
+        .import-suggestion-num{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#eaf0f9;color:#334d6e;font-size:10px;font-weight:850;flex:none}
+        .import-suggestion-body{flex:1;min-width:0}
+        .import-suggestion-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:3px}
+        .import-suggestion-head strong{font-size:11px;color:#1c2e49}
+        .import-suggestion-badge{padding:3px 7px;border-radius:6px;font-size:9px;font-weight:800}
+        .import-suggestion-badge.is-amber{background:#fef3c7;color:#92400e}
+        .import-suggestion-badge.is-blue{background:#e0edff;color:#1d4ed8}
+        .import-suggestion-badge.is-rose{background:#ffe4e6;color:#be123c}
+        .import-suggestion-badge.is-emerald{background:#dcfce7;color:#15803d}
+        .import-suggestion-body p{margin:0;font-size:10px;line-height:1.6;color:#61738d}
+        .import-suggestion-action{flex:none;align-self:center}
+        .import-action-btn{padding:6px 11px;border:1px solid #dfe7f2;border-radius:7px;background:#fff;font-size:10px;font-weight:750;cursor:pointer}
+        .import-action-btn.is-amber{background:#fffbeb;border-color:#fde68a;color:#92400e}
+        .import-action-btn.is-blue{background:#eff6ff;border-color:#bfdbfe;color:#1d4ed8}
+        .import-action-btn.is-rose{background:#fff1f2;border-color:#fecdd3;color:#be123c}
+        .import-action-btn.is-emerald{background:#f0fdf4;border-color:#bbf7d0;color:#15803d}
+        .import-cleaning-nav-bar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin:2px 0}
+        .import-cleaning-tabs-pill{display:inline-flex;gap:4px;padding:4px;border:1px solid #e1e8f2;border-radius:11px;background:#f4f7fb}
+        .import-pill-tab{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border:0;border-radius:8px;background:transparent;color:#5a6e87;font-size:11px;font-weight:700;cursor:pointer}
+        .import-pill-tab.is-active{background:#fff;color:#172b49;box-shadow:0 1px 3px rgba(15,23,42,.08)}
+        .import-pill-badge{padding:2px 6px;border-radius:999px;background:#e7edf5;color:#475b74;font-size:9px;font-weight:800}
+        .import-pill-tab.is-active .import-pill-badge{background:#e9f0fc;color:var(--enc-brand-primary,#315fe8)}
+        .import-cleaning-summary-chip{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:8px;background:#ecfdf5;border:1px solid #bbf7d0;color:#15803d;font-size:10px;font-weight:750}
+        .import-cleaning-question.is-compact-valid{background:#fcfefd;border-color:#d4eedd}
+        .import-compact-valid-inner{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:12px 16px}
+        .import-compact-valid-left{display:flex;align-items:center;gap:12px;min-width:0}
+        .import-valid-check-icon{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#dcfce7;color:#15803d;font-size:14px;font-weight:850;flex:none}
+        .import-compact-valid-left strong{font-size:12px;color:#1c2e49}
+        .import-compact-meta{display:flex;align-items:center;gap:8px;margin-bottom:2px}
+        .import-compact-meta small{font-size:9px;font-weight:800;color:#6d839c;letter-spacing:.05em}
+        .import-format-tag{display:inline-block;padding:2px 6px;border-radius:5px;background:#edf3fc;color:#2851a3;font-size:9px;font-weight:750}
+        .import-compact-count{font-size:10px;color:#166534;font-weight:600;margin-top:2px}
+        .import-compact-valid-right{display:flex;align-items:center;gap:8px;flex:none}
+        .import-cleaning-header-actions{display:flex;flex-wrap:wrap;align-items:center;gap:7px}
+        .import-autofix-btn{padding:6px 10px;border:1px solid #bfdbfe;border-radius:7px;background:#eff6ff;color:#1d4ed8;font-size:10px;font-weight:800;cursor:pointer}
+        .import-inspect-btn{padding:6px 10px;border:1px solid #dce4ef;border-radius:7px;background:#fff;color:#3b4f6b;font-size:10px;font-weight:700;cursor:pointer}
+        .import-inspect-btn:hover{background:#f3f7fd;color:#1c2e49}
+        .import-options-count-badge{padding:4px 8px;border-radius:999px;background:#f0f4f9;color:#5a6d85;font-size:9px;font-weight:800}
+        .import-val-cell{display:flex;align-items:center;gap:8px}
+        .import-val-inspect-btn{padding:3px 7px;border:1px solid #e0e7f1;border-radius:5px;background:#fff;color:#516580;font-size:9px;font-weight:700;cursor:pointer;white-space:nowrap}
+        .import-val-inspect-btn:hover{background:#edf3fc;color:#24447a}
+        .import-action-cell{display:flex;flex-direction:column;gap:6px}
+        .import-raw-data-modal{width:min(100%,880px);border:1px solid #e2e8f0;border-radius:18px;background:#fff;box-shadow:0 24px 70px rgba(15,23,42,.35);overflow:hidden}
+        .import-raw-modal-header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;padding:18px 22px;border-bottom:1px solid #e8edf4;background:linear-gradient(135deg,#fff,#f8faff)}
+        .import-raw-modal-header h3{margin:4px 0 2px;font-size:16px;font-weight:800;color:#172b49}
+        .import-raw-modal-header p{margin:0;font-size:11px;color:#61738d}
+        .import-modal-close{display:grid;place-items:center;width:32px;height:32px;border:0;border-radius:8px;background:#eef3f9;color:#4b5e78;font-size:18px;cursor:pointer}
+        .import-raw-modal-body{max-height:60vh;overflow-y:auto;padding:16px 20px}
+        .import-raw-table-wrap{overflow-x:auto}
+        .import-raw-table{width:100%;border-collapse:collapse;font-size:11px}
+        .import-raw-table th,.import-raw-table td{padding:10px 12px;border-bottom:1px solid #edf1f6;text-align:left;vertical-align:middle}
+        .import-raw-table th{background:#f8faff;color:#6d7f98;font-size:9px;letter-spacing:.04em;text-transform:uppercase}
+        .import-raw-table code{display:inline-block;padding:3px 6px;border-radius:5px;background:#f1f4f9;color:#29466d;font-size:10px}
+        .import-row-badge{padding:3px 7px;border-radius:6px;background:#e9effa;color:#264e8a;font-size:9px;font-weight:800;white-space:nowrap}
+        .import-inspect-row-btn{padding:5px 9px;border:1px solid #dce4ef;border-radius:6px;background:#fff;color:#35527a;font-size:9px;font-weight:750;cursor:pointer}
+        .import-inspect-row-btn:hover{background:#edf3fc;color:#1c2e49}
+        .import-raw-modal-footer{display:flex;justify-content:flex-end;align-items:center;gap:10px;padding:12px 20px;border-top:1px solid #e8edf4;background:#fbfcfe}
+        .import-inconsistent-tag{display:inline-block;padding:2px 7px;border-radius:5px;background:#fee2e2;color:#991b1b;font-size:10px;font-weight:700}
+        .is-row-flagged{background:#fff8f8}
+        .is-invalid-code{background:#fee2e2 !important;color:#991b1b !important;border:1px solid #fca5a5}
+        .import-email-text{font-size:11px;color:#475569}
+        .import-time-text{font-size:10px;color:#64748b}
+        .import-pagination-controls{display:flex;align-items:center;justify-content:space-between;flex:1;gap:12px;margin-right:12px}
+        .import-page-indicator{font-size:11px;color:#64748b}
+        .import-page-indicator strong{color:#1e293b}
+        .import-page-buttons{display:flex;gap:6px}
+        .import-page-btn{padding:5px 10px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;font-size:10px;font-weight:700;color:#334155;cursor:pointer}
+        .import-page-btn:hover:not(:disabled){background:#f8fafc;color:#0f172a}
+        .import-page-btn:disabled{opacity:.4;cursor:not-allowed}
+        .import-typo-warning{display:inline-block;margin-left:6px;padding:2px 7px;border-radius:5px;background:#fef3c7;color:#b45309;font-size:10px;font-weight:700}
+        .import-row-error-summary{margin-top:6px;padding:7px 11px;border-radius:7px;background:#fee2e2;color:#991b1b;font-size:11px;line-height:1.6}
+        .import-row-valid-summary{margin-top:6px;padding:7px 11px;border-radius:7px;background:#dcfce7;color:#166534;font-size:11px}
+        .import-detail-row.status-invalid{background:#fff1f2 !important}
+        .import-detail-row.status-invalid td{border-bottom-color:#fecdd3 !important}
+        .import-detail-row.status-warning{background:#fffbeb !important}
+        .import-detail-row.status-warning td{border-bottom-color:#fde68a !important}
+        .import-detail-row.status-empty{background:#f8fafc}
+        .import-type-badge{display:inline-block;padding:2px 6px;border-radius:5px;background:#f1f5f9;color:#475569;font-size:9px;font-weight:700}
+        .import-invalid-value{background:#fee2e2 !important;color:#991b1b !important;border:1px solid #fca5a5 !important;font-weight:700}
+        .import-warning-value{background:#fef3c7 !important;color:#92400e !important;border:1px solid #fde68a !important}
+        .import-badge-invalid{display:inline-block;padding:3px 8px;border-radius:6px;background:#fee2e2;color:#991b1b;font-size:10px;font-weight:800;white-space:nowrap}
+        .import-badge-warning{display:inline-block;padding:3px 8px;border-radius:6px;background:#fef3c7;color:#92400e;font-size:10px;font-weight:800;white-space:nowrap}
+        .import-badge-empty{display:inline-block;padding:3px 8px;border-radius:6px;background:#f1f5f9;color:#64748b;font-size:10px;font-weight:700;white-space:nowrap}
+        .import-badge-valid{display:inline-block;padding:3px 8px;border-radius:6px;background:#dcfce7;color:#166534;font-size:10px;font-weight:800;white-space:nowrap}
+        .dark .import-inconsistent-tag{background:#4c0519;color:#fecdd3}
+        .dark .is-row-flagged{background:#221316}
+        .dark .is-invalid-code{background:#4c0519 !important;color:#fecdd3 !important;border-color:#881337}
+        .dark .import-email-text{color:#94a3b8}
+        .dark .import-time-text{color:#64748b}
+        .dark .import-page-indicator{color:#94a3b8}
+        .dark .import-page-indicator strong{color:#e2e8f0}
+        .dark .import-page-btn{background:#1e293b;border-color:#334155;color:#cbd5e1}
+        .dark .import-page-btn:hover:not(:disabled){background:#334155;color:#f8fafc}
+        .dark .import-typo-warning{background:#451a03;color:#fde68a}
+        .dark .import-row-error-summary{background:#4c0519;color:#fecdd3}
+        .dark .import-row-valid-summary{background:#052e16;color:#86efac}
+        .dark .import-detail-row.status-invalid{background:#261317 !important}
+        .dark .import-detail-row.status-invalid td{border-bottom-color:#4c0519 !important}
+        .dark .import-detail-row.status-warning{background:#261d10 !important}
+        .dark .import-detail-row.status-warning td{border-bottom-color:#451a03 !important}
+        .dark .import-detail-row.status-empty{background:#111b2b}
+        .dark .import-type-badge{background:#1e293b;color:#94a3b8}
+        .dark .import-invalid-value{background:#4c0519 !important;color:#fecdd3 !important;border-color:#881337 !important}
+        .dark .import-warning-value{background:#451a03 !important;color:#fde68a !important;border-color:#78350f !important}
+        .dark .import-badge-invalid{background:#4c0519;color:#fecdd3}
+        .dark .import-badge-warning{background:#451a03;color:#fde68a}
+        .dark .import-badge-empty{background:#1e293b;color:#94a3b8}
+        .dark .import-badge-valid{background:#052e16;color:#86efac}
+        .dark .import-cleaning-suggestions{border-color:#344258;background:#172235}
+        .dark .import-suggestions-header{background:#131c2d;border-color:#2a374b}
+        .dark .import-suggestions-title strong{color:#e6edf8}
+        .dark .import-suggestions-title small{color:#94a3b8}
+        .dark .import-suggestion-item{background:#141e30;border-color:#29374c}
+        .dark .import-suggestion-item.is-amber{background:#231d13;border-color:#533e1a}
+        .dark .import-suggestion-item.is-blue{background:#131c2d;border-color:#1e3a64}
+        .dark .import-suggestion-item.is-rose{background:#261317;border-color:#5c1d27}
+        .dark .import-suggestion-item.is-emerald{background:#11241a;border-color:#1b4a30}
+        .dark .import-suggestion-num{background:#223147;color:#c3d3eb}
+        .dark .import-suggestion-head strong{color:#e6edf8}
+        .dark .import-suggestion-badge.is-amber{background:#451a03;color:#fde68a}
+        .dark .import-suggestion-badge.is-blue{background:#172554;color:#93c5fd}
+        .dark .import-suggestion-badge.is-rose{background:#4c0519;color:#fecdd3}
+        .dark .import-suggestion-badge.is-emerald{background:#052e16;color:#86efac}
+        .dark .import-suggestion-body p{color:#94a3b8}
+        .dark .import-action-btn{background:#172235;border-color:#344258;color:#cbd5e1}
+        .dark .import-action-btn.is-amber{background:#302312;border-color:#5a431c;color:#fde68a}
+        .dark .import-action-btn.is-blue{background:#13233f;border-color:#234475;color:#93c5fd}
+        .dark .import-action-btn.is-rose{background:#351319;border-color:#65222d;color:#fecdd3}
+        .dark .import-action-btn.is-emerald{background:#112c1d;border-color:#1f5536;color:#86efac}
+        .dark .import-cleaning-tabs-pill{background:#131c2d;border-color:#2d3a4d}
+        .dark .import-pill-tab{color:#94a3b8}
+        .dark .import-pill-tab.is-active{background:#1d293d;color:#e6edf8}
+        .dark .import-pill-badge{background:#233145;color:#cbd5e1}
+        .dark .import-cleaning-question.is-compact-valid{background:#122019;border-color:#1e432b}
+        .dark .import-valid-check-icon{background:#143e24;color:#86efac}
+        .dark .import-compact-valid-left strong{color:#e6edf8}
+        .dark .import-compact-count{color:#86efac}
+        .dark .import-format-tag{background:#1b2d49;color:#93c5fd}
+        .dark .import-autofix-btn{background:#13233f;border-color:#234475;color:#93c5fd}
+        .dark .import-inspect-btn{background:#172235;border-color:#344258;color:#cbd5e1}
+        .dark .import-options-count-badge{background:#223147;color:#94a3b8}
+        .dark .import-val-inspect-btn{background:#172235;border-color:#344258;color:#94a3b8}
+        .dark .import-raw-data-modal{background:#172235;border-color:#344258}
+        .dark .import-raw-modal-header{background:#131c2d;border-color:#2d3a4d}
+        .dark .import-raw-modal-header h3{color:#e6edf8}
+        .dark .import-raw-modal-header p{color:#94a3b8}
+        .dark .import-modal-close{background:#223147;color:#cbd5e1}
+        .dark .import-raw-table th{background:#131c2d;color:#94a3b8}
+        .dark .import-raw-table th,.dark .import-raw-table td{border-color:#2d3a4d}
+        .dark .import-row-badge{background:#1e3150;color:#93c5fd}
+        .dark .import-inspect-row-btn{background:#172235;border-color:#344258;color:#cbd5e1}
+        .dark .import-raw-modal-footer{background:#131c2d;border-color:#2d3a4d}
         .kuk-import{--ki-ink:#1c2e49;--ki-muted:#708099;--ki-line:#e3eaf3;color:var(--ki-ink)}
         .import-hero{position:relative;display:flex;justify-content:space-between;gap:24px;align-items:center;padding:28px 30px;border:1px solid #dce7fa;border-radius:22px;background:radial-gradient(circle at 95% 0%,rgba(100,137,244,.16),transparent 33%),linear-gradient(135deg,#fff,#f4f8ff)}
         .import-eyebrow,.import-chart-heading>div>span,.import-outcome-chart-wrap>div:first-child>span{font-size:10px;letter-spacing:.13em;font-weight:850;color:#4268d5}

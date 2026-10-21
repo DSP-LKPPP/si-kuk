@@ -167,8 +167,15 @@ class SurveyFormImportService
 
     private static function inferQuestion(string $header, array $values): array
     {
-        $normalized = array_values(array_unique(array_map(static fn ($value): string => Str::lower(trim((string) $value)), $values)));
-        $displayValues = array_values(array_unique(array_map(static fn ($value): string => trim((string) $value), $values)));
+        $placeholders = ['-', '–', '—', 'n/a', 'na', 'null', 'none', '.'];
+        $meaningfulValues = array_values(array_filter(
+            $values,
+            static fn ($value): bool => ! in_array(Str::lower(trim((string) $value)), $placeholders, true),
+        ));
+        $effectiveValues = $meaningfulValues !== [] ? $meaningfulValues : $values;
+
+        $normalized = array_values(array_unique(array_map(static fn ($value): string => Str::lower(trim((string) $value)), $effectiveValues)));
+        $displayValues = array_values(array_unique(array_map(static fn ($value): string => trim((string) $value), $effectiveValues)));
         $type = 'text';
         $options = [];
         $config = [];
@@ -176,20 +183,33 @@ class SurveyFormImportService
         $hasAffirmative = count(array_intersect($normalized, ['ya', 'iya', 'yes'])) > 0;
         $hasNegative = count(array_intersect($normalized, ['tidak', 'no'])) > 0;
         $hasExplicitBinaryValue = $hasAffirmative || $hasNegative;
+        $allBinaryValues = $normalized !== [] && count(array_diff($normalized, ['ya', 'iya', 'yes', 'tidak', 'no'])) === 0;
         $hasNumericOutlier = count(array_filter($normalized, static fn (string $value): bool => is_numeric(str_replace(',', '.', $value)))) > 0;
+        $headerLower = Str::lower(trim($header));
+        $isQuestionSentence = str_starts_with($headerLower, 'apakah ')
+            || str_starts_with($headerLower, 'bagaimana ')
+            || str_starts_with($headerLower, 'seberapa ')
+            || str_contains($headerLower, '?');
 
-        if (str_contains(Str::lower($header), 'tanggal') || self::looksLikeDate($values)) {
-            $type = 'date';
-        } elseif (str_contains(Str::lower($header), 'waktu') || str_contains(Str::lower($header), 'jam') || self::looksLikeTime($values)) {
-            $type = 'time';
-        } elseif ($hasAffirmative && $hasNegative) {
+        if ($hasAffirmative && $hasNegative) {
+            $type = 'radio';
+            $options = in_array('iya', $normalized, true) && ! in_array('ya', $normalized, true)
+                ? ['Iya', 'Tidak']
+                : ['Ya', 'Tidak'];
+        } elseif ($allBinaryValues) {
             $type = 'radio';
             $options = in_array('iya', $normalized, true) && ! in_array('ya', $normalized, true)
                 ? ['Iya', 'Tidak']
                 : ['Ya', 'Tidak'];
         } elseif ($hasExplicitBinaryValue && $hasNumericOutlier) {
             $type = 'radio';
-            $options = $hasAffirmative ? ['Ya', 'Tidak'] : ['Iya', 'Tidak'];
+            $options = in_array('iya', $normalized, true) && ! in_array('ya', $normalized, true)
+                ? ['Iya', 'Tidak']
+                : ['Ya', 'Tidak'];
+        } elseif (self::looksLikeDate($effectiveValues) || ($effectiveValues === [] && str_contains($headerLower, 'tanggal') && ! $isQuestionSentence)) {
+            $type = 'date';
+        } elseif (self::looksLikeTime($effectiveValues) || ($effectiveValues === [] && (str_contains($headerLower, 'waktu') || str_contains($headerLower, 'jam')) && ! $isQuestionSentence)) {
+            $type = 'time';
         } elseif ($displayValues !== [] && count(array_filter($displayValues, static fn ($value): bool => is_numeric(str_replace(',', '.', $value)))) === count($displayValues)) {
             $numericValues = array_map(static fn ($value): float => (float) str_replace(',', '.', $value), $displayValues);
             $minimum = min($numericValues);
@@ -203,7 +223,7 @@ class SurveyFormImportService
             } else {
                 $type = 'number';
             }
-        } elseif (count($displayValues) >= 2 && count($displayValues) <= 8 && count($values) >= 5) {
+        } elseif (count($displayValues) >= 2 && count($displayValues) <= 8 && count($effectiveValues) >= 5) {
             $type = 'select';
             $options = $displayValues;
         }
@@ -226,12 +246,16 @@ class SurveyFormImportService
         $valid = 0;
         foreach ($checked as $value) {
             $v = trim((string) $value);
-            if (preg_match('/^\d{4}-\d{2}-\d{2}/', $v) || preg_match('/^\d{1,2}[\/-]\d{1,2}[\/-]\d{4}$/', $v)) {
+            if (
+                preg_match('/^\d{4}-\d{2}-\d{2}/', $v)
+                || preg_match('/^\d{1,2}[\/-]\d{1,2}[\/-]\d{4}$/', $v)
+                || SurveyResultImportService::detectDateFormat($v) !== null
+            ) {
                 $valid++;
             }
         }
 
-        return $valid === count($checked);
+        return $valid > 0 && ($valid / count($checked)) >= 0.6;
     }
 
     private static function looksLikeTime(array $values): bool
@@ -242,12 +266,12 @@ class SurveyFormImportService
         $checked = array_slice($values, 0, 20);
         $valid = 0;
         foreach ($checked as $value) {
-            if (preg_match('/^\d{1,2}:\d{2}(:\d{2})?/', trim((string) $value))) {
+            if (preg_match('/^\d{1,2}:\d{2}(:\d{2})?$/', trim((string) $value))) {
                 $valid++;
             }
         }
 
-        return $valid === count($checked);
+        return $valid > 0 && ($valid / count($checked)) >= 0.6;
     }
 
     private static function uniqueHeaders(array $headers): array
@@ -350,11 +374,11 @@ class SurveyFormImportService
                         continue;
                     }
 
-                    if (self::isTimestampColumn($header)) {
+                    if (self::isTimestampColumn($header) && (float) $value > 20000) {
                         $rows[$r][$c] = self::excelSerialToDateTime((float) $value);
-                    } elseif (str_contains($header, 'tanggal') || str_contains($header, 'date')) {
+                    } elseif ((str_contains($header, 'tanggal') || str_contains($header, 'date')) && (float) $value > 20000 && (float) $value < 100000) {
                         $rows[$r][$c] = self::excelSerialToDate((float) $value);
-                    } elseif (str_contains($header, 'waktu') || str_contains($header, 'jam') || str_contains($header, 'time')) {
+                    } elseif ((str_contains($header, 'waktu') || str_contains($header, 'jam') || str_contains($header, 'time')) && (float) $value >= 0 && (float) $value < 1 && str_contains((string) $value, '.')) {
                         $rows[$r][$c] = self::excelSerialToTime((float) $value);
                     }
                 }
