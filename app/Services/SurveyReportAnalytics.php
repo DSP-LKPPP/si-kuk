@@ -97,19 +97,38 @@ class SurveyReportAnalytics
             ->whereIn('status', ['submitted', 'completed'])
             ->whereNull('voided_at');
 
-        if ($this->filters['mode'] !== 'all') {
+        if (($this->filters['mode'] ?? 'all') !== 'all') {
             $query->whereHas('assessmentSession', fn (Builder $session) => $session->where('delivery_mode', $this->filters['mode']));
         }
-        if ($this->filters['level'] !== 'all') {
-            $query->whereHas('assessmentSession', fn (Builder $session) => $session->where('questionnaire_level_id', (int) $this->filters['level']));
+
+        // ponytail: filter level via whereIn; upgrade to taxonomy group when nested levels exist.
+        $levels = $this->filters['levels'] ?? $this->filters['level'] ?? 'all';
+        if (is_string($levels) && $levels !== 'all') {
+            $levels = [$levels];
         }
-        if ($this->filters['program'] !== 'all') {
-            $query->where('assessment_session_id', (int) $this->filters['program']);
+        if (is_array($levels)) {
+            $levelIds = array_values(array_filter(array_map('intval', $levels), fn (int $id): bool => $id > 0));
+            if ($levelIds !== []) {
+                $query->whereHas('assessmentSession', fn (Builder $session) => $session->whereIn('questionnaire_level_id', $levelIds));
+            }
         }
-        if ($this->filters['from']) {
+
+        // ponytail: filter program via whereIn; upgrade to cohort/batch tag when cross-year grouping is added.
+        $programs = $this->filters['programs'] ?? $this->filters['program'] ?? 'all';
+        if (is_string($programs) && $programs !== 'all') {
+            $programs = [$programs];
+        }
+        if (is_array($programs)) {
+            $programIds = array_values(array_filter(array_map('intval', $programs), fn (int $id): bool => $id > 0));
+            if ($programIds !== []) {
+                $query->whereIn('assessment_session_id', $programIds);
+            }
+        }
+
+        if ($this->filters['from'] ?? null) {
             $query->whereRaw(self::EVENT_DATE_SQL.' >= ?', [$this->filters['from']->toDateString()]);
         }
-        if ($this->filters['to']) {
+        if ($this->filters['to'] ?? null) {
             $query->whereRaw(self::EVENT_DATE_SQL.' <= ?', [$this->filters['to']->toDateString()]);
         }
 
@@ -167,7 +186,7 @@ class SurveyReportAnalytics
             ->get();
 
         return [
-            'labels' => $rows->pluck('label')->map(fn ($label): string => Str::limit((string) $label, 60))->values()->all(),
+            'labels' => $rows->pluck('label')->map(fn ($label): string => (string) $label)->values()->all(),
             'values' => $rows->pluck('total')->map(fn ($total): int => (int) $total)->values()->all(),
         ];
     }
@@ -189,7 +208,7 @@ class SurveyReportAnalytics
             ->get();
 
         return [
-            'labels' => $rows->pluck('label')->map(fn ($label): string => Str::limit((string) $label, 60))->values()->all(),
+            'labels' => $rows->pluck('label')->map(fn ($label): string => (string) $label)->values()->all(),
             'values' => $rows->pluck('total')->map(fn ($total): int => (int) $total)->values()->all(),
         ];
     }
@@ -247,7 +266,7 @@ class SurveyReportAnalytics
             ->get(['id', 'name', 'registered_participants', 'present_participants', 'is_attendance_matched']);
 
         $rows = $sessions->map(fn (AssessmentSession $session): array => [
-            'name' => Str::limit((string) $session->name, 48),
+            'name' => (string) $session->name,
             'registered' => $session->registered_participants !== null ? (int) $session->registered_participants : null,
             'present' => $session->present_participants !== null ? (int) $session->present_participants : null,
             'participant_responses' => (int) ($participantResponses[$session->id] ?? 0),
@@ -419,7 +438,7 @@ class SurveyReportAnalytics
                 continue;
             }
             $items[] = [
-                'label' => Str::limit($q['label'], 70),
+                'label' => (string) $q['label'],
                 'average' => round($q['sum'] / $q['count'], 2),
                 'index' => $index,
                 'min' => (int) $q['min'],
@@ -505,7 +524,7 @@ class SurveyReportAnalytics
         }
 
         return [
-            'categories' => array_map(fn (array $q): string => Str::limit($q['label'], 70), $questions),
+            'categories' => array_map(fn (array $q): string => (string) $q['label'], $questions),
             'series' => $series,
         ];
     }

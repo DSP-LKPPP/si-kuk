@@ -27,13 +27,13 @@ uses(RefreshDatabase::class);
 
 function seedReportDataFor(string $audience, AssessmentSession $session): void
 {
-    $form = SurveyForm::create(['code' => 'FRM-'.$audience, 'name' => 'Form '.$audience, 'audience' => $audience, 'is_active' => true]);
-    $version = SurveyFormVersion::create(['survey_form_id' => $form->id, 'version' => 1, 'status' => 'published']);
-    $section = SurveySection::create(['survey_form_version_id' => $version->id, 'code' => 'SEC-1', 'title' => 'Kesiapan TUK', 'sort_order' => 1]);
-    $scale = SurveyQuestion::create(['survey_section_id' => $section->id, 'code' => 'Q-1', 'type' => 'linear_scale', 'label' => 'Sarana siap digunakan', 'is_required' => true, 'is_active' => true, 'sort_order' => 1, 'config' => ['scale_min' => 1, 'scale_max' => 4]]);
-    $radio = SurveyQuestion::create(['survey_section_id' => $section->id, 'code' => 'Q-2', 'type' => 'radio', 'label' => 'Ada indikasi kecurangan?', 'is_required' => true, 'is_active' => true, 'sort_order' => 2]);
-    $yes = SurveyOption::create(['survey_question_id' => $radio->id, 'label' => 'Ya', 'value' => 'ya', 'sort_order' => 1, 'is_active' => true]);
-    $no = SurveyOption::create(['survey_question_id' => $radio->id, 'label' => 'Tidak', 'value' => 'tidak', 'sort_order' => 2, 'is_active' => true]);
+    $form = SurveyForm::firstOrCreate(['code' => 'FRM-'.$audience], ['name' => 'Form '.$audience, 'audience' => $audience, 'is_active' => true]);
+    $version = SurveyFormVersion::firstOrCreate(['survey_form_id' => $form->id, 'version' => 1], ['status' => 'published']);
+    $section = SurveySection::firstOrCreate(['survey_form_version_id' => $version->id, 'code' => 'SEC-1'], ['title' => 'Kesiapan TUK', 'sort_order' => 1]);
+    $scale = SurveyQuestion::firstOrCreate(['survey_section_id' => $section->id, 'code' => 'Q-1'], ['type' => 'linear_scale', 'label' => 'Sarana siap digunakan', 'is_required' => true, 'is_active' => true, 'sort_order' => 1, 'config' => ['scale_min' => 1, 'scale_max' => 4]]);
+    $radio = SurveyQuestion::firstOrCreate(['survey_section_id' => $section->id, 'code' => 'Q-2'], ['type' => 'radio', 'label' => 'Ada indikasi kecurangan?', 'is_required' => true, 'is_active' => true, 'sort_order' => 2]);
+    $yes = SurveyOption::firstOrCreate(['survey_question_id' => $radio->id, 'value' => 'ya'], ['label' => 'Ya', 'sort_order' => 1, 'is_active' => true]);
+    $no = SurveyOption::firstOrCreate(['survey_question_id' => $radio->id, 'value' => 'tidak'], ['label' => 'Tidak', 'sort_order' => 2, 'is_active' => true]);
 
     foreach ([[4, $no, false], [2, $yes, true]] as $i => [$score, $option, $hasIssue]) {
         $submission = SurveySubmission::create([
@@ -116,7 +116,14 @@ test('participant, supervisor, and organizer report pages render the highcharts 
             ->assertOk()
             ->assertSee($heading)
             ->assertSee('Kesiapan TUK')
-            ->assertSee('rp-trend', false);
+            ->assertSee('rp-trend', false)
+            ->assertSee('data-report-fullscreen', false)
+            ->assertSee('Rincian jawaban', false)
+            ->assertSee('data-label="Subpertanyaan"', false)
+            ->assertSee('highcharts-data-table', false)
+            ->assertSee('formatCatLabel', false)
+            ->assertSee('tableCaption: tableCaption', false)
+            ->assertSee("viewData:'Lihat data tabel'", false);
     }
 });
 
@@ -144,4 +151,55 @@ test('old imported submissions appear by default and period filter uses the asse
     expect($inRange['kpis']['responses'])->toBe(2)
         ->and($inRange['trend']['labels'])->not->toBeEmpty()
         ->and($outOfRange['kpis']['responses'])->toBe(0);
+});
+
+test('multi-select filter aggregates data across multiple selected levels and programs', function (): void {
+    $type = QuestionnaireType::firstOrCreate(['code' => 'uji_kompetensi'], ['name' => 'Kuesioner Uji Kompetensi', 'is_active' => true]);
+    $level1 = QuestionnaireLevel::firstOrCreate(['code' => 'level_1'], ['name' => 'PBJP Level 1', 'sort_order' => 1, 'is_active' => true]);
+    $level2 = QuestionnaireLevel::firstOrCreate(['code' => 'level_2'], ['name' => 'PBJP Level 2', 'sort_order' => 2, 'is_active' => true]);
+
+    $sessionA = AssessmentSession::create([
+        'questionnaire_type_id' => $type->id, 'questionnaire_level_id' => $level1->id,
+        'name' => 'Pelaksana A', 'delivery_mode' => 'online', 'status' => 'open',
+        'starts_at' => now(), 'ends_at' => now()->addHour(),
+    ]);
+    $sessionB = AssessmentSession::create([
+        'questionnaire_type_id' => $type->id, 'questionnaire_level_id' => $level2->id,
+        'name' => 'Pelaksana B', 'delivery_mode' => 'ujian_daerah', 'status' => 'open',
+        'starts_at' => now(), 'ends_at' => now()->addHour(),
+    ]);
+    $sessionC = AssessmentSession::create([
+        'questionnaire_type_id' => $type->id, 'questionnaire_level_id' => $level1->id,
+        'name' => 'Pelaksana C', 'delivery_mode' => 'online', 'status' => 'open',
+        'starts_at' => now(), 'ends_at' => now()->addHour(),
+    ]);
+
+    seedReportDataFor('peserta', $sessionA); // 2 submissions
+    seedReportDataFor('peserta', $sessionB); // 2 submissions
+    seedReportDataFor('peserta', $sessionC); // 2 submissions
+
+    // Filter A and B only -> should aggregate 4 responses
+    $reportMultiProgram = (new SurveyReportAnalytics('peserta', [
+        'mode' => 'all',
+        'levels' => [$level1->id, $level2->id],
+        'programs' => [$sessionA->id, $sessionB->id],
+        'from' => null,
+        'to' => null,
+    ]))->build();
+
+    expect($reportMultiProgram['kpis']['responses'])->toBe(4)
+        ->and($reportMultiProgram['kpis']['programs'])->toBe(2);
+
+    Gate::before(fn (): bool => true);
+    $admin = User::create(['name' => 'Admin Multi', 'email' => 'admin.multi@example.com', 'password' => 'Password123!', 'account_status' => 'approved', 'approved_at' => now()]);
+
+    Livewire::actingAs($admin)
+        ->withQueryParams([
+            'levels' => [(string) $level1->id, (string) $level2->id],
+            'programs' => [(string) $sessionA->id, (string) $sessionB->id],
+        ])
+        ->test(ParticipantSurveyReport::class)
+        ->assertOk()
+        ->assertSee('2 level terpilih')
+        ->assertSee('2 program terpilih');
 });

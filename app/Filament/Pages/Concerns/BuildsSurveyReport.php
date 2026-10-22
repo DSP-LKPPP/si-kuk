@@ -18,6 +18,12 @@ trait BuildsSurveyReport
 {
     public string $mode = 'all';
 
+    /** @var list<string> */
+    public array $levelIds = [];
+
+    /** @var list<string> */
+    public array $programIds = [];
+
     public string $levelId = 'all';
 
     public string $programId = 'all';
@@ -41,8 +47,12 @@ trait BuildsSurveyReport
         $mode = (string) request()->query('mode', 'all');
         $this->mode = in_array($mode, ['all', 'online', 'ujian_daerah'], true) ? $mode : 'all';
 
-        $levelId = (string) request()->query('level', 'all');
-        $this->levelId = $levelId === 'all' || QuestionnaireLevel::query()->whereKey($levelId)->exists() ? $levelId : 'all';
+        // ponytail: multi-select via query params; upgrade to saved custom filter presets when requested.
+        $rawLevels = request()->query('levels', request()->query('level'));
+        $levelList = is_array($rawLevels) ? $rawLevels : (is_string($rawLevels) && $rawLevels !== 'all' ? explode(',', $rawLevels) : []);
+        $allValidLevels = QuestionnaireLevel::query()->pluck('id')->map(fn ($id) => (string) $id)->all();
+        $this->levelIds = array_values(array_intersect(array_map('strval', $levelList), $allValidLevels));
+        $this->levelId = count($this->levelIds) === 1 ? $this->levelIds[0] : (count($this->levelIds) > 1 ? implode(',', $this->levelIds) : 'all');
 
         $period = (string) request()->query('period', 'all');
         $this->period = in_array($period, ['7d', '30d', '90d', '12m', 'last_month', 'this_year', 'all', 'custom'], true) ? $period : 'all';
@@ -56,9 +66,6 @@ trait BuildsSurveyReport
             $this->period = 'custom';
         }
 
-        $programId = (string) request()->query('program', 'all');
-        $this->programId = $programId === 'all' || AssessmentSession::query()->whereKey($programId)->exists() ? $programId : 'all';
-
         $this->levelOptions = QuestionnaireLevel::query()
             ->orderBy('sort_order')
             ->orderBy('name')
@@ -68,16 +75,18 @@ trait BuildsSurveyReport
 
         $this->programOptions = AssessmentSession::query()
             ->when($this->mode !== 'all', fn (Builder $query) => $query->where('delivery_mode', $this->mode))
-            ->when($this->levelId !== 'all', fn (Builder $query) => $query->where('questionnaire_level_id', (int) $this->levelId))
+            ->when($this->levelIds !== [], fn (Builder $query) => $query->whereIn('questionnaire_level_id', array_map('intval', $this->levelIds)))
             ->orderByDesc('starts_at')
             ->orderByDesc('id')
             ->pluck('name', 'id')
             ->map(fn ($name): string => (string) $name)
             ->all();
 
-        if ($this->programId !== 'all' && ! array_key_exists((int) $this->programId, $this->programOptions)) {
-            $this->programId = 'all';
-        }
+        $rawPrograms = request()->query('programs', request()->query('program'));
+        $programList = is_array($rawPrograms) ? $rawPrograms : (is_string($rawPrograms) && $rawPrograms !== 'all' ? explode(',', $rawPrograms) : []);
+        $allValidPrograms = AssessmentSession::query()->pluck('id')->map(fn ($id) => (string) $id)->all();
+        $this->programIds = array_values(array_intersect(array_map('strval', $programList), $allValidPrograms));
+        $this->programId = count($this->programIds) === 1 ? $this->programIds[0] : (count($this->programIds) > 1 ? implode(',', $this->programIds) : 'all');
     }
 
     /**
@@ -90,8 +99,10 @@ trait BuildsSurveyReport
         return [
             'report' => (new SurveyReportAnalytics($this->audience(), [
                 'mode' => $this->mode,
-                'level' => $this->levelId,
-                'program' => $this->programId,
+                'levels' => $this->levelIds,
+                'programs' => $this->programIds,
+                'level' => $this->levelIds === [] ? 'all' : $this->levelIds,
+                'program' => $this->programIds === [] ? 'all' : $this->programIds,
                 'from' => $from,
                 'to' => $to,
             ]))->build(),
@@ -153,7 +164,28 @@ trait BuildsSurveyReport
 
     public function getLevelLabel(): string
     {
-        return $this->levelId === 'all' ? 'Semua level' : (string) ($this->levelOptions[$this->levelId] ?? 'Level terpilih');
+        $count = count($this->levelIds);
+        if ($count === 0) {
+            return 'Semua level';
+        }
+        if ($count === 1) {
+            return (string) ($this->levelOptions[$this->levelIds[0]] ?? '1 level terpilih');
+        }
+
+        return $count.' level terpilih';
+    }
+
+    public function getProgramLabel(): string
+    {
+        $count = count($this->programIds);
+        if ($count === 0) {
+            return 'Semua program';
+        }
+        if ($count === 1) {
+            return (string) ($this->programOptions[$this->programIds[0]] ?? '1 program terpilih');
+        }
+
+        return $count.' program terpilih';
     }
 
     public function getPeriodLabel(): string

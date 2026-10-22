@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace App\Policies;
 
-use Illuminate\Foundation\Auth\User as AuthUser;
 use App\Models\SurveyFormVersion;
 use Illuminate\Auth\Access\HandlesAuthorization;
+use Illuminate\Foundation\Auth\User as AuthUser;
 
 class SurveyFormVersionPolicy
 {
     use HandlesAuthorization;
-    
+
     public function viewAny(AuthUser $authUser): bool
     {
         return $authUser->can('ViewAny:SurveyFormVersion');
@@ -71,5 +71,4 @@ class SurveyFormVersionPolicy
     {
         return $authUser->can('Reorder:SurveyFormVersion');
     }
-
 }
