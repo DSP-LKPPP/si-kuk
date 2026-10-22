@@ -40,7 +40,7 @@
                 <div class="report-fullscreen-tools">
                     <button type="button" class="report-fullscreen-button" data-report-fullscreen aria-pressed="false" hidden>
                         <x-filament::icon icon="heroicon-o-arrows-pointing-out" class="h-4 w-4" />
-                        <span>Layar penuh</span>
+                        <span>Tampilkan layar penuh</span>
                     </button>
                     <span class="report-fullscreen-status" data-report-fullscreen-status role="status" aria-live="polite" hidden></span>
                 </div>
@@ -591,6 +591,14 @@
             </section>
         @endif
 
+        {{-- Floating Exit Fullscreen Button in Report Fullscreen --}}
+        <div class="report-fullscreen-floating">
+            <button type="button" class="report-fullscreen-floating-btn" data-report-fullscreen aria-pressed="true" title="Tutup mode layar penuh">
+                <x-filament::icon icon="heroicon-o-arrows-pointing-in" class="h-4 w-4" />
+                <span>Sembunyikan layar penuh</span>
+            </button>
+        </div>
+
         <footer class="report-disclaimer">
             <x-filament::icon icon="heroicon-o-shield-check" class="h-5 w-5" />
             <p><strong>Perlindungan data responden.</strong> Laporan ini menyajikan data agregat, bukan jawaban per individu. Indeks penilaian adalah rerata skala terhadap skala maksimum butir (0–100) dan tidak boleh ditafsirkan sebagai nilai ujian atau penentu kelulusan.</p>
@@ -600,7 +608,7 @@
         <div id="chart-floating-menu" class="chart-dropdown-menu" role="menu" aria-label="Menu opsi grafik" hidden>
             <button type="button" class="chart-menu-item" data-menu-action="fullscreen">
                 <x-filament::icon icon="heroicon-o-arrows-pointing-out" class="h-4 w-4" />
-                <span data-menu-text="fullscreen">Layar penuh</span>
+                <span data-menu-text="fullscreen">Tampilkan layar penuh</span>
             </button>
             <button type="button" class="chart-menu-item" data-menu-action="print">
                 <x-filament::icon icon="heroicon-o-printer" class="h-4 w-4" />
@@ -1126,7 +1134,7 @@
         /* Charts & Panels */
         .report-chart-grid {
             display: grid;
-            grid-template-columns: 1.1fr .9fr;
+            grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr));
             gap: 15px;
         }
         .report-panel {
@@ -1530,29 +1538,105 @@
             color: #fee2e2;
             font-size: 11px;
         }
+        /* Whole Report Fullscreen */
+        .kuk-report {
+            transition: background-color .24s ease;
+        }
         .kuk-report:fullscreen {
             box-sizing: border-box;
             width: 100%;
             height: 100%;
             overflow-y: auto;
-            padding: clamp(16px, 3vw, 36px);
-            background: #f4f7fc;
+            padding: clamp(16px, 2.5vw, 36px);
+            background-color: #f1f5f9 !important;
             scrollbar-gutter: stable;
+            animation: kukFullscreenFadeIn .16s ease-out;
+        }
+        .kuk-report:fullscreen > * {
+            max-width: 1560px;
+            margin-left: auto;
+            margin-right: auto;
         }
         .kuk-report:fullscreen .report-hero {
             flex-shrink: 0;
         }
+        .dark .kuk-report:fullscreen,
+        html.dark .kuk-report:fullscreen,
+        .kuk-report.dark:fullscreen {
+            background-color: #070b12 !important;
+        }
 
-        /* Individual Chart Fullscreen Polish */
-        .highcharts-fullscreen-chart {
-            background: #ffffff !important;
+        @keyframes kukFullscreenFadeIn {
+            from {
+                opacity: 0.96;
+            }
+            to {
+                opacity: 1;
+            }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .kuk-report:fullscreen {
+                animation: none;
+            }
+        }
+
+        /* Floating Exit Fullscreen Button in Report Fullscreen */
+        .report-fullscreen-floating {
+            display: none;
+            position: fixed;
+            top: 18px;
+            right: 24px;
+            z-index: 9999999;
+        }
+        .kuk-report:fullscreen .report-fullscreen-floating {
+            display: block;
+        }
+        .report-fullscreen-floating-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            min-height: 40px;
+            padding: 0 16px;
+            background: #0f172ae6;
+            color: #ffffff;
+            border: 1px solid #334155;
+            border-radius: 9999px;
+            font-size: 12px;
+            font-weight: 750;
+            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+            backdrop-filter: blur(10px);
+            cursor: pointer;
+            transition: all .16s ease;
+        }
+        .report-fullscreen-floating-btn:hover {
+            background: #ef4444;
+            border-color: #ef4444;
+            color: #ffffff;
+            transform: translateY(-1px);
+            box-shadow: 0 14px 32px rgba(239, 68, 68, 0.4);
+        }
+        .report-fullscreen-floating-btn svg {
+            color: #fca5a5;
+            transition: color .16s ease;
+        }
+        .report-fullscreen-floating-btn:hover svg {
+            color: #ffffff;
+        }
+
+        /* Individual Chart Fullscreen */
+        .highcharts-fullscreen-chart,
+        .highcharts-fullscreen-chart:fullscreen {
+            background-color: #ffffff !important;
             padding: 0 !important;
             margin: 0 !important;
             overflow: hidden !important;
+            animation: kukFullscreenFadeIn .28s cubic-bezier(0.16, 1, 0.3, 1);
         }
         .dark .highcharts-fullscreen-chart,
-        html.dark .highcharts-fullscreen-chart {
-            background: #0f172a !important;
+        html.dark .highcharts-fullscreen-chart,
+        .dark .highcharts-fullscreen-chart:fullscreen,
+        html.dark .highcharts-fullscreen-chart:fullscreen {
+            background-color: #070b12 !important;
         }
 
         /* Chart Header Floating Dropdown Menu */
@@ -1562,7 +1646,7 @@
             min-width: 220px;
             padding: 6px;
             background: #ffffff;
-            border: 1px solid #dce4f0;
+            border: 1px solid #cbd5e1;
             border-radius: 12px;
             box-shadow: 0 14px 34px rgba(15, 23, 42, 0.16), 0 2px 8px rgba(15, 23, 42, 0.08);
             transform-origin: top right;
@@ -1589,7 +1673,7 @@
             padding: 8px 12px;
             border: none;
             background: transparent;
-            color: #334155;
+            color: #000000;
             font-size: 11.5px;
             font-weight: 600;
             text-align: left;
@@ -1599,11 +1683,11 @@
         }
         .chart-menu-item:hover {
             background: #f1f5f9;
-            color: #1e293b;
+            color: #000000;
         }
         .chart-menu-item svg {
             flex-shrink: 0;
-            color: #64748b;
+            color: #1e293b;
             transition: color .12s ease;
         }
         .chart-menu-item:hover svg {
@@ -1616,22 +1700,23 @@
         }
         .dark .chart-dropdown-menu,
         html.dark .chart-dropdown-menu {
-            background: #0f172a;
+            background: #0b0f19;
             border-color: #334155;
-            box-shadow: 0 16px 42px rgba(0, 0, 0, 0.65), 0 2px 8px rgba(0, 0, 0, 0.4);
+            box-shadow: 0 16px 42px rgba(0, 0, 0, 0.75), 0 2px 8px rgba(0, 0, 0, 0.5);
         }
         .dark .chart-menu-item,
         html.dark .chart-menu-item {
-            color: #cbd5e1;
+            color: #ffffff;
+            font-weight: 600;
         }
         .dark .chart-menu-item:hover,
         html.dark .chart-menu-item:hover {
             background: #1e293b;
-            color: #f1f5f9;
+            color: #ffffff;
         }
         .dark .chart-menu-item svg,
         html.dark .chart-menu-item svg {
-            color: #94a3b8;
+            color: #93c5fd;
         }
         .dark .chart-menu-item:hover svg,
         html.dark .chart-menu-item:hover svg {
@@ -1642,43 +1727,79 @@
             background: #334155;
         }
 
-        /* Highcharts Context Menu Styling */
+        /* Highcharts Context Menu Styling - Strict Theme Matching */
         .highcharts-contextmenu {
-            z-index: 100 !important;
-            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.12) !important;
-            border: 1px solid #dce4f0 !important;
-            border-radius: 12px !important;
-            overflow: hidden !important;
+            z-index: 999999 !important;
             background: #ffffff !important;
-        }
-        .highcharts-contextmenu ul {
+            border: 1px solid #cbd5e1 !important;
+            border-radius: 12px !important;
+            box-shadow: 0 14px 34px rgba(15, 23, 42, 0.16), 0 2px 8px rgba(15, 23, 42, 0.08) !important;
             padding: 6px !important;
+            overflow: hidden !important;
+        }
+        .highcharts-contextmenu ul,
+        .highcharts-contextmenu .highcharts-menu {
+            background: #ffffff !important;
+            padding: 0 !important;
             margin: 0 !important;
             list-style: none !important;
+            border: none !important;
         }
-        .highcharts-contextmenu li {
-            padding: 7px 12px !important;
-            font-size: 11px !important;
-            color: #334155 !important;
-            border-radius: 6px !important;
+        .highcharts-contextmenu li,
+        .highcharts-contextmenu .highcharts-menu-item {
+            padding: 8px 12px !important;
+            font-size: 11.5px !important;
+            font-weight: 600 !important;
+            color: #000000 !important;
+            background: transparent !important;
+            border-radius: 8px !important;
             cursor: pointer !important;
-            transition: background .12s ease !important;
+            transition: background .12s ease, color .12s ease !important;
         }
-        .highcharts-contextmenu li:hover {
+        .highcharts-contextmenu li:hover,
+        .highcharts-contextmenu .highcharts-menu-item:hover {
             background: #f1f5f9 !important;
-            color: #1e293b !important;
+            color: #000000 !important;
         }
-        .dark .highcharts-contextmenu {
-            background: #111b2b !important;
+        .highcharts-contextmenu hr {
+            border: none !important;
+            border-top: 1px solid #e2e8f0 !important;
+            margin: 4px 0 !important;
+        }
+
+        /* Dark Mode Context Menu */
+        .dark .highcharts-contextmenu,
+        html.dark .highcharts-contextmenu,
+        .highcharts-fullscreen-chart.dark .highcharts-contextmenu,
+        .dark .highcharts-fullscreen-chart .highcharts-contextmenu,
+        html.dark .highcharts-fullscreen-chart .highcharts-contextmenu {
+            background: #0b0f19 !important;
             border-color: #334155 !important;
-            box-shadow: 0 12px 36px rgba(0, 0, 0, 0.5) !important;
+            box-shadow: 0 16px 42px rgba(0, 0, 0, 0.75), 0 2px 8px rgba(0, 0, 0, 0.5) !important;
         }
-        .dark .highcharts-contextmenu li {
-            color: #cbd5e1 !important;
+        .dark .highcharts-contextmenu ul,
+        html.dark .highcharts-contextmenu ul,
+        .dark .highcharts-contextmenu .highcharts-menu,
+        html.dark .highcharts-contextmenu .highcharts-menu {
+            background: #0b0f19 !important;
         }
-        .dark .highcharts-contextmenu li:hover {
+        .dark .highcharts-contextmenu li,
+        html.dark .highcharts-contextmenu li,
+        .dark .highcharts-contextmenu .highcharts-menu-item,
+        html.dark .highcharts-contextmenu .highcharts-menu-item {
+            color: #ffffff !important;
+            background: transparent !important;
+        }
+        .dark .highcharts-contextmenu li:hover,
+        html.dark .highcharts-contextmenu li:hover,
+        .dark .highcharts-contextmenu .highcharts-menu-item:hover,
+        html.dark .highcharts-contextmenu .highcharts-menu-item:hover {
             background: #1e293b !important;
             color: #ffffff !important;
+        }
+        .dark .highcharts-contextmenu hr,
+        html.dark .highcharts-contextmenu hr {
+            border-top-color: #334155 !important;
         }
 
         /* Highcharts Export "View Data Table" Styling */
@@ -2008,156 +2129,220 @@
 
         /* DARK MODE SUPPORT */
         html.dark .kuk-report, .dark .kuk-report {
-            --kr-ink: #e5edf9;
-            --kr-muted: #9eacc0;
-            --kr-line: #344258;
-            --kr-bg: #182235;
-            color: var(--kr-ink);
+            --kr-ink: #ffffff;
+            --kr-muted: #e2e8f0;
+            --kr-line: #334155;
+            --kr-bg: #0b0f19;
+            color: #ffffff;
         }
         html.dark .kuk-report:fullscreen, .dark .kuk-report:fullscreen {
-            background: #111827;
+            background-color: #070b12 !important;
         }
         html.dark .report-filters, html.dark .report-panel, html.dark .report-kpi,
         html.dark .report-empty, html.dark .section-accordion,
         .dark .report-filters, .dark .report-panel, .dark .report-kpi,
         .dark .report-empty, .dark .section-accordion {
-            background: #182235;
-            border-color: #344258;
+            background: #0f172a;
+            border-color: #334155;
             box-shadow: none;
         }
         html.dark .filter-fields select, html.dark .filter-fields input[type=date],
         .dark .filter-fields select, .dark .filter-fields input[type=date] {
-            background: #111b2b;
-            border-color: #344258;
-            color: #e5edf9;
+            background: #0b0f19;
+            border-color: #334155;
+            color: #ffffff;
+            font-weight: 600;
         }
         html.dark .filter-fields label span, .dark .filter-fields label span,
         html.dark .filter-field-label, .dark .filter-field-label {
-            color: #aab8cc;
+            color: #ffffff;
+            font-weight: 700;
         }
         html.dark .filter-dropdown-trigger, .dark .filter-dropdown-trigger {
-            background: #111b2b;
-            border-color: #344258;
-            color: #e5edf9;
+            background: #0b0f19;
+            border-color: #334155;
+            color: #ffffff;
+            font-weight: 600;
         }
         html.dark .filter-count-badge, .dark .filter-count-badge {
             background: #1e2d48;
             color: #93c5fd;
         }
         html.dark .filter-dropdown-panel, .dark .filter-dropdown-panel {
-            background: #111b2b;
-            border-color: #344258;
-            box-shadow: 0 12px 30px #00000060;
+            background: #0f172a;
+            border-color: #334155;
+            box-shadow: 0 14px 36px #00000080;
         }
         html.dark .filter-panel-search, .dark .filter-panel-search {
             border-color: #2a3b53;
         }
         html.dark .filter-search-input, .dark .filter-search-input {
-            background: #182235;
-            border-color: #344258;
-            color: #e5edf9;
+            background: #0b0f19;
+            border-color: #334155;
+            color: #ffffff;
         }
         html.dark .filter-panel-header, .dark .filter-panel-header {
-            background: #182235;
+            background: #0b0f19;
             border-color: #2a3b53;
         }
         html.dark .panel-counter, .dark .panel-counter {
-            color: #9eacc0;
+            color: #ffffff;
+            font-weight: 700;
         }
         html.dark .filter-option-item, .dark .filter-option-item {
-            color: #cbd5e1;
+            color: #ffffff;
         }
         html.dark .filter-option-item:hover, .dark .filter-option-item:hover {
-            background: #182438;
+            background: #1e293b;
         }
         html.dark .filter-option-empty, .dark .filter-option-empty {
-            color: #64748b;
+            color: #94a3b8;
         }
         html.dark .panel-heading h2, html.dark .detail-heading h2, html.dark .report-kpi strong,
         html.dark .section-summary-copy strong, html.dark .question-label,
         .dark .panel-heading h2, .dark .detail-heading h2, .dark .report-kpi strong,
         .dark .section-summary-copy strong, .dark .question-label {
-            color: #e5edf9;
+            color: #ffffff !important;
+        }
+        html.dark .panel-heading p, html.dark .detail-heading p,
+        .dark .panel-heading p, .dark .detail-heading p {
+            color: #ffffff !important;
+        }
+        html.dark .panel-overline, .dark .panel-overline {
+            color: #93c5fd !important;
+            font-weight: 750;
+        }
+
+        /* Highcharts Universal Axis Labels & Description Styling */
+        .dark .highcharts-axis-labels text,
+        html.dark .highcharts-axis-labels text,
+        .dark .highcharts-yaxis-labels text,
+        html.dark .highcharts-yaxis-labels text,
+        .dark .highcharts-xaxis-labels text,
+        html.dark .highcharts-xaxis-labels text,
+        .dark .highcharts-axis-title,
+        html.dark .highcharts-axis-title,
+        .dark .highcharts-data-labels text,
+        html.dark .highcharts-data-labels text,
+        .dark .highcharts-legend-item text,
+        html.dark .highcharts-legend-item text,
+        .dark .highcharts-title,
+        html.dark .highcharts-title,
+        .dark .highcharts-subtitle,
+        html.dark .highcharts-subtitle,
+        .dark .chart-axis-cat,
+        html.dark .chart-axis-cat,
+        .dark .highcharts-label text,
+        html.dark .highcharts-label text {
+            fill: #ffffff !important;
+            color: #ffffff !important;
+        }
+
+        :root:not(.dark) .highcharts-axis-labels text,
+        html:not(.dark) .highcharts-axis-labels text,
+        :root:not(.dark) .highcharts-yaxis-labels text,
+        html:not(.dark) .highcharts-yaxis-labels text,
+        :root:not(.dark) .highcharts-xaxis-labels text,
+        html:not(.dark) .highcharts-xaxis-labels text,
+        :root:not(.dark) .highcharts-axis-title,
+        html:not(.dark) .highcharts-axis-title,
+        :root:not(.dark) .highcharts-data-labels text,
+        html:not(.dark) .highcharts-data-labels text,
+        :root:not(.dark) .highcharts-legend-item text,
+        html:not(.dark) .highcharts-legend-item text,
+        :root:not(.dark) .highcharts-title,
+        html:not(.dark) .highcharts-title,
+        :root:not(.dark) .chart-axis-cat,
+        html:not(.dark) .chart-axis-cat,
+        :root:not(.dark) .highcharts-label text,
+        html:not(.dark) .highcharts-label text {
+            fill: #000000 !important;
+            color: #000000 !important;
         }
         html.dark .chart-header-menu-btn {
-            background: #111b2b;
-            border-color: #344258;
-            color: #94a3b8;
+            background: #0b0f19;
+            border-color: #334155;
+            color: #ffffff;
         }
         html.dark .chart-header-menu-btn:hover {
             background: #1e293b;
-            color: #f1f5f9;
-            border-color: #475569;
+            color: #ffffff;
+            border-color: #64748b;
         }
         html.dark .section-table th, .dark .section-table th {
-            background: #111b2b;
-            color: #9eacc0;
-            border-color: #2d3b50;
+            background: #0b0f19;
+            color: #ffffff !important;
+            font-weight: 800;
+            border-color: #334155;
         }
         html.dark .section-table td, html.dark .filter-heading span, html.dark .report-kpi > div > span,
         .dark .section-table td, .dark .filter-heading span, .dark .report-kpi > div > span {
-            color: #aab8cc;
-            border-color: #2d3b50;
+            color: #ffffff !important;
+            border-color: #1e293b;
         }
         html.dark .section-table tbody tr:nth-child(even),
         .dark .section-table tbody tr:nth-child(even) {
-            background: #152033;
+            background: #0d1527;
         }
         html.dark .section-table tbody tr:hover,
         .dark .section-table tbody tr:hover {
-            background: #1d2c45;
+            background: #16243d;
         }
         html.dark .chart-note, html.dark .report-disclaimer,
         .dark .chart-note, .dark .report-disclaimer {
-            background: #111f36;
-            border-color: #2a426b;
-            color: #afc0dd;
+            background: #0f1c30;
+            border-color: #223759;
+            color: #ffffff;
         }
         html.dark .report-disclaimer strong, .dark .report-disclaimer strong {
-            color: #dce8ff;
+            color: #ffffff;
         }
         html.dark .dist-chip, .dark .dist-chip,
         html.dark .att-pill.neutral, .dark .att-pill.neutral {
-            background: #111b2b;
-            color: #aab8cc;
+            background: #0b0f19;
+            color: #ffffff;
+            border: 1px solid #334155;
         }
         html.dark .section-table-wrap, .dark .section-table-wrap {
-            border-color: #344258;
-            background: #182235;
+            border-color: #334155;
+            background: #0f172a;
         }
         html.dark .section-table-caption, .dark .section-table-caption {
-            color: #e5edf9;
+            color: #ffffff;
+            font-weight: 800;
         }
         @media (max-width: 768px) {
             .dark .section-table tbody tr {
-                border-color: #344258;
-                background: #182235;
+                border-color: #334155;
+                background: #0f172a;
                 box-shadow: none;
             }
             .dark .section-table td {
-                border-color: #2d3b50;
+                border-color: #1e293b;
             }
             .dark .section-table td::before {
-                color: #9eacc0;
+                color: #cbd5e1;
             }
         }
         /* Dark mode data table */
         .dark .kuk-report .highcharts-data-table,
         html.dark .kuk-report .highcharts-data-table {
             border-color: #334155;
-            background: #111b2b;
-            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+            background: #0f172a;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.6);
         }
         .dark .kuk-report .highcharts-data-table caption,
         html.dark .kuk-report .highcharts-data-table caption {
-            background: #0f172a;
-            color: #f1f5f9;
+            background: #0b0f19;
+            color: #ffffff !important;
+            font-weight: 800;
             border-bottom-color: #334155;
         }
         .dark .kuk-report .highcharts-data-table thead th,
         html.dark .kuk-report .highcharts-data-table thead th {
-            background: #0b1220;
-            color: #94a3b8;
+            background: #070b12;
+            color: #ffffff !important;
+            font-weight: 800;
             border-bottom-color: #334155;
         }
         .dark .kuk-report .highcharts-data-table tbody th,
@@ -2165,15 +2350,15 @@
         html.dark .kuk-report .highcharts-data-table tbody th,
         html.dark .kuk-report .highcharts-data-table tbody td {
             border-bottom-color: #1e293b;
-            color: #cbd5e1;
+            color: #ffffff !important;
         }
         .dark .kuk-report .highcharts-data-table tbody tr:nth-child(even),
         html.dark .kuk-report .highcharts-data-table tbody tr:nth-child(even) {
-            background: #152238;
+            background: #0d1527;
         }
         .dark .kuk-report .highcharts-data-table tbody tr:hover,
         html.dark .kuk-report .highcharts-data-table tbody tr:hover {
-            background: #1e3150;
+            background: #16243d;
         }
     </style>
 
@@ -2195,23 +2380,82 @@
                 if (!val) return '';
                 const text = String(val);
                 const isMobile = window.innerWidth < 640;
-                const maxLen = isMobile ? maxMobile : maxDesktop;
+                const isFullscreen = Boolean(document.fullscreenElement);
+                const maxLen = isMobile ? maxMobile : (isFullscreen ? Math.max(maxDesktop, 64) : maxDesktop);
                 const escapedFull = escapeHtml(text);
+                const isDark = document.documentElement.classList.contains('dark') || document.body.classList.contains('dark');
+                const catColor = isDark ? '#ffffff' : '#000000';
                 if (text.length <= maxLen) {
-                    return `<span class="chart-axis-cat" title="${escapedFull}">${escapedFull}</span>`;
+                    return `<span class="chart-axis-cat" style="color:${catColor};font-weight:600;" title="${escapedFull}">${escapedFull}</span>`;
                 }
                 const disp = text.substring(0, maxLen - 1) + '…';
-                return `<span class="chart-axis-cat is-cut" title="${escapedFull}" style="cursor:help;display:inline-block;max-width:${isMobile ? '120px' : '260px'};overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(disp)}</span>`;
+                const maxW = isMobile ? '120px' : (isFullscreen ? '420px' : '260px');
+                return `<span class="chart-axis-cat is-cut" title="${escapedFull}" style="color:${catColor};font-weight:600;cursor:help;display:inline-block;max-width:${maxW};overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(disp)}</span>`;
+            };
+
+            const getTableElement = (chart, chartId) => {
+                if (chart && chart.dataTableDiv && chart.dataTableDiv.parentNode) {
+                    return chart.dataTableDiv;
+                }
+                const renderEl = chart?.renderTo || (chartId ? document.getElementById(chartId) : null);
+                if (!renderEl) return null;
+                const panel = renderEl.closest('.report-panel') || renderEl.parentNode;
+                return panel ? panel.querySelector('.highcharts-data-table') : null;
+            };
+
+            const isTableShowing = (chart, chartId) => {
+                const table = getTableElement(chart, chartId);
+                if (!table) {
+                    if (chart) chart.isDataTableVisible = false;
+                    return false;
+                }
+                const isVisible = table.style.display !== 'none' && !table.hidden && (table.offsetHeight > 0 || table.isConnected);
+                if (chart) {
+                    chart.isDataTableVisible = isVisible;
+                }
+                return isVisible;
+            };
+
+            const toggleTable = (chart, chartId) => {
+                if (!chart) return;
+                const isShowing = isTableShowing(chart, chartId);
+                const table = getTableElement(chart, chartId);
+
+                if (isShowing) {
+                    if (typeof chart.hideData === 'function') {
+                        try { chart.hideData(); } catch (e) {}
+                    }
+                    if (chart.dataTableDiv) {
+                        chart.dataTableDiv.style.display = 'none';
+                        try { chart.dataTableDiv.remove(); } catch (e) {}
+                        delete chart.dataTableDiv;
+                    }
+                    if (table) {
+                        table.style.display = 'none';
+                        try { table.remove(); } catch (e) {}
+                    }
+                    chart.isDataTableVisible = false;
+                } else {
+                    if (typeof chart.viewData === 'function') {
+                        try { chart.viewData(); } catch (e) {}
+                    }
+                    chart.isDataTableVisible = true;
+                    const newTable = getTableElement(chart, chartId);
+                    if (newTable) {
+                        newTable.style.display = '';
+                        newTable.hidden = false;
+                    }
+                }
             };
 
             const renderCharts = () => {
                 if (!window.Highcharts) return;
 
                 const dark = document.documentElement.classList.contains('dark') || document.body.classList.contains('dark');
-                const axisText = dark ? '#aab8cc' : '#64748b';
-                const gridLine = dark ? '#2d3b50' : '#edf1f7';
-                const axisLine = dark ? '#344258' : '#e2e8f0';
-                const dataLabelText = dark ? '#e2e8f0' : '#334155';
+                const axisText = dark ? '#ffffff' : '#000000';
+                const gridLine = dark ? '#263345' : '#e2e8f0';
+                const axisLine = dark ? '#334155' : '#cbd5e1';
+                const dataLabelText = dark ? '#ffffff' : '#000000';
                 const palette = ['#4169e1', '#10b981', '#f59e0b', '#ef4444', '#7c3aed', '#06b6d4', '#84cc16', '#ec4899', '#64748b'];
 
                 Highcharts.setOptions({
@@ -2219,10 +2463,10 @@
                         thousandsSep: '.',
                         decimalPoint: ',',
                         noData: 'Belum ada data',
-                        viewFullscreen: 'Layar penuh',
-                        exitFullscreen: 'Keluar dari layar penuh',
+                        viewFullscreen: 'Tampilkan layar penuh',
+                        exitFullscreen: 'Sembunyikan layar penuh',
                         viewData:'Lihat data tabel',
-                        hideData: 'Sembunyikan tabel data',
+                        hideData: 'Sembunyikan data tabel',
                         downloadCSV: 'Unduh CSV',
                         downloadXLS: 'Unduh Excel',
                         downloadPNG: 'Unduh gambar PNG',
@@ -2231,22 +2475,57 @@
                         downloadSVG: 'Unduh vektor SVG',
                         printChart: 'Cetak grafik'
                     },
+                    navigation: {
+                        menuStyle: {
+                            background: dark ? '#0b0f19' : '#ffffff',
+                            border: dark ? '1px solid #334155' : '1px solid #cbd5e1',
+                            padding: '6px',
+                            borderRadius: '12px',
+                            boxShadow: dark ? '0 16px 42px rgba(0, 0, 0, 0.75)' : '0 14px 34px rgba(15, 23, 42, 0.16)'
+                        },
+                        menuItemStyle: {
+                            padding: '8px 12px',
+                            color: dark ? '#ffffff' : '#000000',
+                            background: 'transparent',
+                            fontSize: '11.5px',
+                            fontWeight: '600',
+                            borderRadius: '8px',
+                            cursor: 'pointer',
+                            transition: 'background .12s ease'
+                        },
+                        menuItemHoverStyle: {
+                            background: dark ? '#1e293b' : '#f1f5f9',
+                            color: dark ? '#ffffff' : '#000000'
+                        }
+                    },
                     credits: { enabled: false },
                     colors: palette,
                     chart: {
                         style: { fontFamily: 'Inter, ui-sans-serif, system-ui, sans-serif' }
                     },
-                    title: { style: { fontSize: '14px', fontWeight: '750' } },
+                    title: { style: { fontSize: '14px', fontWeight: '800', color: dark ? '#ffffff' : '#000000' } },
+                    xAxis: {
+                        labels: {
+                            autoRotation: false,
+                            rotation: 0
+                        }
+                    },
+                    yAxis: {
+                        labels: {
+                            autoRotation: false,
+                            rotation: 0
+                        }
+                    },
                     tooltip: {
                         useHTML: true,
                         borderRadius: 10,
                         shadow: false,
-                        backgroundColor: dark ? '#1e293b' : '#ffffff',
+                        backgroundColor: dark ? '#0b0f19' : '#ffffff',
                         borderColor: dark ? '#334155' : '#cbd5e1',
                         borderWidth: 1,
                         style: {
                             fontSize: '11px',
-                            color: dark ? '#f1f5f9' : '#1e293b'
+                            color: dark ? '#ffffff' : '#000000'
                         }
                     }
                 });
@@ -2270,6 +2549,22 @@
                     local: true,
                     libURL: 'https://code.highcharts.com/{version}/lib/',
                     filename: 'laporan-kuesioner-{{ $audience }}',
+                    menuItemDefinitions: {
+                        viewFullscreen: {
+                            textKey: 'viewFullscreen',
+                            onclick: function() {
+                                if (this.fullscreen) {
+                                    this.fullscreen.toggle();
+                                }
+                            }
+                        },
+                        viewData: {
+                            textKey: 'viewData',
+                            onclick: function() {
+                                toggleTable(this, this.renderTo?.id);
+                            }
+                        }
+                    },
                     buttons: {
                         contextButton: {
                             enabled: false, // Hidden in normal mode inside chart canvas; rendered in .panel-heading
@@ -2296,29 +2591,40 @@
                     credits: { enabled: false }
                 };
 
-                const xCat = (cats, extra = {}) => ({
-                    categories: cats,
-                    lineColor: axisLine,
-                    tickLength: 0,
-                    labels: {
-                        style: { color: axisText, fontSize: '10px' },
-                        useHTML: true,
-                        formatter: function() { return formatCatLabel(this.value, 44, 20); }
-                    },
-                    ...extra
-                });
+                const xCat = (cats, extra = {}) => {
+                    const extraLabels = extra.labels || {};
+                    const mergedExtra = { ...extra };
+                    delete mergedExtra.labels;
+
+                    return {
+                        categories: cats,
+                        lineColor: axisLine,
+                        tickLength: 0,
+                        labels: {
+                            style: { color: axisText, fontSize: '10px', fontWeight: '600' },
+                            useHTML: true,
+                            autoRotation: false,
+                            rotation: 0,
+                            formatter: function() { return formatCatLabel(this.value, 44, 20); },
+                            ...extraLabels,
+                            autoRotation: false,
+                            rotation: 0
+                        },
+                        ...mergedExtra
+                    };
+                };
 
                 const yVal = (extra = {}) => ({
                     title: { text: null },
                     min: 0,
                     gridLineColor: gridLine,
-                    labels: { style: { color: axisText, fontSize: '10px' } },
+                    labels: { style: { color: axisText, fontSize: '10px', fontWeight: '600' } },
                     ...extra
                 });
 
                 const legend = {
-                    itemStyle: { color: axisText, fontSize: '10px', fontWeight: '600' },
-                    itemHoverStyle: { color: dataLabelText }
+                    itemStyle: { color: dark ? '#ffffff' : '#000000', fontSize: '10.5px', fontWeight: '700' },
+                    itemHoverStyle: { color: dark ? '#93c5fd' : '#2563eb' }
                 };
 
                 const make = (id, options) => {
@@ -2338,11 +2644,48 @@
                         events: {
                             fullscreenOpen: function() {
                                 const chart = this;
+                                if (floatingMenu && chart.renderTo && floatingMenu.parentElement !== chart.renderTo) {
+                                    chart.renderTo.append(floatingMenu);
+                                }
+                                chart.reportAxisLabels = chart.xAxis.map(axis => ({ ...axis.options.labels }));
+                                chart.xAxis.forEach(axis => {
+                                    axis.update({
+                                        labels: {
+                                            useHTML: false,
+                                            step: axis.horiz && axis.categories
+                                                ? Math.max(1, Math.ceil(axis.categories.length / Math.max(2, Math.floor(chart.chartWidth / 110))))
+                                                : 1,
+                                            style: {
+                                                ...axis.options.labels.style,
+                                                ...(!axis.horiz ? {
+                                                    width: chart.chartWidth < 900 ? '180px' : '280px',
+                                                    textOverflow: 'ellipsis'
+                                                } : {})
+                                            },
+                                            formatter: function() {
+                                                const value = String(this.value ?? '');
+                                                const maxLength = this.axis.horiz ? 18 : (chart.chartWidth < 900 ? 28 : 44);
+
+                                                return value.length > maxLength
+                                                    ? value.substring(0, maxLength - 1) + '…'
+                                                    : value;
+                                            }
+                                        }
+                                    }, false);
+                                });
+                                [40, 120, 250, 450].forEach(delay => {
+                                    setTimeout(() => {
+                                        if (chart && chart.renderTo && chart.renderTo.isConnected && typeof chart.reflow === 'function') {
+                                            chart.reflow();
+                                        }
+                                    }, delay);
+                                });
                                 window.requestAnimationFrame(() => {
                                     setTimeout(() => {
                                         chart.update({
                                             chart: {
-                                                spacingTop: 24,
+                                                backgroundColor: dark ? '#070b12' : '#ffffff',
+                                                spacingTop: 28,
                                                 spacingRight: 32,
                                                 spacingBottom: 24,
                                                 spacingLeft: 24
@@ -2352,8 +2695,8 @@
                                                 align: 'left',
                                                 style: {
                                                     fontSize: '18px',
-                                                    fontWeight: '750',
-                                                    color: dark ? '#f1f5f9' : '#1e293b',
+                                                    fontWeight: '800',
+                                                    color: dark ? '#ffffff' : '#000000',
                                                     letterSpacing: '-0.02em',
                                                     fontFamily: 'Inter, ui-sans-serif, system-ui, sans-serif'
                                                 },
@@ -2364,7 +2707,7 @@
                                                 align: 'left',
                                                 style: {
                                                     fontSize: '12px',
-                                                    color: dark ? '#94a3b8' : '#64748b',
+                                                    color: dark ? '#ffffff' : '#000000',
                                                     fontFamily: 'Inter, ui-sans-serif, system-ui, sans-serif'
                                                 },
                                                 margin: 24
@@ -2373,25 +2716,74 @@
                                                 buttons: {
                                                     contextButton: {
                                                         enabled: true,
+                                                        symbolStroke: dark ? '#ffffff' : '#000000',
                                                         align: 'right',
                                                         verticalAlign: 'top',
                                                         x: -12,
-                                                        y: 12
+                                                        y: 12,
+                                                        onclick: () => openFloatingMenu(el.id),
+                                                        theme: {
+                                                            fill: 'transparent',
+                                                            stroke: 'none',
+                                                            'stroke-width': 0,
+                                                            r: 6,
+                                                            states: {
+                                                                hover: {
+                                                                    fill: dark ? '#1e293b' : '#f1f5f9',
+                                                                    stroke: dark ? '#334155' : '#cbd5e1',
+                                                                    style: { color: dark ? '#ffffff' : '#000000' }
+                                                                },
+                                                                select: {
+                                                                    fill: dark ? '#1e293b' : '#f1f5f9',
+                                                                    stroke: dark ? '#334155' : '#cbd5e1',
+                                                                    style: { color: dark ? '#ffffff' : '#000000' }
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                },
+                                                menuItemDefinitions: {
+                                                    viewFullscreen: {
+                                                        text: 'Sembunyikan layar penuh',
+                                                        onclick: function() {
+                                                            if (this.fullscreen) {
+                                                                this.fullscreen.close();
+                                                            } else if (document.fullscreenElement) {
+                                                                document.exitFullscreen();
+                                                            }
+                                                        }
                                                     }
                                                 }
                                             }
                                         }, false);
                                         chart.reflow();
                                         chart.redraw(true);
-                                    }, 100);
+                                    }, 80);
                                 });
                             },
                             fullscreenClose: function() {
                                 const chart = this;
+                                hideFloatingMenu();
+                                if (floatingMenuHome && floatingMenu.parentElement !== floatingMenuHome) {
+                                    floatingMenuHome.insertBefore(
+                                        floatingMenu,
+                                        floatingMenuHomeNextSibling?.parentElement === floatingMenuHome
+                                            ? floatingMenuHomeNextSibling
+                                            : null
+                                    );
+                                }
+                                [40, 120, 250, 450].forEach(delay => {
+                                    setTimeout(() => {
+                                        if (chart && chart.renderTo && chart.renderTo.isConnected && typeof chart.reflow === 'function') {
+                                            chart.reflow();
+                                        }
+                                    }, delay);
+                                });
                                 window.requestAnimationFrame(() => {
                                     setTimeout(() => {
                                         chart.update({
                                             chart: {
+                                                backgroundColor: 'transparent',
                                                 spacingTop: 12,
                                                 spacingRight: 14,
                                                 spacingBottom: 12,
@@ -2404,12 +2796,27 @@
                                                     contextButton: {
                                                         enabled: false
                                                     }
+                                                },
+                                                menuItemDefinitions: {
+                                                    viewFullscreen: {
+                                                        text: 'Tampilkan layar penuh',
+                                                        onclick: function() {
+                                                            if (this.fullscreen) {
+                                                                this.fullscreen.open();
+                                                            }
+                                                        }
+                                                    }
                                                 }
                                             }
                                         }, false);
+                                        chart.xAxis.forEach((axis, index) => {
+                                            if (chart.reportAxisLabels?.[index]) {
+                                                axis.update({ labels: chart.reportAxisLabels[index] }, false);
+                                            }
+                                        });
                                         chart.reflow();
                                         chart.redraw(true);
-                                    }, 100);
+                                    }, 80);
                                 });
                             },
                             ...(options.chart?.events || {})
@@ -2430,7 +2837,7 @@
                                     style: {
                                         fontSize: '16px',
                                         fontWeight: '750',
-                                        color: '#1e293b'
+                                        color: dark ? '#ffffff' : '#000000'
                                     }
                                 },
                                 subtitle: {
@@ -2438,7 +2845,7 @@
                                     align: 'left',
                                     style: {
                                         fontSize: '11px',
-                                        color: '#64748b'
+                                        color: dark ? '#ffffff' : '#000000'
                                     }
                                 }
                             }
@@ -2447,13 +2854,20 @@
                 };
 
                 /* 1. Tren Perkembangan Pengisian */
+                const trendLabelStep = Math.max(
+                    1,
+                    Math.ceil(report.trend.labels.length / Math.max(2, Math.floor((document.getElementById('rp-trend')?.clientWidth || 800) / 88)))
+                );
                 make('rp-trend', {
                     chart: { type: 'areaspline', backgroundColor: 'transparent' },
                     xAxis: xCat(report.trend.labels, {
                         labels: {
-                            style: { color: axisText, fontSize: '10px' },
-                            useHTML: true,
-                            formatter: function() { return `<span title="${escapeHtml(this.value)}">${escapeHtml(this.value)}</span>`; }
+                            style: { color: axisText, fontSize: '10px', fontWeight: '600' },
+                            useHTML: false,
+                            step: trendLabelStep,
+                            autoRotation: false,
+                            rotation: 0,
+                            formatter: function() { return String(this.value || ''); }
                         }
                     }),
                     yAxis: yVal({ allowDecimals: false }),
@@ -2461,8 +2875,8 @@
                     tooltip: {
                         shared: true,
                         useHTML: true,
-                        headerFormat: '<div style="font-weight:750;font-size:12px;margin-bottom:5px;color:' + (dark ? '#93c5fd' : '#1e40af') + '">{point.key}</div>',
-                        pointFormat: '<div style="font-size:11px;color:' + (dark ? '#e2e8f0' : '#334155') + '">Respons masuk: <b>{point.y}</b> kuesioner</div>'
+                        headerFormat: '<div style="font-weight:750;font-size:12px;margin-bottom:5px;color:' + (dark ? '#ffffff' : '#000000') + '">{point.key}</div>',
+                        pointFormat: '<div style="font-size:11px;color:' + (dark ? '#f8fafc' : '#0f172a') + '">Respons masuk: <b>{point.y}</b> kuesioner</div>'
                     },
                     plotOptions: {
                         series: {
@@ -2505,8 +2919,8 @@
                     legend: { enabled: false },
                     tooltip: {
                         useHTML: true,
-                        headerFormat: '<div style="font-weight:750;font-size:12px;margin-bottom:5px;max-width:440px;white-space:normal;word-break:break-word;line-height:1.5;color:' + (dark ? '#93c5fd' : '#1e40af') + '">{point.key}</div>',
-                        pointFormat: '<div style="font-size:11px;color:' + (dark ? '#e2e8f0' : '#334155') + '">Indeks penilaian: <b style="color:' + (dark ? '#34d399' : '#059669') + '">{point.y:.1f}</b> / 100</div>'
+                        headerFormat: '<div style="font-weight:750;font-size:12px;margin-bottom:5px;max-width:440px;white-space:normal;word-break:break-word;line-height:1.5;color:' + (dark ? '#ffffff' : '#000000') + '">{point.key}</div>',
+                        pointFormat: '<div style="font-size:11px;color:' + (dark ? '#f8fafc' : '#0f172a') + '">Indeks penilaian: <b style="color:' + (dark ? '#34d399' : '#059669') + '">{point.y:.1f}</b> / 100</div>'
                     },
                     plotOptions: {
                         bar: {
@@ -2539,7 +2953,7 @@
                     tooltip: {
                         useHTML: true,
                         headerFormat: '<div style="font-weight:750;font-size:12px;margin-bottom:5px;max-width:440px;white-space:normal;word-break:break-word;line-height:1.5;color:' + (dark ? '#fca5a5' : '#b91c1c') + '">{point.key}</div>',
-                        pointFormat: '<div style="font-size:11px;color:' + (dark ? '#e2e8f0' : '#334155') + '">Indeks butir: <b style="color:' + (dark ? '#f87171' : '#dc2626') + '">{point.y:.1f}</b> / 100</div>'
+                        pointFormat: '<div style="font-size:11px;color:' + (dark ? '#f8fafc' : '#0f172a') + '">Indeks butir: <b style="color:' + (dark ? '#f87171' : '#dc2626') + '">{point.y:.1f}</b> / 100</div>'
                     },
                     plotOptions: {
                         bar: {
@@ -2573,8 +2987,8 @@
                     legend: { enabled: false },
                     tooltip: {
                         useHTML: true,
-                        headerFormat: '<div style="font-weight:750;font-size:12px;margin-bottom:5px;max-width:440px;white-space:normal;word-break:break-word;line-height:1.5;color:' + (dark ? '#93c5fd' : '#1e40af') + '">{point.key}</div>',
-                        pointFormat: '<div style="font-size:11px;color:' + (dark ? '#e2e8f0' : '#334155') + '">Total jawaban: <b>{point.y}</b></div>'
+                        headerFormat: '<div style="font-weight:750;font-size:12px;margin-bottom:5px;max-width:440px;white-space:normal;word-break:break-word;line-height:1.5;color:' + (dark ? '#ffffff' : '#000000') + '">{point.key}</div>',
+                        pointFormat: '<div style="font-size:11px;color:' + (dark ? '#f8fafc' : '#0f172a') + '">Total jawaban: <b>{point.y}</b></div>'
                     },
                     plotOptions: {
                         bar: {
@@ -2608,8 +3022,8 @@
                     legend: { ...legend },
                     tooltip: {
                         useHTML: true,
-                        headerFormat: '<div style="font-weight:750;font-size:12px;margin-bottom:6px;max-width:440px;white-space:normal;word-break:break-word;line-height:1.5;color:' + (dark ? '#93c5fd' : '#1e40af') + '">{point.key}</div>',
-                        pointFormat: '<div style="font-size:11px;color:' + (dark ? '#e2e8f0' : '#334155') + '">{series.name}: <b>{point.y}</b> ({point.percentage:.1f}%)</div>'
+                        headerFormat: '<div style="font-weight:750;font-size:12px;margin-bottom:6px;max-width:440px;white-space:normal;word-break:break-word;line-height:1.5;color:' + (dark ? '#ffffff' : '#000000') + '">{point.key}</div>',
+                        pointFormat: '<div style="font-size:11px;color:' + (dark ? '#f8fafc' : '#0f172a') + '">{series.name}: <b>{point.y}</b> ({point.percentage:.1f}%)</div>'
                     },
                     plotOptions: {
                         bar: {
@@ -2637,7 +3051,7 @@
                             tooltip: {
                                 useHTML: true,
                                 headerFormat: '',
-                                pointFormat: '<div style="font-weight:750;font-size:12px;margin-bottom:4px;color:' + (dark ? '#93c5fd' : '#1e40af') + '">{point.name}</div><div style="font-size:11px;color:' + (dark ? '#e2e8f0' : '#334155') + '">Jumlah: <b>{point.y}</b> responden ({point.percentage:.1f}%)</div>'
+                                pointFormat: '<div style="font-weight:750;font-size:12px;margin-bottom:4px;color:' + (dark ? '#ffffff' : '#000000') + '">{point.name}</div><div style="font-size:11px;color:' + (dark ? '#f8fafc' : '#0f172a') + '">Jumlah: <b>{point.y}</b> responden ({point.percentage:.1f}%)</div>'
                             },
                             plotOptions: {
                                 pie: {
@@ -2667,8 +3081,8 @@
                             legend: { enabled: false },
                             tooltip: {
                                 useHTML: true,
-                                headerFormat: '<div style="font-weight:750;font-size:12px;margin-bottom:5px;max-width:440px;white-space:normal;word-break:break-word;line-height:1.5;color:' + (dark ? '#93c5fd' : '#1e40af') + '">{point.key}</div>',
-                                pointFormat: '<div style="font-size:11px;color:' + (dark ? '#e2e8f0' : '#334155') + '">Jumlah: <b>{point.y}</b> responden</div>'
+                                headerFormat: '<div style="font-weight:750;font-size:12px;margin-bottom:5px;max-width:440px;white-space:normal;word-break:break-word;line-height:1.5;color:' + (dark ? '#ffffff' : '#000000') + '">{point.key}</div>',
+                                pointFormat: '<div style="font-size:11px;color:' + (dark ? '#f8fafc' : '#0f172a') + '">Jumlah: <b>{point.y}</b> responden</div>'
                             },
                             plotOptions: {
                                 bar: {
@@ -2702,8 +3116,8 @@
                         tooltip: {
                             shared: true,
                             useHTML: true,
-                            headerFormat: '<div style="font-weight:750;font-size:12px;margin-bottom:6px;max-width:440px;white-space:normal;word-break:break-word;line-height:1.5;color:' + (dark ? '#93c5fd' : '#1e40af') + '">{point.key}</div>',
-                            pointFormat: '<div style="font-size:11px;padding:2px 0;"><span style="color:{series.color};font-weight:bold;">●</span> {series.name}: <b>{point.y}</b></div>'
+                            headerFormat: '<div style="font-weight:750;font-size:12px;margin-bottom:6px;max-width:440px;white-space:normal;word-break:break-word;line-height:1.5;color:' + (dark ? '#ffffff' : '#000000') + '">{point.key}</div>',
+                            pointFormat: '<div style="font-size:11px;padding:2px 0;color:' + (dark ? '#f8fafc' : '#0f172a') + ';"><span style="color:{series.color};font-weight:bold;">●</span> {series.name}: <b>{point.y}</b></div>'
                         },
                         plotOptions: {
                             bar: {
@@ -2731,7 +3145,7 @@
                     tooltip: {
                         useHTML: true,
                         headerFormat: '',
-                        pointFormat: '<div style="font-weight:750;font-size:12px;margin-bottom:4px;color:' + (dark ? '#93c5fd' : '#1e40af') + '">{point.name}</div><div style="font-size:11px;color:' + (dark ? '#e2e8f0' : '#334155') + '">Jumlah: <b>{point.y}</b> responden ({point.percentage:.1f}%)</div>'
+                        pointFormat: '<div style="font-weight:750;font-size:12px;margin-bottom:4px;color:' + (dark ? '#ffffff' : '#000000') + '">{point.name}</div><div style="font-size:11px;color:' + (dark ? '#f8fafc' : '#0f172a') + '">Jumlah: <b>{point.y}</b> responden ({point.percentage:.1f}%)</div>'
                     },
                     plotOptions: {
                         pie: {
@@ -2767,8 +3181,8 @@
                     legend: { enabled: false },
                     tooltip: {
                         useHTML: true,
-                        headerFormat: '<div style="font-weight:750;font-size:12px;margin-bottom:5px;max-width:440px;white-space:normal;word-break:break-word;line-height:1.5;color:' + (dark ? '#93c5fd' : '#1e40af') + '">{point.key}</div>',
-                        pointFormat: '<div style="font-size:11px;color:' + (dark ? '#e2e8f0' : '#334155') + '">Kendala ditangani: <b>{point.y}</b> kasus</div>'
+                        headerFormat: '<div style="font-weight:750;font-size:12px;margin-bottom:5px;max-width:440px;white-space:normal;word-break:break-word;line-height:1.5;color:' + (dark ? '#ffffff' : '#000000') + '">{point.key}</div>',
+                        pointFormat: '<div style="font-size:11px;color:' + (dark ? '#f8fafc' : '#0f172a') + '">Kendala ditangani: <b>{point.y}</b> kasus</div>'
                     },
                     plotOptions: {
                         bar: {
@@ -2787,6 +3201,8 @@
             /* Floating Dropdown Menu Controller for Chart Headers */
             let currentActiveChartId = null;
             const floatingMenu = document.getElementById('chart-floating-menu');
+            const floatingMenuHome = floatingMenu?.parentElement;
+            const floatingMenuHomeNextSibling = floatingMenu?.nextSibling;
 
             const hideFloatingMenu = () => {
                 if (floatingMenu) {
@@ -2800,6 +3216,52 @@
                 return window.Highcharts.charts.find(c => c && c.renderTo && c.renderTo.id === id);
             };
 
+            const openFloatingMenu = (chartId, anchor = null) => {
+                const chart = getChartById(chartId);
+                if (!chart || !floatingMenu) return;
+
+                if (!floatingMenu.hidden && currentActiveChartId === chartId) {
+                    hideFloatingMenu();
+                    return;
+                }
+
+                currentActiveChartId = chartId;
+
+                const isFullscreen = Boolean(chart.fullscreen?.isOpen || document.fullscreenElement === chart.renderTo);
+                const fullscreenText = floatingMenu.querySelector('[data-menu-text="fullscreen"]');
+                if (fullscreenText) {
+                    fullscreenText.textContent = isFullscreen ? 'Sembunyikan layar penuh' : 'Tampilkan layar penuh';
+                }
+                const viewDataText = floatingMenu.querySelector('[data-menu-text="viewData"]');
+                if (viewDataText) {
+                    viewDataText.textContent = isTableShowing(chart, chartId) ? 'Sembunyikan data tabel' : 'Lihat data tabel';
+                }
+
+                floatingMenu.hidden = false;
+                const trigger = anchor || chart.container.querySelector('.highcharts-contextbutton');
+                const triggerRect = trigger?.getBoundingClientRect();
+                if (!triggerRect) {
+                    hideFloatingMenu();
+                    return;
+                }
+
+                const menuWidth = floatingMenu.offsetWidth || 220;
+                const menuHeight = floatingMenu.offsetHeight || 320;
+                let top = triggerRect.bottom + 6;
+                let left = triggerRect.right - menuWidth;
+
+                if (left < 10) left = 10;
+                if (left + menuWidth > window.innerWidth - 10) {
+                    left = window.innerWidth - menuWidth - 10;
+                }
+                if (top + menuHeight > window.innerHeight - 10) {
+                    top = Math.max(10, triggerRect.top - menuHeight - 6);
+                }
+
+                floatingMenu.style.top = `${top}px`;
+                floatingMenu.style.left = `${left}px`;
+            };
+
             document.addEventListener('click', event => {
                 // Check if clicking a chart header menu button
                 const btn = event.target.closest('[data-chart-menu]');
@@ -2810,45 +3272,7 @@
                     const chart = getChartById(chartId);
                     if (!chart || !floatingMenu) return;
 
-                    // Toggle off if already opened for this same button
-                    if (!floatingMenu.hidden && currentActiveChartId === chartId) {
-                        hideFloatingMenu();
-                        return;
-                    }
-
-                    currentActiveChartId = chartId;
-
-                    // Update label for fullscreen and viewData
-                    const fsText = floatingMenu.querySelector('[data-menu-text="fullscreen"]');
-                    if (fsText) {
-                        const isFs = chart.fullscreen?.isOpen ?? false;
-                        fsText.textContent = isFs ? 'Keluar layar penuh' : 'Layar penuh';
-                    }
-                    const vdText = floatingMenu.querySelector('[data-menu-text="viewData"]');
-                    if (vdText) {
-                        const hasTable = chart.dataTableDiv && chart.dataTableDiv.style.display !== 'none';
-                        vdText.textContent = hasTable ? 'Sembunyikan tabel data' : 'Lihat data tabel';
-                    }
-
-                    // Position floating menu right beneath the button
-                    floatingMenu.hidden = false;
-                    const btnRect = btn.getBoundingClientRect();
-                    const menuWidth = floatingMenu.offsetWidth || 220;
-                    const menuHeight = floatingMenu.offsetHeight || 320;
-
-                    let top = btnRect.bottom + 6;
-                    let left = btnRect.right - menuWidth;
-
-                    if (left < 10) left = 10;
-                    if (left + menuWidth > window.innerWidth - 10) {
-                        left = window.innerWidth - menuWidth - 10;
-                    }
-                    if (top + menuHeight > window.innerHeight - 10) {
-                        top = Math.max(10, btnRect.top - menuHeight - 6);
-                    }
-
-                    floatingMenu.style.top = `${top}px`;
-                    floatingMenu.style.left = `${left}px`;
+                    openFloatingMenu(chartId, btn);
                     return;
                 }
 
@@ -2858,14 +3282,21 @@
                     event.stopPropagation();
                     event.preventDefault();
                     const action = actionBtn.getAttribute('data-menu-action');
-                    const chart = getChartById(currentActiveChartId);
+                    const targetChartId = currentActiveChartId;
+                    const chart = getChartById(targetChartId);
                     hideFloatingMenu();
                     if (!chart) return;
 
                     switch (action) {
                         case 'fullscreen':
                             if (chart.fullscreen) {
-                                chart.fullscreen.toggle();
+                                if (chart.fullscreen.isOpen || document.fullscreenElement === chart.renderTo) {
+                                    chart.fullscreen.close();
+                                } else {
+                                    chart.fullscreen.open();
+                                }
+                            } else if (document.fullscreenElement) {
+                                document.exitFullscreen();
                             }
                             break;
                         case 'print':
@@ -2890,7 +3321,7 @@
                             chart.downloadXLS();
                             break;
                         case 'viewData':
-                            chart.viewData();
+                            toggleTable(chart, targetChartId);
                             break;
                     }
                     return;
@@ -2928,10 +3359,82 @@
                 });
             }
 
+            /* Chart Reflow & Layout Helpers */
+            let reflowTimer = null;
+
+            const scheduleReflow = (delay = 80) => {
+                clearTimeout(reflowTimer);
+                reflowTimer = setTimeout(() => {
+                    window.requestAnimationFrame(() => {
+                        if (window.Highcharts && window.Highcharts.charts) {
+                            window.Highcharts.charts.forEach(chart => {
+                                if (chart && chart.renderTo && chart.renderTo.isConnected && typeof chart.reflow === 'function') {
+                                    const { width, height } = chart.renderTo.getBoundingClientRect();
+                                    if (width > 0 && height > 0) {
+                                        const chartWidth = Math.round(width);
+                                        const chartHeight = Math.round(height);
+
+                                        if (chart.chartWidth !== chartWidth || chart.chartHeight !== chartHeight) {
+                                            chart.setSize(chartWidth, chartHeight, false);
+                                        } else {
+                                            chart.reflow();
+                                        }
+
+                                        if (chart.renderTo.id === 'rp-trend' && chart.xAxis?.[0]) {
+                                            const step = Math.max(1, Math.ceil(
+                                                report.trend.labels.length / Math.max(2, Math.floor(chart.chartWidth / 88))
+                                            ));
+                                            if (chart.xAxis[0].options.labels.step !== step) {
+                                                chart.xAxis[0].update({ labels: { step } }, false);
+                                                chart.redraw(false);
+                                            }
+                                        }
+                                    }
+                                }
+                            });
+                        }
+                    });
+                }, delay);
+            };
+
             /* Report Page Fullscreen Handlers */
+            let reportResizeObserver = null;
+            let observedWidths = new WeakMap();
+
             const setupReportFullscreen = () => {
                 const button = document.querySelector('[data-report-fullscreen]');
                 if (button) button.hidden = !document.fullscreenEnabled;
+
+                const reportRoot = document.querySelector('.kuk-report');
+                if (window.ResizeObserver && reportRoot) {
+                    if (reportResizeObserver) {
+                        reportResizeObserver.disconnect();
+                    }
+                    observedWidths = new WeakMap();
+                    reportResizeObserver = new ResizeObserver(entries => {
+                        const widthChanged = entries.some(entry => {
+                            const newWidth = Math.round(entry.contentRect.width);
+                            const previousWidth = observedWidths.get(entry.target) || 0;
+                            observedWidths.set(entry.target, newWidth);
+
+                            return newWidth > 0 && Math.abs(newWidth - previousWidth) >= 2;
+                        });
+
+                        if (widthChanged) {
+                            scheduleReflow(120);
+                        }
+                    });
+
+                    [
+                        reportRoot,
+                        document.querySelector('.fi-main'),
+                        document.querySelector('.fi-sidebar'),
+                        ...reportRoot.querySelectorAll('.chart-area')
+                    ].filter(Boolean).forEach(element => {
+                        observedWidths.set(element, Math.round(element.getBoundingClientRect().width));
+                        reportResizeObserver.observe(element);
+                    });
+                }
             };
             setupReportFullscreen();
 
@@ -2946,10 +3449,32 @@
                     status.textContent = '';
                 }
                 try {
-                    if (document.fullscreenElement === reportRoot) {
-                        await document.exitFullscreen();
+                    const isFullscreenActive = Boolean(
+                        document.fullscreenElement ||
+                        document.webkitFullscreenElement ||
+                        document.mozFullScreenElement ||
+                        document.msFullscreenElement
+                    );
+                    if (isFullscreenActive) {
+                        if (document.exitFullscreen) {
+                            await document.exitFullscreen();
+                        } else if (document.webkitExitFullscreen) {
+                            await document.webkitExitFullscreen();
+                        } else if (document.mozCancelFullScreen) {
+                            await document.mozCancelFullScreen();
+                        } else if (document.msExitFullscreen) {
+                            await document.msExitFullscreen();
+                        }
                     } else {
-                        await reportRoot.requestFullscreen();
+                        if (reportRoot.requestFullscreen) {
+                            await reportRoot.requestFullscreen();
+                        } else if (reportRoot.webkitRequestFullscreen) {
+                            await reportRoot.webkitRequestFullscreen();
+                        } else if (reportRoot.mozRequestFullScreen) {
+                            await reportRoot.mozRequestFullScreen();
+                        } else if (reportRoot.msRequestFullscreen) {
+                            await reportRoot.msRequestFullscreen();
+                        }
                     }
                 } catch (error) {
                     if (status) {
@@ -2960,37 +3485,47 @@
                 }
             });
 
-            document.addEventListener('fullscreenchange', () => {
-                const button = document.querySelector('[data-report-fullscreen]');
-                const isFullscreen = document.fullscreenElement?.matches('.kuk-report') ?? false;
-                if (button) {
-                    button.setAttribute('aria-pressed', String(isFullscreen));
-                    button.querySelector('span').textContent = isFullscreen ? 'Keluar layar penuh' : 'Layar penuh';
-                }
-                window.requestAnimationFrame(() => {
-                    setTimeout(() => {
-                        window.Highcharts?.charts?.forEach(chart => {
-                            if (chart && typeof chart.reflow === 'function') {
-                                chart.reflow();
-                            }
-                        });
-                    }, 100);
+            const handleFullscreenChange = () => {
+                const isFullscreen = Boolean(
+                    document.fullscreenElement ||
+                    document.webkitFullscreenElement ||
+                    document.mozFullScreenElement ||
+                    document.msFullscreenElement
+                );
+                document.querySelectorAll('[data-report-fullscreen]').forEach(btn => {
+                    btn.setAttribute('aria-pressed', String(isFullscreen));
+                    const textSpan = btn.querySelector('span');
+                    if (textSpan) {
+                        textSpan.textContent = isFullscreen ? 'Sembunyikan layar penuh' : 'Tampilkan layar penuh';
+                    }
+                    if (isFullscreen) {
+                        btn.classList.add('is-fullscreen');
+                    } else {
+                        btn.classList.remove('is-fullscreen');
+                    }
                 });
+                scheduleReflow(50);
+                setTimeout(() => scheduleReflow(280), 120);
+            };
+
+            ['fullscreenchange', 'webkitfullscreenchange', 'mozfullscreenchange', 'MSFullscreenChange'].forEach(evt => {
+                document.addEventListener(evt, handleFullscreenChange);
             });
 
-            /* Automatic Debounced Window Resize Reflow */
-            let resizeTimer;
+            /* Reflow after the native sidebar finishes its width transition. */
+            document.querySelector('.fi-sidebar')?.addEventListener('transitionend', event => {
+                if (['width', 'inline-size', 'transform'].includes(event.propertyName)) {
+                    scheduleReflow(40);
+                }
+            });
+
             window.addEventListener('resize', () => {
-                clearTimeout(resizeTimer);
-                resizeTimer = setTimeout(() => {
-                    if (window.Highcharts && window.Highcharts.charts) {
-                        window.Highcharts.charts.forEach(chart => {
-                            if (chart && typeof chart.reflow === 'function') {
-                                chart.reflow();
-                            }
-                        });
-                    }
-                }, 150);
+                scheduleReflow(120);
+            });
+
+            window.addEventListener('enc-sidebar-toggled', () => {
+                scheduleReflow(50);
+                setTimeout(() => scheduleReflow(260), 100);
             });
 
             if (document.readyState === 'loading') {
