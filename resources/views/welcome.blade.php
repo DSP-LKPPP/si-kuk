@@ -332,6 +332,7 @@
     const mockScrollSummary = document.getElementById('mockScrollSummary');
     const mockSuccessTitle = document.getElementById('mockSuccessTitle');
     const heroProduct = document.querySelector('.hero-product');
+    const heroFollowup = document.querySelector('[data-hero-followup]');
     let mockStep = 0;
     const mockSteps = [
         { title: 'Bagaimana pengalaman Anda selama kegiatan?', desc: 'Pilih jawaban yang paling sesuai dengan pengalaman Anda.', options: ['Sangat baik', 'Baik', 'Cukup'] },
@@ -380,6 +381,9 @@
         mockStep = 0;
         renderMockStep();
         setMockSubmitted(false);
+        heroProduct?.classList.remove('is-interacted');
+        heroFollowup?.setAttribute('aria-hidden', 'true');
+        if (heroFollowup) heroFollowup.inert = true;
         document.getElementById('mockQuestionTitle')?.focus();
     };
 
@@ -389,6 +393,7 @@
         const selectedAnswer = event.target.closest('.mock-answer');
         if (!selectedAnswer || !mockAnswers.contains(selectedAnswer)) return;
 
+        heroProduct?.classList.add('is-interacted');
         mockAnswers.querySelectorAll('.mock-answer').forEach(answer => {
             const isSelected = answer === selectedAnswer;
             answer.classList.toggle('selected', isSelected);

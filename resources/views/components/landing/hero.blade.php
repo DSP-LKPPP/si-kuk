@@ -12,6 +12,11 @@
                 <div class="hero-trust"><span class="trust-avatars" aria-hidden="true"><i>✓</i><i>◎</i><i>↗</i></span><span><strong>Singkat, terarah, dan bermakna.</strong><br>Masukan Anda menjadi bagian dari evaluasi.</span></div>
             </div>
         </div>
+        <div class="hero-followup-copy" data-hero-followup aria-hidden="true" inert>
+            <span class="landing-eyebrow">Langkah berikutnya</span>
+            <h2>Dari suara Anda, lahir layanan yang lebih baik.</h2>
+            <p>Satu masukan dapat menjadi langkah nyata untuk terus bertumbuh.</p>
+        </div>
         <div class="hero-product" role="group" aria-label="Demo interaktif kuesioner pada perangkat Anda">
             <div class="laptop-scene">
                 <div class="product-glow"></div>
