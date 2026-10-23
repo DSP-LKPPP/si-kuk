@@ -1,0 +1,756 @@
+.landing-hero {
+    --hero-header-height: 76px;
+    --hero-scene-height: calc(100svh - var(--hero-header-height));
+    position: relative;
+    display: block;
+    width: 100%;
+    max-width: none;
+    min-height: calc(var(--hero-scene-height) + 100svh + var(--hero-header-height));
+    margin: 0;
+    padding: 0;
+    isolation: isolate;
+}
+
+.landing-hero::before {
+    inset: 0;
+    border-radius: 0;
+    background:
+        radial-gradient(ellipse at 50% 78%, #eaf1ff 0, transparent 46%),
+        linear-gradient(180deg, #f9fbff 0%, #f4f7fd 100%);
+}
+
+.landing-page {
+    overflow: clip;
+}
+
+.hero-scene {
+    position: sticky;
+    top: var(--hero-header-height);
+    width: 100%;
+    height: var(--hero-scene-height);
+    overflow: clip;
+    pointer-events: none;
+}
+
+.landing-page .landing-hero .hero-copy {
+    position: absolute;
+    top: 5%;
+    left: 50%;
+    z-index: 3;
+    width: min(840px, calc(100% - 36px));
+    padding: 0;
+    text-align: center;
+    opacity: var(--hero-intro-opacity, 1);
+    transform: translate(-50%, var(--hero-intro-y, 0px)) scale(var(--hero-intro-scale, 1));
+    filter: blur(var(--hero-intro-blur, 0px));
+    transition: opacity 120ms linear, filter 120ms linear;
+    pointer-events: var(--hero-intro-pointer, auto);
+    will-change: opacity, transform;
+}
+
+.hero-copy .landing-kicker {
+    justify-content: center;
+}
+
+.hero-copy h1 {
+    max-width: 840px;
+    margin: 14px auto 13px;
+    font-size: clamp(38px, 5.1vw, 64px);
+    line-height: 1.04;
+    text-wrap: balance;
+}
+
+.hero-copy .hero-lead {
+    max-width: 690px;
+    margin: 0 auto;
+    text-wrap: pretty;
+}
+
+.hero-copy .hero-conversion {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+}
+
+.hero-copy .hero-actions {
+    justify-content: center;
+    margin-top: 19px;
+}
+
+.hero-copy .hero-trust {
+    justify-content: center;
+    margin-top: 12px;
+}
+
+.hero-product {
+    position: absolute;
+    inset: 0;
+    min-width: 0;
+    min-height: 0;
+    pointer-events: none;
+}
+
+.laptop-scene {
+    position: absolute;
+    inset: 0;
+    perspective: 2400px;
+    transform: rotateX(12deg);
+    transform-style: preserve-3d;
+}
+
+.product-glow {
+    top: 33%;
+    left: 50%;
+    width: min(86vw, 1000px);
+    height: min(48vw, 450px);
+    background: radial-gradient(ellipse, #dce8ff 0%, #edf3ff 48%, transparent 73%);
+    transform: translateX(-50%);
+}
+
+.hero-orbit {
+    top: 44%;
+    left: 50%;
+}
+
+.hero-product .orbit-one {
+    width: min(76vw, 850px);
+    height: min(32vw, 340px);
+    transform: translate(-50%, -50%) rotate(-8deg);
+}
+
+.hero-product .orbit-two {
+    width: min(86vw, 990px);
+    height: min(39vw, 410px);
+    transform: translate(-50%, -50%) rotate(9deg);
+}
+
+.device-body {
+    position: absolute;
+    bottom: 14%;
+    left: 50%;
+    display: flex;
+    width: min(80vw, 880px);
+    flex-direction: column;
+    align-items: center;
+    transform: translateX(-50%);
+    transform-style: preserve-3d;
+}
+
+.device-lid {
+    --device-closed-angle: -90deg;
+    --device-open-angle: -12deg;
+    position: relative;
+    z-index: 2;
+    width: min(92%, 820px);
+    transform: rotateX(var(--laptop-lid-angle, var(--device-closed-angle)));
+    transform-origin: 50% 100%;
+    transform-style: preserve-3d;
+    will-change: transform;
+}
+
+.device-screen-frame {
+    position: relative;
+    padding: 20px 17px 24px;
+    border: 1px solid #475671;
+    border-radius: 22px 22px 10px 10px;
+    background: linear-gradient(145deg, #35445c, #111a2a 72%);
+    box-shadow: 0 24px 60px #10234235, inset 0 1px #ffffff33;
+    transform-style: preserve-3d;
+}
+
+.device-camera {
+    position: absolute;
+    top: 8px;
+    left: 50%;
+    z-index: 4;
+    width: 5px;
+    height: 5px;
+    border: 1px solid #52617a;
+    border-radius: 50%;
+    background: #101827;
+    transform: translateX(-50%);
+}
+
+.device-lid-cover {
+    position: absolute;
+    z-index: 3;
+    inset: 19px 17px 23px;
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    gap: 7px;
+    border: 1px solid #46556c;
+    border-radius: 11px;
+    background:
+        radial-gradient(ellipse at 50% 60%, #293953 0, transparent 58%),
+        linear-gradient(145deg, #233149, #111a2b);
+    box-shadow: inset 0 1px #ffffff18;
+    color: #eef4ff;
+    opacity: var(--laptop-cover-opacity, 1);
+    transition: opacity 180ms linear;
+}
+
+.device-lid-cover strong {
+    font-size: clamp(20px, 3vw, 32px);
+    font-weight: 800;
+    letter-spacing: .17em;
+}
+
+.device-lid-cover span {
+    color: #a9b9d1;
+    font-size: 8px;
+    font-weight: 750;
+    letter-spacing: .16em;
+}
+
+.device-screen-frame .mock-window {
+    display: flex;
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    overflow: hidden;
+    border: 1px solid #dfe7f4;
+    border-radius: 11px;
+    background: var(--paper);
+    box-shadow: 0 8px 28px #07152a25;
+    opacity: var(--laptop-screen-opacity, 0);
+    transform: none;
+    animation: none;
+    transition: opacity 180ms linear;
+    pointer-events: none;
+    flex-direction: column;
+}
+
+.device-screen-frame .mock-window:hover,
+.device-screen-frame .mock-window:focus-within {
+    transform: none;
+}
+
+.device-screen-frame .mock-content {
+    width: min(calc(100% - 40px), 590px);
+    margin: 22px auto 26px;
+    padding: 24px 26px 20px;
+    border: 1px solid var(--line);
+    border-radius: 15px;
+    background: var(--paper);
+    box-shadow: 0 12px 36px #1930550b;
+}
+
+.hero-product .mock-scroll-summary {
+    top: 56px;
+    right: auto;
+    bottom: auto;
+    left: 50%;
+    width: min(calc(100% - 40px), 590px);
+    min-height: 260px;
+    padding: 24px;
+    border: 1px solid var(--line);
+    border-radius: 15px;
+    box-shadow: 0 12px 36px #1930550b;
+    transform: translate(-50%, 18px) scale(.98);
+}
+
+.hero-product.is-submitted .mock-scroll-summary {
+    transform: translate(-50%, 0) scale(1);
+}
+
+.device-hinge {
+    position: relative;
+    z-index: 1;
+    width: 87%;
+    height: 8px;
+    margin-top: -3px;
+    border-radius: 0 0 7px 7px;
+    background: linear-gradient(180deg, #8794a9, #c6cfdd);
+}
+
+.hero-product .device-base {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 880px;
+    height: 20px;
+    margin-top: -1px;
+    border: 1px solid #bdcbe0;
+    border-radius: 3px 3px 16px 16px;
+    background: linear-gradient(180deg, #f5f7fb 0%, #d3dce9 60%, #aab8cb 100%);
+    box-shadow: 0 18px 28px #19365c24;
+}
+
+.hero-product .device-base::after {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: 18%;
+    height: 5px;
+    border: 1px solid #b2bfd1;
+    border-top: 0;
+    border-radius: 0 0 8px 8px;
+    background: #dce3ed;
+    content: "";
+    transform: translateX(-50%);
+}
+
+.hero-product .float-chip {
+    position: absolute;
+    z-index: 20;
+    opacity: var(--laptop-screen-opacity, 0);
+    pointer-events: none;
+    transition: opacity 180ms linear;
+}
+
+.hero-product .chip-top {
+    top: 18%;
+    right: max(14px, calc((100% - min(80vw, 880px)) / 2));
+}
+
+.hero-product .chip-left {
+    top: 23%;
+    left: max(14px, calc((100% - min(80vw, 880px)) / 2));
+}
+
+.hero-product .mock-product-caption {
+    position: absolute;
+    right: 16px;
+    bottom: 2%;
+    left: 16px;
+    margin: 0;
+    text-align: center;
+    opacity: var(--laptop-screen-opacity, 0);
+    transition: opacity 180ms linear;
+}
+
+.landing-page .landing-hero .hero-copy .landing-kicker,
+.landing-page .landing-hero .hero-copy h1,
+.landing-page .landing-hero .hero-copy .hero-lead {
+    animation: hero-copy-enter 680ms cubic-bezier(.2, .7, .2, 1) both;
+}
+
+.landing-page .landing-hero .hero-copy h1 {
+    animation-delay: 90ms;
+}
+
+.landing-page .landing-hero .hero-copy .hero-lead {
+    animation-delay: 170ms;
+}
+
+@keyframes hero-copy-enter {
+    from {
+        opacity: 0;
+        transform: translateY(18px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+:root[data-theme="dark"] .landing-hero::before {
+    background:
+        radial-gradient(ellipse at 50% 78%, #172947 0, transparent 46%),
+        linear-gradient(180deg, #111e32 0%, #15233a 100%);
+}
+
+:root[data-theme="dark"] .hero-product .device-base {
+    border-color: #31445f;
+    background: linear-gradient(180deg, #344663, #1d2c41);
+    box-shadow: 0 14px 24px #0004;
+}
+
+:root[data-theme="dark"] .hero-product .device-hinge {
+    background: linear-gradient(180deg, #637590, #27364c);
+}
+
+@media (prefers-color-scheme: dark) {
+    :root[data-theme="system"] .landing-hero::before {
+        background:
+            radial-gradient(ellipse at 50% 78%, #172947 0, transparent 46%),
+            linear-gradient(180deg, #111e32 0%, #15233a 100%);
+    }
+
+    :root[data-theme="system"] .hero-product .device-base {
+        border-color: #31445f;
+        background: linear-gradient(180deg, #344663, #1d2c41);
+        box-shadow: 0 14px 24px #0004;
+    }
+
+    :root[data-theme="system"] .hero-product .device-hinge {
+        background: linear-gradient(180deg, #637590, #27364c);
+    }
+}
+
+@media (min-width: 701px) and (max-width: 1024px) {
+    .device-body {
+        bottom: 8%;
+        width: min(54vw, 560px);
+    }
+
+    .device-lid {
+        --device-closed-angle: 0deg;
+        --device-open-angle: 0deg;
+        width: 100%;
+    }
+
+    .device-screen-frame {
+        aspect-ratio: 4 / 3;
+        display: grid;
+        padding: 17px;
+        border-radius: 28px;
+    }
+
+    .device-camera {
+        top: 7px;
+        width: 6px;
+        height: 6px;
+    }
+
+    .device-lid-cover {
+        inset: 17px;
+        border-radius: 16px;
+    }
+
+    .device-screen-frame .mock-window {
+        height: 100%;
+        flex: 1;
+    }
+
+    .device-screen-frame .mock-content {
+        width: calc(100% - 32px);
+        margin: 10px auto;
+        padding: 14px;
+    }
+
+    .device-screen-frame .mock-content h3 {
+        margin-top: 12px;
+        font-size: 17px;
+    }
+
+    .device-screen-frame .mock-answer {
+        padding: 8px 10px;
+    }
+
+    .device-hinge,
+    .hero-product .device-base {
+        display: none;
+    }
+
+    .hero-product .chip-top {
+        top: 48%;
+        right: max(14px, calc((100% - min(78vw, 720px)) / 2));
+    }
+
+    .hero-product .chip-left {
+        top: 53%;
+        left: max(14px, calc((100% - min(78vw, 720px)) / 2));
+    }
+}
+
+@media (max-width: 700px) {
+    .landing-hero {
+        --hero-header-height: 68px;
+    }
+
+    .landing-page .landing-hero .hero-copy {
+        top: 4%;
+        width: min(600px, calc(100% - 28px));
+    }
+
+    .hero-copy h1 {
+        margin: 10px auto;
+        font-size: clamp(32px, 8.6vw, 46px);
+    }
+
+    .hero-copy .hero-lead {
+        max-width: 480px;
+        font-size: 12px;
+    }
+
+    .hero-copy .hero-actions {
+        gap: 8px;
+        margin-top: 12px;
+    }
+
+    .hero-copy .hero-trust {
+        margin-top: 9px;
+    }
+
+    .device-body {
+        bottom: 12%;
+        width: min(60vw, 260px);
+    }
+
+    .device-lid {
+        --device-closed-angle: 0deg;
+        --device-open-angle: 0deg;
+        width: 100%;
+    }
+
+    .device-screen-frame {
+        display: grid;
+        height: min(49svh, 410px);
+        min-height: 330px;
+        padding: 13px 9px;
+        border-radius: 27px;
+    }
+
+    .device-camera {
+        top: 5px;
+        width: 22px;
+        height: 4px;
+        border: 0;
+        border-radius: 99px;
+        background: #101827;
+    }
+
+    .device-lid-cover {
+        inset: 12px 8px;
+        border-radius: 17px;
+    }
+
+    .device-screen-frame .mock-window {
+        height: 100%;
+        border-radius: 16px;
+        flex-direction: column;
+    }
+
+    .device-screen-frame .mock-window-bar {
+        height: 27px;
+        flex: 0 0 27px;
+        gap: 5px;
+        padding: 0 8px;
+        font-size: 8px;
+    }
+
+    .device-screen-frame .window-dots {
+        display: none;
+    }
+
+    .device-screen-frame .mock-content {
+        width: calc(100% - 16px);
+        margin: 8px auto;
+        padding: 10px 8px;
+        border-radius: 11px;
+        flex: 1;
+    }
+
+    .device-screen-frame .mock-kicker {
+        gap: 6px;
+        font-size: 7px;
+    }
+
+    .device-screen-frame .mock-brand-mark {
+        width: 24px;
+        height: 24px;
+    }
+
+    .device-screen-frame .mock-kicker small {
+        font-size: 6px;
+    }
+
+    .device-screen-frame .mock-step {
+        margin-left: auto;
+        font-size: 7px;
+    }
+
+    .device-screen-frame .mock-progress {
+        margin-top: 10px;
+    }
+
+    .device-screen-frame .mock-content h3 {
+        margin: 11px 0 4px;
+        font-size: 13px;
+    }
+
+    .device-screen-frame .mock-content > p {
+        margin-bottom: 9px;
+        font-size: 8px;
+    }
+
+    .device-screen-frame .mock-answers {
+        gap: 5px;
+    }
+
+    .device-screen-frame .mock-answer {
+        gap: 6px;
+        padding: 7px;
+        border-radius: 8px;
+        font-size: 8px;
+    }
+
+    .device-screen-frame .answer-radio {
+        width: 12px;
+        height: 12px;
+    }
+
+    .device-screen-frame .mock-submit-row {
+        gap: 4px;
+        margin-top: 10px;
+        padding-top: 8px;
+        font-size: 7px;
+    }
+
+    .device-screen-frame .mock-submit-row button {
+        min-width: 0;
+        padding: 7px 8px;
+        font-size: 8px;
+    }
+
+    .device-screen-frame .mock-scroll-summary {
+        inset: 27px 8px 8px;
+        width: auto;
+        min-height: 0;
+        padding: 12px 8px;
+        border-radius: 11px;
+        transform: translateY(12px) scale(.98);
+    }
+
+    .hero-product.is-submitted .device-screen-frame .mock-scroll-summary {
+        transform: translateY(0) scale(1);
+    }
+
+    .device-screen-frame .summary-success-mark {
+        width: 38px;
+        height: 38px;
+        border-radius: 13px;
+    }
+
+    .device-screen-frame .mock-scroll-summary h3 {
+        font-size: 14px;
+    }
+
+    .device-screen-frame .mock-scroll-summary p {
+        font-size: 8px;
+    }
+
+    .device-screen-frame .summary-bars {
+        height: 27px;
+    }
+
+    .device-screen-frame .summary-reset {
+        margin-top: 4px;
+        padding: 6px 10px;
+        font-size: 9px;
+    }
+
+    .device-hinge,
+    .hero-product .device-base {
+        display: none;
+    }
+
+    .hero-product .float-chip {
+        max-width: min(46vw, 174px);
+        gap: 6px;
+        padding: 8px;
+    }
+
+    .hero-product .float-chip strong {
+        font-size: 8px;
+    }
+
+    .hero-product .float-chip small {
+        font-size: 7px;
+    }
+
+    .hero-product .chip-top {
+        top: 42%;
+        right: 0;
+    }
+
+    .hero-product .chip-left {
+        top: 50%;
+        left: 0;
+    }
+
+    .hero-product .mock-product-caption {
+        bottom: 4%;
+        font-size: 8px;
+    }
+}
+
+@media (max-width: 700px) and (max-height: 740px) {
+    .landing-page .landing-hero .hero-copy {
+        top: 2%;
+    }
+
+    .hero-copy h1 {
+        font-size: clamp(29px, 7.5vw, 38px);
+    }
+
+    .hero-copy .hero-lead {
+        max-width: 430px;
+        font-size: 11px;
+        line-height: 1.4;
+    }
+
+    .hero-copy .hero-trust {
+        display: none;
+    }
+
+    .device-body {
+        bottom: 17%;
+        width: min(56vw, 230px);
+    }
+}
+
+@media (max-height: 740px) and (min-width: 701px) {
+    .landing-page .landing-hero .hero-copy {
+        top: 3%;
+    }
+
+    .hero-copy h1 {
+        font-size: clamp(36px, 4.4vw, 50px);
+    }
+
+    .hero-copy .hero-trust {
+        display: none;
+    }
+
+    .device-body {
+        bottom: 5%;
+        width: min(72vw, 760px);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .landing-hero {
+        min-height: var(--hero-scene-height);
+    }
+
+    .hero-scene {
+        position: relative;
+        top: auto;
+    }
+
+    .landing-page .landing-hero .hero-copy {
+        opacity: 1;
+        transform: translateX(-50%);
+        filter: none;
+    }
+
+    .landing-page .landing-hero .hero-copy .landing-kicker,
+    .landing-page .landing-hero .hero-copy h1,
+    .landing-page .landing-hero .hero-copy .hero-lead {
+        animation: none;
+    }
+
+    .device-lid {
+        transform: rotateX(-12deg);
+        will-change: auto;
+    }
+
+    .device-lid-cover {
+        opacity: 0;
+    }
+
+    .device-screen-frame .mock-window {
+        visibility: visible !important;
+        opacity: 1 !important;
+    }
+
+    .hero-product .float-chip,
+    .hero-product .mock-product-caption {
+        opacity: 1;
+    }
+}

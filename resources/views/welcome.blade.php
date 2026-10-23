@@ -31,6 +31,18 @@
 .hero-copy{position:relative;z-index:3;padding-bottom:18px}.landing-kicker,.landing-eyebrow{display:inline-flex;align-items:center;gap:9px;font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--brand)}.kicker-spark{display:grid;place-items:center;width:24px;height:24px;border-radius:8px;background:#e8f4ff;color:#155eef;font-size:15px}
 .hero-copy h1{max-width:670px;font-size:clamp(42px,5.5vw,72px);line-height:1.02;letter-spacing:-.065em;margin:24px 0 22px;font-weight:780}.hero-copy h1 span,.story-heading h2 em,.roles-intro h2 em,.privacy-copy h2 em,.cta-copy h2 em{font-style:normal;color:#155eef}.hero-lead{max-width:530px;font-size:16px;line-height:1.8;color:var(--muted);margin:0}.hero-actions{display:flex;flex-wrap:wrap;gap:11px;margin-top:30px}.landing-btn{min-height:49px;padding:0 19px;display:inline-flex;align-items:center;justify-content:center;gap:18px;border-radius:14px;font-size:13px;font-weight:750;transition:transform .2s,box-shadow .2s,background .2s;border:1px solid transparent}.landing-btn:hover{transform:translateY(-2px)}.landing-btn-primary{background:#155eef;color:white;box-shadow:0 10px 24px #155eef2b}.landing-btn-primary:hover{background:#104cc8;box-shadow:0 13px 28px #155eef3d}.landing-btn-light{background:var(--paper);border-color:var(--line);color:var(--ink)}.landing-btn-light:hover{border-color:#b7cbef;box-shadow:var(--shadow)}.hero-trust{display:flex;align-items:center;gap:12px;margin-top:27px;color:var(--muted);font-size:11px;line-height:1.55}.hero-trust strong{color:var(--ink);font-size:12px}.trust-avatars{display:flex;align-items:center;padding-left:2px}.trust-avatars i{display:grid;place-items:center;width:29px;height:29px;border-radius:50%;border:2px solid var(--canvas);margin-left:-3px;background:#e4edff;color:#155eef;font-style:normal;font-weight:900}.trust-avatars i:nth-child(2){background:#ddf8ec;color:#087443}.trust-avatars i:nth-child(3){background:#f5e8ff;color:#8444bd}
 .hero-product{position:relative;min-width:0;min-height:480px;display:grid;place-items:center}.product-glow{position:absolute;width:430px;height:430px;border-radius:50%;background:radial-gradient(circle,#e6efff 0%,#edf3ff 45%,transparent 72%);filter:blur(3px)}.hero-orbit{position:absolute;border:1px solid #cddcff;border-radius:50%;pointer-events:none}.orbit-one{width:440px;height:440px}.orbit-two{width:510px;height:510px;border-style:dashed;opacity:.7}.mock-window{position:relative;z-index:2;width:min(100%,470px);background:var(--paper);border:1px solid #dfe7f4;border-radius:22px;box-shadow:0 28px 80px #183b741e;overflow:hidden;transform:rotate(1.2deg);transition:transform .35s}.mock-window:hover{transform:rotate(0) translateY(-3px)}.mock-window-bar{height:44px;display:flex;align-items:center;gap:12px;padding:0 15px;border-bottom:1px solid var(--line);color:#7a8aa2;font-size:10px}.window-dots{display:flex;gap:4px}.window-dots i{width:7px;height:7px;border-radius:50%;background:#d6dfeb}.window-dots i:first-child{background:#f1a5a0}.window-dots i:nth-child(2){background:#f1cf7b}.window-dots i:nth-child(3){background:#9ddbb9}.mock-window-bar>span:nth-child(2){flex:1}.mock-window-bar b{color:#c2cede}.mock-lock{padding:5px 7px;background:#f0faf5;color:#148356;border-radius:6px;font-weight:800}.mock-content{padding:24px 26px 20px}.mock-kicker{display:flex;align-items:center;gap:10px;color:#52647d;font-size:9px;font-weight:850;letter-spacing:.07em}.mock-kicker small{display:block;color:#9aa7b8;font-size:8px;letter-spacing:.09em;margin-top:4px}.mock-brand-mark{width:35px;height:35px;border-radius:11px;background:linear-gradient(140deg,#2268ed,#1046b5);display:grid;place-items:center;color:white;font-size:14px;font-weight:900;letter-spacing:-.05em}.mock-step{margin-left:auto;padding:6px 8px;background:#f3f6fb;border-radius:7px;color:#8796ab;font-size:9px}.mock-progress{height:4px;background:#edf1f7;border-radius:99px;margin-top:20px;overflow:hidden}.mock-progress span{display:block;width:42%;height:100%;border-radius:99px;background:#155eef;transition:width .3s}.mock-content h3{font-size:20px;line-height:1.35;letter-spacing:-.035em;margin:22px 0 7px;color:var(--ink)}.mock-content>p{font-size:11px;color:var(--muted);margin:0 0 18px}.mock-answers{display:grid;gap:8px}.mock-answer{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:12px 13px;background:var(--paper);border:1px solid var(--line);border-radius:11px;color:var(--ink);font-size:11px;transition:border-color .15s,background .15s}.mock-answer:hover{border-color:#8db1ff}.answer-radio{width:15px;height:15px;border:1.5px solid #aab8cb;border-radius:50%;flex:none}.mock-answer.selected{border-color:#8eb3ff;background:#f2f7ff;color:#1749a7}.mock-answer.selected .answer-radio{border:4px solid #155eef}.answer-check{display:none;margin-left:auto;color:#155eef;font-weight:900}.mock-answer.selected .answer-check{display:inline}.mock-submit-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:20px;padding-top:15px;border-top:1px solid var(--line);font-size:9px;color:#8492a7}.mock-secure-dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:#19a66a;margin-right:5px}.mock-submit-row button{border:0;background:#155eef;color:#fff;border-radius:9px;padding:9px 12px;font-size:10px;font-weight:750}.mock-submit-row button span{margin-left:10px}.float-chip{position:absolute;z-index:4;display:flex;align-items:center;gap:9px;padding:11px 14px;background:var(--paper);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 30px #17355d12;animation:chipFloat 5s ease-in-out infinite}.float-chip strong{display:block;font-size:10px;color:var(--ink)}.float-chip small{display:block;font-size:9px;color:var(--muted);margin-top:3px}.chip-icon{display:grid;place-items:center;width:30px;height:30px;border-radius:10px;font-weight:900}.chip-icon.mint{background:#e1f8ed;color:#118456}.chip-icon.violet{background:#f0e8ff;color:#8252c5}.chip-top{top:36px;right:-10px}.chip-bottom{bottom:32px;left:-15px;animation-delay:-2.2s}.hero-scroll-hint{position:absolute;bottom:18px;left:0;display:flex;align-items:center;gap:10px;color:#91a0b4;font-size:10px}.hero-scroll-hint span{height:28px;width:18px;border:1.5px solid #b5c2d4;border-radius:12px;position:relative}.hero-scroll-hint span:after{content:"";position:absolute;top:5px;left:7px;width:2px;height:5px;background:#155eef;border-radius:3px;animation:scrollDot 1.6s infinite}
+.landing-hero{isolation:isolate}.landing-hero:before{content:"";position:absolute;z-index:-1;inset:28px -28px 48px 43%;border:1px solid #dce7fb;border-radius:38px;background:linear-gradient(135deg,#f8fbff 0%,#eef4ff 58%,#f8faff 100%);pointer-events:none}.hero-product{transform:translate3d(0,var(--hero-scroll-shift,0px),0);transition:transform .2s linear}.product-glow{animation:heroGlowBreath 6s ease-in-out infinite}.orbit-one{animation:heroOrbitTurn 44s linear infinite}.orbit-two{animation:heroOrbitTurn 70s linear infinite reverse}.mock-window{transform-origin:center;animation:heroWindowDrift 7s ease-in-out infinite}.mock-window:hover{animation-play-state:paused;transform:rotate(0) translateY(-3px)}.hero-product.is-scrolled .mock-window{animation-play-state:paused;transform:rotate(0) scale(.97)}.mock-content{position:relative;z-index:1;transition:opacity .32s ease,transform .42s cubic-bezier(.2,.75,.25,1)}.hero-product.is-scrolled .mock-content{opacity:0;transform:translateY(-14px);pointer-events:none}.mock-scroll-summary{position:absolute;z-index:2;inset:44px 0 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px;text-align:center;background:var(--paper);opacity:0;transform:translateY(18px) scale(.98);pointer-events:none;transition:opacity .35s ease,transform .5s cubic-bezier(.2,.75,.25,1)}.hero-product.is-scrolled .mock-scroll-summary{opacity:1;transform:translateY(0) scale(1)}.summary-success-mark{display:grid;place-items:center;width:58px;height:58px;border:1px solid #bbf0d2;border-radius:20px;background:linear-gradient(145deg,#ecfff4,#dff9eb);color:#118456;box-shadow:0 10px 25px #18a56c18}.summary-success-mark svg{width:29px;height:29px}.summary-eyebrow{color:#158354;font-size:9px;font-weight:850;letter-spacing:.13em}.mock-scroll-summary h3{max-width:300px;margin:0;color:var(--ink);font-size:clamp(19px,2vw,25px);line-height:1.2;letter-spacing:-.045em}.mock-scroll-summary p{max-width:310px;margin:0;color:var(--muted);font-size:11px}.summary-progress{width:min(100%,270px);height:5px;margin-top:5px;overflow:hidden;border-radius:99px;background:#e9f1ec}.summary-progress span{display:block;width:100%;height:100%;border-radius:inherit;background:linear-gradient(90deg,#20a56d,#72d6a0);transform-origin:left;animation:summaryProgressIn .8s cubic-bezier(.2,.75,.25,1) both}.summary-metrics{display:flex;justify-content:center;gap:30px;margin-top:3px}.summary-metrics span{display:grid;gap:2px}.summary-metrics strong{color:var(--ink);font-size:15px;letter-spacing:-.03em}.summary-metrics small{color:var(--muted);font-size:9px}.summary-bars{display:flex;align-items:flex-end;gap:6px;height:39px;margin-top:4px}.summary-bars i{display:block;width:9px;height:var(--bar-height);border-radius:5px 5px 2px 2px;background:linear-gradient(180deg,#7eabff,#3f75e8);transform-origin:bottom;animation:summaryBarIn .65s cubic-bezier(.2,.75,.25,1) both;animation-delay:var(--bar-delay)}.hero-product.is-scrolled .chip-top{transform:translate(-8px,5px)}.hero-product.is-scrolled .chip-bottom{transform:translate(8px,-5px)}.hero-scroll-hint{transition:opacity .25s,transform .3s}.landing-hero.is-scrolled .hero-scroll-hint{opacity:0;transform:translateY(8px)}
+@keyframes heroWindowDrift{0%,100%{transform:translateY(0) rotate(1.2deg)}50%{transform:translateY(-9px) rotate(.35deg)}}@keyframes heroGlowBreath{0%,100%{opacity:.72;transform:scale(.96)}50%{opacity:1;transform:scale(1.04)}}@keyframes heroOrbitTurn{to{transform:rotate(360deg)}}@keyframes summaryProgressIn{from{transform:scaleX(.08)}to{transform:scaleX(1)}}@keyframes summaryBarIn{from{transform:scaleY(.12);opacity:.35}to{transform:scaleY(1);opacity:1}}
+@media(max-width:980px){.landing-hero:before{inset:34% 0 8% 7%;border-radius:30px}}
+@media(max-width:700px){.landing-hero:before{inset:38% 0 8% 3%;border-radius:24px}.mock-scroll-summary{gap:7px;padding:14px}.summary-success-mark{width:48px;height:48px;border-radius:16px}.summary-success-mark svg{width:24px;height:24px}.mock-scroll-summary h3{font-size:18px}.mock-scroll-summary p{font-size:10px}.summary-progress{width:min(100%,220px)}.summary-metrics{gap:22px}.summary-metrics strong{font-size:13px}.summary-bars{height:32px;gap:5px}.summary-bars i{width:7px}}
+:root[data-theme="dark"] .landing-hero:before{background:linear-gradient(135deg,#111e32 0%,#152744 58%,#111d30 100%);border-color:#2a4267}
+@media(prefers-color-scheme:dark){:root[data-theme="system"] .landing-hero:before{background:linear-gradient(135deg,#111e32 0%,#152744 58%,#111d30 100%);border-color:#2a4267}}
+.summary-progress span,.summary-bars i{animation:none}
+.hero-product.is-submitted .summary-progress span{animation:summaryProgressIn .8s cubic-bezier(.2,.75,.25,1) both}
+.hero-product.is-submitted .summary-bars i{animation:summaryBarIn .65s cubic-bezier(.2,.75,.25,1) both;animation-delay:var(--bar-delay)}
+@media(prefers-reduced-motion:reduce){.hero-product .product-glow,.hero-product .hero-orbit,.hero-product .float-chip,.hero-product .mock-window,.hero-product.is-submitted .summary-progress span,.hero-product.is-submitted .summary-bars i{animation:none!important}}
+@media(max-width:420px){.brand{min-width:0}.brand-copy{min-width:0}.brand-copy span{display:none}.brand-copy strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.header-actions{flex-shrink:0;gap:8px}.header-actions .btn{padding-inline:12px;font-size:12px}}
+@media(max-width:360px){.header-actions{gap:6px}.header-actions .btn{padding-inline:10px;font-size:11px}.brand-mark{width:34px;height:34px}.brand-copy strong{font-size:12px}}
 .landing-proof{padding:24px 0 52px;border-top:1px solid var(--line)}.landing-proof>p{font-size:9px;font-weight:850;letter-spacing:.14em;color:#94a2b5;text-align:center;margin:0 0 22px}.proof-items{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}.proof-items span{display:flex;justify-content:center;align-items:center;gap:10px;color:var(--muted);font-size:12px;font-weight:700}.proof-items b{display:grid;place-items:center;width:29px;height:29px;border-radius:9px;background:var(--paper);border:1px solid var(--line);font-size:10px;color:#155eef}
 .landing-story{padding-top:60px;padding-bottom:100px}.story-heading{max-width:690px;margin:0 auto 43px;text-align:center}.story-heading h2,.roles-intro h2,.privacy-copy h2,.cta-copy h2{font-size:clamp(32px,4vw,49px);line-height:1.08;letter-spacing:-.055em;margin:15px 0 14px}.story-heading p,.roles-intro>p,.privacy-copy>p,.cta-copy p{font-size:14px;line-height:1.8;color:var(--muted);margin:0}.story-steps{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}.story-step{position:relative;padding:20px 22px 24px;background:var(--paper);border:1px solid var(--line);border-radius:20px;overflow:hidden;transition:transform .22s,border-color .22s,box-shadow .22s}.story-step:hover{transform:translateY(-5px);border-color:#c7d8f6;box-shadow:var(--shadow)}.step-number{position:absolute;right:20px;top:19px;color:#a5b2c5;font-size:10px;font-weight:850;letter-spacing:.12em}.step-art{height:155px;border-radius:14px;margin:15px 0 22px;background:linear-gradient(145deg,#f3f7ff,#eaf1ff);position:relative;overflow:hidden}.step-art-account{padding:27px 25px}.art-avatar{display:grid;place-items:center;width:31px;height:31px;border-radius:50%;background:#c9dcff;color:#155eef;font-size:11px;font-weight:900;margin-bottom:12px}.art-line{display:block;width:56%;height:6px;border-radius:8px;background:#cbd8eb;margin-top:7px}.art-line.line-wide{width:82%;background:#9ebcf3}.art-pill{position:absolute;right:17px;bottom:17px;padding:7px 10px;border-radius:8px;background:#fff;color:#155eef;font-size:9px;font-weight:800;box-shadow:0 5px 15px #234f8a10}.step-art-form{padding:25px 23px}.art-form-title{display:block;width:70%;height:8px;border-radius:8px;background:#9ebcf3;margin-bottom:18px}.art-choice{display:block;width:100%;height:22px;background:#fff;border:1px solid #dbe5f4;border-radius:7px;margin-top:7px}.art-choice.active{background:#e5efff;border-color:#8eb2f7;box-shadow:inset 3px 0 #155eef}.art-form-button{display:block;width:62px;height:17px;background:#155eef;border-radius:6px;margin:12px 0 0 auto}.step-art-insight{display:grid;place-items:center;background:linear-gradient(145deg,#edfbf5,#e1f7ed)}.art-bars{height:86px;display:flex;align-items:end;gap:8px}.art-bars i{display:block;width:15px;border-radius:5px 5px 2px 2px;background:#8adbb8}.art-bars i:nth-child(1){height:35%}.art-bars i:nth-child(2){height:57%}.art-bars i:nth-child(3){height:46%}.art-bars i:nth-child(4){height:78%;background:#20aa74}.art-bars i:nth-child(5){height:63%}.art-bars i:nth-child(6){height:92%;background:#20aa74}.art-bars i:nth-child(7){height:70%}.art-insight-note{position:absolute;bottom:12px;left:14px;font-size:9px;color:#26845e;font-weight:800}.story-step h3{font-size:17px;letter-spacing:-.025em;margin:0 0 8px}.story-step p{font-size:12px;line-height:1.75;color:var(--muted);margin:0}
 .landing-roles-section{background:#f0f5fd;border-block:1px solid #e3ebf8;padding:85px 0}.roles-layout{display:grid;grid-template-columns:.9fr 1.1fr;gap:75px;align-items:center}.roles-intro h2{max-width:480px}.roles-intro>p{max-width:420px}.role-tabs{display:flex;flex-wrap:wrap;gap:7px;margin-top:27px}.role-tab{display:flex;align-items:center;gap:15px;padding:11px 14px;border:1px solid #dbe5f3;border-radius:11px;background:#fff;color:#6d7e95;font-size:12px;font-weight:750;transition:all .18s}.role-tab span{font-size:14px;opacity:.5}.role-tab:hover{border-color:#a9c3f3;color:#155eef}.role-tab.active{background:#155eef;border-color:#155eef;color:#fff;box-shadow:0 7px 18px #155eef25}.role-tab.active span{opacity:1}.role-detail{position:relative;padding:30px 32px;background:var(--paper);border:1px solid #e0e8f4;border-radius:22px;box-shadow:0 20px 55px #1a3a6810;min-height:355px}.role-detail:before{content:"";position:absolute;right:-1px;top:-1px;width:85px;height:85px;border-top:2px solid #8fb2ff;border-right:2px solid #8fb2ff;border-radius:0 22px 0 0;opacity:.8}.role-detail-top{display:flex;align-items:center;gap:11px}.role-detail-icon{display:grid;place-items:center;width:42px;height:42px;border-radius:13px;background:#eaf2ff;color:#155eef;font-size:22px}.role-detail-label{font-size:9px;letter-spacing:.13em;font-weight:900;color:#7f90a7}.role-detail h3{font-size:24px;line-height:1.2;letter-spacing:-.04em;margin:22px 0 10px}.role-detail>p{font-size:13px;line-height:1.8;color:var(--muted);margin:0;max-width:440px}.role-detail ul{list-style:none;padding:0;margin:20px 0 25px;display:grid;gap:11px}.role-detail li{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--ink)}.role-detail li:before{content:"✓";display:grid;place-items:center;width:19px;height:19px;border-radius:50%;background:#e3f8ed;color:#138653;font-size:10px;font-weight:900;flex:none}.role-detail-foot{display:flex;align-items:center;gap:9px;border-top:1px solid var(--line);padding-top:16px;color:var(--muted);font-size:10px}.detail-check{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#e3f8ed;color:#138653;font-weight:900}.detail-arrow{margin-left:auto;color:#155eef;font-size:17px}
@@ -43,8 +55,45 @@
 :root[data-theme="dark"] .landing-page .landing-roles-section{background:#101b2c;border-color:var(--line)}:root[data-theme="dark"] .landing-page .product-glow{background:radial-gradient(circle,#1c3154 0%,#15243b 45%,transparent 72%)}:root[data-theme="dark"] .landing-page .hero-orbit,:root[data-theme="dark"] .landing-page .privacy-ring{border-color:#2a4267}:root[data-theme="dark"] .landing-page .mock-window,:root[data-theme="dark"] .landing-page .role-detail,:root[data-theme="dark"] .landing-page .story-step,:root[data-theme="dark"] .landing-page .float-chip,:root[data-theme="dark"] .landing-page .landing-btn-light{background:var(--paper);border-color:var(--line);color:var(--ink)}:root[data-theme="dark"] .landing-page .mock-answer{background:#111c2c;border-color:var(--line);color:var(--ink)}:root[data-theme="dark"] .landing-page .mock-answer.selected{background:#1b2e4d;border-color:#527fc8;color:#c6dcff}:root[data-theme="dark"] .landing-page .mock-step,:root[data-theme="dark"] .landing-page .mock-lock{background:#182d27;color:#8be0b7}:root[data-theme="dark"] .landing-page .step-art-account,:root[data-theme="dark"] .landing-page .step-art-form{background:linear-gradient(145deg,#182943,#1b2d48)}:root[data-theme="dark"] .landing-page .step-art-insight{background:linear-gradient(145deg,#152f2b,#193d33)}:root[data-theme="dark"] .landing-page .art-pill,:root[data-theme="dark"] .landing-page .art-choice{background:#17263b;border-color:#2b405d}:root[data-theme="dark"] .landing-page .privacy-shield{background:linear-gradient(145deg,#1b2e4d,#17263d)}:root[data-theme="dark"] .landing-page .landing-cta{background:linear-gradient(110deg,#152642,#17253b 58%,#17352f);border-color:var(--line)}:root[data-theme="dark"] .landing-page .cta-pattern{border-color:#2a4267;box-shadow:0 0 0 35px #ffffff05,0 0 0 70px #ffffff03}:root[data-theme="dark"] .landing-page .proof-items b{background:var(--paper);border-color:var(--line)}
 @media(prefers-color-scheme:dark){:root[data-theme="system"] .landing-page .landing-roles-section{background:#101b2c;border-color:var(--line)}:root[data-theme="system"] .landing-page .product-glow{background:radial-gradient(circle,#1c3154 0%,#15243b 45%,transparent 72%)}:root[data-theme="system"] .landing-page .hero-orbit,:root[data-theme="system"] .landing-page .privacy-ring{border-color:#2a4267}:root[data-theme="system"] .landing-page .mock-window,:root[data-theme="system"] .landing-page .role-detail,:root[data-theme="system"] .landing-page .story-step,:root[data-theme="system"] .landing-page .float-chip,:root[data-theme="system"] .landing-page .landing-btn-light{background:var(--paper);border-color:var(--line);color:var(--ink)}:root[data-theme="system"] .landing-page .mock-answer{background:#111c2c;border-color:var(--line);color:var(--ink)}:root[data-theme="system"] .landing-page .mock-answer.selected{background:#1b2e4d;border-color:#527fc8;color:#c6dcff}:root[data-theme="system"] .landing-page .mock-step,:root[data-theme="system"] .landing-page .mock-lock{background:#182d27;color:#8be0b7}:root[data-theme="system"] .landing-page .step-art-account,:root[data-theme="system"] .landing-page .step-art-form{background:linear-gradient(145deg,#182943,#1b2d48)}:root[data-theme="system"] .landing-page .step-art-insight{background:linear-gradient(145deg,#152f2b,#193d33)}:root[data-theme="system"] .landing-page .art-pill,:root[data-theme="system"] .landing-page .art-choice{background:#17263b;border-color:#2b405d}:root[data-theme="system"] .landing-page .privacy-shield{background:linear-gradient(145deg,#1b2e4d,#17263d)}:root[data-theme="system"] .landing-page .landing-cta{background:linear-gradient(110deg,#152642,#17253b 58%,#17352f);border-color:var(--line)}:root[data-theme="system"] .landing-page .cta-pattern{border-color:#2a4267;box-shadow:0 0 0 35px #ffffff05,0 0 0 70px #ffffff03}:root[data-theme="system"] .landing-page .proof-items b{background:var(--paper);border-color:var(--line)}}
 
+        .landing-hero{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:0;padding:62px 0 82px}
+        .landing-hero:before{inset:230px 8% 100px;border-radius:42px}
+        .hero-product{width:min(100%,780px);min-height:0;margin:0 auto;padding:25px 0 30px;transform:none}
+        .product-glow{width:min(100%,680px);height:440px}
+        .orbit-one{width:min(100%,720px);height:410px}
+        .orbit-two{width:min(100%,790px);height:470px}
+        .mock-window{width:min(100%,680px);border-radius:20px;transform:none;animation:heroLaptopFloat 7s ease-in-out infinite}
+        .mock-window:hover{transform:translateY(-3px)}
+        .mock-window:hover,.mock-window:focus-within{animation-play-state:paused}
+        .laptop-base{position:relative;z-index:1;width:min(78%,560px);height:15px;margin-top:-1px;border:1px solid #bdcbe0;border-radius:0 0 12px 12px;background:linear-gradient(180deg,#e8edf5,#bfcada);box-shadow:0 14px 24px #19365c1a}
+        .laptop-base:after{content:"";position:absolute;top:0;left:50%;width:20%;height:4px;transform:translateX(-50%);border-radius:0 0 6px 6px;background:#aebbd0}
+        .mock-submit-row{gap:12px}
+        .mock-submit-actions{display:flex;align-items:center;gap:8px}
+        .mock-submit-row button{min-width:94px;cursor:pointer}
+        .mock-submit-row button.mock-repeat{border:1px solid var(--line);background:var(--paper);color:var(--ink)}
+        .mock-submit-row button[hidden]{display:none}
+        .mock-scroll-summary{inset:44px 0 0}
+        .hero-product.is-submitted .mock-content{opacity:0;transform:translateY(-14px);pointer-events:none}
+        .hero-product.is-submitted .mock-scroll-summary{opacity:1;transform:translateY(0) scale(1);pointer-events:auto}
+        .hero-product.is-submitted .float-chip{opacity:0;pointer-events:none}
+        .summary-reset{margin-top:8px;padding:9px 14px;border:0;border-radius:10px;background:#155eef;color:#fff;font-size:11px;font-weight:750;cursor:pointer;transition:transform .2s,background .2s}
+        .summary-reset:hover{transform:translateY(-2px);background:#104cc8}
+        .mock-product-caption{margin:0;text-align:center;color:var(--muted);font-size:11px}
+        .hero-conversion{display:flex;flex-direction:column;align-items:center;gap:0}
+        .hero-conversion .hero-actions{justify-content:center;margin-top:0}
+        .hero-conversion .hero-trust{justify-content:center;margin-top:20px}
+        .hero-scroll-hint{position:static;justify-content:center;margin-top:7px}
+        .landing-hero.is-scrolled .hero-scroll-hint{opacity:1;transform:none}
+        @keyframes heroLaptopFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+        @media(max-width:980px){.landing-hero{gap:10px;padding-top:48px;padding-bottom:65px}.landing-hero:before{inset:245px 4% 95px}.hero-product{width:min(100%,720px);min-height:0}.orbit-one{width:min(100%,660px);height:380px}.orbit-two{width:min(100%,730px);height:430px}}
+        @media(max-width:700px){.landing-hero{gap:8px;padding-top:35px;padding-bottom:50px}.landing-hero:before{inset:250px 0 95px;border-radius:26px}.hero-copy h1{font-size:clamp(36px,9.5vw,54px);margin:19px auto 14px}.hero-product{width:100%;min-height:0;margin:0;padding:20px 0 26px}.product-glow{width:100%;height:330px}.orbit-one{width:100%;height:300px}.orbit-two{width:110%;height:355px}.mock-window{width:100%;border-radius:17px}.mock-window-bar{height:38px;padding:0 11px}.mock-content{padding:18px 17px 15px}.mock-content h3{font-size:17px;margin-top:18px}.mock-content>p{font-size:10px}.mock-answer{padding:10px;font-size:10px}.mock-submit-row{font-size:8px}.mock-submit-row button{min-width:78px;padding:9px 10px}.laptop-base{width:82%;height:12px}.mock-scroll-summary{gap:7px;padding:14px}.summary-success-mark{width:48px;height:48px;border-radius:16px}.summary-success-mark svg{width:24px;height:24px}.mock-scroll-summary h3{font-size:18px}.mock-scroll-summary p{font-size:10px}.summary-progress{width:min(100%,220px)}.summary-metrics{gap:22px}.summary-metrics strong{font-size:13px}.summary-bars{height:32px;gap:5px}.summary-bars i{width:7px}.hero-conversion .hero-actions{width:100%;display:grid;grid-template-columns:1fr 1fr}.hero-conversion .hero-trust{margin-top:17px}.hero-scroll-hint{font-size:9px}}
+        @media(max-width:380px){.landing-hero:before{inset:265px 0 100px}.hero-copy h1{font-size:35px}.mock-content{padding:15px 12px}.mock-content h3{font-size:15px}.mock-submit-row{gap:6px}.mock-submit-actions{gap:5px}.mock-submit-row button{min-width:0;padding:8px}.mock-scroll-summary{gap:6px;padding:12px}}
+        :root[data-theme="dark"] .landing-page .laptop-base{border-color:#31445f;background:linear-gradient(180deg,#344663,#1d2c41);box-shadow:0 14px 24px #0004}
+        @media(prefers-color-scheme:dark){:root[data-theme="system"] .landing-page .laptop-base{border-color:#31445f;background:linear-gradient(180deg,#344663,#1d2c41);box-shadow:0 14px 24px #0004}}
         @media(max-width:899px){.brand.desktop-brand{display:none!important}}
     </style>
+    @if(!isset($user))
+        @vite('resources/js/landing-hero.js')
+    @endif
 </head>
 <body id="top">
 @php
@@ -132,40 +181,7 @@
 
 @if(!$isLoggedIn)
     <main class="landing-page">
-        <section class="landing-hero landing-shell">
-            <div class="hero-copy reveal-item">
-                <div class="landing-kicker"><span class="kicker-spark">✳</span> PLATFORM KUESIONER DIGITAL LKPP</div>
-                <h1>Suara Anda membantu <span>layanan terus bertumbuh.</span></h1>
-                <p class="hero-lead">Satu ruang sederhana untuk memberi masukan, mengevaluasi kegiatan, dan membantu layanan publik menjadi lebih baik—tanpa proses yang berbelit.</p>
-                <div class="hero-actions">
-                    <a href="{{ route('portal.auth.google') }}" class="landing-btn landing-btn-primary">Masuk dengan Google <span aria-hidden="true">↗</span></a>
-                    <a href="{{ route('portal.login') }}" class="landing-btn landing-btn-light">Masuk Email <span aria-hidden="true">→</span></a>
-                </div>
-                <div class="hero-trust"><span class="trust-avatars" aria-hidden="true"><i>✓</i><i>◎</i><i>↗</i></span><span><strong>Singkat, terarah, dan bermakna.</strong><br>Masukan Anda menjadi bagian dari evaluasi.</span></div>
-            </div>
-            <div class="hero-product reveal-item" aria-label="Ilustrasi antarmuka kuesioner">
-                <div class="product-glow"></div>
-                <div class="float-chip chip-top"><span class="chip-icon mint">✓</span><span><strong>Respons tercatat</strong><small>Terima kasih atas masukan Anda</small></span></div>
-                <div class="mock-window">
-                    <div class="mock-window-bar"><div class="window-dots"><i></i><i></i><i></i></div><span>Portal KUK <b>•</b> Pratinjau</span><span class="mock-lock">⌑ Aman</span></div>
-                    <div class="mock-content">
-                        <div class="mock-kicker"><span class="mock-brand-mark">K</span><span>UJI KOMPETENSI <small>KUESIONER EVALUASI</small></span><span class="mock-step">01 / 05</span></div>
-                        <div class="mock-progress"><span></span></div>
-                        <h3 id="mockQuestionTitle">Bagaimana pengalaman Anda selama kegiatan?</h3>
-                        <p id="mockQuestionDesc">Pilih jawaban yang paling sesuai dengan pengalaman Anda.</p>
-                        <div class="mock-answers" id="mockAnswers">
-                            <button type="button" class="mock-answer selected" data-answer="Sangat baik"><span class="answer-radio"></span> Sangat baik <span class="answer-check">✓</span></button>
-                            <button type="button" class="mock-answer" data-answer="Baik"><span class="answer-radio"></span> Baik <span class="answer-check">✓</span></button>
-                            <button type="button" class="mock-answer" data-answer="Cukup"><span class="answer-radio"></span> Cukup <span class="answer-check">✓</span></button>
-                        </div>
-                        <div class="mock-submit-row"><span><span class="mock-secure-dot"></span> Contoh tampilan interaktif</span><button type="button" id="mockNext">Lanjut <span>→</span></button></div>
-                    </div>
-                </div>
-                <div class="float-chip chip-bottom"><span class="chip-icon violet">↗</span><span><strong>Masukan yang berarti</strong><small>Untuk evaluasi yang lebih baik</small></span></div>
-                <div class="hero-orbit orbit-one"></div><div class="hero-orbit orbit-two"></div>
-            </div>
-            <div class="hero-scroll-hint"><span></span> Kenali cara kerjanya</div>
-        </section>
+        <x-landing.hero />
 
         <section class="landing-proof landing-shell reveal-item" aria-label="Manfaat platform">
             <p>DIRANCANG UNTUK PENGALAMAN YANG LEBIH BAIK</p>
@@ -308,40 +324,92 @@
         if (list) list.replaceChildren(...item.items.map(value => { const li = document.createElement('li'); li.textContent = value; return li; }));
     }));
 
-    const answers = [...document.querySelectorAll('.mock-answer')];
-    answers.forEach(answer => answer.addEventListener('click', () => {
-        answers.forEach(other => { const active = other === answer; other.classList.toggle('selected', active); other.setAttribute('aria-pressed', String(active)); });
-    }));
+    const mockAnswers = document.getElementById('mockAnswers');
     const mockNext = document.getElementById('mockNext');
+    const mockRepeat = document.getElementById('mockRepeat');
+    const mockResetSuccess = document.getElementById('mockResetSuccess');
+    const mockFormPreview = document.getElementById('mockFormPreview');
+    const mockScrollSummary = document.getElementById('mockScrollSummary');
+    const mockSuccessTitle = document.getElementById('mockSuccessTitle');
+    const heroProduct = document.querySelector('.hero-product');
     let mockStep = 0;
     const mockSteps = [
         { title: 'Bagaimana pengalaman Anda selama kegiatan?', desc: 'Pilih jawaban yang paling sesuai dengan pengalaman Anda.', options: ['Sangat baik', 'Baik', 'Cukup'] },
         { title: 'Apakah informasi kegiatan mudah dipahami?', desc: 'Masukan Anda membantu kami menyampaikan informasi dengan lebih jelas.', options: ['Sangat mudah', 'Cukup mudah', 'Perlu diperjelas'] },
         { title: 'Apa yang paling perlu ditingkatkan?', desc: 'Pilih hal yang paling relevan menurut pengalaman Anda.', options: ['Informasi', 'Pelaksanaan', 'Fasilitas'] }
     ];
-    mockNext?.addEventListener('click', () => {
-        mockStep = (mockStep + 1) % mockSteps.length;
+    const renderMockStep = () => {
         const step = mockSteps[mockStep];
         const title = document.getElementById('mockQuestionTitle');
         const desc = document.getElementById('mockQuestionDesc');
-        const list = document.getElementById('mockAnswers');
         const progress = document.querySelector('.mock-progress span');
         const stepLabel = document.querySelector('.mock-step');
         if (title) title.textContent = step.title;
         if (desc) desc.textContent = step.desc;
-        if (progress) progress.style.width = `${42 + mockStep * 25}%`;
-        if (stepLabel) stepLabel.textContent = `0${mockStep + 1} / 03`;
-        if (list) list.replaceChildren(...step.options.map((value, index) => {
+        if (progress) progress.style.width = `${((mockStep + 1) / mockSteps.length) * 100}%`;
+        if (stepLabel) stepLabel.textContent = `0${mockStep + 1} / 0${mockSteps.length}`;
+        if (mockAnswers) mockAnswers.replaceChildren(...step.options.map((value, index) => {
             const button = document.createElement('button'); button.type = 'button'; button.className = `mock-answer${index === 0 ? ' selected' : ''}`; button.dataset.answer = value; button.setAttribute('aria-pressed', String(index === 0));
             const radio = document.createElement('span'); radio.className = 'answer-radio';
             const text = document.createTextNode(` ${value} `);
             const check = document.createElement('span'); check.className = 'answer-check'; check.textContent = '✓';
+            check.setAttribute('aria-hidden', 'true');
             button.append(radio, text, check);
-            button.addEventListener('click', () => { [...list.querySelectorAll('.mock-answer')].forEach(other => { const active = other === button; other.classList.toggle('selected', active); other.setAttribute('aria-pressed', String(active)); }); });
             return button;
         }));
-        mockNext.innerHTML = mockStep === mockSteps.length - 1 ? 'Ulangi <span>↻</span>' : 'Lanjut <span>→</span>';
+        const isFinalStep = mockStep === mockSteps.length - 1;
+        if (mockNext) {
+            mockNext.replaceChildren(document.createTextNode(isFinalStep ? 'Kirim jawaban' : 'Lanjut'));
+            const arrow = document.createElement('span');
+            arrow.setAttribute('aria-hidden', 'true');
+            arrow.textContent = isFinalStep ? '✓' : '→';
+            mockNext.append(' ', arrow);
+        }
+        if (mockRepeat) mockRepeat.hidden = !isFinalStep;
+    };
+
+    const setMockSubmitted = (isSubmitted) => {
+        heroProduct?.classList.toggle('is-submitted', isSubmitted);
+        mockFormPreview?.setAttribute('aria-hidden', String(isSubmitted));
+        if (mockFormPreview) mockFormPreview.inert = isSubmitted;
+        mockScrollSummary?.setAttribute('aria-hidden', String(!isSubmitted));
+        if (mockScrollSummary) mockScrollSummary.inert = !isSubmitted;
+    };
+
+    const resetMockDemo = () => {
+        mockStep = 0;
+        renderMockStep();
+        setMockSubmitted(false);
+        document.getElementById('mockQuestionTitle')?.focus();
+    };
+
+    mockAnswers?.addEventListener('click', event => {
+        if (!(event.target instanceof Element)) return;
+
+        const selectedAnswer = event.target.closest('.mock-answer');
+        if (!selectedAnswer || !mockAnswers.contains(selectedAnswer)) return;
+
+        mockAnswers.querySelectorAll('.mock-answer').forEach(answer => {
+            const isSelected = answer === selectedAnswer;
+            answer.classList.toggle('selected', isSelected);
+            answer.setAttribute('aria-pressed', String(isSelected));
+        });
     });
+
+    mockNext?.addEventListener('click', () => {
+        if (mockStep === mockSteps.length - 1) {
+            setMockSubmitted(true);
+            mockSuccessTitle?.focus();
+            return;
+        }
+
+        mockStep += 1;
+        renderMockStep();
+    });
+
+    mockRepeat?.addEventListener('click', resetMockDemo);
+    mockResetSuccess?.addEventListener('click', resetMockDemo);
+    renderMockStep();
 
     const revealItems = document.querySelectorAll('.reveal-item');
     if ('IntersectionObserver' in window) {
