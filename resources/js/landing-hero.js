@@ -57,7 +57,7 @@ if (stage) {
         const closedAngle = Number.parseFloat(lidStyles.getPropertyValue('--device-closed-angle'));
         const openAngle = Number.parseFloat(lidStyles.getPropertyValue('--device-open-angle'));
         const lidProgress = mobileDevice.matches ? 0 : easedOpen * (1 - easedClose);
-        const screenProgress = compactMobile.matches ? 0 : mobileDevice.matches ? 1 : lidProgress;
+        const screenProgress = mobileDevice.matches ? 1 : lidProgress;
         const screenOpacity = Math.min(1, Math.max(0, screenProgress));
         const isScreenVisible = screenOpacity > 0.01;
         const isScreenInteractive = screenOpacity >= 0.95 && (mobileDevice.matches || progress < 0.7);

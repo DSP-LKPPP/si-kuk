@@ -214,6 +214,8 @@
     display: flex;
     width: 100%;
     max-width: none;
+    height: 100%;
+    min-height: 0;
     margin: 0;
     overflow: hidden;
     border: 1px solid #dfe7f4;
@@ -235,12 +237,17 @@
 
 .device-screen-frame .mock-content {
     width: min(calc(100% - 40px), 590px);
+    min-height: 0;
+    max-height: 100%;
     margin: 22px auto 26px;
     padding: 24px 26px 20px;
+    overflow-y: auto;
     border: 1px solid var(--line);
     border-radius: 15px;
     background: var(--paper);
     box-shadow: 0 12px 36px #1930550b;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
 }
 
 .hero-product .mock-scroll-summary {
@@ -456,7 +463,11 @@
     .device-screen-frame {
         aspect-ratio: 4 / 3;
         display: grid;
-        padding: 15px;
+        width: 100%;
+        box-sizing: border-box;
+        height: min(56svh, 620px, 67.5vw);
+        min-height: min(400px, 52svh);
+        padding: 15px 14px 18px;
         border: 8px solid #26354b;
         border-radius: 30px;
         background: linear-gradient(145deg, #40516a, #1a2639 70%);
@@ -497,13 +508,14 @@
 
     .device-screen-frame .mock-window {
         height: 100%;
+        min-height: 0;
         flex: 1;
         justify-content: center;
     }
 
     .device-screen-frame .mock-window-bar {
-        height: 36px;
-        flex: 0 0 36px;
+        height: 38px;
+        flex: 0 0 38px;
         gap: 8px;
         padding: 0 14px;
         font-size: 10px;
@@ -512,9 +524,12 @@
     .device-screen-frame .mock-content {
         width: min(calc(100% - 48px), 680px);
         min-height: 0;
-        margin: auto;
-        padding: clamp(16px, 2.5vw, 26px);
-        overflow: hidden;
+        max-height: calc(100% - 74px);
+        margin: 18px auto;
+        padding: clamp(18px, 2.6vw, 26px);
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        -webkit-overflow-scrolling: touch;
     }
 
     .device-screen-frame .mock-content h3 {
@@ -567,8 +582,10 @@
         width: auto;
         min-height: 0;
         padding: 14px;
-        overflow: hidden;
+        overflow-y: auto;
         border-radius: 13px;
+        overscroll-behavior: contain;
+        -webkit-overflow-scrolling: touch;
     }
 
     .device-screen-frame .mock-scroll-summary h3 {
@@ -654,9 +671,11 @@
 
     .device-screen-frame {
         display: grid;
-        height: min(54svh, 460px);
-        min-height: 340px;
-        padding: 17px 9px 12px;
+        width: 100%;
+        box-sizing: border-box;
+        height: min(58svh, 520px);
+        min-height: min(420px, 52svh);
+        padding: 17px 10px 14px;
         border: 7px solid #26354b;
         border-radius: 35px;
         background: linear-gradient(145deg, #43546c, #172337 72%);
@@ -702,6 +721,8 @@
 
     .device-screen-frame .mock-window {
         height: 100%;
+        min-height: 0;
+        justify-content: center;
         border-radius: 16px;
         flex-direction: column;
     }
@@ -720,10 +741,14 @@
 
     .device-screen-frame .mock-content {
         width: calc(100% - 20px);
-        margin: 10px auto;
-        padding: 14px 12px;
+        max-height: calc(100% - 56px);
+        margin: 12px auto;
+        padding: 14px 12px 12px;
+        overflow-y: auto;
         border-radius: 11px;
-        flex: 1;
+        flex: 0 1 auto;
+        overscroll-behavior: contain;
+        -webkit-overflow-scrolling: touch;
     }
 
     .device-screen-frame .mock-kicker {
@@ -793,8 +818,11 @@
         width: auto;
         min-height: 0;
         padding: 12px 8px;
+        overflow-y: auto;
         border-radius: 11px;
         transform: translateY(12px) scale(.98);
+        overscroll-behavior: contain;
+        -webkit-overflow-scrolling: touch;
     }
 
     .hero-product.is-submitted .device-screen-frame .mock-scroll-summary {
@@ -883,16 +911,45 @@
         display: none;
     }
 
+    .device-body {
+        bottom: 1%;
+    }
+
+    .device-screen-frame {
+        height: min(52svh, 420px);
+        min-height: min(360px, 48svh);
+    }
 }
 
 @media (max-width: 700px) and (max-height: 680px) {
     .landing-page .landing-hero .hero-copy {
-        top: 50%;
-        transform: translate(-50%, calc(-50% + var(--hero-intro-y, 0px))) scale(var(--hero-intro-scale, 1));
+        top: 2%;
+        transform: translate(-50%, var(--hero-intro-y, 0px)) scale(var(--hero-intro-scale, 1));
+        transform-origin: top center;
     }
 
-    .landing-page .landing-hero .hero-product {
+    .landing-page .landing-hero .hero-copy h1 {
+        font-size: clamp(26px, 7vw, 32px);
+    }
+
+    .landing-page .landing-hero .hero-copy .hero-lead {
+        font-size: 10px;
+    }
+
+    .landing-page .landing-hero .hero-copy .hero-trust {
         display: none;
+    }
+
+    .device-body {
+        bottom: 0;
+        width: min(82vw, 340px);
+    }
+
+    .device-screen-frame {
+        height: min(48svh, 300px);
+        min-height: min(280px, 44svh);
+        padding: 13px 8px 10px;
+        border-radius: 28px;
     }
 }
 
@@ -924,8 +981,8 @@
     }
 
     .device-screen-frame {
-        height: min(52svh, 430px);
-        min-height: 320px;
+        height: min(54svh, 430px);
+        min-height: min(360px, 48svh);
     }
 }
 
@@ -958,11 +1015,18 @@
         bottom: 2%;
         width: min(86vw, 68svh, 760px);
     }
+
+    .device-screen-frame {
+        height: min(52svh, 600px, 67.5vw);
+        min-height: min(360px, 48svh);
+    }
 }
 
 @media (max-height: 740px) and (min-width: 701px) {
     .landing-page .landing-hero .hero-copy {
         top: 3%;
+        transform-origin: top center;
+        transform: translate(-50%, var(--hero-intro-y, 0px)) scale(.82);
     }
 
     .hero-copy h1 {
@@ -980,6 +1044,28 @@
 
     .hero-product .mock-product-caption {
         display: none;
+    }
+}
+
+@media (max-height: 500px) and (min-width: 701px) {
+    .device-body {
+        bottom: 0;
+    }
+
+    .device-screen-frame {
+        height: min(38svh, 220px);
+        min-height: min(160px, 36svh);
+    }
+}
+
+@media (max-height: 680px) and (max-width: 700px) and (orientation: landscape) {
+    .landing-page .landing-hero .hero-copy {
+        transform: translate(-50%, var(--hero-intro-y, 0px)) scale(.82);
+    }
+
+    .device-screen-frame {
+        height: min(38svh, 190px);
+        min-height: min(150px, 36svh);
     }
 }
 
