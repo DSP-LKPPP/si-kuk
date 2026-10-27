@@ -359,6 +359,8 @@ if (guide) {
         if (pageIndicator) pageIndicator.textContent = `Langkah ${stepNum} dari ${totalSteps}`;
         if (pageTitle) pageTitle.textContent = step.title;
         if (pageNumber) pageNumber.textContent = `KUK · ${stepNum}`;
+        if (pageSummaryTitle) pageSummaryTitle.textContent = mod.badge;
+        if (pageSummarySub) pageSummarySub.textContent = mod.summarySub;
         if (readingProgress) readingProgress.textContent = `${stepNum} / ${totalSteps}`;
         if (sidebarStepIndicator) sidebarStepIndicator.textContent = `Langkah ${stepNum} dari ${totalSteps}`;
 
@@ -381,11 +383,18 @@ if (guide) {
         renderDots(mod.steps.length, activeStep);
 
         // Update Step-Specific Illustration (Each page/step has its own distinct illustration)
+        // Query directly from reader to guarantee correct elements whether in parent or portal
         const activeIllustrationId = `${mod.id}_${activeStep + 1}`;
-        illustrations.forEach(ill => {
+        const currentIllustrations = reader.querySelectorAll('[data-illustration]');
+        currentIllustrations.forEach(ill => {
             const isMatch = ill.dataset.illustration === activeIllustrationId;
-            ill.hidden = !isMatch;
-            ill.classList.toggle('is-active', isMatch);
+            if (isMatch) {
+                ill.removeAttribute('hidden');
+                ill.classList.add('is-active');
+            } else {
+                ill.setAttribute('hidden', '');
+                ill.classList.remove('is-active');
+            }
         });
 
         openBook.classList.remove('is-turning-forward', 'is-turning-backward');
@@ -469,8 +478,12 @@ if (guide) {
             if (small) small.textContent = isFullscreen ? 'Kembali ke tampilan standar' : 'Buka kanvas baca imersif';
         }
 
-        if (activeModule) {
-            updateModuleSelection(activeModule);
+        if (activeModule && isFullscreen) {
+            fullscreenModulePills.forEach(pill => {
+                const isActive = pill.dataset.fullscreenSelect === activeModule;
+                pill.setAttribute('aria-pressed', String(isActive));
+                pill.classList.toggle('is-active', isActive);
+            });
         }
 
         setActionStatus(isFullscreen ? 'Mode layar penuh aktif. Klik "Keluar Layar Penuh" atau tekan Esc untuk keluar.' : 'Kembali ke tampilan normal.');
@@ -508,6 +521,9 @@ if (guide) {
             console.warn('exitFullscreen error:', e);
         }
         setFullscreenState(false);
+
+        // When exiting fullscreen, close the reader and reset book covers to normal shelf state
+        closeReader();
     };
 
     const toggleFullscreen = () => {
@@ -570,17 +586,18 @@ if (guide) {
             reader.style.setProperty('--guide-reader-origin', `${originX}% ${originY}%`);
         }
 
-        requestAnimationFrame(() => {
+        // Allow book cover to swing open gracefully in 3D perspective before launching into reader
+        setTimeout(() => {
             reader.classList.remove('is-closing');
             reader.classList.add('is-open');
             closeButton?.focus({ preventScroll: true });
-        });
 
-        // Start auto-play by default on open!
-        setAutoPlayState(true);
+            // Start auto-play by default on open!
+            setAutoPlayState(true);
 
-        // Langsung tampilkan mode layar penuh (Full Screen) seketika saat diklik
-        requestTrueFullscreen();
+            // Display in full screen
+            requestTrueFullscreen();
+        }, getReducedMotion() ? 0 : 280);
     };
 
     const closeReader = (message = '') => {
@@ -598,10 +615,15 @@ if (guide) {
         room.dataset.expanded = 'false';
 
         bookButtons.forEach(book => {
-            book.classList.remove('is-active');
+            book.classList.remove('is-active', 'is-opening');
             book.setAttribute('aria-pressed', 'false');
             book.setAttribute('aria-expanded', 'false');
             book.tabIndex = 0;
+            // Force cover back to resting state
+            const cover = book.querySelector('.guide-book-cover');
+            if (cover) {
+                cover.style.transform = '';
+            }
         });
         moduleSelectors.forEach(selector => selector.setAttribute('aria-pressed', 'false'));
         fullscreenModulePills.forEach(pill => pill.setAttribute('aria-pressed', 'false'));
@@ -947,19 +969,19 @@ footer{margin-top:40px;padding-top:20px;border-top:1px solid var(--border);color
         const spreadEased = easeInOutCubic(spreadRaw);
         const packMult = 1 - spreadEased;
 
-        // 3. Morph/Transition from Spine to Full Front Cover (progress 0.45 -> 0.75):
+        // 3. Morph/Transition from Spine to Full Front Cover (progress 0.42 -> 0.70):
         // Spine fades out while full front cover smoothly appears as books spread to shelves
-        const morphRaw = clamp((progress - 0.45) / 0.30);
+        const morphRaw = clamp((progress - 0.42) / 0.28);
         const morphEased = easeInOutCubic(morphRaw);
         const spineOpacity = clamp(1 - morphEased);
         const coverOpacity = morphEased;
         const swivelAngle = 0;
 
-        // 4. Cover Open Phase (progress 0.72 -> 0.95):
-        // Covers swing open from 0deg (closed) to -14deg (showcase open)
-        const coverRaw = clamp((progress - 0.72) / 0.23);
+        // 4. Smooth Realistic Cover Open Phase (progress 0.65 -> 0.95):
+        // Covers swing open gracefully from 0deg (closed) to -16deg (natural open perspective)
+        const coverRaw = clamp((progress - 0.65) / 0.30);
         const coverEased = easeOutCubic(coverRaw);
-        const coverAngle = -14 * coverEased;
+        const coverAngle = -16 * coverEased;
 
         // 5. Title & Heading Reveal Phase (progress 0.15 -> 0.68):
         // Starts earlier with soft transition to eliminate awkward empty whitespace

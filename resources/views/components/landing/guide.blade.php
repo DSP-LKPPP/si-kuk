@@ -32,17 +32,14 @@
                     <button class="guide-book guide-book-pengisian" type="button" data-guide-book data-guide-module="pengisian" aria-controls="guideReader" aria-pressed="false" aria-expanded="false">
                         {{-- 3D Rotated Book Spine (Layout as in Image 2 with 90deg text flow) --}}
                         <span class="guide-book-spine" aria-hidden="true">
-                            <span class="spine-cap spine-cap-top"></span>
-                            <span class="spine-num">01</span>
-                            <div class="spine-text-flow">
-                                <span class="spine-title">PENGISIAN INSTRUMEN</span>
-                                <span class="spine-subtitle">STANDAR & VERIFIKASI RESPON</span>
-                            </div>
-                            <div class="spine-footer">
-                                <span class="spine-publisher">LKPP RI</span>
-                                <span class="spine-badge">KUK</span>
-                            </div>
-                            <span class="spine-cap spine-cap-bottom"></span>
+                            <span class="spine-icon" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                                    <polyline points="14 2 14 8 20 8"></polyline>
+                                    <path d="m9 15 2 2 4-4"></path>
+                                </svg>
+                            </span>
+                            <span class="spine-title">PENGISIAN INSTRUMEN</span>
                         </span>
 
                         <span class="guide-book-cover">
@@ -67,17 +64,13 @@
                     <button class="guide-book guide-book-tata_kelola" type="button" data-guide-book data-guide-module="tata_kelola" aria-controls="guideReader" aria-pressed="false" aria-expanded="false">
                         {{-- 3D Rotated Book Spine (Layout as in Image 2 with 90deg text flow) --}}
                         <span class="guide-book-spine" aria-hidden="true">
-                            <span class="spine-cap spine-cap-top"></span>
-                            <span class="spine-num">02</span>
-                            <div class="spine-text-flow">
-                                <span class="spine-title">TATA KELOLA LAPANGAN</span>
-                                <span class="spine-subtitle">PRESENSI & PENGAWALAN MUTU</span>
-                            </div>
-                            <div class="spine-footer">
-                                <span class="spine-publisher">LKPP RI</span>
-                                <span class="spine-badge">KUK</span>
-                            </div>
-                            <span class="spine-cap spine-cap-bottom"></span>
+                            <span class="spine-icon" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                                    <path d="m9 12 2 2 4-4"></path>
+                                </svg>
+                            </span>
+                            <span class="spine-title">TATA KELOLA LAPANGAN</span>
                         </span>
 
                         <span class="guide-book-cover">
@@ -101,17 +94,15 @@
                     <button class="guide-book guide-book-analisis" type="button" data-guide-book data-guide-module="analisis" aria-controls="guideReader" aria-pressed="false" aria-expanded="false">
                         {{-- 3D Rotated Book Spine (Layout as in Image 2 with 90deg text flow) --}}
                         <span class="guide-book-spine" aria-hidden="true">
-                            <span class="spine-cap spine-cap-top"></span>
-                            <span class="spine-num">03</span>
-                            <div class="spine-text-flow">
-                                <span class="spine-title">ANALISIS & MUTU</span>
-                                <span class="spine-subtitle">INTERPRETASI & KEBIJAKAN</span>
-                            </div>
-                            <div class="spine-footer">
-                                <span class="spine-publisher">LKPP RI</span>
-                                <span class="spine-badge">KUK</span>
-                            </div>
-                            <span class="spine-cap spine-cap-bottom"></span>
+                            <span class="spine-icon" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                    <line x1="18" y1="20" x2="18" y2="10"></line>
+                                    <line x1="12" y1="20" x2="12" y2="4"></line>
+                                    <line x1="6" y1="20" x2="6" y2="14"></line>
+                                    <line x1="4" y1="20" x2="20" y2="20"></line>
+                                </svg>
+                            </span>
+                            <span class="spine-title">ANALISIS & MUTU</span>
                         </span>
 
                         <span class="guide-book-cover">
