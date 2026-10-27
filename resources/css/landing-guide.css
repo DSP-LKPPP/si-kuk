@@ -1,0 +1,1912 @@
+/* ==========================================================================
+   LANDING PAGE: PUSAT PANDUAN & DOKUMENTASI INTERAKTIF (KUK)
+   Modern Tech Design System: Deep Obsidian, Royal Blue, Cyber Teal & Violet
+   ========================================================================== */
+
+.landing-guide {
+    --guide-ink: #0f172a;
+    --guide-muted: #475569;
+    --guide-accent: #2563eb;
+    --guide-accent-light: #60a5fa;
+    --guide-accent-glow: rgba(37, 99, 235, 0.25);
+    --guide-paper: #ffffff;
+    --guide-paper-edge: #e2e8f0;
+    --guide-page-ink: #0f172a;
+    --guide-page-muted: #334155;
+    position: relative;
+    padding: 96px 0 84px;
+    overflow: hidden;
+    background:
+        radial-gradient(ellipse at 50% 0%, rgba(37, 99, 235, 0.12) 0%, transparent 60%),
+        radial-gradient(ellipse at 80% 90%, rgba(99, 102, 241, 0.08) 0%, transparent 50%),
+        linear-gradient(180deg, #f8faff 0%, #edf2f9 100%);
+    color: var(--guide-ink);
+    transition: opacity .6s cubic-bezier(0.16, 1, 0.3, 1), transform .6s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Subtle separator line between hero and guide */
+.landing-guide::before {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(1160px, calc(100% - 44px));
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(37, 99, 235, 0.25), transparent);
+    content: "";
+}
+
+.landing-guide-shell {
+    width: min(1180px, calc(100% - 44px));
+    margin-inline: auto;
+}
+
+/* Heading */
+.guide-heading {
+    max-width: 740px;
+    margin: 0 auto 42px;
+    text-align: center;
+}
+
+.guide-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 14px;
+    border: 1px solid rgba(37, 99, 235, 0.2);
+    border-radius: 9999px;
+    background: rgba(37, 99, 235, 0.08);
+    color: var(--guide-accent);
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    box-shadow: 0 2px 8px rgba(37, 99, 235, 0.08);
+}
+
+.guide-eyebrow::before {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+    content: "";
+    box-shadow: 0 0 8px currentColor;
+}
+
+.guide-heading h2 {
+    margin: 16px 0 12px;
+    font-size: clamp(30px, 4.2vw, 48px);
+    font-weight: 850;
+    line-height: 1.15;
+    letter-spacing: -.035em;
+    text-wrap: balance;
+    color: var(--guide-ink);
+}
+
+.guide-heading h2 em {
+    color: var(--guide-accent);
+    font-style: normal;
+    background: linear-gradient(135deg, #1d4ed8, #2563eb 50%, #38bdf8);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
+.guide-heading p {
+    max-width: 620px;
+    margin: 0 auto;
+    color: var(--guide-muted);
+    font-size: 15px;
+    line-height: 1.68;
+}
+
+/* ==========================================================================
+   CONSOLE SHOWCASE ROOM & BOOKSHELF
+   ========================================================================== */
+
+.guide-room {
+    --guide-cover-width: clamp(210px, 22vw, 250px);
+    --guide-cover-height: 345px;
+    position: relative;
+    min-height: 570px;
+    padding: 32px;
+    overflow: hidden;
+    isolation: isolate;
+    border: 1px solid rgba(59, 130, 246, 0.25);
+    border-radius: 28px;
+    background:
+        radial-gradient(ellipse at 50% 0%, rgba(37, 99, 235, 0.28) 0%, transparent 60%),
+        radial-gradient(circle at 10% 20%, rgba(14, 165, 233, 0.12) 0%, transparent 40%),
+        radial-gradient(circle at 90% 80%, rgba(99, 102, 241, 0.14) 0%, transparent 45%),
+        linear-gradient(160deg, #090e1a 0%, #0f172a 50%, #030712 100%);
+    box-shadow:
+        0 24px 64px -12px rgba(15, 23, 42, 0.45),
+        0 0 0 1px rgba(255, 255, 255, 0.06) inset;
+    transition: min-height 360ms ease, box-shadow 360ms ease;
+}
+
+.guide-wall {
+    position: relative;
+    width: min(990px, 100%);
+    min-height: 460px;
+    margin-inline: auto;
+    padding: 40px 42px 52px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 20px;
+    background:
+        radial-gradient(ellipse at 50% -20%, rgba(59, 130, 246, 0.22) 0%, transparent 70%),
+        linear-gradient(180deg, rgba(30, 41, 59, 0.85) 0%, rgba(15, 23, 42, 0.95) 100%);
+    box-shadow:
+        0 20px 40px rgba(0, 0, 0, 0.5),
+        inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    backdrop-filter: blur(12px);
+    transition: min-height 340ms ease;
+}
+
+/* Neon Illuminated Rail underneath books */
+.guide-wall::after {
+    position: absolute;
+    z-index: 4;
+    right: 12px;
+    bottom: 24px;
+    left: 12px;
+    height: 12px;
+    border: 1px solid rgba(59, 130, 246, 0.45);
+    border-radius: 6px;
+    background: linear-gradient(90deg, #1e3a8a, #3b82f6 50%, #1e3a8a);
+    box-shadow:
+        0 0 20px rgba(59, 130, 246, 0.6),
+        0 8px 16px rgba(0, 0, 0, 0.6),
+        inset 0 1px 1px rgba(255, 255, 255, 0.6);
+    content: "";
+    pointer-events: none;
+}
+
+.guide-wall-ambient {
+    position: absolute;
+    bottom: 30px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 80%;
+    height: 36px;
+    background: radial-gradient(ellipse at 50% 100%, rgba(59, 130, 246, 0.45), transparent 75%);
+    filter: blur(14px);
+    pointer-events: none;
+}
+
+.guide-room[data-expanded="true"] .guide-wall {
+    min-height: 590px;
+}
+
+/* ==========================================================================
+   BOOK COVERS & 3D DISPLAY SHELF
+   ========================================================================== */
+
+.guide-book-grid {
+    position: relative;
+    z-index: 2;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: end;
+    gap: clamp(20px, 3.4vw, 42px);
+    width: min(840px, 100%);
+    height: var(--guide-cover-height);
+    margin: 0 auto;
+    transition: opacity 320ms ease, transform 420ms ease;
+}
+
+.guide-book {
+    --cover-bg-start: #1e3a8a;
+    --cover-bg-end: #1d4ed8;
+    --cover-accent: #60a5fa;
+    --cover-border: rgba(96, 165, 250, 0.35);
+    --cover-shadow: rgba(30, 58, 138, 0.45);
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    height: var(--guide-cover-height);
+    min-width: 0;
+    padding: 0 4px 6px 14px;
+    border: 0;
+    background: transparent;
+    color: #ffffff;
+    cursor: pointer;
+    perspective: 1400px;
+    text-align: left;
+    transition: transform 320ms cubic-bezier(.16, 1, .3, 1);
+}
+
+/* Module 01: Royal Blue & Sapphire */
+.guide-book-pengisian {
+    --cover-bg-start: #172554;
+    --cover-bg-end: #1d4ed8;
+    --cover-accent: #60a5fa;
+    --cover-border: rgba(96, 165, 250, 0.4);
+    --cover-shadow: rgba(29, 78, 216, 0.4);
+}
+
+/* Module 02: Cyber Emerald & Teal */
+.guide-book-tata_kelola {
+    --cover-bg-start: #064e3b;
+    --cover-bg-end: #0d9488;
+    --cover-accent: #34d399;
+    --cover-border: rgba(52, 211, 153, 0.4);
+    --cover-shadow: rgba(13, 148, 136, 0.4);
+}
+
+/* Module 03: Midnight Violet & Indigo */
+.guide-book-analisis {
+    --cover-bg-start: #312e81;
+    --cover-bg-end: #6366f1;
+    --cover-accent: #a78bfa;
+    --cover-border: rgba(167, 139, 250, 0.4);
+    --cover-shadow: rgba(99, 102, 241, 0.4);
+}
+
+/* Realistic Book Pages Behind Cover */
+.guide-book::before {
+    position: absolute;
+    inset: 8px 0 6px 18px;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 2px 8px 8px 2px;
+    background: repeating-linear-gradient(90deg, #f8fafc 0 3px, #e2e8f0 4px 5px);
+    box-shadow: 6px 6px 16px rgba(0, 0, 0, 0.4);
+    content: "";
+}
+
+.guide-book:hover,
+.guide-book:focus-visible {
+    z-index: 3;
+    transform: translateY(-10px);
+}
+
+.guide-book:focus-visible {
+    outline: 3px solid #60a5fa;
+    outline-offset: 4px;
+}
+
+.guide-book:focus:not(:focus-visible) {
+    outline: none;
+}
+
+/* 3D Book Cover */
+.guide-book-cover {
+    position: absolute;
+    inset: 0 6px 0 12px;
+    display: block;
+    overflow: hidden;
+    border: 1px solid var(--cover-border);
+    border-radius: 4px 12px 12px 4px;
+    background:
+        linear-gradient(90deg, rgba(0,0,0,0.45) 0, rgba(0,0,0,0.15) 8%, transparent 22%, rgba(255,255,255,0.12) 48%, rgba(0,0,0,0.2) 100%),
+        radial-gradient(ellipse at 80% 20%, var(--cover-accent), transparent 50%),
+        linear-gradient(150deg, var(--cover-bg-end), var(--cover-bg-start) 75%);
+    box-shadow:
+        0 16px 28px rgba(0, 0, 0, 0.45),
+        0 0 20px var(--cover-shadow),
+        inset 0 0 0 1px rgba(255, 255, 255, 0.18),
+        inset -5px 0 8px rgba(0, 0, 0, 0.25);
+    transform: rotateY(-8deg);
+    transform-origin: left center;
+    transform-style: preserve-3d;
+    transition: transform 620ms cubic-bezier(.16, 1, .3, 1), box-shadow 420ms ease;
+    backface-visibility: hidden;
+}
+
+.guide-book-cover::before {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 14px;
+    border-right: 1px solid rgba(255, 255, 255, 0.25);
+    background: linear-gradient(90deg, rgba(0,0,0,0.45), rgba(255,255,255,0.2) 45%, rgba(0,0,0,0.2));
+    content: "";
+}
+
+.guide-book-cover::after {
+    position: absolute;
+    inset: 12px 10px;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 2px 8px 8px 2px;
+    content: "";
+    pointer-events: none;
+}
+
+.guide-book:hover .guide-book-cover,
+.guide-book:focus-visible .guide-book-cover {
+    transform: rotateY(-22deg);
+    box-shadow:
+        16px 20px 32px rgba(0, 0, 0, 0.55),
+        0 0 28px var(--cover-shadow),
+        inset 0 0 0 1px rgba(255, 255, 255, 0.28);
+}
+
+.guide-book.is-active .guide-book-cover {
+    transform: rotateY(-145deg);
+    box-shadow: 18px 16px 24px rgba(0, 0, 0, 0.35);
+}
+
+.guide-book-cover-content {
+    position: absolute;
+    inset: 24px 18px 22px 26px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    text-align: center;
+    backface-visibility: hidden;
+}
+
+.guide-book-series {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    justify-content: space-between;
+    color: rgba(255, 255, 255, 0.75);
+    font-size: 8px;
+    font-weight: 850;
+    letter-spacing: .14em;
+}
+
+.guide-book-series span {
+    color: var(--cover-accent);
+    font-size: 10px;
+    font-weight: 900;
+}
+
+.guide-book-art {
+    display: grid;
+    width: 72px;
+    height: 72px;
+    place-items: center;
+    margin: 18px 0 12px;
+    border: 1px solid var(--cover-border);
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--cover-accent);
+    box-shadow: 0 0 0 8px rgba(255, 255, 255, 0.04);
+}
+
+.guide-book-art svg {
+    width: 48px;
+    height: 48px;
+}
+
+.guide-book-title {
+    color: #ffffff;
+    font-size: clamp(19px, 2.1vw, 25px);
+    font-weight: 850;
+    line-height: 1.12;
+    letter-spacing: -.03em;
+    text-wrap: balance;
+}
+
+.guide-book-subtitle {
+    margin-top: 8px;
+    color: rgba(255, 255, 255, 0.8);
+    font-size: 10.5px;
+    font-weight: 600;
+    line-height: 1.35;
+}
+
+.guide-book-author {
+    margin-top: auto;
+    padding-top: 14px;
+    border-top: 1px solid rgba(255, 255, 255, 0.2);
+    color: rgba(255, 255, 255, 0.65);
+    font-size: 7.5px;
+    font-weight: 750;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+}
+
+/* ==========================================================================
+   INTERACTIVE READER MODAL (STANDARD & FULLSCREEN)
+   ========================================================================== */
+
+.guide-reader[hidden] {
+    display: none !important;
+}
+
+.guide-reader {
+    position: absolute;
+    z-index: 20;
+    inset: 18px 24px 24px;
+    display: flex;
+    width: min(980px, calc(100% - 48px));
+    margin-inline: auto;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    transform: translateY(12px) scale(.75);
+    transform-origin: var(--guide-reader-origin, 50% 50%);
+    transition: opacity 440ms ease, transform 520ms cubic-bezier(.16, 1, .3, 1);
+}
+
+.guide-reader.is-open {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+}
+
+.guide-reader.is-closing {
+    opacity: 0;
+    transform: translateY(10px) scale(.75);
+}
+
+/* Reader Top Header Bar */
+.guide-reader-heading {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 14px;
+    color: #ffffff;
+}
+
+.guide-reader-meta {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.guide-reader-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 10px;
+    border: 1px solid rgba(96, 165, 250, 0.4);
+    border-radius: 6px;
+    background: rgba(37, 99, 235, 0.25);
+    color: #93c5fd;
+    font-size: 9px;
+    font-weight: 850;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+}
+
+.guide-reader-title {
+    font-size: 16px;
+    font-weight: 800;
+    letter-spacing: -.02em;
+    color: #ffffff;
+}
+
+.guide-reader-tools {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+/* Fullscreen Toggle Button */
+.guide-reader-tool-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 36px;
+    padding: 0 14px;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 9999px;
+    background: rgba(255, 255, 255, 0.12);
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 750;
+    cursor: pointer;
+    backdrop-filter: blur(8px);
+    transition: all .18s ease;
+}
+
+.guide-reader-tool-btn svg {
+    width: 16px;
+    height: 16px;
+}
+
+.guide-reader-tool-btn:hover {
+    border-color: rgba(96, 165, 250, 0.7);
+    background: #2563eb;
+    color: #ffffff;
+    transform: translateY(-1px);
+    box-shadow: 0 6px 16px rgba(37, 99, 235, 0.4);
+}
+
+.guide-reader-close {
+    display: grid;
+    width: 36px;
+    height: 36px;
+    place-items: center;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.12);
+    color: #ffffff;
+    cursor: pointer;
+    backdrop-filter: blur(8px);
+    transition: all .18s ease;
+}
+
+.guide-reader-close svg {
+    width: 16px;
+    height: 16px;
+}
+
+.guide-reader-close:hover {
+    border-color: #ef4444;
+    background: #ef4444;
+    color: #ffffff;
+    transform: rotate(90deg);
+}
+
+/* Reader Layout Grid */
+.guide-reader-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 200px;
+    align-items: stretch;
+    gap: 22px;
+    width: 100%;
+}
+
+.guide-reader-book {
+    min-width: 0;
+}
+
+/* ==========================================================================
+   EQUAL 50-50 PROPORTIONAL OPEN BOOK SPREAD
+   Left Page and Right Page have identical 1fr 1fr width & matching height
+   ========================================================================== */
+
+.guide-open-book {
+    position: relative;
+    display: grid;
+    width: 100%;
+    min-height: 480px;
+    grid-template-columns: 1fr 1fr; /* EXACT 50% LEFT & 50% RIGHT */
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 18px;
+    background: #ffffff;
+    box-shadow:
+        0 24px 56px rgba(0, 0, 0, 0.55),
+        0 4px 16px rgba(0, 0, 0, 0.35);
+    transition: transform 520ms cubic-bezier(.16, 1, .3, 1), box-shadow 500ms ease;
+}
+
+/* Central Book Binding / Spine Crease Shadow */
+.guide-open-book::before {
+    position: absolute;
+    z-index: 6;
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 28px;
+    background: linear-gradient(
+        90deg,
+        rgba(0, 0, 0, 0.12) 0%,
+        rgba(0, 0, 0, 0.03) 38%,
+        rgba(0, 0, 0, 0.22) 50%,
+        rgba(255, 255, 255, 0.35) 54%,
+        rgba(0, 0, 0, 0.03) 70%,
+        transparent 100%
+    );
+    content: "";
+    pointer-events: none;
+}
+
+/* Left Page (50%): Visual Showcase & Light Overview */
+.guide-book-page-art {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: clamp(24px, 3vw, 36px);
+    background:
+        radial-gradient(circle at 50% 30%, rgba(37, 99, 235, 0.08), transparent 70%),
+        linear-gradient(180deg, #f0f6ff 0%, #e2e8f0 100%);
+    border-right: 1px solid rgba(15, 23, 42, 0.08);
+}
+
+.guide-page-art-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+}
+
+.guide-page-edition-badge {
+    padding: 5px 10px;
+    border-radius: 6px;
+    background: rgba(37, 99, 235, 0.15);
+    color: #1d4ed8;
+    font-size: 9.5px;
+    font-weight: 850;
+    letter-spacing: .08em;
+}
+
+.guide-page-read-time {
+    color: #475569;
+    font-size: 11.5px;
+    font-weight: 700;
+}
+
+.guide-page-illustration {
+    display: grid;
+    width: 100%;
+    place-items: center;
+    margin: 8px 0;
+}
+
+.guide-illustration {
+    width: 100%;
+    max-width: 230px;
+    height: auto;
+}
+
+/* Light Overview Box on Left Page */
+.guide-left-overview-box {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 16px 18px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.85);
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.04);
+    backdrop-filter: blur(8px);
+}
+
+.overview-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.overview-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #2563eb;
+    box-shadow: 0 0 8px #2563eb;
+}
+
+.overview-title {
+    color: #0f172a;
+    font-size: 13.5px;
+    font-weight: 850;
+    letter-spacing: -.01em;
+}
+
+.overview-desc {
+    margin: 0;
+    color: #475569;
+    font-size: 12.5px;
+    line-height: 1.55;
+}
+
+.overview-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 2px;
+    color: #1d4ed8;
+    font-size: 10.5px;
+    font-weight: 750;
+}
+
+/* Right Page (50%): Full Structured Step Content */
+.guide-book-page-content {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: clamp(24px, 3vw, 36px);
+    background: #ffffff;
+    color: #0f172a;
+}
+
+/* Auto-Play Countdown Track at Top of Right Page */
+.guide-autoplay-bar-track {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 4px;
+    background: #f1f5f9;
+    overflow: hidden;
+}
+
+.guide-autoplay-bar-fill {
+    width: 0%;
+    height: 100%;
+    background: linear-gradient(90deg, #2563eb, #38bdf8);
+    box-shadow: 0 0 10px #38bdf8;
+}
+
+/* 1. Main Title Header */
+.guide-content-header {
+    margin-bottom: 14px;
+}
+
+.guide-module-headline {
+    margin: 0 0 8px;
+    color: #0f172a;
+    font-size: 20px;
+    font-weight: 850;
+    line-height: 1.25;
+    letter-spacing: -.025em;
+}
+
+.guide-step-meta-badge {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.guide-page-category-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 8px;
+    border-radius: 9999px;
+    background: #eff6ff;
+    color: #1d4ed8;
+    font-size: 10px;
+    font-weight: 850;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+}
+
+.guide-page-step-indicator {
+    color: #64748b;
+    font-size: 11.5px;
+    font-weight: 750;
+}
+
+/* 2. Step Title & Description Card */
+.guide-page-body-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding-right: 4px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.guide-page-body-scroll::-webkit-scrollbar {
+    width: 4px;
+}
+
+.guide-page-body-scroll::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.guide-page-body-scroll::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 4px;
+}
+
+.guide-step-card {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.guide-step-title {
+    margin: 0;
+    color: #1d4ed8;
+    font-size: 17.5px;
+    font-weight: 850;
+    line-height: 1.3;
+    letter-spacing: -.02em;
+}
+
+.guide-step-desc {
+    margin: 0;
+    color: #1e293b;
+    font-size: 14.5px;
+    line-height: 1.68;
+    font-weight: 500;
+}
+
+/* 3. Detail Step: Keypoints Box */
+.guide-page-keypoints {
+    padding: 14px 16px;
+    border-radius: 12px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-left: 4px solid #2563eb;
+}
+
+.keypoints-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+    color: #0f172a;
+    font-size: 11.5px;
+    font-weight: 850;
+    text-transform: uppercase;
+    letter-spacing: .05em;
+}
+
+.keypoints-header svg {
+    width: 15px;
+    height: 15px;
+    color: #2563eb;
+}
+
+.keypoints-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.keypoints-list li {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    color: #0f172a;
+    font-size: 13px;
+    line-height: 1.5;
+    font-weight: 550;
+}
+
+.bullet-check {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 17px;
+    height: 17px;
+    border-radius: 50%;
+    background: #dcfce7;
+    color: #15803d;
+    font-size: 10.5px;
+    font-weight: 900;
+    flex-shrink: 0;
+    margin-top: 1px;
+}
+
+/* 4. Footer Controls */
+.guide-page-footer {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid #f1f5f9;
+}
+
+.guide-page-footer-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.guide-autoplay-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 4px 10px;
+    border: 1px solid #bfdbfe;
+    border-radius: 9999px;
+    background: #eff6ff;
+    color: #1d4ed8;
+    font-size: 10.5px;
+    font-weight: 750;
+    cursor: pointer;
+    transition: all .16s ease;
+}
+
+.guide-autoplay-pill:hover {
+    background: #dbeafe;
+    border-color: #93c5fd;
+}
+
+.pulse-indicator {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #10b981;
+    box-shadow: 0 0 8px #10b981;
+    animation: pulseGlow 1.8s infinite;
+}
+
+.guide-autoplay-pill.is-paused .pulse-indicator {
+    background: #f59e0b;
+    box-shadow: none;
+    animation: none;
+}
+
+@keyframes pulseGlow {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.3); opacity: 0.6; }
+}
+
+.guide-page-progress-dots {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.guide-dot {
+    width: 10px;
+    height: 10px;
+    border: 0;
+    border-radius: 50%;
+    background: #cbd5e1;
+    cursor: pointer;
+    padding: 0;
+    transition: all .2s ease;
+}
+
+.guide-dot:hover {
+    background: #94a3b8;
+    transform: scale(1.2);
+}
+
+.guide-dot.is-active {
+    width: 24px;
+    border-radius: 9999px;
+    background: #2563eb;
+}
+
+.guide-page-number {
+    color: #94a3b8;
+    font-size: 10.5px;
+    font-weight: 700;
+}
+
+.guide-step-nav-buttons {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.guide-step-nav-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 38px;
+    padding: 0 16px;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    background: #f8fafc;
+    color: #0f172a;
+    font-size: 12px;
+    font-weight: 750;
+    cursor: pointer;
+    transition: all .16s ease;
+}
+
+.guide-step-nav-btn:hover:not(:disabled) {
+    background: #2563eb;
+    border-color: #2563eb;
+    color: #ffffff;
+    transform: translateY(-1px);
+    box-shadow: 0 6px 14px rgba(37, 99, 235, 0.3);
+}
+
+.guide-step-nav-btn:disabled {
+    opacity: .35;
+    cursor: not-allowed;
+}
+
+.guide-step-nav-btn svg {
+    width: 16px;
+    height: 16px;
+}
+
+.guide-nav-step-count {
+    color: #475569;
+    font-size: 12.5px;
+    font-weight: 800;
+}
+
+/* ==========================================================================
+   ACTIONS SIDEBAR
+   ========================================================================== */
+
+.guide-book-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 16px 14px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 18px;
+    background: rgba(15, 23, 42, 0.75);
+    backdrop-filter: blur(14px);
+    box-shadow: 0 16px 36px rgba(0, 0, 0, 0.4);
+}
+
+.guide-actions-label {
+    padding: 0 6px 4px;
+    color: rgba(255, 255, 255, 0.65);
+    font-size: 9px;
+    font-weight: 850;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+}
+
+.guide-action {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 48px;
+    padding: 8px 12px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.06);
+    color: #ffffff;
+    cursor: pointer;
+    text-align: left;
+    transition: all .16s ease;
+}
+
+.guide-action > svg {
+    width: 20px;
+    height: 20px;
+    color: #93c5fd;
+    flex-shrink: 0;
+    transition: color .16s ease;
+}
+
+.guide-action span {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+}
+
+.guide-action strong {
+    font-size: 12px;
+    font-weight: 750;
+}
+
+.guide-action small {
+    color: rgba(255, 255, 255, 0.65);
+    font-size: 9.5px;
+}
+
+.guide-action:hover {
+    border-color: rgba(59, 130, 246, 0.5);
+    background: rgba(37, 99, 235, 0.25);
+    color: #ffffff;
+    transform: translateY(-1px);
+}
+
+.guide-action-primary {
+    border-color: rgba(59, 130, 246, 0.4);
+    background: rgba(37, 99, 235, 0.35);
+}
+
+.guide-action-primary:hover {
+    background: #2563eb;
+    border-color: #2563eb;
+}
+
+.guide-action-fullscreen {
+    border-color: rgba(56, 189, 248, 0.35);
+    background: rgba(14, 165, 233, 0.18);
+}
+
+.guide-action-fullscreen svg {
+    color: #38bdf8;
+}
+
+.guide-action-fullscreen:hover {
+    border-color: #38bdf8;
+    background: #0284c7;
+    box-shadow: 0 6px 18px rgba(2, 132, 199, 0.4);
+}
+
+.guide-action-save[aria-pressed="true"] {
+    border-color: rgba(52, 211, 153, 0.5);
+    background: rgba(16, 185, 129, 0.2);
+    color: #6ee7b7;
+}
+
+.guide-action-save[aria-pressed="true"] svg {
+    color: #6ee7b7;
+}
+
+.guide-action-status {
+    margin: 4px 6px 0;
+    color: #93c5fd;
+    font-size: 10px;
+    line-height: 1.4;
+    min-height: 14px;
+}
+
+/* ==========================================================================
+   TRUE FULLSCREEN MODE (NATIVE BROWSER & VIEWPORT OVERLAY)
+   ========================================================================== */
+
+body.guide-fullscreen-locked {
+    overflow: hidden !important;
+}
+
+.guide-reader:fullscreen,
+.guide-reader:-webkit-full-screen,
+.guide-reader.is-fullscreen {
+    position: fixed !important;
+    inset: 0 !important;
+    z-index: 9999999 !important;
+    width: 100vw !important;
+    max-width: none !important;
+    height: 100vh !important;
+    height: 100dvh !important;
+    margin: 0 !important;
+    padding: clamp(12px, 2vh, 20px) clamp(16px, 3vw, 32px) !important;
+    box-sizing: border-box !important;
+    background: rgba(4, 9, 20, 0.88) !important;
+    backdrop-filter: blur(28px) saturate(190%) !important;
+    -webkit-backdrop-filter: blur(28px) saturate(190%) !important;
+    animation: guideFullscreenIn .26s cubic-bezier(.16, 1, .3, 1) !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    overflow: hidden !important;
+}
+
+.guide-reader:fullscreen::backdrop,
+.guide-reader:-webkit-full-screen::backdrop {
+    background: rgba(4, 9, 20, 0.88) !important;
+    backdrop-filter: blur(28px) saturate(190%) !important;
+    -webkit-backdrop-filter: blur(28px) saturate(190%) !important;
+}
+
+/* Ambient Radial Glow over Fullscreen Canvas */
+.guide-reader.is-fullscreen::before {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background:
+        radial-gradient(ellipse at 50% 8%, rgba(37, 99, 235, 0.22) 0%, transparent 60%),
+        radial-gradient(circle at 10% 90%, rgba(16, 185, 129, 0.1) 0%, transparent 45%),
+        radial-gradient(circle at 90% 90%, rgba(99, 102, 241, 0.14) 0%, transparent 45%);
+    content: "";
+    pointer-events: none;
+}
+
+@keyframes guideFullscreenIn {
+    from {
+        opacity: 0;
+        transform: scale(0.98);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+/* Floating Fullscreen Topbar with Action Controls */
+.guide-fullscreen-topbar {
+    position: relative;
+    top: auto;
+    right: auto;
+    left: auto;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    max-width: 1000px;
+    margin: 0 auto 10px;
+    flex-shrink: 0;
+}
+
+.fullscreen-topbar-info {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.fullscreen-badge {
+    padding: 4px 10px;
+    border-radius: 9999px;
+    background: rgba(37, 99, 235, 0.35);
+    border: 1px solid rgba(96, 165, 250, 0.5);
+    color: #93c5fd;
+    font-size: 9.5px;
+    font-weight: 850;
+    letter-spacing: .08em;
+}
+
+.fullscreen-title {
+    color: #ffffff;
+    font-size: 15px;
+    font-weight: 800;
+}
+
+.fullscreen-topbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.fullscreen-action-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 36px;
+    padding: 0 14px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 9999px;
+    background: rgba(255, 255, 255, 0.08);
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    backdrop-filter: blur(8px);
+    transition: all .16s ease;
+}
+
+.fullscreen-action-btn svg {
+    width: 15px;
+    height: 15px;
+    color: #93c5fd;
+}
+
+.fullscreen-action-btn:hover {
+    background: rgba(37, 99, 235, 0.3);
+    border-color: rgba(96, 165, 250, 0.6);
+    color: #ffffff;
+    transform: translateY(-1px);
+}
+
+.guide-exit-fullscreen-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 36px;
+    padding: 0 16px;
+    border: 1px solid rgba(239, 68, 68, 0.4);
+    border-radius: 9999px;
+    background: rgba(239, 68, 68, 0.18);
+    color: #fecaca;
+    font-size: 12.5px;
+    font-weight: 750;
+    box-shadow: 0 4px 14px rgba(239, 68, 68, 0.2);
+    backdrop-filter: blur(8px);
+    cursor: pointer;
+    transition: all .16s ease;
+}
+
+.guide-exit-fullscreen-btn svg {
+    width: 16px;
+    height: 16px;
+    color: #fca5a5;
+    transition: color .16s ease;
+}
+
+.guide-exit-fullscreen-btn:hover {
+    background: #ef4444;
+    border-color: #ef4444;
+    color: #ffffff;
+    transform: translateY(-1px);
+    box-shadow: 0 8px 24px rgba(239, 68, 68, 0.4);
+}
+
+.guide-exit-fullscreen-btn:hover svg {
+    color: #ffffff;
+}
+
+/* Fullscreen Book Canvas: Centered 1-Column Layout */
+.guide-reader.is-fullscreen .guide-reader-heading {
+    display: none;
+}
+
+.guide-reader.is-fullscreen .guide-reader-layout {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 100% !important;
+    max-width: 1000px !important;
+    margin: 0 auto !important;
+    flex: 1 !important;
+    min-height: 0 !important;
+}
+
+.guide-reader.is-fullscreen .guide-book-actions {
+    display: none !important;
+}
+
+.guide-reader.is-fullscreen .guide-reader-book {
+    width: 100% !important;
+    display: flex !important;
+    justify-content: center !important;
+    align-items: center !important;
+    min-width: 0 !important;
+}
+
+/* Proportional Book in Fullscreen (Height Constrained so NEVER too tall) */
+.guide-reader.is-fullscreen .guide-open-book {
+    width: min(960px, 92vw) !important;
+    height: clamp(380px, 62vh, 485px) !important;
+    min-height: 380px !important;
+    max-height: 485px !important;
+    grid-template-columns: 1fr 1fr !important; /* EXACT 50%-50% */
+    border-radius: 20px !important;
+    box-shadow:
+        0 24px 64px rgba(0, 0, 0, 0.75),
+        0 0 0 1px rgba(255, 255, 255, 0.16) !important;
+    overflow: hidden !important;
+}
+
+.guide-reader.is-fullscreen .guide-book-page-art {
+    padding: clamp(16px, 2.5vh, 22px) clamp(18px, 2.5vw, 26px) !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: space-between !important;
+    overflow: hidden !important;
+}
+
+.guide-reader.is-fullscreen .guide-illustration {
+    max-width: 165px !important;
+    max-height: 110px !important;
+    margin: 2px auto !important;
+}
+
+.guide-reader.is-fullscreen .guide-left-overview-box {
+    padding: 10px 14px !important;
+    border-radius: 10px !important;
+    margin-top: auto !important;
+}
+
+.guide-reader.is-fullscreen .overview-title {
+    font-size: 13px !important;
+}
+
+.guide-reader.is-fullscreen .overview-desc {
+    font-size: 11.5px !important;
+    line-height: 1.45 !important;
+    margin: 0 !important;
+}
+
+.guide-reader.is-fullscreen .guide-book-page-content {
+    padding: clamp(16px, 2.5vh, 22px) clamp(20px, 2.8vw, 28px) !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: space-between !important;
+    overflow: hidden !important;
+}
+
+.guide-reader.is-fullscreen .guide-module-headline {
+    font-size: 17px !important;
+    margin-bottom: 4px !important;
+}
+
+.guide-reader.is-fullscreen .guide-page-body-scroll {
+    flex: 1 !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+    padding-right: 6px !important;
+}
+
+.guide-reader.is-fullscreen .guide-step-title {
+    font-size: 15px !important;
+    margin-bottom: 4px !important;
+}
+
+.guide-reader.is-fullscreen .guide-step-desc {
+    font-size: 12.5px !important;
+    line-height: 1.55 !important;
+    margin-bottom: 8px !important;
+}
+
+.guide-reader.is-fullscreen .guide-page-keypoints {
+    padding: 8px 12px !important;
+    margin-top: 6px !important;
+    border-radius: 8px !important;
+}
+
+.guide-reader.is-fullscreen .keypoints-list li {
+    font-size: 11.5px !important;
+    line-height: 1.4 !important;
+}
+
+/* Fullscreen Bottom Dock (Module Switcher & Keyboard Shortcut Bar) */
+.guide-fullscreen-dock {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    width: 100% !important;
+    max-width: 1000px !important;
+    margin: 10px auto 0 !important;
+    flex-shrink: 0 !important;
+}
+
+.fullscreen-module-pills {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.fullscreen-module-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 32px;
+    padding: 0 12px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 9999px;
+    background: rgba(255, 255, 255, 0.06);
+    color: rgba(255, 255, 255, 0.85);
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+    backdrop-filter: blur(6px);
+    transition: all .16s ease;
+}
+
+.fullscreen-module-pill:hover {
+    border-color: rgba(96, 165, 250, 0.6);
+    background: rgba(37, 99, 235, 0.22);
+    color: #ffffff;
+    transform: translateY(-1px);
+}
+
+.fullscreen-module-pill[aria-pressed="true"] {
+    border-color: #3b82f6;
+    background: #2563eb;
+    color: #ffffff;
+    box-shadow: 0 0 14px rgba(37, 99, 235, 0.45);
+}
+
+.fullscreen-keyboard-hint {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    color: rgba(255, 255, 255, 0.55);
+    font-size: 11px;
+}
+
+.hint-key {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 5px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.08);
+    color: #ffffff;
+    font-size: 10px;
+    font-weight: 800;
+}
+
+.hint-text {
+    margin-right: 4px;
+}
+
+.hint-sep {
+    color: rgba(255, 255, 255, 0.3);
+    margin: 0 2px;
+}
+
+@media (max-width: 800px) {
+    .fullscreen-keyboard-hint {
+        display: none !important;
+    }
+    .guide-fullscreen-dock {
+        justify-content: center !important;
+    }
+}
+
+/* ==========================================================================
+   MODULE QUICK SWITCHER (TABS)
+   ========================================================================== */
+
+.guide-room-prompt {
+    margin: 24px 0 16px;
+    text-align: center;
+    color: rgba(255, 255, 255, 0.75);
+    font-size: 13.5px;
+    font-weight: 600;
+}
+
+.guide-role-switcher {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+}
+
+.guide-role-switcher button {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    padding: 0 20px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 9999px;
+    background: rgba(255, 255, 255, 0.08);
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 750;
+    cursor: pointer;
+    backdrop-filter: blur(8px);
+    transition: all .18s ease;
+}
+
+.guide-role-switcher button:hover {
+    border-color: rgba(96, 165, 250, 0.6);
+    background: rgba(37, 99, 235, 0.25);
+    transform: translateY(-2px);
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
+}
+
+.guide-role-switcher button[aria-pressed="true"] {
+    border-color: #3b82f6;
+    background: #2563eb;
+    color: #ffffff;
+    box-shadow: 0 0 20px rgba(37, 99, 235, 0.5);
+}
+
+.switcher-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+}
+
+.dot-pengisian {
+    background: #60a5fa;
+    box-shadow: 0 0 8px #60a5fa;
+}
+
+.dot-tata_kelola {
+    background: #34d399;
+    box-shadow: 0 0 8px #34d399;
+}
+
+.dot-analisis {
+    background: #a78bfa;
+    box-shadow: 0 0 8px #a78bfa;
+}
+
+/* ==========================================================================
+   DARK THEME OVERRIDES (NATIVE / HERD DARK MODE)
+   ========================================================================== */
+
+:root[data-theme="dark"] .landing-guide {
+    --guide-ink: #f8fafc;
+    --guide-muted: #94a3b8;
+    background:
+        radial-gradient(ellipse at 50% 0%, rgba(37, 99, 235, 0.18) 0%, transparent 60%),
+        linear-gradient(180deg, #090f1d 0%, #060b14 100%);
+    color: var(--guide-ink);
+}
+
+:root[data-theme="dark"] .guide-heading h2 {
+    color: #ffffff;
+}
+
+:root[data-theme="dark"] .guide-open-book {
+    border-color: rgba(255, 255, 255, 0.14);
+}
+
+:root[data-theme="dark"] .guide-book-page-art {
+    background:
+        radial-gradient(circle at 50% 30%, rgba(37, 99, 235, 0.15), transparent 70%),
+        linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+    border-right-color: rgba(255, 255, 255, 0.08);
+}
+
+:root[data-theme="dark"] .page-art-card {
+    fill: #1e293b;
+    stroke: #334155;
+    stroke-width: 1px;
+}
+
+:root[data-theme="dark"] .guide-left-overview-box {
+    background: rgba(30, 41, 59, 0.85);
+    border-color: rgba(255, 255, 255, 0.1);
+}
+
+:root[data-theme="dark"] .overview-title {
+    color: #f8fafc;
+}
+
+:root[data-theme="dark"] .overview-desc {
+    color: #cbd5e1;
+}
+
+:root[data-theme="dark"] .overview-tag {
+    color: #38bdf8;
+}
+
+:root[data-theme="dark"] .guide-book-page-content {
+    background: #0f172a;
+    color: #f8fafc;
+}
+
+:root[data-theme="dark"] .guide-module-headline {
+    color: #ffffff;
+}
+
+:root[data-theme="dark"] .guide-step-title {
+    color: #60a5fa;
+}
+
+:root[data-theme="dark"] .guide-step-desc {
+    color: #e2e8f0;
+}
+
+:root[data-theme="dark"] .guide-page-keypoints {
+    background: #1e293b;
+    border-color: #334155;
+    border-left-color: #3b82f6;
+}
+
+:root[data-theme="dark"] .keypoints-header {
+    color: #93c5fd;
+}
+
+:root[data-theme="dark"] .keypoints-list li {
+    color: #f8fafc;
+}
+
+:root[data-theme="dark"] .bullet-check {
+    background: rgba(16, 185, 129, 0.2);
+    color: #34d399;
+}
+
+:root[data-theme="dark"] .guide-page-footer {
+    border-top-color: #1e293b;
+}
+
+:root[data-theme="dark"] .guide-step-nav-btn {
+    background: #1e293b;
+    border-color: #334155;
+    color: #ffffff;
+}
+
+:root[data-theme="dark"] .guide-nav-step-count {
+    color: #94a3b8;
+}
+
+:root[data-theme="dark"] .guide-autoplay-pill {
+    background: rgba(37, 99, 235, 0.2);
+    border-color: rgba(96, 165, 250, 0.35);
+    color: #93c5fd;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root[data-theme="system"] .landing-guide {
+        --guide-ink: #f8fafc;
+        --guide-muted: #94a3b8;
+        background:
+            radial-gradient(ellipse at 50% 0%, rgba(37, 99, 235, 0.18) 0%, transparent 60%),
+            linear-gradient(180deg, #090f1d 0%, #060b14 100%);
+        color: var(--guide-ink);
+    }
+
+    :root[data-theme="system"] .guide-heading h2 {
+        color: #ffffff;
+    }
+
+    :root[data-theme="system"] .guide-book-page-art {
+        background:
+            radial-gradient(circle at 50% 30%, rgba(37, 99, 235, 0.15), transparent 70%),
+            linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+        border-right-color: rgba(255, 255, 255, 0.08);
+    }
+
+    :root[data-theme="system"] .page-art-card {
+        fill: #1e293b;
+        stroke: #334155;
+        stroke-width: 1px;
+    }
+
+    :root[data-theme="system"] .guide-left-overview-box {
+        background: rgba(30, 41, 59, 0.85);
+        border-color: rgba(255, 255, 255, 0.1);
+    }
+
+    :root[data-theme="system"] .overview-title {
+        color: #f8fafc;
+    }
+
+    :root[data-theme="system"] .overview-desc {
+        color: #cbd5e1;
+    }
+
+    :root[data-theme="system"] .overview-tag {
+        color: #38bdf8;
+    }
+
+    :root[data-theme="system"] .guide-book-page-content {
+        background: #0f172a;
+        color: #f8fafc;
+    }
+
+    :root[data-theme="system"] .guide-module-headline {
+        color: #ffffff;
+    }
+
+    :root[data-theme="system"] .guide-step-title {
+        color: #60a5fa;
+    }
+
+    :root[data-theme="system"] .guide-step-desc {
+        color: #e2e8f0;
+    }
+
+    :root[data-theme="system"] .guide-page-keypoints {
+        background: #1e293b;
+        border-color: #334155;
+        border-left-color: #3b82f6;
+    }
+
+    :root[data-theme="system"] .keypoints-header {
+        color: #93c5fd;
+    }
+
+    :root[data-theme="system"] .keypoints-list li {
+        color: #f8fafc;
+    }
+
+    :root[data-theme="system"] .bullet-check {
+        background: rgba(16, 185, 129, 0.2);
+        color: #34d399;
+    }
+
+    :root[data-theme="system"] .guide-page-footer {
+        border-top-color: #1e293b;
+    }
+
+    :root[data-theme="system"] .guide-step-nav-btn {
+        background: #1e293b;
+        border-color: #334155;
+        color: #ffffff;
+    }
+
+    :root[data-theme="system"] .guide-nav-step-count {
+        color: #94a3b8;
+    }
+
+    :root[data-theme="system"] .guide-autoplay-pill {
+        background: rgba(37, 99, 235, 0.2);
+        border-color: rgba(96, 165, 250, 0.35);
+        color: #93c5fd;
+    }
+}
+
+/* ==========================================================================
+   RESPONSIVE DESIGN (TABLET & MOBILE)
+   ========================================================================== */
+
+@media (max-width: 900px) {
+    .guide-reader-layout {
+        grid-template-columns: 1fr;
+        gap: 16px;
+    }
+
+    .guide-book-actions {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+        gap: 8px;
+    }
+
+    .guide-actions-label,
+    .guide-action-status {
+        grid-column: 1 / -1;
+    }
+
+    .guide-open-book {
+        grid-template-columns: 1fr;
+        min-height: 0;
+    }
+
+    .guide-open-book::before {
+        display: none;
+    }
+
+    .guide-book-page-art {
+        display: none;
+    }
+
+    .guide-book-page-content {
+        padding: 24px 20px;
+    }
+}
+
+@media (max-width: 720px) {
+    .landing-guide {
+        padding: 64px 0 54px;
+    }
+
+    .landing-guide-shell {
+        width: calc(100% - 24px);
+    }
+
+    .guide-heading h2 {
+        font-size: 28px;
+    }
+
+    .guide-heading p {
+        font-size: 13.5px;
+    }
+
+    .guide-room {
+        --guide-cover-height: 250px;
+        padding: 16px 12px 20px;
+        border-radius: 20px;
+        min-height: 0;
+    }
+
+    .guide-wall {
+        min-height: 330px;
+        padding: 24px 14px 44px;
+    }
+
+    .guide-book-grid {
+        height: 250px;
+        gap: 10px;
+    }
+
+    .guide-book {
+        padding-left: 8px;
+    }
+
+    .guide-book-cover {
+        inset: 0 4px 0 8px;
+    }
+
+    .guide-book-cover-content {
+        inset: 16px 10px 14px 16px;
+    }
+
+    .guide-book-series {
+        font-size: 6px;
+    }
+
+    .guide-book-art {
+        width: 44px;
+        height: 44px;
+        margin: 8px 0;
+    }
+
+    .guide-book-art svg {
+        width: 30px;
+        height: 30px;
+    }
+
+    .guide-book-title {
+        font-size: 14px;
+    }
+
+    .guide-book-subtitle {
+        display: none;
+    }
+
+    .guide-book-author {
+        display: none;
+    }
+
+    .guide-reader {
+        inset: 8px;
+        width: auto;
+    }
+
+    .guide-reader-heading {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 8px;
+    }
+
+    .guide-reader-tools {
+        width: 100%;
+        justify-content: space-between;
+    }
+
+    .guide-role-switcher button {
+        min-height: 38px;
+        padding: 0 14px;
+        font-size: 11.5px;
+    }
+}

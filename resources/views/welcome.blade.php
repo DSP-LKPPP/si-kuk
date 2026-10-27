@@ -93,6 +93,7 @@
     </style>
     @if(!isset($user))
         @vite('resources/js/landing-hero.js')
+        @vite('resources/js/landing-guide.js')
     @endif
 </head>
 <body id="top">
@@ -127,7 +128,7 @@
         @if(!$isLoggedIn)
             <nav class="desktop-nav guest-nav" aria-label="Navigasi landing page">
                 <a class="nav-link" href="#cara-kerja">Cara kerja</a>
-                <a class="nav-link" href="#peran">Peran</a>
+                <a class="nav-link" href="#panduan">Panduan</a>
                 <a class="nav-link" href="#privasi">Privasi</a>
             </nav>
         @endif
@@ -182,6 +183,7 @@
 @if(!$isLoggedIn)
     <main class="landing-page">
         <x-landing.hero />
+        <x-landing.guide />
 
         <section class="landing-proof landing-shell reveal-item" aria-label="Manfaat platform">
             <p>DIRANCANG UNTUK PENGALAMAN YANG LEBIH BAIK</p>
@@ -194,13 +196,6 @@
                 <article class="story-step"><span class="step-number">01</span><div class="step-art step-art-account"><span class="art-avatar">U</span><span class="art-line line-wide"></span><span class="art-line"></span><span class="art-pill">Akun Anda</span></div><h3>Masuk dengan mudah</h3><p>Gunakan satu akun untuk melihat kuesioner atau kegiatan yang memang tersedia untuk Anda.</p></article>
                 <article class="story-step"><span class="step-number">02</span><div class="step-art step-art-form"><span class="art-form-title"></span><span class="art-choice active"></span><span class="art-choice"></span><span class="art-choice"></span><span class="art-form-button"></span></div><h3>Berikan masukan</h3><p>Isi pertanyaan sesuai pengalaman. Periksa jawaban, lalu kirim dengan alur yang jelas.</p></article>
                 <article class="story-step"><span class="step-number">03</span><div class="step-art step-art-insight"><div class="art-bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><span class="art-insight-note">Ringkasan respons</span></div><h3>Bantu evaluasi layanan</h3><p>Ringkasan partisipasi membantu pengelola mengetahui kegiatan yang perlu ditindaklanjuti.</p></article>
-            </div>
-        </section>
-
-        <section class="landing-roles-section" id="peran">
-            <div class="landing-shell roles-layout reveal-item">
-                <div class="roles-intro"><span class="landing-eyebrow">Satu platform, peran berbeda</span><h2>Yang Anda butuhkan, <em>tanpa menu yang berlebihan.</em></h2><p>Setelah masuk, tampilan dan kegiatan disesuaikan dengan peran serta penugasan akun Anda.</p><div class="role-tabs" role="tablist" aria-label="Pilih peran pengguna"><button type="button" class="role-tab active" data-role="peserta" role="tab" aria-selected="true">Peserta <span>↗</span></button><button type="button" class="role-tab" data-role="pengawas" role="tab" aria-selected="false">Pengawas <span>↗</span></button><button type="button" class="role-tab" data-role="penyelenggara" role="tab" aria-selected="false">Penyelenggara <span>↗</span></button></div></div>
-                <div class="role-detail" role="tabpanel" aria-live="polite"><div class="role-detail-top"><span class="role-detail-icon" id="roleDetailIcon">◎</span><span class="role-detail-label" id="roleDetailLabel">UNTUK PESERTA</span></div><h3 id="roleDetailTitle">Fokus pada kuesioner Anda.</h3><p id="roleDetailText">Lihat kegiatan yang tersedia, isi kuesioner, dan pantau riwayat pengiriman dari satu beranda.</p><ul id="roleDetailList"><li>Daftar kuesioner yang relevan</li><li>Tenggat dan status pengisian</li><li>Riwayat pengiriman jawaban</li></ul><div class="role-detail-foot"><span class="detail-check">✓</span> Satu akun untuk akses yang sesuai <span class="detail-arrow">↗</span></div></div>
             </div>
         </section>
 
@@ -302,28 +297,6 @@
 
 <script>
 (() => {
-    const roleContent = {
-        peserta: { icon: '◎', label: 'UNTUK PESERTA', title: 'Fokus pada kuesioner Anda.', text: 'Lihat kegiatan yang tersedia, isi kuesioner, dan pantau riwayat pengiriman dari satu beranda.', items: ['Daftar kuesioner yang relevan', 'Tenggat dan status pengisian', 'Riwayat pengiriman jawaban'] },
-        pengawas: { icon: '◉', label: 'UNTUK PENGAWAS', title: 'Pantau kegiatan, jaga privasi.', text: 'Buka kegiatan yang ditugaskan, bantu peserta menemukan akses kuesioner, dan pantau partisipasi secara wajar.', items: ['Daftar kegiatan yang ditugaskan', 'Akses QR dan tautan kegiatan', 'Jumlah respons, bukan jawaban rahasia'] },
-        penyelenggara: { icon: '▦', label: 'UNTUK PENYELENGGARA', title: 'Kelola pelaksanaan dengan jelas.', text: 'Lihat kegiatan yang menjadi tanggung jawab Anda dan pahami tingkat respons untuk membantu evaluasi.', items: ['Ringkasan program dan jadwal', 'Pantau tingkat partisipasi', 'Tindak lanjut dengan pengingat sopan'] }
-    };
-    const roleTabs = [...document.querySelectorAll('[data-role]')];
-    roleTabs.forEach(tab => tab.addEventListener('click', () => {
-        const item = roleContent[tab.dataset.role];
-        if (!item) return;
-        roleTabs.forEach(other => { const active = other === tab; other.classList.toggle('active', active); other.setAttribute('aria-selected', String(active)); });
-        const icon = document.getElementById('roleDetailIcon');
-        const label = document.getElementById('roleDetailLabel');
-        const title = document.getElementById('roleDetailTitle');
-        const text = document.getElementById('roleDetailText');
-        const list = document.getElementById('roleDetailList');
-        if (icon) icon.textContent = item.icon;
-        if (label) label.textContent = item.label;
-        if (title) title.textContent = item.title;
-        if (text) text.textContent = item.text;
-        if (list) list.replaceChildren(...item.items.map(value => { const li = document.createElement('li'); li.textContent = value; return li; }));
-    }));
-
     const mockAnswers = document.getElementById('mockAnswers');
     const mockNext = document.getElementById('mockNext');
     const mockRepeat = document.getElementById('mockRepeat');
