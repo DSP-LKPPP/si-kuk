@@ -21,15 +21,28 @@ if (guide) {
     // Fullscreen Elements
     const fullscreenToggle = guide.querySelector('[data-reader-fullscreen]');
     const fullscreenActionBtn = guide.querySelector('[data-book-fullscreen-action]');
-    const fullscreenTopbar = guide.querySelector('[data-fullscreen-topbar]');
-    const fullscreenDock = guide.querySelector('[data-fullscreen-dock]');
-    const exitFullscreenBtn = guide.querySelector('[data-exit-fullscreen]');
+    const fullscreenSidebar = guide.querySelector('[data-fullscreen-sidebar]');
+    const exitFullscreenBtns = [...guide.querySelectorAll('[data-exit-fullscreen]')];
     const fullscreenTitle = guide.querySelector('[data-fullscreen-title]');
-    const fullscreenStartBtn = guide.querySelector('[data-fullscreen-start]');
-    const fullscreenSaveBtn = guide.querySelector('[data-fullscreen-save]');
-    const fullscreenSaveLabel = guide.querySelector('[data-fullscreen-save-label]');
-    const fullscreenDownloadBtn = guide.querySelector('[data-fullscreen-download]');
+    const fullscreenStartBtn = guide.querySelector('[data-sidebar-start]');
+    const fullscreenSaveBtn = guide.querySelector('[data-sidebar-save]');
+    const fullscreenSaveLabel = guide.querySelector('[data-sidebar-save-label]');
+    const fullscreenDownloadBtn = guide.querySelector('[data-sidebar-download]');
     const fullscreenModulePills = [...guide.querySelectorAll('[data-fullscreen-select]')];
+    const sidebarStepIndicator = guide.querySelector('[data-sidebar-step-indicator]');
+    const sidebarPrevBtn = guide.querySelector('[data-sidebar-previous]');
+    const sidebarNextBtn = guide.querySelector('[data-sidebar-next]');
+    const sidebarAutoplayBtn = guide.querySelector('[data-sidebar-autoplay]');
+    const sidebarAutoplayText = guide.querySelector('[data-sidebar-autoplay-text]');
+    const sidebarPauseSvg = guide.querySelector('[data-sidebar-pause]');
+    const sidebarPlaySvg = guide.querySelector('[data-sidebar-play]');
+
+    // Dedicated Mobile Fullscreen Topbar Elements
+    const mobileFsTopbar = guide.querySelector('.guide-mobile-fs-topbar');
+    const mobileFsTitle = guide.querySelector('[data-mobile-fs-title]');
+    const mobileFsAutoplayBtn = guide.querySelector('[data-mobile-fs-autoplay]');
+    const mobilePauseSvg = guide.querySelector('[data-mobile-pause]');
+    const mobilePlaySvg = guide.querySelector('[data-mobile-play]');
 
     const modules = {
         pengisian: {
@@ -272,6 +285,26 @@ if (guide) {
         if (previewPlayIcon) previewPlayIcon.hidden = isAutoPlaying;
         if (previewPauseIcon) previewPauseIcon.hidden = !isAutoPlaying;
 
+        if (sidebarAutoplayBtn) {
+            sidebarAutoplayBtn.setAttribute('aria-pressed', String(isAutoPlaying));
+        }
+        if (sidebarAutoplayText) {
+            sidebarAutoplayText.textContent = isAutoPlaying ? 'Auto-play Aktif' : 'Auto-play Jeda';
+        }
+        if (sidebarPauseSvg) {
+            sidebarPauseSvg.hidden = !isAutoPlaying;
+        }
+        if (sidebarPlaySvg) {
+            sidebarPlaySvg.hidden = isAutoPlaying;
+        }
+
+        if (mobilePauseSvg) {
+            mobilePauseSvg.hidden = !isAutoPlaying;
+        }
+        if (mobilePlaySvg) {
+            mobilePlaySvg.hidden = isAutoPlaying;
+        }
+
         if (isAutoPlaying) {
             scheduleNextAutoPlay();
         } else {
@@ -327,8 +360,10 @@ if (guide) {
         if (pageTitle) pageTitle.textContent = step.title;
         if (pageNumber) pageNumber.textContent = `KUK · ${stepNum}`;
         if (readingProgress) readingProgress.textContent = `${stepNum} / ${totalSteps}`;
+        if (sidebarStepIndicator) sidebarStepIndicator.textContent = `Langkah ${stepNum} dari ${totalSteps}`;
 
         if (previousButton) previousButton.disabled = activeStep === 0;
+        if (sidebarPrevBtn) sidebarPrevBtn.disabled = activeStep === 0;
         if (nextButton) {
             const nextLabel = nextButton.querySelector('span');
             if (nextLabel) {
@@ -336,8 +371,22 @@ if (guide) {
             }
             nextButton.setAttribute('aria-label', activeStep === mod.steps.length - 1 ? 'Ulangi dari langkah awal' : 'Langkah berikutnya');
         }
+        if (sidebarNextBtn) {
+            const sidebarNextLabel = sidebarNextBtn.querySelector('span');
+            if (sidebarNextLabel) {
+                sidebarNextLabel.textContent = activeStep === mod.steps.length - 1 ? 'Ulangi' : 'Berikutnya';
+            }
+        }
 
         renderDots(mod.steps.length, activeStep);
+
+        // Update Step-Specific Illustration (Each page/step has its own distinct illustration)
+        const activeIllustrationId = `${mod.id}_${activeStep + 1}`;
+        illustrations.forEach(ill => {
+            const isMatch = ill.dataset.illustration === activeIllustrationId;
+            ill.hidden = !isMatch;
+            ill.classList.toggle('is-active', isMatch);
+        });
 
         openBook.classList.remove('is-turning-forward', 'is-turning-backward');
         void openBook.offsetWidth;
@@ -362,8 +411,15 @@ if (guide) {
         });
 
         fullscreenModulePills.forEach(pill => {
-            pill.setAttribute('aria-pressed', String(pill.dataset.fullscreenSelect === modId));
+            const isActive = pill.dataset.fullscreenSelect === modId;
+            pill.setAttribute('aria-pressed', String(isActive));
+            pill.classList.toggle('is-active', isActive);
         });
+
+        const mod = modules[modId];
+        if (mobileFsTitle && mod) {
+            mobileFsTitle.textContent = `${mod.series} · ${mod.label}`;
+        }
     };
 
     // =========================================================================
@@ -387,12 +443,12 @@ if (guide) {
         reader.classList.toggle('is-fullscreen', isFullscreen);
         document.body.classList.toggle('guide-fullscreen-locked', isFullscreen);
 
-        if (fullscreenTopbar) {
-            fullscreenTopbar.hidden = !isFullscreen;
+        if (fullscreenSidebar) {
+            fullscreenSidebar.hidden = !isFullscreen;
         }
 
-        if (fullscreenDock) {
-            fullscreenDock.hidden = !isFullscreen;
+        if (mobileFsTopbar) {
+            mobileFsTopbar.hidden = !isFullscreen;
         }
 
         if (fullscreenToggle) {
@@ -493,6 +549,7 @@ if (guide) {
         if (readerTitle) readerTitle.textContent = mod.title;
         if (readerModuleTitle) readerModuleTitle.textContent = mod.title;
         if (fullscreenTitle) fullscreenTitle.textContent = `${mod.series} • ${mod.title}`;
+        if (mobileFsTitle) mobileFsTitle.textContent = `${mod.series} • ${mod.label}`;
         if (readerBadge) readerBadge.textContent = mod.badge;
         if (pageSeries) pageSeries.textContent = mod.series;
         if (pageTime) pageTime.textContent = mod.readTime;
@@ -500,10 +557,6 @@ if (guide) {
         if (pageSummarySub) pageSummarySub.textContent = mod.summarySub;
 
         setActionStatus('');
-
-        illustrations.forEach(ill => {
-            ill.hidden = ill.dataset.illustration !== modId;
-        });
 
         updateModuleSelection(modId);
         loadSavedState(modId);
@@ -752,7 +805,15 @@ footer{margin-top:40px;padding-top:20px;border-top:1px solid var(--border);color
 
     fullscreenToggle?.addEventListener('click', toggleFullscreen);
     fullscreenActionBtn?.addEventListener('click', toggleFullscreen);
-    exitFullscreenBtn?.addEventListener('click', () => closeReader());
+    exitFullscreenBtns.forEach(btn => {
+        btn.addEventListener('click', () => closeReader());
+    });
+
+    mobileFsAutoplayBtn?.addEventListener('click', () => setAutoPlayState(!isAutoPlaying));
+
+    sidebarPrevBtn?.addEventListener('click', () => advanceStep('backward'));
+    sidebarNextBtn?.addEventListener('click', () => advanceStep('forward'));
+    sidebarAutoplayBtn?.addEventListener('click', () => setAutoPlayState(!isAutoPlaying));
 
     fullscreenStartBtn?.addEventListener('click', () => {
         activeStep = 0;
@@ -831,19 +892,118 @@ footer{margin-top:40px;padding-top:20px;border-top:1px solid var(--border);color
         }
     });
 
-    // Reveal Animation on Scroll
-    const revealGuide = () => guide.classList.add('is-visible');
+    // =========================================================================
+    // SCROLL-DRIVEN SCRUB CHOREOGRAPHY (Synced with user's scroll)
+    // =========================================================================
 
-    if (getReducedMotion() || !('IntersectionObserver' in window)) {
-        revealGuide();
-    } else {
-        const observer = new IntersectionObserver(entries => {
-            if (entries.some(entry => entry.isIntersecting)) {
-                revealGuide();
-                observer.disconnect();
-            }
-        }, { threshold: 0.12 });
+    let scrollFrame = 0;
+    const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const clamp = (val, min = 0, max = 1) => Math.min(max, Math.max(min, val));
+    const easeOutCubic = x => 1 - Math.pow(1 - x, 3);
+    const easeInOutCubic = x => x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
 
-        observer.observe(guide);
-    }
+    const updateGuideScroll = () => {
+        scrollFrame = 0;
+        if (!guide) return;
+
+        const books = [...guide.querySelectorAll('[data-guide-book]')];
+
+        if (reducedMotionQuery.matches) {
+            guide.classList.add('is-settled');
+            guide.style.setProperty('--guide-heading-opacity', '1');
+            guide.style.setProperty('--guide-heading-y', '0px');
+            guide.style.setProperty('--guide-heading-blur', '0px');
+            guide.style.setProperty('--guide-heading-pointer', 'auto');
+            guide.style.setProperty('--guide-ambient-opacity', '0.75');
+            guide.style.setProperty('--guide-ambient-scale', '1');
+            guide.style.setProperty('--guide-books-pointer', 'auto');
+            books.forEach(b => {
+                b.style.setProperty('--book-drop-y', '0px');
+                b.style.setProperty('--book-pack-mult', '0');
+                b.style.setProperty('--book-swivel-angle', '0deg');
+                b.style.setProperty('--book-cover-angle', '-10deg');
+                b.style.setProperty('--book-opacity', '1');
+                b.style.setProperty('--spine-opacity', '0');
+                b.style.setProperty('--cover-opacity', '1');
+            });
+            return;
+        }
+
+        const guideTop = guide.getBoundingClientRect().top + window.scrollY;
+        // Total scroll range to scrub through (smooth ~680px range)
+        const scrollRange = Math.max(guide.offsetHeight - window.innerHeight, 500);
+        const progress = clamp((window.scrollY - guideTop) / scrollRange);
+
+        // 1. Drop Phase (progress 0.00 -> 0.40):
+        // Books drop from above (-180px) closed with 3D spines facing directly at user
+        const dropRaw = clamp(progress / 0.40);
+        const dropEased = easeOutCubic(dropRaw);
+        const dropY = -180 * (1 - dropEased);
+        const bookOpacity = clamp(dropRaw * 2.8);
+
+        // 2. Spread Phase (progress 0.35 -> 0.65):
+        // Spines spread outward from tight center pack to shelf columns
+        const spreadRaw = clamp((progress - 0.35) / 0.30);
+        const spreadEased = easeInOutCubic(spreadRaw);
+        const packMult = 1 - spreadEased;
+
+        // 3. Morph/Transition from Spine to Full Front Cover (progress 0.45 -> 0.75):
+        // Spine fades out while full front cover smoothly appears as books spread to shelves
+        const morphRaw = clamp((progress - 0.45) / 0.30);
+        const morphEased = easeInOutCubic(morphRaw);
+        const spineOpacity = clamp(1 - morphEased);
+        const coverOpacity = morphEased;
+        const swivelAngle = 0;
+
+        // 4. Cover Open Phase (progress 0.72 -> 0.95):
+        // Covers swing open from 0deg (closed) to -14deg (showcase open)
+        const coverRaw = clamp((progress - 0.72) / 0.23);
+        const coverEased = easeOutCubic(coverRaw);
+        const coverAngle = -14 * coverEased;
+
+        // 5. Title & Heading Reveal Phase (progress 0.15 -> 0.68):
+        // Starts earlier with soft transition to eliminate awkward empty whitespace
+        const headingRaw = clamp((progress - 0.15) / 0.53);
+        const headingEased = easeOutCubic(headingRaw);
+        const headingOpacity = headingEased;
+        const headingY = 24 * (1 - headingEased);
+        const headingBlur = 4 * (1 - headingEased);
+        const headingPointer = headingRaw >= 0.85 ? 'auto' : 'none';
+
+        // 6. Ambient Rail Glow
+        const ambientOpacity = 0.35 + (0.45 * coverEased);
+        const ambientScale = 0.95 + (0.1 * coverEased);
+
+        // Apply dynamically to CSS custom properties
+        guide.style.setProperty('--guide-heading-opacity', String(headingOpacity));
+        guide.style.setProperty('--guide-heading-y', `${headingY}px`);
+        guide.style.setProperty('--guide-heading-blur', `${headingBlur}px`);
+        guide.style.setProperty('--guide-heading-pointer', headingPointer);
+        guide.style.setProperty('--guide-ambient-opacity', String(ambientOpacity));
+        guide.style.setProperty('--guide-ambient-scale', String(ambientScale));
+        guide.style.setProperty('--guide-books-pointer', progress >= 0.90 ? 'auto' : 'none');
+
+        books.forEach(b => {
+            b.style.setProperty('--book-drop-y', `${dropY}px`);
+            b.style.setProperty('--book-pack-mult', String(packMult));
+            b.style.setProperty('--book-swivel-angle', `${swivelAngle}deg`);
+            b.style.setProperty('--book-cover-angle', `${coverAngle}deg`);
+            b.style.setProperty('--book-opacity', String(bookOpacity));
+            b.style.setProperty('--spine-opacity', String(spineOpacity));
+            b.style.setProperty('--cover-opacity', String(coverOpacity));
+        });
+
+        const isSettled = progress >= 0.92;
+        guide.classList.toggle('is-settled', isSettled);
+    };
+
+    const requestGuideScrollUpdate = () => {
+        if (!scrollFrame) {
+            scrollFrame = window.requestAnimationFrame(updateGuideScroll);
+        }
+    };
+
+    window.addEventListener('scroll', requestGuideScrollUpdate, { passive: true });
+    window.addEventListener('resize', requestGuideScrollUpdate, { passive: true });
+    updateGuideScroll();
 }

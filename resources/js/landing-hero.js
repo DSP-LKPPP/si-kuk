@@ -35,9 +35,7 @@ if (stage) {
             : Math.min(1, Math.max(0, (window.scrollY - stageStart) / scrollRange));
         const clampProgress = (value) => Math.min(1, Math.max(0, value));
         const easeProgress = (value) => 1 - ((1 - value) ** 3);
-        const introProgress = compactMobile.matches
-            ? 0
-            : clampProgress((progress - 0.08) / 0.38);
+        const introProgress = clampProgress((progress - 0.04) / 0.32);
         const easedIntro = easeProgress(introProgress);
         const deviceLiftProgress = mobileDevice.matches && !reducedMotion.matches
             ? easeProgress(clampProgress((progress - 0.06) / 0.58))
@@ -67,7 +65,7 @@ if (stage) {
         heroCopy.style.setProperty('--hero-intro-y', `${-32 * easedIntro}px`);
         heroCopy.style.setProperty('--hero-intro-scale', String(1 - (0.035 * easedIntro)));
         heroCopy.style.setProperty('--hero-intro-blur', `${2 * easedIntro}px`);
-        heroCopy.style.setProperty('--hero-intro-pointer', compactMobile.matches || progress < 0.46 ? 'auto' : 'none');
+        heroCopy.style.setProperty('--hero-intro-pointer', progress < 0.20 ? 'auto' : 'none');
         laptopLid.style.setProperty('--laptop-lid-angle', `${closedAngle + ((openAngle - closedAngle) * lidProgress)}deg`);
         laptopCover.style.setProperty('--laptop-cover-opacity', String(1 - screenOpacity));
         mockWindow.style.setProperty('--laptop-screen-opacity', String(screenOpacity));

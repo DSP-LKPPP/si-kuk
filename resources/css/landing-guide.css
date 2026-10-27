@@ -14,14 +14,34 @@
     --guide-page-ink: #0f172a;
     --guide-page-muted: #334155;
     position: relative;
-    padding: 96px 0 84px;
-    overflow: hidden;
+    width: 100%;
+    min-height: calc(100vh + 720px);
+    min-height: calc(100dvh + 720px);
+    margin: 0;
+    padding: 0;
+    overflow: clip;
+    isolation: isolate;
     background:
         radial-gradient(ellipse at 50% 0%, rgba(37, 99, 235, 0.12) 0%, transparent 60%),
         radial-gradient(ellipse at 80% 90%, rgba(99, 102, 241, 0.08) 0%, transparent 50%),
         linear-gradient(180deg, #f8faff 0%, #edf2f9 100%);
     color: var(--guide-ink);
-    transition: opacity .6s cubic-bezier(0.16, 1, 0.3, 1), transform .6s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Sticky Scene Track: Pins while user scrubs the book drop & reveal */
+.landing-guide-scene {
+    position: sticky;
+    top: 76px;
+    width: 100%;
+    min-height: calc(100vh - 76px);
+    min-height: calc(100dvh - 76px);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    overflow: visible; /* Prevents heading / description clipping */
+    padding: clamp(6px, 1.2vh, 14px) 0 clamp(8px, 1.5vh, 16px);
+    box-sizing: border-box;
 }
 
 /* Subtle separator line between hero and guide */
@@ -41,23 +61,29 @@
     margin-inline: auto;
 }
 
-/* Heading */
+/* Heading: Revealed smoothly as user initiates scroll */
 .guide-heading {
-    max-width: 740px;
-    margin: 0 auto 42px;
+    max-width: 760px;
+    margin: 0 auto clamp(8px, 1.2vh, 16px);
     text-align: center;
+    opacity: var(--guide-heading-opacity, 0);
+    transform: translateY(var(--guide-heading-y, 28px));
+    filter: blur(var(--guide-heading-blur, 5px));
+    pointer-events: var(--guide-heading-pointer, none);
+    will-change: opacity, transform, filter;
+    transition: opacity 120ms linear, filter 120ms linear;
 }
 
 .guide-eyebrow {
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    padding: 6px 14px;
+    padding: 5px 12px;
     border: 1px solid rgba(37, 99, 235, 0.2);
     border-radius: 9999px;
     background: rgba(37, 99, 235, 0.08);
     color: var(--guide-accent);
-    font-size: 11px;
+    font-size: 10.5px;
     font-weight: 800;
     letter-spacing: .08em;
     text-transform: uppercase;
@@ -74,8 +100,8 @@
 }
 
 .guide-heading h2 {
-    margin: 16px 0 12px;
-    font-size: clamp(30px, 4.2vw, 48px);
+    margin: clamp(6px, 1vh, 12px) 0 clamp(4px, 0.8vh, 8px);
+    font-size: clamp(24px, 3.2vw, 40px);
     font-weight: 850;
     line-height: 1.15;
     letter-spacing: -.035em;
@@ -92,63 +118,141 @@
 }
 
 .guide-heading p {
-    max-width: 620px;
+    max-width: 660px;
     margin: 0 auto;
     color: var(--guide-muted);
-    font-size: 15px;
-    line-height: 1.68;
+    font-size: clamp(13px, 1.2vw, 15px);
+    line-height: 1.55;
 }
 
 /* ==========================================================================
-   CONSOLE SHOWCASE ROOM & BOOKSHELF
+   LAPTOP (DESKTOP) & SMARTPHONE (MOBILE) SCREEN FRAME CANVAS
+   Focused strictly on the sleek display screen bezel & workspace
    ========================================================================== */
 
-.guide-room {
-    --guide-cover-width: clamp(210px, 22vw, 250px);
-    --guide-cover-height: 345px;
+.guide-device-frame {
+    --guide-cover-width: clamp(210px, 22vw, 255px);
+    --guide-cover-height: clamp(340px, 44vh, 410px);
     position: relative;
-    min-height: 570px;
-    padding: 32px;
+    width: min(1040px, 100%);
+    margin-inline: auto;
+    border-radius: 20px;
+    background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+    border: 2px solid rgba(255, 255, 255, 0.14);
+    box-shadow:
+        0 30px 80px -15px rgba(0, 0, 0, 0.7),
+        0 0 0 1px rgba(255, 255, 255, 0.08),
+        0 0 40px rgba(37, 99, 235, 0.15);
     overflow: hidden;
     isolation: isolate;
-    border: 1px solid rgba(59, 130, 246, 0.25);
-    border-radius: 28px;
+    display: flex;
+    flex-direction: column;
+    transition: all 360ms ease;
+}
+
+/* Top Bezel: Sleek Laptop Bezel with Centered Webcam */
+.device-bezel-top {
+    position: relative;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 22px;
+    background: #090d16;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    flex-shrink: 0;
+}
+
+.device-webcam-housing {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: 32px;
+    height: 12px;
+}
+
+.device-webcam-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #1e293b, #000000);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    box-shadow: 0 0 2px rgba(0, 0, 0, 0.8);
+}
+
+.device-webcam-glint {
+    width: 2.5px;
+    height: 2.5px;
+    border-radius: 50%;
+    background: #10b981;
+    opacity: 0.65;
+    box-shadow: 0 0 4px #10b981;
+}
+
+.device-island {
+    display: none;
+}
+
+/* Inner Display Screen Glass & Stage */
+.device-screen-display {
+    position: relative;
+    width: 100%;
+    min-height: clamp(420px, 56vh, 510px);
+    padding: clamp(24px, 3vh, 36px) clamp(20px, 3vw, 42px) 46px;
+    box-sizing: border-box;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
     background:
         radial-gradient(ellipse at 50% 0%, rgba(37, 99, 235, 0.28) 0%, transparent 60%),
-        radial-gradient(circle at 10% 20%, rgba(14, 165, 233, 0.12) 0%, transparent 40%),
-        radial-gradient(circle at 90% 80%, rgba(99, 102, 241, 0.14) 0%, transparent 45%),
+        radial-gradient(circle at 10% 25%, rgba(14, 165, 233, 0.12) 0%, transparent 40%),
+        radial-gradient(circle at 90% 75%, rgba(99, 102, 241, 0.14) 0%, transparent 45%),
         linear-gradient(160deg, #090e1a 0%, #0f172a 50%, #030712 100%);
-    box-shadow:
-        0 24px 64px -12px rgba(15, 23, 42, 0.45),
-        0 0 0 1px rgba(255, 255, 255, 0.06) inset;
-    transition: min-height 360ms ease, box-shadow 360ms ease;
+    overflow: hidden;
 }
 
-.guide-wall {
+/* Diagonal Screen Glare Reflection */
+.device-screen-glare {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(125deg, rgba(255, 255, 255, 0.05) 0%, rgba(255, 255, 255, 0.01) 35%, transparent 60%);
+    pointer-events: none;
+    z-index: 3;
+}
+
+/* Bottom Bezel: Discreet Engraved Brand Text */
+.device-bezel-bottom {
     position: relative;
-    width: min(990px, 100%);
-    min-height: 460px;
-    margin-inline: auto;
-    padding: 40px 42px 52px;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 20px;
-    background:
-        radial-gradient(ellipse at 50% -20%, rgba(59, 130, 246, 0.22) 0%, transparent 70%),
-        linear-gradient(180deg, rgba(30, 41, 59, 0.85) 0%, rgba(15, 23, 42, 0.95) 100%);
-    box-shadow:
-        0 20px 40px rgba(0, 0, 0, 0.5),
-        inset 0 1px 0 rgba(255, 255, 255, 0.12);
-    backdrop-filter: blur(12px);
-    transition: min-height 340ms ease;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 24px;
+    background: #090d16;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+    flex-shrink: 0;
 }
 
-/* Neon Illuminated Rail underneath books */
-.guide-wall::after {
+.device-brand-engraved {
+    font-size: 9.5px;
+    font-weight: 750;
+    letter-spacing: .16em;
+    color: rgba(255, 255, 255, 0.32);
+    text-transform: uppercase;
+}
+
+.device-home-indicator {
+    display: none;
+}
+
+/* Screen Rail under Books */
+.device-screen-rail {
     position: absolute;
     z-index: 4;
-    right: 12px;
+    right: 20px;
     bottom: 24px;
-    left: 12px;
+    left: 20px;
     height: 12px;
     border: 1px solid rgba(59, 130, 246, 0.45);
     border-radius: 6px;
@@ -173,10 +277,6 @@
     pointer-events: none;
 }
 
-.guide-room[data-expanded="true"] .guide-wall {
-    min-height: 590px;
-}
-
 /* ==========================================================================
    BOOK COVERS & 3D DISPLAY SHELF
    ========================================================================== */
@@ -187,59 +287,332 @@
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     align-items: end;
-    gap: clamp(20px, 3.4vw, 42px);
-    width: min(840px, 100%);
+    gap: clamp(24px, 4vw, 52px);
+    width: min(880px, 100%);
     height: var(--guide-cover-height);
     margin: 0 auto;
     transition: opacity 320ms ease, transform 420ms ease;
 }
 
 .guide-book {
+    --spine-width: 54px;
     --cover-bg-start: #1e3a8a;
     --cover-bg-end: #1d4ed8;
     --cover-accent: #60a5fa;
-    --cover-border: rgba(96, 165, 250, 0.35);
-    --cover-shadow: rgba(30, 58, 138, 0.45);
+    --cover-border: rgba(96, 165, 250, 0.45);
+    --cover-shadow: rgba(30, 58, 138, 0.5);
     position: relative;
     z-index: 1;
     width: 100%;
     height: var(--guide-cover-height);
     min-width: 0;
-    padding: 0 4px 6px 14px;
+    padding: 0;
     border: 0;
     background: transparent;
     color: #ffffff;
     cursor: pointer;
     perspective: 1400px;
+    transform-style: preserve-3d;
+    transform-origin: center center;
     text-align: left;
-    transition: transform 320ms cubic-bezier(.16, 1, .3, 1);
+    opacity: var(--book-opacity, 0);
+    transform:
+        translateY(var(--book-drop-y, -180px))
+        translateX(calc(var(--entry-pack-x, 0px) * var(--book-pack-mult, 1)));
+    will-change: transform, opacity;
+    pointer-events: var(--guide-books-pointer, none);
 }
 
-/* Module 01: Royal Blue & Sapphire */
+/* Module 01: Royal Blue & Sapphire - Pack shift to snuggle against Module 02 */
 .guide-book-pengisian {
-    --cover-bg-start: #172554;
+    --cover-bg-start: #0f172a;
     --cover-bg-end: #1d4ed8;
     --cover-accent: #60a5fa;
-    --cover-border: rgba(96, 165, 250, 0.4);
-    --cover-shadow: rgba(29, 78, 216, 0.4);
+    --cover-border: rgba(96, 165, 250, 0.45);
+    --cover-shadow: rgba(29, 78, 216, 0.45);
+    --entry-pack-x: calc(100% + clamp(24px, 4vw, 52px) - var(--spine-width, 54px));
+    z-index: 2;
 }
 
-/* Module 02: Cyber Emerald & Teal */
+/* Module 02: Cyber Emerald & Teal - Anchor in center */
 .guide-book-tata_kelola {
-    --cover-bg-start: #064e3b;
+    --cover-bg-start: #022c22;
     --cover-bg-end: #0d9488;
     --cover-accent: #34d399;
-    --cover-border: rgba(52, 211, 153, 0.4);
-    --cover-shadow: rgba(13, 148, 136, 0.4);
+    --cover-border: rgba(52, 211, 153, 0.45);
+    --cover-shadow: rgba(13, 148, 136, 0.45);
+    --entry-pack-x: 0px;
+    z-index: 3;
 }
 
-/* Module 03: Midnight Violet & Indigo */
+/* Module 03: Midnight Violet & Indigo - Pack shift to snuggle against Module 02 */
 .guide-book-analisis {
-    --cover-bg-start: #312e81;
+    --cover-bg-start: #1e1b4b;
     --cover-bg-end: #6366f1;
     --cover-accent: #a78bfa;
-    --cover-border: rgba(167, 139, 250, 0.4);
-    --cover-shadow: rgba(99, 102, 241, 0.4);
+    --cover-border: rgba(167, 139, 250, 0.45);
+    --cover-shadow: rgba(99, 102, 241, 0.45);
+    --entry-pack-x: calc(-1 * (100% + clamp(24px, 4vw, 52px) - var(--spine-width, 54px)));
+    z-index: 1;
+}
+
+/* Realistic Book Pages Behind Cover (Fade in when cover opens) */
+.guide-book::before {
+    position: absolute;
+    inset: 4px 0 4px 6px;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 2px 8px 8px 2px;
+    background: repeating-linear-gradient(90deg, #f8fafc 0 3px, #e2e8f0 4px 5px);
+    box-shadow: 4px 6px 16px rgba(0, 0, 0, 0.45);
+    opacity: var(--cover-opacity, 0);
+    content: "";
+    z-index: 1;
+    transition: opacity 200ms ease;
+}
+
+/* 3D Book Cover (Appears cleanly when spread, NEVER has spine on side) */
+.guide-book-cover {
+    position: absolute;
+    inset: 0;
+    display: block;
+    overflow: hidden;
+    border: 1px solid var(--cover-border);
+    border-radius: 4px 14px 14px 4px;
+    background:
+        linear-gradient(90deg, rgba(0,0,0,0.45) 0, rgba(0,0,0,0.12) 8%, transparent 22%, rgba(255,255,255,0.12) 48%, rgba(0,0,0,0.2) 100%),
+        radial-gradient(ellipse at 80% 20%, var(--cover-accent), transparent 50%),
+        linear-gradient(150deg, var(--cover-bg-end), var(--cover-bg-start) 75%);
+    box-shadow:
+        0 16px 32px rgba(0, 0, 0, 0.5),
+        0 0 24px var(--cover-shadow),
+        inset 0 0 0 1px rgba(255, 255, 255, 0.2),
+        inset -5px 0 8px rgba(0, 0, 0, 0.25);
+    transform: rotateY(var(--book-cover-angle, 0deg));
+    transform-origin: left center;
+    transform-style: preserve-3d;
+    backface-visibility: hidden;
+    opacity: var(--cover-opacity, 0);
+    will-change: transform, opacity;
+    transition: opacity 220ms ease;
+    z-index: 3;
+}
+
+/* ==========================================================================
+   3D REALISTIC BOOK SPINE (DROPPED DOWN IN TIGHT "RAPET" CLUSTER)
+   Centered on book element, visible during drop, seamlessly hidden when cover takes over
+   ========================================================================== */
+
+.guide-book-spine {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: var(--spine-width, 54px);
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 0;
+    box-sizing: border-box;
+    border-radius: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    background:
+        /* Realistic cylindrical book spine lighting: center highlight and deep fold creases */
+        linear-gradient(90deg,
+            rgba(0, 0, 0, 0.75) 0%,
+            rgba(255, 255, 255, 0.32) 20%,
+            rgba(255, 255, 255, 0.08) 50%,
+            rgba(0, 0, 0, 0.28) 80%,
+            rgba(0, 0, 0, 0.8) 100%
+        ),
+        radial-gradient(circle at 50% 18%, var(--cover-accent), transparent 60%),
+        linear-gradient(180deg, var(--cover-bg-end), var(--cover-bg-start));
+    box-shadow:
+        0 14px 32px rgba(0, 0, 0, 0.7),
+        inset 1px 0 2px rgba(255, 255, 255, 0.35),
+        inset -1px 0 3px rgba(0, 0, 0, 0.6);
+    opacity: var(--spine-opacity, 1);
+    pointer-events: none;
+    z-index: 4;
+    overflow: hidden;
+    user-select: none;
+    will-change: opacity, transform;
+    transition: opacity 220ms ease;
+}
+
+.landing-guide.is-settled .guide-book-spine {
+    display: none !important;
+}
+
+/* Embossed Headband Ridges (Gold & Brown Woven Thread) */
+.spine-cap {
+    width: 100%;
+    height: 6px;
+    background: repeating-linear-gradient(90deg, #fbbf24 0 4px, #92400e 4px 8px);
+    border-radius: 1px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+    flex-shrink: 0;
+}
+
+.spine-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    background: rgba(0, 0, 0, 0.4);
+    border: 1.5px solid rgba(251, 191, 36, 0.85);
+    color: #fef08a;
+    font-size: 13px;
+    font-weight: 900;
+    letter-spacing: .04em;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    margin-top: 8px;
+    flex-shrink: 0;
+}
+
+/* 90-degree Rotated Spine Text (Reads top-to-bottom, exact physical book spine convention as in Image 2) */
+.spine-text-flow,
+.spine-text-container {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 250px;
+    height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    transform: translate(-50%, -50%) rotate(90deg);
+    white-space: nowrap;
+    pointer-events: none;
+}
+
+.spine-title {
+    color: #ffffff;
+    font-size: 11px;
+    font-weight: 900;
+    letter-spacing: .18em;
+    text-transform: uppercase;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 12px var(--cover-accent);
+    white-space: nowrap;
+    opacity: 0.98;
+}
+
+.spine-subtitle {
+    color: rgba(255, 255, 255, 0.85);
+    font-size: 8.5px;
+    font-weight: 750;
+    letter-spacing: .13em;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.spine-footer {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    margin-bottom: 8px;
+    flex-shrink: 0;
+}
+
+.spine-publisher {
+    writing-mode: horizontal-tb;
+    transform: rotate(90deg);
+    color: rgba(255, 255, 255, 0.8);
+    font-size: 8px;
+    font-weight: 850;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    margin-bottom: 8px;
+}
+
+.spine-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 3px 8px;
+    border-radius: 9999px;
+    background: var(--cover-accent);
+    color: #0f172a;
+    font-size: 8.5px;
+    font-weight: 900;
+    letter-spacing: .08em;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+}
+
+/* When books settle at end of scroll scrub, interactive hover & click takes over */
+.landing-guide.is-settled .guide-book {
+    transition: transform 320ms cubic-bezier(.16, 1, .3, 1), opacity 200ms ease;
+    pointer-events: auto !important;
+}
+
+.landing-guide.is-settled .guide-book-cover {
+    transition: transform 420ms cubic-bezier(.16, 1, .3, 1), box-shadow 320ms ease;
+}
+
+.landing-guide.is-settled .guide-book:hover .guide-book-cover,
+.landing-guide.is-settled .guide-book:focus-visible .guide-book-cover {
+    transform: rotateY(-24deg);
+    box-shadow:
+        16px 20px 32px rgba(0, 0, 0, 0.55),
+        0 0 28px var(--cover-shadow),
+        inset 0 0 0 1px rgba(255, 255, 255, 0.28);
+}
+
+.landing-guide.is-settled .guide-book:hover,
+.landing-guide.is-settled .guide-book:focus-visible {
+    z-index: 6;
+    transform: translateY(-10px);
+}
+
+.guide-wall-ambient {
+    position: absolute;
+    bottom: 30px;
+    left: 50%;
+    transform: translateX(-50%) scale(var(--guide-ambient-scale, 1));
+    width: 80%;
+    height: 36px;
+    background: radial-gradient(ellipse at 50% 100%, rgba(59, 130, 246, 0.45), transparent 75%);
+    filter: blur(14px);
+    pointer-events: none;
+    opacity: var(--guide-ambient-opacity, 0.4);
+    transition: opacity 120ms linear, transform 120ms linear;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .landing-guide {
+        min-height: 0 !important;
+    }
+
+    .landing-guide-scene {
+        position: relative !important;
+        top: 0 !important;
+        height: auto !important;
+        padding: 48px 0 !important;
+    }
+
+    .guide-heading {
+        opacity: 1 !important;
+        transform: none !important;
+        filter: none !important;
+        pointer-events: auto !important;
+    }
+
+    .guide-book {
+        opacity: 1 !important;
+        transform: none !important;
+        pointer-events: auto !important;
+    }
+
+    .guide-book-cover {
+        transform: rotateY(-12deg) !important;
+    }
 }
 
 /* Realistic Book Pages Behind Cover */
@@ -1136,24 +1509,29 @@ body.guide-fullscreen-locked {
     height: 100vh !important;
     height: 100dvh !important;
     margin: 0 !important;
-    padding: clamp(12px, 2vh, 20px) clamp(16px, 3vw, 32px) !important;
+    padding: 0 !important;
     box-sizing: border-box !important;
-    background: rgba(4, 9, 20, 0.88) !important;
-    backdrop-filter: blur(28px) saturate(190%) !important;
-    -webkit-backdrop-filter: blur(28px) saturate(190%) !important;
+    background:
+        radial-gradient(circle at 12% 18%, rgba(37, 99, 235, 0.24), transparent 45%),
+        radial-gradient(circle at 88% 82%, rgba(99, 102, 241, 0.18), transparent 45%),
+        radial-gradient(circle at 50% 50%, rgba(16, 185, 129, 0.08), transparent 60%),
+        rgba(5, 9, 20, 0.94) !important;
+    backdrop-filter: blur(32px) saturate(190%) !important;
+    -webkit-backdrop-filter: blur(32px) saturate(190%) !important;
     animation: guideFullscreenIn .26s cubic-bezier(.16, 1, .3, 1) !important;
-    display: flex !important;
-    flex-direction: column !important;
-    align-items: center !important;
-    justify-content: space-between !important;
+    display: grid !important;
+    grid-template-columns: 310px minmax(0, 1fr) !important;
     overflow: hidden !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
 }
 
 .guide-reader:fullscreen::backdrop,
 .guide-reader:-webkit-full-screen::backdrop {
-    background: rgba(4, 9, 20, 0.88) !important;
-    backdrop-filter: blur(28px) saturate(190%) !important;
-    -webkit-backdrop-filter: blur(28px) saturate(190%) !important;
+    background: rgba(5, 9, 20, 0.94) !important;
+    backdrop-filter: blur(32px) saturate(190%) !important;
+    -webkit-backdrop-filter: blur(32px) saturate(190%) !important;
 }
 
 /* Ambient Radial Glow over Fullscreen Canvas */
@@ -1180,133 +1558,564 @@ body.guide-fullscreen-locked {
     }
 }
 
-/* Floating Fullscreen Topbar with Action Controls */
-.guide-fullscreen-topbar {
-    position: relative;
-    top: auto;
-    right: auto;
-    left: auto;
-    z-index: 10;
+/* Explicit Grid Placement in Desktop Fullscreen */
+.guide-reader.is-fullscreen .guide-mobile-fs-topbar {
+    display: none !important;
+}
+
+.guide-reader.is-fullscreen .guide-fullscreen-sidebar {
+    grid-column: 1 !important;
+    grid-row: 1 !important;
+}
+
+.guide-reader.is-fullscreen .guide-reader-layout {
+    grid-column: 2 !important;
+    grid-row: 1 !important;
+}
+
+/* ==========================================================================
+   MOBILE & TABLET DEDICATED FULLSCREEN TOPBAR (BASE STYLES)
+   ========================================================================== */
+
+.guide-mobile-fs-topbar {
+    display: none;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+    background: rgba(15, 23, 42, 0.96);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    padding: 10px 16px;
+    box-sizing: border-box;
+    position: sticky;
+    top: 0;
+    z-index: 50;
+}
+
+.mobile-fs-header-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    width: 100%;
-    max-width: 1000px;
-    margin: 0 auto 10px;
-    flex-shrink: 0;
-}
-
-.fullscreen-topbar-info {
-    display: flex;
-    align-items: center;
     gap: 12px;
 }
 
-.fullscreen-badge {
-    padding: 4px 10px;
-    border-radius: 9999px;
-    background: rgba(37, 99, 235, 0.35);
-    border: 1px solid rgba(96, 165, 250, 0.5);
-    color: #93c5fd;
-    font-size: 9.5px;
-    font-weight: 850;
-    letter-spacing: .08em;
-}
-
-.fullscreen-title {
-    color: #ffffff;
-    font-size: 15px;
-    font-weight: 800;
-}
-
-.fullscreen-topbar-actions {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-}
-
-.fullscreen-action-btn {
+.mobile-fs-back-btn {
     display: inline-flex;
     align-items: center;
-    gap: 7px;
-    min-height: 36px;
-    padding: 0 14px;
-    border: 1px solid rgba(255, 255, 255, 0.18);
-    border-radius: 9999px;
+    gap: 6px;
+    padding: 7px 14px;
+    border-radius: 8px;
     background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.15);
     color: #ffffff;
     font-size: 12px;
     font-weight: 700;
     cursor: pointer;
-    backdrop-filter: blur(8px);
-    transition: all .16s ease;
+    transition: all 180ms ease;
+    user-select: none;
 }
 
-.fullscreen-action-btn svg {
-    width: 15px;
-    height: 15px;
+.mobile-fs-back-btn:active {
+    background: rgba(255, 255, 255, 0.18);
+    transform: scale(0.97);
+}
+
+.mobile-fs-back-btn svg {
+    width: 16px;
+    height: 16px;
+}
+
+.mobile-fs-title {
+    font-size: 13.5px;
+    font-weight: 850;
+    color: #ffffff;
+    letter-spacing: .02em;
+    text-align: center;
+    flex: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.mobile-fs-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.mobile-fs-tool-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: #94a3b8;
+    cursor: pointer;
+    transition: all 180ms ease;
+}
+
+.mobile-fs-tool-btn:active {
+    background: rgba(37, 99, 235, 0.3);
+    color: #ffffff;
+    transform: scale(0.95);
+}
+
+.mobile-fs-tool-btn svg {
+    width: 17px;
+    height: 17px;
+}
+
+.mobile-fs-pills {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+}
+
+.mobile-fs-pills::-webkit-scrollbar {
+    display: none;
+}
+
+.mobile-fs-pill {
+    padding: 6px 14px;
+    border-radius: 9999px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    color: #94a3b8;
+    font-size: 11.5px;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: all 180ms ease;
+}
+
+.mobile-fs-pill[aria-pressed="true"],
+.mobile-fs-pill.is-active {
+    background: rgba(37, 99, 235, 0.35);
+    border-color: #3b82f6;
+    color: #ffffff;
+    box-shadow: 0 0 12px rgba(37, 99, 235, 0.4);
+}
+
+/* ==========================================================================
+   FULLSCREEN GLASSY OBSIDIAN SIDEBAR (GROUPED BY CATEGORY)
+   ========================================================================== */
+
+.guide-fullscreen-sidebar[hidden] {
+    display: none !important;
+}
+
+.guide-fullscreen-sidebar {
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: space-between !important;
+    width: 310px !important;
+    height: 100% !important;
+    padding: 24px 20px 20px !important;
+    box-sizing: border-box !important;
+    background: rgba(10, 16, 32, 0.88) !important;
+    border-right: 1px solid rgba(255, 255, 255, 0.1) !important;
+    backdrop-filter: blur(20px) !important;
+    -webkit-backdrop-filter: blur(20px) !important;
+    box-shadow: 8px 0 32px rgba(0, 0, 0, 0.45) !important;
+    overflow-y: auto !important;
+    scrollbar-width: thin !important;
+    scrollbar-color: rgba(96, 165, 250, 0.3) transparent !important;
+    z-index: 10 !important;
+}
+
+.fullscreen-sidebar-header {
+    margin-bottom: 18px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.fullscreen-sidebar-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 10px;
+    border-radius: 9999px;
+    background: rgba(37, 99, 235, 0.25);
+    border: 1px solid rgba(96, 165, 250, 0.45);
+    color: #93c5fd;
+    font-size: 9.5px;
+    font-weight: 850;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+}
+
+.fullscreen-sidebar-title {
+    color: #ffffff;
+    font-size: 18px;
+    font-weight: 850;
+    letter-spacing: -.02em;
+    margin: 0 0 4px;
+}
+
+.fullscreen-sidebar-subtitle {
+    color: #94a3b8;
+    font-size: 11.5px;
+    line-height: 1.4;
+    margin: 0;
+}
+
+/* Sidebar Groups */
+.fullscreen-sidebar-groups {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    flex: 1;
+}
+
+.fullscreen-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.fullscreen-group-title {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    color: #64748b;
+    font-size: 10px;
+    font-weight: 850;
+    letter-spacing: .09em;
+    text-transform: uppercase;
+}
+
+.fullscreen-group-title svg {
+    width: 14px;
+    height: 14px;
+    color: #60a5fa;
+}
+
+/* Group 1: Module Cards */
+.fullscreen-module-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.fullscreen-module-btn {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 9px 12px;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: rgba(255, 255, 255, 0.04);
+    color: #ffffff;
+    text-align: left;
+    cursor: pointer;
+    transition: all .18s ease;
+}
+
+.fullscreen-module-btn:hover {
+    background: rgba(37, 99, 235, 0.15);
+    border-color: rgba(96, 165, 250, 0.4);
+    transform: translateX(3px);
+}
+
+.fullscreen-module-btn[aria-pressed="true"] {
+    background: linear-gradient(135deg, rgba(37, 99, 235, 0.32), rgba(29, 78, 216, 0.2));
+    border-color: #3b82f6;
+    box-shadow: 0 0 16px rgba(37, 99, 235, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+.fs-module-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    font-size: 11px;
+    font-weight: 850;
+    flex-shrink: 0;
+}
+
+.num-pengisian {
+    background: rgba(37, 99, 235, 0.25);
+    border: 1px solid rgba(96, 165, 250, 0.4);
     color: #93c5fd;
 }
 
-.fullscreen-action-btn:hover {
-    background: rgba(37, 99, 235, 0.3);
-    border-color: rgba(96, 165, 250, 0.6);
-    color: #ffffff;
-    transform: translateY(-1px);
+.num-tata_kelola {
+    background: rgba(16, 185, 129, 0.25);
+    border: 1px solid rgba(52, 211, 153, 0.4);
+    color: #a7f3d0;
 }
 
-.guide-exit-fullscreen-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    min-height: 36px;
-    padding: 0 16px;
-    border: 1px solid rgba(239, 68, 68, 0.4);
-    border-radius: 9999px;
-    background: rgba(239, 68, 68, 0.18);
-    color: #fecaca;
+.num-analisis {
+    background: rgba(99, 102, 241, 0.25);
+    border: 1px solid rgba(167, 139, 250, 0.4);
+    color: #c7d2fe;
+}
+
+.fullscreen-module-btn[aria-pressed="true"] .num-pengisian {
+    background: #2563eb;
+    color: #ffffff;
+}
+
+.fullscreen-module-btn[aria-pressed="true"] .num-tata_kelola {
+    background: #059669;
+    color: #ffffff;
+}
+
+.fullscreen-module-btn[aria-pressed="true"] .num-analisis {
+    background: #4f46e5;
+    color: #ffffff;
+}
+
+.fs-module-meta {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.fs-module-label {
     font-size: 12.5px;
     font-weight: 750;
-    box-shadow: 0 4px 14px rgba(239, 68, 68, 0.2);
-    backdrop-filter: blur(8px);
+    color: #ffffff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.fs-module-desc {
+    font-size: 10px;
+    color: #94a3b8;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* Group 2: Step Controls */
+.fullscreen-step-status {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 10px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.fs-step-indicator-text {
+    font-size: 11.5px;
+    font-weight: 800;
+    color: #60a5fa;
+}
+
+.fullscreen-step-nav-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+
+.fs-step-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 36px;
+    padding: 0 10px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.06);
+    color: #ffffff;
+    font-size: 11.5px;
+    font-weight: 700;
     cursor: pointer;
     transition: all .16s ease;
 }
 
-.guide-exit-fullscreen-btn svg {
+.fs-step-btn svg {
+    width: 15px;
+    height: 15px;
+}
+
+.fs-step-btn:hover:not(:disabled) {
+    background: #2563eb;
+    border-color: #3b82f6;
+    color: #ffffff;
+    transform: translateY(-1px);
+}
+
+.fs-step-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.fullscreen-playback-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+
+.fs-playback-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 34px;
+    padding: 0 8px;
+    border-radius: 9px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(255, 255, 255, 0.04);
+    color: #cbd5e1;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all .16s ease;
+}
+
+.fs-playback-btn svg {
+    width: 14px;
+    height: 14px;
+    color: #93c5fd;
+}
+
+.fs-playback-btn:hover {
+    background: rgba(255, 255, 255, 0.1);
+    border-color: rgba(255, 255, 255, 0.2);
+    color: #ffffff;
+}
+
+.fs-playback-btn[aria-pressed="true"] {
+    border-color: rgba(96, 165, 250, 0.4);
+    background: rgba(37, 99, 235, 0.18);
+    color: #ffffff;
+}
+
+/* Group 3: Utility Controls */
+.fullscreen-utility-list {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+
+.fs-utility-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 34px;
+    padding: 0 8px;
+    border-radius: 9px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(255, 255, 255, 0.04);
+    color: #cbd5e1;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all .16s ease;
+}
+
+.fs-utility-btn svg {
+    width: 14px;
+    height: 14px;
+    color: #60a5fa;
+}
+
+.fs-utility-btn:hover {
+    background: rgba(37, 99, 235, 0.2);
+    border-color: rgba(96, 165, 250, 0.4);
+    color: #ffffff;
+}
+
+/* Sidebar Footer: Keluar Layar Penuh */
+.fullscreen-sidebar-footer {
+    padding-top: 14px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    margin-top: 14px;
+}
+
+.fs-exit-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    min-height: 40px;
+    padding: 0 14px;
+    border-radius: 10px;
+    border: 1px solid rgba(239, 68, 68, 0.45);
+    background: rgba(239, 68, 68, 0.16);
+    color: #fecaca;
+    font-size: 12px;
+    font-weight: 750;
+    cursor: pointer;
+    backdrop-filter: blur(8px);
+    transition: all .16s ease;
+}
+
+.fs-exit-btn svg {
     width: 16px;
     height: 16px;
     color: #fca5a5;
-    transition: color .16s ease;
 }
 
-.guide-exit-fullscreen-btn:hover {
+.fs-exit-btn:hover {
     background: #ef4444;
     border-color: #ef4444;
     color: #ffffff;
+    box-shadow: 0 6px 20px rgba(239, 68, 68, 0.4);
     transform: translateY(-1px);
-    box-shadow: 0 8px 24px rgba(239, 68, 68, 0.4);
 }
 
-.guide-exit-fullscreen-btn:hover svg {
+.fs-exit-btn:hover svg {
     color: #ffffff;
 }
 
-/* Fullscreen Book Canvas: Centered 1-Column Layout */
+.fs-kbd {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 22px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 4px;
+    background: rgba(0, 0, 0, 0.35);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    color: #ffffff;
+    font-size: 9.5px;
+    font-weight: 800;
+}
+
+.fs-keyboard-hint {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 10px;
+    color: #64748b;
+    font-size: 10.5px;
+}
+
+/* Fullscreen Book Canvas: Centered 2nd Column */
 .guide-reader.is-fullscreen .guide-reader-heading {
-    display: none;
+    display: none !important;
 }
 
 .guide-reader.is-fullscreen .guide-reader-layout {
     display: flex !important;
-    flex-direction: column !important;
     align-items: center !important;
     justify-content: center !important;
     width: 100% !important;
-    max-width: 1000px !important;
-    margin: 0 auto !important;
-    flex: 1 !important;
-    min-height: 0 !important;
+    height: 100% !important;
+    padding: clamp(16px, 3vh, 36px) clamp(20px, 3vw, 48px) !important;
+    box-sizing: border-box !important;
+    overflow-y: auto !important;
 }
 
 .guide-reader.is-fullscreen .guide-book-actions {
@@ -1315,28 +2124,29 @@ body.guide-fullscreen-locked {
 
 .guide-reader.is-fullscreen .guide-reader-book {
     width: 100% !important;
+    max-width: 1060px !important;
     display: flex !important;
     justify-content: center !important;
     align-items: center !important;
-    min-width: 0 !important;
 }
 
-/* Proportional Book in Fullscreen (Height Constrained so NEVER too tall) */
+/* Proportional 50-50 Open Book in Fullscreen */
 .guide-reader.is-fullscreen .guide-open-book {
-    width: min(960px, 92vw) !important;
-    height: clamp(380px, 62vh, 485px) !important;
-    min-height: 380px !important;
-    max-height: 485px !important;
+    width: 100% !important;
+    max-width: 1040px !important;
+    height: clamp(420px, 74vh, 580px) !important;
+    min-height: 420px !important;
+    max-height: 580px !important;
     grid-template-columns: 1fr 1fr !important; /* EXACT 50%-50% */
     border-radius: 20px !important;
     box-shadow:
-        0 24px 64px rgba(0, 0, 0, 0.75),
-        0 0 0 1px rgba(255, 255, 255, 0.16) !important;
+        0 32px 80px rgba(0, 0, 0, 0.8),
+        0 0 0 1px rgba(255, 255, 255, 0.18) !important;
     overflow: hidden !important;
 }
 
 .guide-reader.is-fullscreen .guide-book-page-art {
-    padding: clamp(16px, 2.5vh, 22px) clamp(18px, 2.5vw, 26px) !important;
+    padding: clamp(18px, 3vh, 26px) clamp(20px, 2.8vw, 30px) !important;
     display: flex !important;
     flex-direction: column !important;
     justify-content: space-between !important;
@@ -1344,29 +2154,29 @@ body.guide-fullscreen-locked {
 }
 
 .guide-reader.is-fullscreen .guide-illustration {
-    max-width: 165px !important;
-    max-height: 110px !important;
-    margin: 2px auto !important;
+    max-width: 180px !important;
+    max-height: 125px !important;
+    margin: 4px auto !important;
 }
 
 .guide-reader.is-fullscreen .guide-left-overview-box {
-    padding: 10px 14px !important;
-    border-radius: 10px !important;
+    padding: 12px 16px !important;
+    border-radius: 12px !important;
     margin-top: auto !important;
 }
 
 .guide-reader.is-fullscreen .overview-title {
-    font-size: 13px !important;
+    font-size: 13.5px !important;
 }
 
 .guide-reader.is-fullscreen .overview-desc {
-    font-size: 11.5px !important;
-    line-height: 1.45 !important;
+    font-size: 12px !important;
+    line-height: 1.5 !important;
     margin: 0 !important;
 }
 
 .guide-reader.is-fullscreen .guide-book-page-content {
-    padding: clamp(16px, 2.5vh, 22px) clamp(20px, 2.8vw, 28px) !important;
+    padding: clamp(18px, 3vh, 26px) clamp(22px, 3vw, 32px) !important;
     display: flex !important;
     flex-direction: column !important;
     justify-content: space-between !important;
@@ -1374,8 +2184,8 @@ body.guide-fullscreen-locked {
 }
 
 .guide-reader.is-fullscreen .guide-module-headline {
-    font-size: 17px !important;
-    margin-bottom: 4px !important;
+    font-size: 18px !important;
+    margin-bottom: 6px !important;
 }
 
 .guide-reader.is-fullscreen .guide-page-body-scroll {
@@ -1386,187 +2196,28 @@ body.guide-fullscreen-locked {
 }
 
 .guide-reader.is-fullscreen .guide-step-title {
-    font-size: 15px !important;
-    margin-bottom: 4px !important;
+    font-size: 15.5px !important;
+    margin-bottom: 6px !important;
 }
 
 .guide-reader.is-fullscreen .guide-step-desc {
-    font-size: 12.5px !important;
-    line-height: 1.55 !important;
-    margin-bottom: 8px !important;
+    font-size: 13px !important;
+    line-height: 1.6 !important;
+    margin-bottom: 10px !important;
 }
 
 .guide-reader.is-fullscreen .guide-page-keypoints {
-    padding: 8px 12px !important;
-    margin-top: 6px !important;
-    border-radius: 8px !important;
+    padding: 10px 14px !important;
+    margin-top: 8px !important;
+    border-radius: 10px !important;
 }
 
 .guide-reader.is-fullscreen .keypoints-list li {
-    font-size: 11.5px !important;
-    line-height: 1.4 !important;
+    font-size: 12px !important;
+    line-height: 1.45 !important;
 }
 
-/* Fullscreen Bottom Dock (Module Switcher & Keyboard Shortcut Bar) */
-.guide-fullscreen-dock {
-    display: flex !important;
-    align-items: center !important;
-    justify-content: space-between !important;
-    width: 100% !important;
-    max-width: 1000px !important;
-    margin: 10px auto 0 !important;
-    flex-shrink: 0 !important;
-}
 
-.fullscreen-module-pills {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.fullscreen-module-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    min-height: 32px;
-    padding: 0 12px;
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    border-radius: 9999px;
-    background: rgba(255, 255, 255, 0.06);
-    color: rgba(255, 255, 255, 0.85);
-    font-size: 11.5px;
-    font-weight: 700;
-    cursor: pointer;
-    backdrop-filter: blur(6px);
-    transition: all .16s ease;
-}
-
-.fullscreen-module-pill:hover {
-    border-color: rgba(96, 165, 250, 0.6);
-    background: rgba(37, 99, 235, 0.22);
-    color: #ffffff;
-    transform: translateY(-1px);
-}
-
-.fullscreen-module-pill[aria-pressed="true"] {
-    border-color: #3b82f6;
-    background: #2563eb;
-    color: #ffffff;
-    box-shadow: 0 0 14px rgba(37, 99, 235, 0.45);
-}
-
-.fullscreen-keyboard-hint {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    color: rgba(255, 255, 255, 0.55);
-    font-size: 11px;
-}
-
-.hint-key {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 20px;
-    height: 20px;
-    padding: 0 5px;
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    border-radius: 4px;
-    background: rgba(255, 255, 255, 0.08);
-    color: #ffffff;
-    font-size: 10px;
-    font-weight: 800;
-}
-
-.hint-text {
-    margin-right: 4px;
-}
-
-.hint-sep {
-    color: rgba(255, 255, 255, 0.3);
-    margin: 0 2px;
-}
-
-@media (max-width: 800px) {
-    .fullscreen-keyboard-hint {
-        display: none !important;
-    }
-    .guide-fullscreen-dock {
-        justify-content: center !important;
-    }
-}
-
-/* ==========================================================================
-   MODULE QUICK SWITCHER (TABS)
-   ========================================================================== */
-
-.guide-room-prompt {
-    margin: 24px 0 16px;
-    text-align: center;
-    color: rgba(255, 255, 255, 0.75);
-    font-size: 13.5px;
-    font-weight: 600;
-}
-
-.guide-role-switcher {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: center;
-    gap: 12px;
-}
-
-.guide-role-switcher button {
-    display: inline-flex;
-    align-items: center;
-    gap: 10px;
-    min-height: 44px;
-    padding: 0 20px;
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    border-radius: 9999px;
-    background: rgba(255, 255, 255, 0.08);
-    color: #ffffff;
-    font-size: 13px;
-    font-weight: 750;
-    cursor: pointer;
-    backdrop-filter: blur(8px);
-    transition: all .18s ease;
-}
-
-.guide-role-switcher button:hover {
-    border-color: rgba(96, 165, 250, 0.6);
-    background: rgba(37, 99, 235, 0.25);
-    transform: translateY(-2px);
-    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
-}
-
-.guide-role-switcher button[aria-pressed="true"] {
-    border-color: #3b82f6;
-    background: #2563eb;
-    color: #ffffff;
-    box-shadow: 0 0 20px rgba(37, 99, 235, 0.5);
-}
-
-.switcher-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-}
-
-.dot-pengisian {
-    background: #60a5fa;
-    box-shadow: 0 0 8px #60a5fa;
-}
-
-.dot-tata_kelola {
-    background: #34d399;
-    box-shadow: 0 0 8px #34d399;
-}
-
-.dot-analisis {
-    background: #a78bfa;
-    box-shadow: 0 0 8px #a78bfa;
-}
 
 /* ==========================================================================
    DARK THEME OVERRIDES (NATIVE / HERD DARK MODE)
@@ -1815,98 +2466,317 @@ body.guide-fullscreen-locked {
     }
 }
 
-@media (max-width: 720px) {
+@media (max-width: 768px) {
     .landing-guide {
-        padding: 64px 0 54px;
+        min-height: calc(100vh + 600px);
+        min-height: calc(100dvh + 600px);
+        padding: 0;
+    }
+
+    .landing-guide-scene {
+        position: sticky;
+        top: 70px;
+        min-height: calc(100vh - 70px);
+        min-height: calc(100dvh - 70px);
+        padding: 8px 0 16px;
+        overflow: visible;
     }
 
     .landing-guide-shell {
-        width: calc(100% - 24px);
+        width: calc(100% - 20px);
+    }
+
+    .guide-heading {
+        margin-bottom: 16px;
     }
 
     .guide-heading h2 {
-        font-size: 28px;
+        font-size: clamp(24px, 5.5vw, 30px);
+        margin: 8px 0 6px;
     }
 
     .guide-heading p {
         font-size: 13.5px;
+        line-height: 1.55;
+        padding: 0 8px;
     }
 
-    .guide-room {
-        --guide-cover-height: 250px;
-        padding: 16px 12px 20px;
-        border-radius: 20px;
-        min-height: 0;
+    /* Mobile Smartphone Frame */
+    .guide-device-frame {
+        width: min(390px, 94vw);
+        border-radius: 36px;
+        border-width: 3px;
+        border-color: #334155;
+        box-shadow:
+            0 24px 60px -10px rgba(0, 0, 0, 0.8),
+            0 0 0 1px rgba(255, 255, 255, 0.12);
     }
 
-    .guide-wall {
-        min-height: 330px;
-        padding: 24px 14px 44px;
+    .device-bezel-top {
+        height: 30px;
+        background: #090d16;
     }
 
+    .device-webcam-housing {
+        display: none !important;
+    }
+
+    /* Dynamic Island pill on mobile */
+    .device-island {
+        display: inline-flex !important;
+        align-items: center;
+        justify-content: space-between;
+        width: 84px;
+        height: 18px;
+        padding: 0 8px;
+        border-radius: 9999px;
+        background: #000000;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+    }
+
+    .island-camera {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: radial-gradient(circle at 35% 35%, #1e293b, #000);
+        border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+
+    .island-sensor {
+        width: 5px;
+        height: 5px;
+        border-radius: 50%;
+        background: #0f172a;
+    }
+
+    .device-screen-display {
+        min-height: 390px;
+        padding: 20px 10px 32px;
+        border-radius: 0 0 32px 32px;
+    }
+
+    .device-bezel-bottom {
+        height: 24px;
+        background: #090d16;
+    }
+
+    .device-brand-engraved {
+        display: none !important;
+    }
+
+    .device-home-indicator {
+        display: block !important;
+        width: 110px;
+        height: 4.5px;
+        border-radius: 9999px;
+        background: rgba(255, 255, 255, 0.55);
+    }
+
+    /* Swipeable Horizontal Carousel for Mobile */
     .guide-book-grid {
-        height: 250px;
-        gap: 10px;
+        display: flex !important;
+        flex-direction: row !important;
+        overflow-x: auto !important;
+        scroll-snap-type: x mandatory !important;
+        -webkit-overflow-scrolling: touch !important;
+        gap: 16px !important;
+        width: 100% !important;
+        height: auto !important;
+        padding: 8px 12px 24px !important;
+        box-sizing: border-box !important;
+        scrollbar-width: thin;
+        scrollbar-color: rgba(96, 165, 250, 0.4) transparent;
     }
 
     .guide-book {
-        padding-left: 8px;
+        flex: 0 0 82% !important;
+        width: 82% !important;
+        min-width: 250px !important;
+        max-width: 320px !important;
+        height: 330px !important;
+        scroll-snap-align: center !important;
+        padding-left: 8px !important;
+        opacity: 1 !important;
+        transform: none !important;
+        pointer-events: auto !important;
     }
 
     .guide-book-cover {
         inset: 0 4px 0 8px;
+        transform: rotateY(-10deg) !important;
+    }
+
+    .guide-book-spine {
+        display: none !important;
     }
 
     .guide-book-cover-content {
-        inset: 16px 10px 14px 16px;
+        inset: 16px 12px 14px 16px;
     }
 
     .guide-book-series {
-        font-size: 6px;
+        font-size: 7.5px;
     }
 
     .guide-book-art {
-        width: 44px;
-        height: 44px;
-        margin: 8px 0;
+        width: 52px;
+        height: 52px;
+        margin: 10px 0;
     }
 
     .guide-book-art svg {
-        width: 30px;
-        height: 30px;
+        width: 36px;
+        height: 36px;
     }
 
     .guide-book-title {
-        font-size: 14px;
+        font-size: 16px;
+        line-height: 1.25;
     }
 
     .guide-book-subtitle {
-        display: none;
+        display: block !important;
+        font-size: 10.5px;
+        margin-top: 4px;
+        opacity: 0.85;
     }
 
     .guide-book-author {
-        display: none;
+        display: block !important;
+        font-size: 8px;
+        margin-top: auto;
     }
 
-    .guide-reader {
-        inset: 8px;
-        width: auto;
+}
+
+/* ==========================================================================
+   TABLET & MOBILE FULLSCREEN RESPONSIVE LAYOUT (<= 1024px)
+   Adapts seamlessly across tablets, iPads, and smartphones
+   ========================================================================== */
+
+@media (max-width: 1024px) {
+    .guide-reader:fullscreen,
+    .guide-reader:-webkit-full-screen,
+    .guide-reader.is-fullscreen {
+        display: flex !important;
+        flex-direction: column !important;
+        grid-template-columns: none !important;
+        grid-template-rows: none !important;
+        padding: 0 !important;
+        overflow-y: auto !important;
+        -webkit-overflow-scrolling: touch;
+        background: #090d16 !important;
     }
 
-    .guide-reader-heading {
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 8px;
+    /* Hide desktop sidebar on compact viewports to maximize readability */
+    .guide-reader.is-fullscreen .guide-fullscreen-sidebar {
+        display: none !important;
     }
 
-    .guide-reader-tools {
-        width: 100%;
-        justify-content: space-between;
+    /* Show the unified mobile topbar */
+    .guide-reader.is-fullscreen .guide-mobile-fs-topbar {
+        display: flex !important;
     }
 
-    .guide-role-switcher button {
-        min-height: 38px;
-        padding: 0 14px;
-        font-size: 11.5px;
+    .guide-reader.is-fullscreen .guide-reader-layout {
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: center !important;
+        justify-content: flex-start !important;
+        padding: 16px 14px 36px !important;
+        width: 100% !important;
+        height: auto !important;
+        min-height: auto !important;
+        box-sizing: border-box !important;
+    }
+
+    .guide-reader.is-fullscreen .guide-reader-book {
+        width: 100% !important;
+        max-width: 800px !important;
+    }
+
+    .guide-reader.is-fullscreen .guide-open-book {
+        display: flex !important;
+        flex-direction: column !important;
+        grid-template-columns: none !important;
+        width: 100% !important;
+        height: auto !important;
+        min-height: 0 !important;
+        max-height: none !important;
+        border-radius: 18px !important;
+        box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55) !important;
+        overflow: visible !important;
+    }
+
+    .guide-reader.is-fullscreen .guide-book-page-art {
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: center !important;
+        padding: 16px 16px 12px !important;
+        background: linear-gradient(180deg, #f1f5f9 0%, #e2e8f0 100%) !important;
+        border-bottom: 1px solid #cbd5e1 !important;
+        border-right: none !important;
+        border-radius: 18px 18px 0 0 !important;
+    }
+
+    .guide-reader.is-fullscreen .guide-illustration {
+        max-width: 180px !important;
+        max-height: 110px !important;
+        margin: 0 auto !important;
+    }
+
+    .guide-reader.is-fullscreen .guide-left-overview-box {
+        display: none !important;
+    }
+
+    .guide-reader.is-fullscreen .guide-art-header {
+        width: 100% !important;
+        margin-bottom: 6px !important;
+    }
+
+    .guide-reader.is-fullscreen .guide-book-page-content {
+        display: flex !important;
+        flex-direction: column !important;
+        padding: 18px 16px 24px !important;
+        background: #ffffff !important;
+        border-radius: 0 0 18px 18px !important;
+    }
+
+    .guide-reader.is-fullscreen .guide-module-headline {
+        font-size: 16.5px !important;
+        margin-bottom: 4px !important;
+    }
+
+    .guide-reader.is-fullscreen .guide-module-subheadline {
+        font-size: 12px !important;
+        margin-bottom: 10px !important;
+    }
+
+    .guide-reader.is-fullscreen .guide-step-title {
+        font-size: 15px !important;
+        margin-bottom: 6px !important;
+    }
+
+    .guide-reader.is-fullscreen .guide-step-desc {
+        font-size: 13px !important;
+        line-height: 1.6 !important;
+        margin-bottom: 12px !important;
+    }
+
+    .guide-reader.is-fullscreen .guide-page-keypoints {
+        padding: 12px 14px !important;
+        margin-top: 10px !important;
+    }
+
+    .guide-reader.is-fullscreen .keypoints-list li {
+        font-size: 12px !important;
+        line-height: 1.45 !important;
+    }
+
+    .guide-reader.is-fullscreen .guide-page-footer {
+        margin-top: 16px !important;
+        padding-top: 14px !important;
+        border-top: 1px solid #e2e8f0 !important;
     }
 }
