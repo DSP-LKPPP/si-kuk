@@ -1659,18 +1659,50 @@
 
         /* Individual Chart Fullscreen */
         .highcharts-fullscreen-chart,
-        .highcharts-fullscreen-chart:fullscreen {
+        .highcharts-fullscreen-chart:fullscreen,
+        .chart-area.is-single-chart-fullscreen,
+        .chart-area.is-single-chart-fullscreen:fullscreen {
+            box-sizing: border-box !important;
             background-color: #ffffff !important;
             padding: 0 !important;
             margin: 0 !important;
-            overflow: hidden !important;
+            overflow-x: hidden !important;
+            overflow-y: auto !important;
+            scrollbar-gutter: stable;
             animation: kukFullscreenFadeIn .28s cubic-bezier(0.16, 1, 0.3, 1);
         }
         .dark .highcharts-fullscreen-chart,
         html.dark .highcharts-fullscreen-chart,
         .dark .highcharts-fullscreen-chart:fullscreen,
-        html.dark .highcharts-fullscreen-chart:fullscreen {
+        html.dark .highcharts-fullscreen-chart:fullscreen,
+        .dark .chart-area.is-single-chart-fullscreen,
+        html.dark .chart-area.is-single-chart-fullscreen,
+        .dark .chart-area.is-single-chart-fullscreen:fullscreen,
+        html.dark .chart-area.is-single-chart-fullscreen:fullscreen {
             background-color: #070b12 !important;
+        }
+        .highcharts-fullscreen-chart.has-fullscreen-data-table,
+        .highcharts-fullscreen-chart.has-fullscreen-data-table:fullscreen,
+        .chart-area.is-single-chart-fullscreen.has-fullscreen-data-table,
+        .chart-area.is-single-chart-fullscreen.has-fullscreen-data-table:fullscreen {
+            display: flex !important;
+            flex-direction: column !important;
+            align-items: stretch !important;
+            justify-content: flex-start !important;
+            padding-bottom: 36px !important;
+        }
+        .highcharts-fullscreen-chart.has-fullscreen-data-table > .highcharts-container,
+        .chart-area.is-single-chart-fullscreen.has-fullscreen-data-table > .highcharts-container {
+            flex: 0 0 auto !important;
+            margin: 0 auto !important;
+        }
+        .highcharts-fullscreen-chart > .highcharts-data-table,
+        .chart-area.is-single-chart-fullscreen > .highcharts-data-table {
+            flex: 0 0 auto;
+            width: calc(100% - clamp(32px, 5vw, 64px));
+            max-width: 1480px;
+            margin: 8px auto 28px !important;
+            box-sizing: border-box;
         }
 
         /* Chart Header Floating Dropdown Menu */
@@ -1837,7 +1869,8 @@
         }
 
         /* Highcharts Export "View Data Table" Styling */
-        .kuk-report .highcharts-data-table {
+        .kuk-report .highcharts-data-table,
+        .highcharts-fullscreen-chart .highcharts-data-table {
             margin: 16px 0 8px;
             max-width: 100%;
             overflow-x: auto;
@@ -1847,14 +1880,16 @@
             background: #ffffff;
             box-shadow: 0 4px 18px rgba(15, 23, 42, 0.04);
         }
-        .kuk-report .highcharts-data-table table {
+        .kuk-report .highcharts-data-table table,
+        .highcharts-fullscreen-chart .highcharts-data-table table {
             width: 100%;
             min-width: 440px;
             border-collapse: separate;
             border-spacing: 0;
             font-size: 11px;
         }
-        .kuk-report .highcharts-data-table caption {
+        .kuk-report .highcharts-data-table caption,
+        .highcharts-fullscreen-chart .highcharts-data-table caption {
             padding: 12px 16px;
             text-align: left;
             color: #1e293b;
@@ -1866,7 +1901,8 @@
             caption-side: top;
             display: table-caption;
         }
-        .kuk-report .highcharts-data-table thead th {
+        .kuk-report .highcharts-data-table thead th,
+        .highcharts-fullscreen-chart .highcharts-data-table thead th {
             position: sticky;
             top: 0;
             z-index: 2;
@@ -1882,33 +1918,41 @@
             text-align: left;
         }
         .kuk-report .highcharts-data-table tbody th,
-        .kuk-report .highcharts-data-table tbody td {
+        .kuk-report .highcharts-data-table tbody td,
+        .highcharts-fullscreen-chart .highcharts-data-table tbody th,
+        .highcharts-fullscreen-chart .highcharts-data-table tbody td {
             padding: 10px 14px;
             border-bottom: 1px solid #eef2f6;
             color: #334155;
             vertical-align: middle;
             line-height: 1.45;
         }
-        .kuk-report .highcharts-data-table tbody th {
+        .kuk-report .highcharts-data-table tbody th,
+        .highcharts-fullscreen-chart .highcharts-data-table tbody th {
             font-weight: 600;
             text-align: left;
             max-width: 320px;
             word-break: break-word;
         }
-        .kuk-report .highcharts-data-table tbody td {
+        .kuk-report .highcharts-data-table tbody td,
+        .highcharts-fullscreen-chart .highcharts-data-table tbody td {
             text-align: right;
             font-variant-numeric: tabular-nums;
             font-weight: 600;
             white-space: nowrap;
         }
-        .kuk-report .highcharts-data-table tbody tr:nth-child(even) {
+        .kuk-report .highcharts-data-table tbody tr:nth-child(even),
+        .highcharts-fullscreen-chart .highcharts-data-table tbody tr:nth-child(even) {
             background: #f8fafc;
         }
-        .kuk-report .highcharts-data-table tbody tr:hover {
+        .kuk-report .highcharts-data-table tbody tr:hover,
+        .highcharts-fullscreen-chart .highcharts-data-table tbody tr:hover {
             background: #eff6ff;
         }
         .kuk-report .highcharts-data-table tbody tr:last-child th,
-        .kuk-report .highcharts-data-table tbody tr:last-child td {
+        .kuk-report .highcharts-data-table tbody tr:last-child td,
+        .highcharts-fullscreen-chart .highcharts-data-table tbody tr:last-child th,
+        .highcharts-fullscreen-chart .highcharts-data-table tbody tr:last-child td {
             border-bottom: 0;
         }
 
@@ -2360,20 +2404,26 @@
         }
         /* Dark mode data table */
         .dark .kuk-report .highcharts-data-table,
-        html.dark .kuk-report .highcharts-data-table {
+        html.dark .kuk-report .highcharts-data-table,
+        .dark .highcharts-fullscreen-chart .highcharts-data-table,
+        html.dark .highcharts-fullscreen-chart .highcharts-data-table {
             border-color: #334155;
             background: #0f172a;
             box-shadow: 0 4px 20px rgba(0, 0, 0, 0.6);
         }
         .dark .kuk-report .highcharts-data-table caption,
-        html.dark .kuk-report .highcharts-data-table caption {
+        html.dark .kuk-report .highcharts-data-table caption,
+        .dark .highcharts-fullscreen-chart .highcharts-data-table caption,
+        html.dark .highcharts-fullscreen-chart .highcharts-data-table caption {
             background: #0b0f19;
             color: #ffffff !important;
             font-weight: 800;
             border-bottom-color: #334155;
         }
         .dark .kuk-report .highcharts-data-table thead th,
-        html.dark .kuk-report .highcharts-data-table thead th {
+        html.dark .kuk-report .highcharts-data-table thead th,
+        .dark .highcharts-fullscreen-chart .highcharts-data-table thead th,
+        html.dark .highcharts-fullscreen-chart .highcharts-data-table thead th {
             background: #070b12;
             color: #ffffff !important;
             font-weight: 800;
@@ -2382,16 +2432,24 @@
         .dark .kuk-report .highcharts-data-table tbody th,
         .dark .kuk-report .highcharts-data-table tbody td,
         html.dark .kuk-report .highcharts-data-table tbody th,
-        html.dark .kuk-report .highcharts-data-table tbody td {
+        html.dark .kuk-report .highcharts-data-table tbody td,
+        .dark .highcharts-fullscreen-chart .highcharts-data-table tbody th,
+        .dark .highcharts-fullscreen-chart .highcharts-data-table tbody td,
+        html.dark .highcharts-fullscreen-chart .highcharts-data-table tbody th,
+        html.dark .highcharts-fullscreen-chart .highcharts-data-table tbody td {
             border-bottom-color: #1e293b;
             color: #ffffff !important;
         }
         .dark .kuk-report .highcharts-data-table tbody tr:nth-child(even),
-        html.dark .kuk-report .highcharts-data-table tbody tr:nth-child(even) {
+        html.dark .kuk-report .highcharts-data-table tbody tr:nth-child(even),
+        .dark .highcharts-fullscreen-chart .highcharts-data-table tbody tr:nth-child(even),
+        html.dark .highcharts-fullscreen-chart .highcharts-data-table tbody tr:nth-child(even) {
             background: #0d1527;
         }
         .dark .kuk-report .highcharts-data-table tbody tr:hover,
-        html.dark .kuk-report .highcharts-data-table tbody tr:hover {
+        html.dark .kuk-report .highcharts-data-table tbody tr:hover,
+        .dark .highcharts-fullscreen-chart .highcharts-data-table tbody tr:hover,
+        html.dark .highcharts-fullscreen-chart .highcharts-data-table tbody tr:hover {
             background: #16243d;
         }
     </style>
@@ -2428,12 +2486,26 @@
                 return `<span class="chart-axis-cat is-cut" title="${escapedFull}" style="color:${catColor};font-weight:600;cursor:help;display:inline-block;max-width:${maxW};overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(disp)}</span>`;
             };
 
+            const isSingleChartInFullscreen = (chart) => {
+                if (!chart || !chart.renderTo) return false;
+                const activeFsElement = (
+                    document.fullscreenElement ||
+                    document.webkitFullscreenElement ||
+                    document.mozFullScreenElement ||
+                    document.msFullscreenElement
+                );
+                return Boolean(chart.fullscreen?.isOpen || activeFsElement === chart.renderTo);
+            };
+
             const getTableElement = (chart, chartId) => {
                 if (chart && chart.dataTableDiv && chart.dataTableDiv.parentNode) {
                     return chart.dataTableDiv;
                 }
                 const renderEl = chart?.renderTo || (chartId ? document.getElementById(chartId) : null);
                 if (!renderEl) return null;
+                if (renderEl.querySelector('.highcharts-data-table')) {
+                    return renderEl.querySelector('.highcharts-data-table');
+                }
                 const panel = renderEl.closest('.report-panel') || renderEl.parentNode;
                 return panel ? panel.querySelector('.highcharts-data-table') : null;
             };
@@ -2449,6 +2521,51 @@
                     chart.isDataTableVisible = isVisible;
                 }
                 return isVisible;
+            };
+
+            const syncChartFullscreenLayout = (chart, chartId = null, shouldScrollToTable = false) => {
+                if (!chart || !chart.renderTo || !chart.renderTo.isConnected) return;
+                const renderEl = chart.renderTo;
+                const panel = renderEl.closest('.report-panel') || renderEl.parentNode;
+                const inSingleFs = isSingleChartInFullscreen(chart);
+                const table = getTableElement(chart, chartId || renderEl.id);
+                const tableVisible = Boolean(table && table.style.display !== 'none' && !table.hidden);
+
+                renderEl.classList.toggle('is-single-chart-fullscreen', inSingleFs);
+
+                if (inSingleFs) {
+                    if (table && tableVisible) {
+                        if (table.parentElement !== renderEl) {
+                            renderEl.appendChild(table);
+                        }
+                        renderEl.classList.add('has-fullscreen-data-table');
+                        const rect = renderEl.getBoundingClientRect();
+                        const targetWidth = Math.max(320, Math.round(renderEl.clientWidth || rect.width || window.innerWidth));
+                        const targetHeight = Math.max(400, Math.round((window.innerHeight || rect.height || 760) * 0.62));
+                        chart.setSize(targetWidth, targetHeight, false);
+                        chart.redraw(false);
+
+                        if (shouldScrollToTable) {
+                            setTimeout(() => {
+                                try {
+                                    table.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                                } catch (e) {}
+                            }, 60);
+                        }
+                    } else {
+                        renderEl.classList.remove('has-fullscreen-data-table');
+                        const rect = renderEl.getBoundingClientRect();
+                        const targetWidth = Math.max(320, Math.round(renderEl.clientWidth || rect.width || window.innerWidth));
+                        const targetHeight = Math.max(320, Math.round(window.innerHeight || rect.height || 760));
+                        chart.setSize(targetWidth, targetHeight, false);
+                        chart.redraw(false);
+                    }
+                } else {
+                    renderEl.classList.remove('has-fullscreen-data-table');
+                    if (table && panel && table.parentElement === renderEl) {
+                        panel.insertBefore(table, renderEl.nextSibling);
+                    }
+                }
             };
 
             const toggleTable = (chart, chartId) => {
@@ -2470,6 +2587,7 @@
                         try { table.remove(); } catch (e) {}
                     }
                     chart.isDataTableVisible = false;
+                    syncChartFullscreenLayout(chart, chartId, false);
                 } else {
                     if (typeof chart.viewData === 'function') {
                         try { chart.viewData(); } catch (e) {}
@@ -2480,6 +2598,7 @@
                         newTable.style.display = '';
                         newTable.hidden = false;
                     }
+                    syncChartFullscreenLayout(chart, chartId, true);
                 }
             };
 
@@ -2711,7 +2830,7 @@
                                 [40, 120, 250, 450].forEach(delay => {
                                     setTimeout(() => {
                                         if (chart && chart.renderTo && chart.renderTo.isConnected && typeof chart.reflow === 'function') {
-                                            chart.reflow();
+                                            syncChartFullscreenLayout(chart, el.id, false);
                                         }
                                     }, delay);
                                 });
@@ -2791,7 +2910,7 @@
                                                 }
                                             }
                                         }, false);
-                                        chart.reflow();
+                                        syncChartFullscreenLayout(chart, el.id, false);
                                         chart.redraw(true);
                                     }, 80);
                                 });
@@ -2799,6 +2918,7 @@
                             fullscreenClose: function() {
                                 const chart = this;
                                 hideFloatingMenu();
+                                syncChartFullscreenLayout(chart, el.id, false);
                                 if (floatingMenuHome && floatingMenu.parentElement !== floatingMenuHome) {
                                     floatingMenuHome.insertBefore(
                                         floatingMenu,
@@ -3402,6 +3522,10 @@
                     if (window.Highcharts && window.Highcharts.charts) {
                         window.Highcharts.charts.forEach(chart => {
                             if (chart && chart.renderTo && chart.renderTo.isConnected && typeof chart.reflow === 'function') {
+                                if (isSingleChartInFullscreen(chart)) {
+                                    syncChartFullscreenLayout(chart, chart.renderTo.id, false);
+                                    return;
+                                }
                                 const { width, height } = chart.renderTo.getBoundingClientRect();
                                 if (width > 0 && height > 0) {
                                     const chartWidth = Math.round(width);
