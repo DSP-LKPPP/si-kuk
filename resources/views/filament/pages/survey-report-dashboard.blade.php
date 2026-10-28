@@ -2568,6 +2568,45 @@
                 }
             };
 
+            const ensureTableElement = (chart, chartId) => {
+                let table = getTableElement(chart, chartId);
+                if (!table && chart) {
+                    if (typeof chart.getTable === 'function') {
+                        try {
+                            const div = document.createElement('div');
+                            div.className = 'highcharts-data-table';
+                            div.innerHTML = chart.getTable();
+                            const renderEl = chart.renderTo || (chartId ? document.getElementById(chartId) : null);
+                            if (renderEl) {
+                                if (isSingleChartInFullscreen(chart)) {
+                                    renderEl.appendChild(div);
+                                } else if (renderEl.parentNode) {
+                                    renderEl.parentNode.insertBefore(div, renderEl.nextSibling);
+                                }
+                            }
+                            chart.dataTableDiv = div;
+                            table = div;
+                        } catch (e) {}
+                    }
+                    if (!table && typeof chart.viewData === 'function') {
+                        try {
+                            if (chart.options?.exporting) {
+                                chart.options.exporting.showTable = false;
+                            }
+                            chart.isDataTableVisible = false;
+                            chart.viewData();
+                            table = getTableElement(chart, chartId);
+                        } catch (e) {}
+                    }
+                }
+                if (table && typeof chart?.getTable === 'function' && !table.querySelector('table')) {
+                    try {
+                        table.innerHTML = chart.getTable();
+                    } catch (e) {}
+                }
+                return table;
+            };
+
             const toggleTable = (chart, chartId) => {
                 if (!chart) return;
                 const isShowing = isTableShowing(chart, chartId);
@@ -2577,14 +2616,16 @@
                     if (typeof chart.hideData === 'function') {
                         try { chart.hideData(); } catch (e) {}
                     }
+                    if (chart.options?.exporting) {
+                        chart.options.exporting.showTable = false;
+                    }
                     if (chart.dataTableDiv) {
                         chart.dataTableDiv.style.display = 'none';
-                        try { chart.dataTableDiv.remove(); } catch (e) {}
-                        delete chart.dataTableDiv;
+                        chart.dataTableDiv.hidden = true;
                     }
                     if (table) {
                         table.style.display = 'none';
-                        try { table.remove(); } catch (e) {}
+                        table.hidden = true;
                     }
                     chart.isDataTableVisible = false;
                     syncChartFullscreenLayout(chart, chartId, false);
@@ -2592,12 +2633,15 @@
                     if (typeof chart.viewData === 'function') {
                         try { chart.viewData(); } catch (e) {}
                     }
-                    chart.isDataTableVisible = true;
-                    const newTable = getTableElement(chart, chartId);
+                    const newTable = ensureTableElement(chart, chartId);
                     if (newTable) {
                         newTable.style.display = '';
                         newTable.hidden = false;
                     }
+                    if (chart.options?.exporting) {
+                        chart.options.exporting.showTable = true;
+                    }
+                    chart.isDataTableVisible = true;
                     syncChartFullscreenLayout(chart, chartId, true);
                 }
             };
