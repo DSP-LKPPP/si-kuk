@@ -124,7 +124,9 @@ test('participant, supervisor, and organizer report pages render the highcharts 
             ->assertSee('Rincian jawaban', false)
             ->assertSee('data-label="Subpertanyaan"', false)
             ->assertSee('highcharts-data-table', false)
-            ->assertSee('formatCatLabel', false)
+            ->assertSee('formatCatLabel(this.value, 44, 20, this)', false)
+            ->assertSee('allowOverlap: extraLabels.allowOverlap ?? true', false)
+            ->assertSee('rootLayoutObserver', false)
             ->assertSee('tableCaption: tableCaption', false)
             ->assertSee("viewData:'Lihat data tabel'", false);
     }

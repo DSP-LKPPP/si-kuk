@@ -334,7 +334,7 @@
         return false;
     }
 
-    function syncNoTopbarSidebarState() {
+    function syncNoTopbarSidebarState(emitToggle) {
         var layout = root.getAttribute('data-enc-layout');
         var sidebar = document.querySelector('.fi-sidebar');
         if (!sidebar || layout !== 'no_topbar' || !window.matchMedia || !window.matchMedia('(min-width: 64rem)').matches) {
@@ -354,18 +354,17 @@
         var isCollapsed = !isOpen;
         root.classList.toggle('enc-no-topbar-sidebar-collapsed', isCollapsed);
 
+        var railValue = isCollapsed
+            ? 'var(--collapsed-sidebar-width, var(--enc-sidebar-collapsed-width, 4.5rem))'
+            : 'var(--sidebar-width, var(--enc-sidebar-width, 16rem))';
+
+        root.style.setProperty('--enc-no-topbar-rail-width', railValue);
         var main = document.querySelector('.fi-main');
-        var width = Math.max(0, Math.ceil(sidebar.getBoundingClientRect().width));
-        if (isCollapsed && width > 96) {
-            var collapsedValue = 'var(--collapsed-sidebar-width, var(--enc-sidebar-collapsed-width, 4.5rem))';
-            root.style.setProperty('--enc-no-topbar-rail-width', collapsedValue);
-            if (main) main.style.setProperty('--enc-no-topbar-rail-width', collapsedValue);
-        } else if (width >= 48) {
-            root.style.setProperty('--enc-no-topbar-rail-width', width + 'px');
-            if (main) main.style.setProperty('--enc-no-topbar-rail-width', width + 'px');
+        if (main) {
+            main.style.setProperty('--enc-no-topbar-rail-width', railValue);
         }
 
-        if (wasCollapsed !== isCollapsed) {
+        if (emitToggle !== false && wasCollapsed !== isCollapsed) {
             window.dispatchEvent(new CustomEvent('enc-sidebar-toggled', { detail: { isOpen: isOpen } }));
         }
     }
@@ -381,7 +380,7 @@
         var lastOpen = store.isOpen;
         window.Alpine.effect(function () {
             var currentOpen = !!store.isOpen;
-            syncNoTopbarSidebarState();
+            syncNoTopbarSidebarState(false);
             if (currentOpen !== lastOpen) {
                 lastOpen = currentOpen;
                 window.dispatchEvent(new CustomEvent('enc-sidebar-toggled', { detail: { isOpen: currentOpen } }));

@@ -1755,8 +1755,21 @@
     }
 
     /* Hover Feedback on Axis & Truncated Labels */
+    .kuk-report .highcharts-xaxis-labels,
+    .kuk-report .highcharts-xaxis-labels > span,
+    .kuk-report .highcharts-axis-labels > span {
+        visibility: visible !important;
+        opacity: 1 !important;
+    }
     .chart-axis-cat {
         display: inline-block;
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        vertical-align: middle;
+        visibility: visible !important;
+        opacity: 1 !important;
         transition: color .15s ease;
         cursor: help;
     }

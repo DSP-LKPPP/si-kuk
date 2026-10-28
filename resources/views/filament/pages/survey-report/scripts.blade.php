@@ -22,22 +22,45 @@
                 .replace(/'/g, '&#039;');
         };
 
-        const formatCatLabel = (val, maxDesktop = 44, maxMobile = 20) => {
-            if (!val) return '';
+        const formatCatLabel = (val, maxDesktop = 44, maxMobile = 20, axisCtx = null) => {
+            if (val === null || val === undefined || val === '') return '';
             const text = String(val);
             const isMobile = window.innerWidth < 640;
             const activeFsElement = document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement || document.msFullscreenElement;
             const isChartFullscreen = Boolean(activeFsElement && activeFsElement.classList && activeFsElement.classList.contains('chart-area'));
-            const maxLen = isMobile ? maxMobile : (isChartFullscreen ? Math.max(maxDesktop, 64) : maxDesktop);
+
+            const chartObj = axisCtx?.chart || null;
+            const containerWidth = Math.round(
+                chartObj?.chartWidth
+                || chartObj?.renderTo?.getBoundingClientRect?.().width
+                || chartObj?.renderTo?.clientWidth
+                || 0
+            );
+
+            let maxLen = maxDesktop;
+            let maxW = '220px';
+
+            if (isMobile) {
+                maxLen = maxMobile;
+                maxW = '120px';
+            } else if (isChartFullscreen) {
+                maxLen = Math.max(maxDesktop, 64);
+                maxW = '420px';
+            } else if (containerWidth > 0 && containerWidth < 560) {
+                maxLen = containerWidth < 430 ? 22 : (containerWidth < 500 ? 26 : 30);
+                maxW = Math.max(115, Math.min(185, Math.floor(containerWidth * 0.36))) + 'px';
+            } else if (containerWidth >= 560) {
+                maxW = Math.max(160, Math.min(240, Math.floor(containerWidth * 0.36))) + 'px';
+            }
+
             const escapedFull = escapeHtml(text);
             const isDark = document.documentElement.classList.contains('dark') || document.body.classList.contains('dark');
             const catColor = isDark ? '#ffffff' : '#000000';
             if (text.length <= maxLen) {
-                return `<span class="chart-axis-cat" style="color:${catColor};font-weight:600;" title="${escapedFull}">${escapedFull}</span>`;
+                return `<span class="chart-axis-cat" style="color:${catColor};font-weight:600;display:inline-block;max-width:${maxW};overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle;" title="${escapedFull}">${escapedFull}</span>`;
             }
             const disp = text.substring(0, maxLen - 1) + '…';
-            const maxW = isMobile ? '120px' : (isChartFullscreen ? '420px' : '240px');
-            return `<span class="chart-axis-cat is-cut" title="${escapedFull}" style="color:${catColor};font-weight:600;cursor:help;display:inline-block;max-width:${maxW};overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(disp)}</span>`;
+            return `<span class="chart-axis-cat is-cut" title="${escapedFull}" style="color:${catColor};font-weight:600;cursor:help;display:inline-block;max-width:${maxW};overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle;">${escapeHtml(disp)}</span>`;
         };
 
         const isSingleChartInFullscreen = (chart) => {
@@ -702,6 +725,7 @@
                 credits: { enabled: false },
                 colors: palette,
                 chart: {
+                    animation: false,
                     style: { fontFamily: 'Inter, ui-sans-serif, system-ui, sans-serif' }
                 },
                 title: { style: { fontSize: '14px', fontWeight: '800', color: dark ? '#ffffff' : '#000000' } },
@@ -731,12 +755,18 @@
                 },
                 plotOptions: {
                     bar: {
+                        animation: false,
                         borderWidth: 0
                     },
                     column: {
+                        animation: false,
                         borderWidth: 0
                     },
+                    pie: {
+                        animation: false
+                    },
                     series: {
+                        animation: false,
                         borderWidth: 0
                     }
                 }
@@ -812,13 +842,28 @@
                     categories: cats,
                     lineColor: axisLine,
                     tickLength: 0,
+                    reserveSpace: true,
                     labels: {
-                        style: { color: axisText, fontSize: '10px', fontWeight: '600' },
+                        style: {
+                            color: axisText,
+                            fontSize: '10px',
+                            fontWeight: '600',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap'
+                        },
                         useHTML: true,
+                        step: 1,
+                        allowOverlap: true,
+                        reserveSpace: true,
+                        overflow: 'allow',
                         autoRotation: false,
                         rotation: 0,
-                        formatter: function() { return formatCatLabel(this.value, 44, 20); },
+                        formatter: function() { return formatCatLabel(this.value, 44, 20, this); },
                         ...extraLabels,
+                        step: extraLabels.step ?? 1,
+                        allowOverlap: extraLabels.allowOverlap ?? true,
+                        reserveSpace: true,
+                        overflow: 'allow',
                         autoRotation: false,
                         rotation: 0
                     },
@@ -1123,9 +1168,9 @@
                 chart: { type: 'bar', backgroundColor: 'transparent' },
                 xAxis: xCat(report.section_chart.index_labels, {
                     labels: {
-                        style: { color: axisText, fontSize: '10px' },
+                        style: { color: axisText, fontSize: '10px', fontWeight: '600' },
                         useHTML: true,
-                        formatter: function() { return formatCatLabel(this.value, 44, 20); }
+                        formatter: function() { return formatCatLabel(this.value, 44, 20, this); }
                     }
                 }),
                 yAxis: yVal({
@@ -1159,9 +1204,9 @@
                 chart: { type: 'bar', backgroundColor: 'transparent' },
                 xAxis: xCat(report.lowest_questions.labels, {
                     labels: {
-                        style: { color: axisText, fontSize: '10px' },
+                        style: { color: axisText, fontSize: '10px', fontWeight: '600' },
                         useHTML: true,
-                        formatter: function() { return formatCatLabel(this.value, 46, 20); }
+                        formatter: function() { return formatCatLabel(this.value, 46, 20, this); }
                     }
                 }),
                 yAxis: yVal({ max: 100 }),
@@ -1194,9 +1239,9 @@
                 xAxis: xCat(report.section_chart.count_labels, {
                     lineColor: 'transparent',
                     labels: {
-                        style: { color: axisText, fontSize: '10px' },
+                        style: { color: axisText, fontSize: '10px', fontWeight: '600' },
                         useHTML: true,
-                        formatter: function() { return formatCatLabel(this.value, 44, 20); }
+                        formatter: function() { return formatCatLabel(this.value, 44, 20, this); }
                     }
                 }),
                 yAxis: yVal({ allowDecimals: false }),
@@ -1226,9 +1271,9 @@
                 chart: { type: 'bar', backgroundColor: 'transparent' },
                 xAxis: xCat(data.categories, {
                     labels: {
-                        style: { color: axisText, fontSize: '10px' },
+                        style: { color: axisText, fontSize: '10px', fontWeight: '600' },
                         useHTML: true,
-                        formatter: function() { return formatCatLabel(this.value, 46, 20); }
+                        formatter: function() { return formatCatLabel(this.value, 46, 20, this); }
                     }
                 }),
                 yAxis: yVal({
@@ -1288,9 +1333,9 @@
                         xAxis: xCat(data.labels, {
                             lineColor: 'transparent',
                             labels: {
-                                style: { color: axisText, fontSize: '10px' },
+                                style: { color: axisText, fontSize: '10px', fontWeight: '600' },
                                 useHTML: true,
-                                formatter: function() { return formatCatLabel(this.value, 40, 18); }
+                                formatter: function() { return formatCatLabel(this.value, 40, 18, this); }
                             }
                         }),
                         yAxis: yVal({ allowDecimals: false }),
@@ -1322,9 +1367,9 @@
                     chart: { type: 'bar', backgroundColor: 'transparent' },
                     xAxis: xCat(att.rows.map(r => r.name), {
                         labels: {
-                            style: { color: axisText, fontSize: '10px' },
+                            style: { color: axisText, fontSize: '10px', fontWeight: '600' },
                             useHTML: true,
-                            formatter: function() { return formatCatLabel(this.value, 42, 18); }
+                            formatter: function() { return formatCatLabel(this.value, 42, 18, this); }
                         }
                     }),
                     yAxis: yVal({ allowDecimals: false }),
@@ -1388,9 +1433,9 @@
                 xAxis: xCat(report.issue_handlers.labels, {
                     lineColor: 'transparent',
                     labels: {
-                        style: { color: axisText, fontSize: '10px' },
+                        style: { color: axisText, fontSize: '10px', fontWeight: '600' },
                         useHTML: true,
-                        formatter: function() { return formatCatLabel(this.value, 40, 18); }
+                        formatter: function() { return formatCatLabel(this.value, 40, 18, this); }
                     }
                 }),
                 yAxis: yVal({ allowDecimals: false }),
@@ -1589,46 +1634,114 @@
 
         /* Chart Reflow & Layout Helpers */
         let reflowTimer = null;
+        let idleReflowHandle = null;
+
+        const getWidthBucket = (w) => {
+            if (w < 430) return 'xs';
+            if (w < 500) return 'sm';
+            if (w < 560) return 'md';
+            return 'lg';
+        };
+
+        const reflowSingleChart = (chart, rect, forceRedraw = false) => {
+            if (!chart || !chart.renderTo || !chart.renderTo.isConnected || typeof chart.reflow !== 'function') {
+                return;
+            }
+            if (isSingleChartInFullscreen(chart)) {
+                syncChartFullscreenLayout(chart, chart.renderTo.id, false);
+                return;
+            }
+
+            const box = rect || chart.renderTo.getBoundingClientRect();
+            if (box.width <= 0 || box.height <= 0) return;
+
+            const chartWidth = Math.round(box.width);
+            const chartHeight = Math.round(box.height);
+            const sizeChanged = Math.abs((chart.chartWidth || 0) - chartWidth) >= 2
+                || Math.abs((chart.chartHeight || 0) - chartHeight) >= 2;
+            const bucket = getWidthBucket(chartWidth);
+            const bucketChanged = chart._lastLabelBucket !== bucket;
+            chart._lastLabelBucket = bucket;
+
+            if (!sizeChanged && !bucketChanged && !forceRedraw) {
+                return;
+            }
+
+            if (chart.inverted && chart.xAxis?.[0] && (bucketChanged || forceRedraw)) {
+                chart.xAxis[0].isDirty = true;
+            }
+
+            if (sizeChanged) {
+                chart.setSize(chartWidth, chartHeight, false);
+            }
+
+            if (chart.renderTo.id === 'rp-trend' && chart.xAxis?.[0]) {
+                const step = Math.max(1, Math.ceil(
+                    report.trend.labels.length / Math.max(2, Math.floor(chartWidth / 88))
+                ));
+                if (chart.xAxis[0].options.labels.step !== step) {
+                    chart.xAxis[0].update({ labels: { step } }, false);
+                    chart.redraw(false);
+                    return;
+                }
+            }
+
+            if (!sizeChanged && (bucketChanged || forceRedraw)) {
+                chart.redraw(false);
+            }
+        };
 
         const performReflow = (forceRedraw = false) => {
+            if (idleReflowHandle) {
+                if (typeof window.cancelIdleCallback === 'function') {
+                    window.cancelIdleCallback(idleReflowHandle);
+                } else {
+                    clearTimeout(idleReflowHandle);
+                }
+                idleReflowHandle = null;
+            }
+
             window.requestAnimationFrame(() => {
-                if (window.Highcharts && window.Highcharts.charts) {
-                    window.Highcharts.charts.forEach(chart => {
-                        if (chart && chart.renderTo && chart.renderTo.isConnected && typeof chart.reflow === 'function') {
-                            if (isSingleChartInFullscreen(chart)) {
-                                syncChartFullscreenLayout(chart, chart.renderTo.id, false);
-                                return;
-                            }
-                            const { width, height } = chart.renderTo.getBoundingClientRect();
-                            if (width > 0 && height > 0) {
-                                const chartWidth = Math.round(width);
-                                const chartHeight = Math.round(height);
+                if (!window.Highcharts || !window.Highcharts.charts) return;
 
-                                if (chart.chartWidth !== chartWidth || chart.chartHeight !== chartHeight) {
-                                    chart.setSize(chartWidth, chartHeight, false);
-                                } else {
-                                    chart.reflow();
-                                }
+                const viewportHeight = window.innerHeight || 900;
+                const visibleQueue = [];
+                const offscreenQueue = [];
 
-                                if (chart.renderTo.id === 'rp-trend' && chart.xAxis?.[0]) {
-                                    const step = Math.max(1, Math.ceil(
-                                        report.trend.labels.length / Math.max(2, Math.floor(chart.chartWidth / 88))
-                                    ));
-                                    if (chart.xAxis[0].options.labels.step !== step) {
-                                        chart.xAxis[0].update({ labels: { step } }, false);
-                                        chart.redraw(false);
-                                    }
-                                } else if (forceRedraw) {
-                                    chart.redraw(false);
-                                }
-                            }
-                        }
-                    });
+                window.Highcharts.charts.forEach(chart => {
+                    if (!chart || !chart.renderTo || !chart.renderTo.isConnected) return;
+                    const rect = chart.renderTo.getBoundingClientRect();
+                    if (rect.width <= 0 || rect.height <= 0) return;
+
+                    if (rect.bottom >= -150 && rect.top <= viewportHeight + 150) {
+                        visibleQueue.push({ chart, rect });
+                    } else {
+                        offscreenQueue.push({ chart, rect });
+                    }
+                });
+
+                visibleQueue.forEach(({ chart, rect }) => {
+                    reflowSingleChart(chart, rect, forceRedraw);
+                });
+
+                if (offscreenQueue.length > 0) {
+                    const runOffscreen = () => {
+                        idleReflowHandle = null;
+                        offscreenQueue.forEach(({ chart }) => {
+                            reflowSingleChart(chart, null, forceRedraw);
+                        });
+                    };
+
+                    if (typeof window.requestIdleCallback === 'function') {
+                        idleReflowHandle = window.requestIdleCallback(runOffscreen, { timeout: 180 });
+                    } else {
+                        idleReflowHandle = setTimeout(runOffscreen, 24);
+                    }
                 }
             });
         };
 
-        const scheduleReflow = (delay = 80, forceRedraw = false) => {
+        const scheduleReflow = (delay = 32, forceRedraw = false) => {
             clearTimeout(reflowTimer);
             reflowTimer = setTimeout(() => {
                 performReflow(forceRedraw);
@@ -1637,7 +1750,7 @@
 
         /* Report Page Fullscreen Handlers */
         let reportResizeObserver = null;
-        let observedWidths = new WeakMap();
+        let lastObservedReportWidth = 0;
 
         const setupReportFullscreen = () => {
             const button = document.querySelector('[data-report-fullscreen]');
@@ -1648,30 +1761,18 @@
                 if (reportResizeObserver) {
                     reportResizeObserver.disconnect();
                 }
-                observedWidths = new WeakMap();
+                lastObservedReportWidth = Math.round(reportRoot.getBoundingClientRect().width);
                 reportResizeObserver = new ResizeObserver(entries => {
-                    const widthChanged = entries.some(entry => {
+                    for (const entry of entries) {
                         const newWidth = Math.round(entry.contentRect.width);
-                        const previousWidth = observedWidths.get(entry.target) || 0;
-                        observedWidths.set(entry.target, newWidth);
-
-                        return newWidth > 0 && Math.abs(newWidth - previousWidth) >= 2;
-                    });
-
-                    if (widthChanged) {
-                        scheduleReflow(120);
+                        if (newWidth > 0 && Math.abs(newWidth - lastObservedReportWidth) >= 3) {
+                            lastObservedReportWidth = newWidth;
+                            scheduleReflow(24, false);
+                            break;
+                        }
                     }
                 });
-
-                [
-                    reportRoot,
-                    document.querySelector('.fi-main'),
-                    document.querySelector('.fi-sidebar'),
-                    ...reportRoot.querySelectorAll('.chart-area')
-                ].filter(Boolean).forEach(element => {
-                    observedWidths.set(element, Math.round(element.getBoundingClientRect().width));
-                    reportResizeObserver.observe(element);
-                });
+                reportResizeObserver.observe(reportRoot);
             }
         };
         setupReportFullscreen();
@@ -1769,25 +1870,38 @@
         });
 
         /* Reflow after the native sidebar finishes its width transition. */
-        document.querySelector('.fi-sidebar')?.addEventListener('transitionend', event => {
-            if (['width', 'inline-size', 'transform'].includes(event.propertyName)) {
-                scheduleReflow(40);
+        const sidebarEl = document.querySelector('.fi-sidebar');
+        sidebarEl?.addEventListener('transitionend', event => {
+            if (event.target === sidebarEl && event.propertyName === 'width') {
+                scheduleReflow(24, false);
             }
         });
 
+        if (window.MutationObserver) {
+            const rootLayoutObserver = new MutationObserver(() => {
+                scheduleReflow(24, false);
+            });
+            rootLayoutObserver.observe(document.documentElement, {
+                attributes: true,
+                attributeFilter: ['data-enc-layout', 'data-enc-content']
+            });
+        }
+
         window.addEventListener('resize', () => {
-            scheduleReflow(120);
-        });
+            scheduleReflow(80, false);
+        }, { passive: true });
 
         window.addEventListener('enc-sidebar-toggled', () => {
-            scheduleReflow(50);
-            setTimeout(() => scheduleReflow(260), 100);
+            scheduleReflow(16, false);
+        });
+
+        window.addEventListener('enc-preference-updated', () => {
+            scheduleReflow(24, false);
         });
 
         const startChartsAndReflow = () => {
             renderCharts();
-            scheduleReflow(60);
-            setTimeout(() => scheduleReflow(180), 180);
+            scheduleReflow(40, false);
         };
 
         if (document.readyState === 'loading') {
@@ -1797,7 +1911,7 @@
         }
 
         window.addEventListener('load', () => {
-            scheduleReflow(50);
+            scheduleReflow(40, false);
         }, { once: true });
 
         document.addEventListener('livewire:navigated', () => {

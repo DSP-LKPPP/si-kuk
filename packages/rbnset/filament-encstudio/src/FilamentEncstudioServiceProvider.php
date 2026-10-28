@@ -204,16 +204,16 @@ class FilamentEncstudioServiceProvider extends ServiceProvider
     applyInitialNoTopbarState();
 
     // No Topbar uses a fixed native Filament sidebar. Keep the content canvas
-    // beside it, not underneath it, at desktop widths. We only add an offset
-    // when the real DOM geometry proves that the two surfaces overlap.
-    function syncNoTopbarRailGeometry() {
+    // beside it at desktop widths using declarative CSS tokens so toggling
+    // minimize/maximize never triggers per-frame layout thrashing.
+    var lastRailCollapsedState = null;
+
+    function syncNoTopbarRailGeometry(force) {
         if (root.getAttribute('data-enc-layout') !== 'no_topbar' || window.innerWidth < 1024) {
+            lastRailCollapsedState = null;
+            root.classList.remove('enc-no-topbar-sidebar-collapsed');
             return;
         }
-
-        var sidebar = document.querySelector('.fi-sidebar');
-        var main = document.querySelector('.fi-main');
-        if (!sidebar || !main) return;
 
         var isOpen = null;
         try {
@@ -226,62 +226,42 @@ class FilamentEncstudioServiceProvider extends ServiceProvider
             isOpen = !isDesktopPersistedCollapsed();
         }
 
-        root.classList.toggle('enc-no-topbar-sidebar-collapsed', !isOpen);
-
-        var sidebarRect = sidebar.getBoundingClientRect();
-        var width = Math.max(0, Math.ceil(sidebarRect.width));
-
-        if (!isOpen && width > 96) {
-            var collapsedValue = 'var(--collapsed-sidebar-width, var(--enc-sidebar-collapsed-width, 4.5rem))';
-            root.style.setProperty('--enc-no-topbar-rail-width', collapsedValue);
-            main.style.setProperty('--enc-no-topbar-rail-width', collapsedValue);
+        var isCollapsed = !isOpen;
+        if (!force && lastRailCollapsedState === isCollapsed && root.classList.contains('enc-no-topbar-sidebar-collapsed') === isCollapsed) {
             return;
         }
 
-        if (width < 48) {
-            var fallbackValue = isOpen
-                ? 'var(--sidebar-width, var(--enc-sidebar-width, 16rem))'
-                : 'var(--collapsed-sidebar-width, var(--enc-sidebar-collapsed-width, 4.5rem))';
-            root.style.setProperty('--enc-no-topbar-rail-width', fallbackValue);
-            main.style.setProperty('--enc-no-topbar-rail-width', fallbackValue);
-            return;
-        }
+        lastRailCollapsedState = isCollapsed;
+        root.classList.toggle('enc-no-topbar-sidebar-collapsed', isCollapsed);
 
-        // Publish the real rail width to CSS. Do not set margin/width directly
-        // here: the stylesheet owns the geometry so Full/Boxed content can
-        // reserve exactly the same rail without accumulating offsets.
-        root.style.setProperty('--enc-no-topbar-rail-width', width + 'px');
-        main.style.setProperty('--enc-no-topbar-rail-width', width + 'px');
+        var railValue = isCollapsed
+            ? 'var(--collapsed-sidebar-width, var(--enc-sidebar-collapsed-width, 4.5rem))'
+            : 'var(--sidebar-width, var(--enc-sidebar-width, 16rem))';
+
+        root.style.setProperty('--enc-no-topbar-rail-width', railValue);
+
+        var main = document.querySelector('.fi-main');
+        if (main) {
+            main.style.setProperty('--enc-no-topbar-rail-width', railValue);
+        }
     }
 
     function installNoTopbarRailObserver() {
         if (root.getAttribute('data-enc-layout') !== 'no_topbar') return;
 
-        var run = function () { window.requestAnimationFrame(syncNoTopbarRailGeometry); };
-        syncNoTopbarRailGeometry();
-        run();
+        syncNoTopbarRailGeometry(true);
 
-        var observer = new MutationObserver(run);
-        observer.observe(root, { attributes: true, attributeFilter: ['class', 'data-enc-layout'] });
+        var observer = new MutationObserver(function () {
+            syncNoTopbarRailGeometry(false);
+        });
+        observer.observe(root, { attributes: true, attributeFilter: ['data-enc-layout'] });
 
-        var sidebar = document.querySelector('.fi-sidebar');
-        if (sidebar) {
-            var sidebarObserver = new MutationObserver(run);
-            sidebarObserver.observe(sidebar, { attributes: true, attributeFilter: ['class', 'style'] });
-        }
-
-        var bodyObserver = new MutationObserver(run);
-        bodyObserver.observe(document.body, { childList: true, subtree: true });
-
-        window.addEventListener('resize', run, { passive: true });
-        window.addEventListener('enc-sidebar-toggled', run);
-
-        if (window.ResizeObserver) {
-            var resizeObserver = new ResizeObserver(run);
-            var main = document.querySelector('.fi-main');
-            if (sidebar) resizeObserver.observe(sidebar);
-            if (main) resizeObserver.observe(main);
-        }
+        window.addEventListener('resize', function () {
+            syncNoTopbarRailGeometry(false);
+        }, { passive: true });
+        window.addEventListener('enc-sidebar-toggled', function () {
+            syncNoTopbarRailGeometry(true);
+        });
     }
 
     if (document.readyState === 'loading') {
@@ -292,7 +272,7 @@ class FilamentEncstudioServiceProvider extends ServiceProvider
 
     document.addEventListener('livewire:navigated', function () {
         applyInitialNoTopbarState();
-        syncNoTopbarRailGeometry();
+        syncNoTopbarRailGeometry(true);
     });
 })();
 </script>
