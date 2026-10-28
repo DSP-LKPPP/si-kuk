@@ -242,6 +242,11 @@ test('organizer survey report in no_topbar layout preserves minimized sidebar st
         ->assertSee('data-chart-fs-exit', false)
         ->assertSee('handleChartFsFilterAction', false)
         ->assertSee('callServerChartFilter', false)
+        ->assertSee('const exitedSingleChartFullscreen = !isSingleChartFullscreen && wasSingleChartFullscreen;', false)
+        ->assertSee('restoreFloatingControlsHome', false)
+        ->assertSee('restoreScrollPosition', false)
+        ->assertSee('savedReportScrollTop', false)
+        ->assertSee('_savedNormalWidth', false)
         ->assertDontSee('<div class="chart-fs-modal-dialog" @click.stop>', false);
 
     $headScript = FilamentView::renderHook(PanelsRenderHook::HEAD_END);

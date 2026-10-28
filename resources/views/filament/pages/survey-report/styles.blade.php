@@ -999,10 +999,12 @@
     }
 
     /* Individual Chart Fullscreen */
-    .highcharts-fullscreen-chart,
     .highcharts-fullscreen-chart:fullscreen,
+    .highcharts-fullscreen-chart:-webkit-full-screen,
     .chart-area.is-single-chart-fullscreen,
-    .chart-area.is-single-chart-fullscreen:fullscreen {
+    .chart-area.is-single-chart-fullscreen:fullscreen,
+    .chart-area:fullscreen,
+    .chart-area:-webkit-full-screen {
         box-sizing: border-box !important;
         width: 100% !important;
         height: 100% !important;
@@ -1015,18 +1017,22 @@
         scrollbar-gutter: stable;
         animation: kukFullscreenFadeIn .28s cubic-bezier(0.16, 1, 0.3, 1);
     }
-    .dark .highcharts-fullscreen-chart,
-    html.dark .highcharts-fullscreen-chart,
     .dark .highcharts-fullscreen-chart:fullscreen,
     html.dark .highcharts-fullscreen-chart:fullscreen,
+    .dark .highcharts-fullscreen-chart:-webkit-full-screen,
+    html.dark .highcharts-fullscreen-chart:-webkit-full-screen,
     .dark .chart-area.is-single-chart-fullscreen,
     html.dark .chart-area.is-single-chart-fullscreen,
     .dark .chart-area.is-single-chart-fullscreen:fullscreen,
-    html.dark .chart-area.is-single-chart-fullscreen:fullscreen {
+    html.dark .chart-area.is-single-chart-fullscreen:fullscreen,
+    .dark .chart-area:fullscreen,
+    html.dark .chart-area:fullscreen,
+    .dark .chart-area:-webkit-full-screen,
+    html.dark .chart-area:-webkit-full-screen {
         background-color: #070b12 !important;
     }
-    .highcharts-fullscreen-chart.has-fullscreen-data-table,
     .highcharts-fullscreen-chart.has-fullscreen-data-table:fullscreen,
+    .highcharts-fullscreen-chart.has-fullscreen-data-table:-webkit-full-screen,
     .chart-area.is-single-chart-fullscreen.has-fullscreen-data-table,
     .chart-area.is-single-chart-fullscreen.has-fullscreen-data-table:fullscreen {
         display: flex !important;
@@ -1035,12 +1041,12 @@
         justify-content: flex-start !important;
         padding-bottom: 36px !important;
     }
-    .highcharts-fullscreen-chart.has-fullscreen-data-table > .highcharts-container,
+    .highcharts-fullscreen-chart.has-fullscreen-data-table:fullscreen > .highcharts-container,
     .chart-area.is-single-chart-fullscreen.has-fullscreen-data-table > .highcharts-container {
         flex: 0 0 auto !important;
         margin: 0 auto !important;
     }
-    .highcharts-fullscreen-chart > .highcharts-data-table,
+    .highcharts-fullscreen-chart:fullscreen > .highcharts-data-table,
     .chart-area.is-single-chart-fullscreen > .highcharts-data-table {
         flex: 0 0 auto;
         width: calc(100% - clamp(32px, 5vw, 64px));

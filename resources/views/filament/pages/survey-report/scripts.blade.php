@@ -63,8 +63,12 @@
             return `<span class="chart-axis-cat is-cut" title="${escapedFull}" style="color:${catColor};font-weight:600;cursor:help;display:inline-block;max-width:${maxW};overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle;">${escapeHtml(disp)}</span>`;
         };
 
+        let savedReportScrollTop = 0;
+        let savedWindowScrollY = 0;
+        let lastExitedSingleChartId = null;
+
         const isSingleChartInFullscreen = (chart) => {
-            if (!chart || !chart.renderTo) return false;
+            if (!chart || !chart.renderTo || chart._isClosingFullscreen) return false;
             const activeFsElement = (
                 document.fullscreenElement ||
                 document.webkitFullscreenElement ||
@@ -109,11 +113,11 @@
             }
         };
 
-        const syncChartFullscreenLayout = (chart, chartId = null, shouldScrollToTable = false) => {
+        const syncChartFullscreenLayout = (chart, chartId = null, shouldScrollToTable = false, forceExit = false) => {
             if (!chart || !chart.renderTo || !chart.renderTo.isConnected) return;
             const renderEl = chart.renderTo;
             const panel = renderEl.closest('.report-panel') || renderEl.parentNode;
-            const inSingleFs = isSingleChartInFullscreen(chart);
+            const inSingleFs = !forceExit && isSingleChartInFullscreen(chart);
             const table = getTableElement(chart, chartId || renderEl.id);
             const tableVisible = Boolean(table && table.style.display !== 'none' && !table.hidden);
 
@@ -147,13 +151,31 @@
                     chart.redraw(false);
                 }
             } else {
-                renderEl.classList.remove('has-fullscreen-data-table');
+                renderEl.classList.remove('is-single-chart-fullscreen', 'highcharts-fullscreen-chart', 'has-fullscreen-data-table');
+                renderEl.style.width = '';
+                renderEl.style.minHeight = '';
+                renderEl.style.maxHeight = '';
+                if (renderEl.dataset.initialHeight !== undefined) {
+                    renderEl.style.height = renderEl.dataset.initialHeight;
+                }
+                if (chart.options?.chart) {
+                    chart.options.chart.width = null;
+                    chart.options.chart.height = null;
+                }
                 if (table && panel && table.parentElement === renderEl) {
                     panel.insertBefore(table, renderEl.nextSibling);
                 }
                 const rect = renderEl.getBoundingClientRect();
-                if (rect.width > 0 && rect.height > 0) {
-                    chart.setSize(Math.max(200, Math.round(rect.width)), Math.max(180, Math.round(rect.height)), false);
+                const fallbackW = chart._savedNormalWidth || 0;
+                const fallbackH = chart._savedNormalHeight || 0;
+                const targetW = rect.width > 0 && rect.width < window.innerWidth ? Math.round(rect.width) : (fallbackW || Math.round(rect.width));
+                const targetH = rect.height > 0 && rect.height < window.innerHeight * 0.9 ? Math.round(rect.height) : (fallbackH || Math.round(rect.height));
+
+                if (targetW > 0 && targetH > 0) {
+                    if (chart.inverted && chart.xAxis?.[0]) {
+                        chart.xAxis[0].isDirty = true;
+                    }
+                    chart.setSize(Math.max(200, targetW), Math.max(180, targetH), false);
                 } else {
                     chart.setSize(null, null, false);
                 }
@@ -241,7 +263,11 @@
             }
         };
 
-        /* Advanced Fullscreen Chart Filter Controller */
+        /* Advanced Fullscreen Chart Filter & Floating Menu Controllers */
+        let currentActiveChartId = null;
+        const floatingMenu = document.getElementById('chart-floating-menu');
+        const floatingMenuHome = floatingMenu?.parentElement;
+        const floatingMenuHomeNextSibling = floatingMenu?.nextSibling;
         const chartFsToolbar = document.getElementById('chart-fs-toolbar');
         const chartFsToolbarHome = chartFsToolbar?.parentElement;
         const chartFsFilterBadge = document.getElementById('chart-fs-filter-badge');
@@ -250,6 +276,18 @@
         const chartFsModalHome = chartFsModal?.parentElement;
         let activeFullscreenChartId = null;
         let chartCustomFilterState = {};
+
+        const hideFloatingMenu = () => {
+            if (floatingMenu) {
+                floatingMenu.hidden = true;
+            }
+            currentActiveChartId = null;
+        };
+
+        const getChartById = (id) => {
+            if (!id || !window.Highcharts || !window.Highcharts.charts) return null;
+            return window.Highcharts.charts.find(c => c && c.renderTo && c.renderTo.id === id);
+        };
 
         const applySortAndLimitPairs = (labels, values, sort = 'default', limit = 0) => {
             let pairs = (labels || []).map((label, idx) => ({
@@ -434,6 +472,28 @@
         const closeChartFilterModal = () => {
             if (chartFsModal) {
                 chartFsModal.hidden = true;
+            }
+        };
+
+        const restoreFloatingControlsHome = () => {
+            hideFloatingMenu();
+            closeChartFilterModal();
+            if (chartFsToolbar) {
+                chartFsToolbar.hidden = true;
+                if (chartFsToolbarHome && chartFsToolbar.parentElement !== chartFsToolbarHome) {
+                    chartFsToolbarHome.appendChild(chartFsToolbar);
+                }
+            }
+            if (chartFsModal && chartFsModalHome && chartFsModal.parentElement !== chartFsModalHome) {
+                chartFsModalHome.appendChild(chartFsModal);
+            }
+            if (floatingMenu && floatingMenuHome && floatingMenu.parentElement !== floatingMenuHome) {
+                floatingMenuHome.insertBefore(
+                    floatingMenu,
+                    floatingMenuHomeNextSibling?.parentElement === floatingMenuHome
+                        ? floatingMenuHomeNextSibling
+                        : null
+                );
             }
         };
 
@@ -887,7 +947,31 @@
             const make = (id, options) => {
                 const el = document.getElementById(id);
                 if (!el) return;
+                if (el.dataset.initialHeight === undefined) {
+                    el.dataset.initialHeight = el.style.height || '';
+                }
+                if (
+                    (floatingMenu && el.contains(floatingMenu)) ||
+                    (chartFsToolbar && el.contains(chartFsToolbar)) ||
+                    (chartFsModal && el.contains(chartFsModal))
+                ) {
+                    restoreFloatingControlsHome();
+                }
+                const existingChart = getChartById(id);
+                if (existingChart && typeof existingChart.destroy === 'function') {
+                    existingChart._isClosingFullscreen = true;
+                    try {
+                        existingChart.destroy();
+                    } catch (e) {}
+                }
+                el.classList.remove('is-single-chart-fullscreen', 'highcharts-fullscreen-chart', 'has-fullscreen-data-table');
+                el.style.width = '';
+                el.style.minHeight = '';
+                el.style.maxHeight = '';
+                el.style.height = el.dataset.initialHeight;
+
                 const panel = el.closest('.report-panel');
+                panel?.querySelectorAll('.highcharts-data-table').forEach(tableEl => tableEl.remove());
                 const headingTitle = panel?.querySelector('.panel-heading h2')?.textContent?.trim() || 'Grafik Laporan';
                 const headingSubtitle = panel?.querySelector('.panel-heading p')?.textContent?.trim() || '';
                 const tableCaption = 'Tabel Data: ' + headingTitle;
@@ -901,6 +985,16 @@
                     events: {
                         fullscreenOpen: function() {
                             const chart = this;
+                            chart._isClosingFullscreen = false;
+                            chart._savedNormalWidth = chart.chartWidth || Math.round(el.getBoundingClientRect().width) || 0;
+                            chart._savedNormalHeight = chart.chartHeight || Math.round(el.getBoundingClientRect().height) || 0;
+
+                            const reportRoot = document.querySelector('.kuk-report');
+                            if (reportRoot) {
+                                savedReportScrollTop = reportRoot.scrollTop;
+                            }
+                            savedWindowScrollY = window.scrollY || 0;
+
                             activeFullscreenChartId = el.id;
                             if (floatingMenu && chart.renderTo && floatingMenu.parentElement !== chart.renderTo) {
                                 chart.renderTo.append(floatingMenu);
@@ -991,38 +1085,33 @@
                                 }
                             }, false);
 
-                            syncChartFullscreenLayout(chart, el.id, false);
-                            chart.redraw(false);
+                            window.requestAnimationFrame(() => {
+                                if (chart && chart.renderTo && chart.renderTo.isConnected) {
+                                    syncChartFullscreenLayout(chart, el.id, false, false);
+                                }
+                            });
 
-                            [40, 120, 260].forEach(delay => {
+                            [50, 140].forEach(delay => {
                                 setTimeout(() => {
-                                    if (chart && chart.renderTo && chart.renderTo.isConnected && typeof chart.reflow === 'function') {
-                                        syncChartFullscreenLayout(chart, el.id, false);
+                                    if (chart && chart.renderTo && chart.renderTo.isConnected && !chart._isClosingFullscreen) {
+                                        syncChartFullscreenLayout(chart, el.id, false, false);
                                     }
                                 }, delay);
                             });
                         },
                         fullscreenClose: function() {
                             const chart = this;
-                            hideFloatingMenu();
-                            closeChartFilterModal();
-                            if (chartFsToolbar) {
-                                chartFsToolbar.hidden = true;
-                                if (chartFsToolbarHome && chartFsToolbar.parentElement !== chartFsToolbarHome) {
-                                    chartFsToolbarHome.appendChild(chartFsToolbar);
-                                }
+                            chart._isClosingFullscreen = true;
+                            lastExitedSingleChartId = el.id;
+
+                            if (chart.fullscreen) {
+                                chart.fullscreen.origWidth = chart._savedNormalWidth || undefined;
+                                chart.fullscreen.origHeight = chart._savedNormalHeight || undefined;
+                                chart.fullscreen.origWidthOption = undefined;
+                                chart.fullscreen.origHeightOption = undefined;
                             }
-                            if (chartFsModal && chartFsModalHome && chartFsModal.parentElement !== chartFsModalHome) {
-                                chartFsModalHome.appendChild(chartFsModal);
-                            }
-                            if (floatingMenuHome && floatingMenu && floatingMenu.parentElement !== floatingMenuHome) {
-                                floatingMenuHome.insertBefore(
-                                    floatingMenu,
-                                    floatingMenuHomeNextSibling?.parentElement === floatingMenuHome
-                                        ? floatingMenuHomeNextSibling
-                                        : null
-                                );
-                            }
+
+                            restoreFloatingControlsHome();
                             if (activeFullscreenChartId === el.id) {
                                 activeFullscreenChartId = null;
                             }
@@ -1030,6 +1119,8 @@
                             chart.update({
                                 chart: {
                                     backgroundColor: 'transparent',
+                                    width: null,
+                                    height: null,
                                     spacingTop: 12,
                                     spacingRight: 14,
                                     spacingBottom: 12,
@@ -1068,16 +1159,23 @@
                                 applyReportDatasetToChart(chart, el.id, report, 'default', 0);
                             }
 
-                            syncChartFullscreenLayout(chart, el.id, false);
+                            syncChartFullscreenLayout(chart, el.id, false, true);
                             chart.redraw(false);
 
-                            [40, 140, 280].forEach(delay => {
-                                setTimeout(() => {
-                                    if (chart && chart.renderTo && chart.renderTo.isConnected && typeof chart.reflow === 'function') {
-                                        syncChartFullscreenLayout(chart, el.id, false);
-                                        chart.reflow();
-                                    }
-                                }, delay);
+                            const restoreAfterExit = () => {
+                                if (!chart || !chart.renderTo || !chart.renderTo.isConnected) return;
+                                chart._isClosingFullscreen = false;
+                                syncChartFullscreenLayout(chart, el.id, false, true);
+                                const reportRoot = document.querySelector('.kuk-report');
+                                const activeFs = document.fullscreenElement || document.webkitFullscreenElement;
+                                if (reportRoot && activeFs === reportRoot) {
+                                    reportRoot.scrollTop = savedReportScrollTop;
+                                }
+                            };
+
+                            window.requestAnimationFrame(restoreAfterExit);
+                            [40, 120, 240].forEach(delay => {
+                                setTimeout(restoreAfterExit, delay);
                             });
                         },
                         ...(options.chart?.events || {})
@@ -1460,26 +1558,9 @@
         };
 
         /* Floating Dropdown Menu Controller for Chart Headers */
-        let currentActiveChartId = null;
-        const floatingMenu = document.getElementById('chart-floating-menu');
-        const floatingMenuHome = floatingMenu?.parentElement;
-        const floatingMenuHomeNextSibling = floatingMenu?.nextSibling;
-
         ['mousedown', 'pointerdown', 'touchstart'].forEach(evtName => {
             floatingMenu?.addEventListener(evtName, (e) => e.stopPropagation());
         });
-
-        const hideFloatingMenu = () => {
-            if (floatingMenu) {
-                floatingMenu.hidden = true;
-            }
-            currentActiveChartId = null;
-        };
-
-        const getChartById = (id) => {
-            if (!window.Highcharts || !window.Highcharts.charts) return null;
-            return window.Highcharts.charts.find(c => c && c.renderTo && c.renderTo.id === id);
-        };
 
         const openFloatingMenu = (chartId, anchor = null) => {
             const chart = getChartById(chartId);
@@ -1634,7 +1715,6 @@
 
         /* Chart Reflow & Layout Helpers */
         let reflowTimer = null;
-        let idleReflowHandle = null;
 
         const getWidthBucket = (w) => {
             if (w < 430) return 'xs';
@@ -1667,12 +1747,10 @@
                 return;
             }
 
-            if (chart.inverted && chart.xAxis?.[0] && (bucketChanged || forceRedraw)) {
-                chart.xAxis[0].isDirty = true;
-            }
-
             if (sizeChanged) {
                 chart.setSize(chartWidth, chartHeight, false);
+            } else if (forceRedraw) {
+                chart.reflow();
             }
 
             if (chart.renderTo.id === 'rp-trend' && chart.xAxis?.[0]) {
@@ -1681,63 +1759,32 @@
                 ));
                 if (chart.xAxis[0].options.labels.step !== step) {
                     chart.xAxis[0].update({ labels: { step } }, false);
-                    chart.redraw(false);
-                    return;
                 }
             }
 
-            if (!sizeChanged && (bucketChanged || forceRedraw)) {
+            if (chart.inverted && chart.xAxis?.[0] && (sizeChanged || bucketChanged || forceRedraw)) {
+                chart.xAxis[0].isDirty = true;
+                chart.redraw(false);
+            } else if (forceRedraw) {
                 chart.redraw(false);
             }
         };
 
         const performReflow = (forceRedraw = false) => {
-            if (idleReflowHandle) {
-                if (typeof window.cancelIdleCallback === 'function') {
-                    window.cancelIdleCallback(idleReflowHandle);
-                } else {
-                    clearTimeout(idleReflowHandle);
-                }
-                idleReflowHandle = null;
-            }
-
             window.requestAnimationFrame(() => {
                 if (!window.Highcharts || !window.Highcharts.charts) return;
 
-                const viewportHeight = window.innerHeight || 900;
-                const visibleQueue = [];
-                const offscreenQueue = [];
-
+                const measuredQueue = [];
                 window.Highcharts.charts.forEach(chart => {
                     if (!chart || !chart.renderTo || !chart.renderTo.isConnected) return;
                     const rect = chart.renderTo.getBoundingClientRect();
                     if (rect.width <= 0 || rect.height <= 0) return;
-
-                    if (rect.bottom >= -150 && rect.top <= viewportHeight + 150) {
-                        visibleQueue.push({ chart, rect });
-                    } else {
-                        offscreenQueue.push({ chart, rect });
-                    }
+                    measuredQueue.push({ chart, rect });
                 });
 
-                visibleQueue.forEach(({ chart, rect }) => {
+                measuredQueue.forEach(({ chart, rect }) => {
                     reflowSingleChart(chart, rect, forceRedraw);
                 });
-
-                if (offscreenQueue.length > 0) {
-                    const runOffscreen = () => {
-                        idleReflowHandle = null;
-                        offscreenQueue.forEach(({ chart }) => {
-                            reflowSingleChart(chart, null, forceRedraw);
-                        });
-                    };
-
-                    if (typeof window.requestIdleCallback === 'function') {
-                        idleReflowHandle = window.requestIdleCallback(runOffscreen, { timeout: 180 });
-                    } else {
-                        idleReflowHandle = setTimeout(runOffscreen, 24);
-                    }
-                }
             });
         };
 
@@ -1835,7 +1882,7 @@
             );
             const isFullscreen = Boolean(activeFsElement);
             const isSingleChartFullscreen = Boolean(activeFsElement && activeFsElement.classList && activeFsElement.classList.contains('chart-area'));
-            const exitedSingleChartFullscreen = !isFullscreen && wasSingleChartFullscreen;
+            const exitedSingleChartFullscreen = !isSingleChartFullscreen && wasSingleChartFullscreen;
             wasSingleChartFullscreen = isSingleChartFullscreen;
 
             document.querySelectorAll('[data-report-fullscreen]').forEach(btn => {
@@ -1851,17 +1898,42 @@
                 }
             });
 
-            if (!isSingleChartFullscreen && !exitedSingleChartFullscreen) {
+            if (exitedSingleChartFullscreen) {
+                const reportRoot = document.querySelector('.kuk-report');
+                restoreFloatingControlsHome();
+                chartCustomFilterState = {};
+                updateChartFsFilterBadge(false);
+
+                const restoreScrollPosition = () => {
+                    if (reportRoot && activeFsElement === reportRoot) {
+                        reportRoot.scrollTop = savedReportScrollTop;
+                    } else if (!activeFsElement && savedWindowScrollY > 0) {
+                        window.scrollTo(0, savedWindowScrollY);
+                    }
+                };
+
+                window.requestAnimationFrame(() => {
+                    renderCharts();
+                    restoreScrollPosition();
+                    performReflow(true);
+                });
+                [50, 150, 280].forEach(delay => {
+                    setTimeout(() => {
+                        restoreScrollPosition();
+                        performReflow(true);
+                    }, delay);
+                });
+            } else if (!isSingleChartFullscreen) {
+                restoreFloatingControlsHome();
                 window.requestAnimationFrame(() => {
                     renderCharts();
                     performReflow(true);
                 });
                 [60, 180, 340].forEach(delay => {
-                    setTimeout(() => performReflow(true), delay);
+                    setTimeout(() => {
+                        performReflow(true);
+                    }, delay);
                 });
-            } else {
-                scheduleReflow(50, true);
-                setTimeout(() => performReflow(true), 220);
             }
         };
 
