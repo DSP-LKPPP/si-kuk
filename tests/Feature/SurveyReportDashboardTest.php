@@ -233,7 +233,14 @@ test('organizer survey report in no_topbar layout preserves minimized sidebar st
         ->assertSee('.kuk-report:fullscreen > *:not(.report-fullscreen-floating):not(.chart-dropdown-menu)', false)
         ->assertSee('syncChartFullscreenLayout', false)
         ->assertSee('ensureTableElement', false)
-        ->assertSee('has-fullscreen-data-table', false);
+        ->assertSee('has-fullscreen-data-table', false)
+        ->assertSee('chart-fs-filter-modal', false)
+        ->assertSee('data-chart-fs-open-filter', false)
+        ->assertSee('data-chart-fs-open-menu', false)
+        ->assertSee('data-chart-fs-exit', false)
+        ->assertSee('handleChartFsFilterAction', false)
+        ->assertSee('callServerChartFilter', false)
+        ->assertDontSee('<div class="chart-fs-modal-dialog" @click.stop>', false);
 
     $headScript = FilamentView::renderHook(PanelsRenderHook::HEAD_END);
     $bodyEndScript = FilamentView::renderHook(PanelsRenderHook::BODY_END);
@@ -245,4 +252,58 @@ test('organizer survey report in no_topbar layout preserves minimized sidebar st
         ->and((string) $bodyEndScript)
         ->toContain("previousBoundLayout === 'compact'")
         ->toContain('bindSidebarStateWatcher()');
+});
+
+test('fullscreen chart advanced filter returns isolated report dataset without mutating page filter state', function (): void {
+    Gate::before(fn (): bool => true);
+
+    $type = QuestionnaireType::firstOrCreate(['code' => 'uji_kompetensi'], ['name' => 'Kuesioner Uji Kompetensi', 'is_active' => true]);
+    $level1 = QuestionnaireLevel::firstOrCreate(['code' => 'level_1'], ['name' => 'PBJP Level 1', 'sort_order' => 1, 'is_active' => true]);
+    $level2 = QuestionnaireLevel::firstOrCreate(['code' => 'level_2'], ['name' => 'PBJP Level 2', 'sort_order' => 2, 'is_active' => true]);
+
+    $sessionOnline = AssessmentSession::create([
+        'questionnaire_type_id' => $type->id,
+        'questionnaire_level_id' => $level1->id,
+        'name' => 'Program Online A',
+        'delivery_mode' => 'online',
+        'status' => 'open',
+        'starts_at' => now(),
+        'ends_at' => now()->addHour(),
+    ]);
+    $sessionOnsite = AssessmentSession::create([
+        'questionnaire_type_id' => $type->id,
+        'questionnaire_level_id' => $level2->id,
+        'name' => 'Program Onsite B',
+        'delivery_mode' => 'ujian_daerah',
+        'status' => 'open',
+        'starts_at' => now(),
+        'ends_at' => now()->addHour(),
+    ]);
+
+    seedReportDataFor('pelaksana', $sessionOnline);
+    seedReportDataFor('pelaksana', $sessionOnsite);
+
+    $admin = User::create([
+        'name' => 'Admin Chart Filter',
+        'email' => 'admin.chartfilter@example.com',
+        'password' => 'Password123!',
+        'account_status' => 'approved',
+        'approved_at' => now(),
+    ]);
+
+    $component = Livewire::actingAs($admin)->test(OrganizerSurveyReport::class);
+    $component->assertSet('mode', 'all');
+
+    /** @var OrganizerSurveyReport $instance */
+    $instance = $component->instance();
+    $filtered = $instance->filterFullscreenChartData([
+        'mode' => 'online',
+        'levels' => [(string) $level1->id],
+        'programs' => [(string) $sessionOnline->id],
+        'period' => 'all',
+    ]);
+
+    expect($filtered['kpis']['responses'])->toBe(2)
+        ->and($filtered['kpis']['programs'])->toBe(1)
+        ->and($instance->mode)->toBe('all');
 });

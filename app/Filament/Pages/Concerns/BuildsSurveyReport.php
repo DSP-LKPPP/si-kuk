@@ -9,6 +9,7 @@ use App\Models\QuestionnaireLevel;
 use App\Services\SurveyReportAnalytics;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
+use Livewire\Attributes\Renderless;
 
 /**
  * Filter & pembangunan data dashboard laporan kuesioner yang dipakai bersama
@@ -115,6 +116,56 @@ trait BuildsSurveyReport
         ];
     }
 
+    /**
+     * Menghitung ulang data grafik ketika pengguna menerapkan filter tingkat lanjut (advanced filter)
+     * pada grafik yang sedang berada dalam mode layar penuh, tanpa mengubah filter halaman utama.
+     *
+     * @param  array<string, mixed>  $filters
+     * @return array<string, mixed>
+     */
+    #[Renderless]
+    public function filterFullscreenChartData(array $filters): array
+    {
+        if (method_exists($this, 'skipRender')) {
+            $this->skipRender();
+        }
+
+        $rawMode = (string) ($filters['mode'] ?? $this->mode);
+        $mode = in_array($rawMode, ['all', 'online', 'ujian_daerah'], true) ? $rawMode : 'all';
+
+        $rawLevels = $filters['levels'] ?? [];
+        $levelList = is_array($rawLevels) ? array_values(array_map('strval', $rawLevels)) : [];
+
+        $rawPrograms = $filters['programs'] ?? [];
+        $programList = is_array($rawPrograms) ? array_values(array_map('strval', $rawPrograms)) : [];
+
+        $rawPeriod = (string) ($filters['period'] ?? 'all');
+        $period = in_array($rawPeriod, ['7d', '30d', '90d', '12m', 'last_month', 'this_year', 'all', 'custom'], true)
+            ? $rawPeriod
+            : 'all';
+
+        $startDate = $this->validatedDate($filters['start_date'] ?? null);
+        $endDate = $this->validatedDate($filters['end_date'] ?? null);
+        if ($startDate && $endDate && $startDate > $endDate) {
+            [$startDate, $endDate] = [$endDate, $startDate];
+        }
+        if ($startDate || $endDate) {
+            $period = 'custom';
+        }
+
+        [$from, $to] = $this->resolveCustomDateRange($period, $startDate, $endDate);
+
+        return (new SurveyReportAnalytics($this->audience(), [
+            'mode' => $mode,
+            'levels' => $levelList,
+            'programs' => $programList,
+            'level' => $levelList === [] ? 'all' : $levelList,
+            'program' => $programList === [] ? 'all' : $programList,
+            'from' => $from,
+            'to' => $to,
+        ]))->build();
+    }
+
     private function validatedDate(mixed $value): ?string
     {
         if (! is_string($value) || trim($value) === '') {
@@ -131,15 +182,21 @@ trait BuildsSurveyReport
     /** @return array{0: ?Carbon, 1: ?Carbon} */
     private function dateRange(): array
     {
-        if ($this->startDate || $this->endDate) {
+        return $this->resolveCustomDateRange($this->period, $this->startDate, $this->endDate);
+    }
+
+    /** @return array{0: ?Carbon, 1: ?Carbon} */
+    private function resolveCustomDateRange(string $period, ?string $startDate, ?string $endDate): array
+    {
+        if ($startDate || $endDate) {
             return [
-                $this->startDate ? Carbon::parse($this->startDate)->startOfDay() : null,
-                $this->endDate ? Carbon::parse($this->endDate)->endOfDay() : null,
+                $startDate ? Carbon::parse($startDate)->startOfDay() : null,
+                $endDate ? Carbon::parse($endDate)->endOfDay() : null,
             ];
         }
 
         $now = now();
-        $from = match ($this->period) {
+        $from = match ($period) {
             '7d' => $now->copy()->subDays(6)->startOfDay(),
             '30d' => $now->copy()->subDays(29)->startOfDay(),
             '90d' => $now->copy()->subDays(89)->startOfDay(),
@@ -148,7 +205,7 @@ trait BuildsSurveyReport
             'this_year' => $now->copy()->startOfYear(),
             default => null,
         };
-        $to = $this->period === 'last_month' ? $now->copy()->subMonthNoOverflow()->endOfMonth() : null;
+        $to = $period === 'last_month' ? $now->copy()->subMonthNoOverflow()->endOfMonth() : null;
 
         return [$from, $to];
     }

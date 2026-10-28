@@ -1,0 +1,213 @@
+{{-- Floating Exit Fullscreen Button in Report Fullscreen --}}
+<div class="report-fullscreen-floating">
+    <button type="button" class="report-fullscreen-floating-btn" data-report-fullscreen aria-pressed="true" title="Tutup mode layar penuh">
+        <x-filament::icon icon="heroicon-o-arrows-pointing-in" class="h-4 w-4" />
+        <span>Sembunyikan layar penuh</span>
+    </button>
+</div>
+
+<footer class="report-disclaimer">
+    <x-filament::icon icon="heroicon-o-shield-check" class="h-5 w-5" />
+    <p><strong>Perlindungan data responden.</strong> Laporan ini menyajikan data agregat, bukan jawaban per individu. Indeks penilaian adalah rerata skala terhadap skala maksimum butir (0–100) dan tidak boleh ditafsirkan sebagai nilai ujian atau penentu kelulusan.</p>
+</footer>
+
+{{-- Floating Context Menu for Charts --}}
+<div id="chart-floating-menu" class="chart-dropdown-menu" role="menu" aria-label="Menu opsi grafik" hidden>
+    <button type="button" class="chart-menu-item" data-menu-action="fullscreen">
+        <x-filament::icon icon="heroicon-o-arrows-pointing-out" class="h-4 w-4" />
+        <span data-menu-text="fullscreen">Tampilkan layar penuh</span>
+    </button>
+    <button type="button" class="chart-menu-item" data-menu-action="advancedFilter" data-menu-fullscreen-only hidden>
+        <x-filament::icon icon="heroicon-o-funnel" class="h-4 w-4" />
+        <span>Filter lanjutan grafik</span>
+    </button>
+    <button type="button" class="chart-menu-item" data-menu-action="print">
+        <x-filament::icon icon="heroicon-o-printer" class="h-4 w-4" />
+        <span>Cetak grafik</span>
+    </button>
+    <div class="chart-menu-divider" role="separator"></div>
+    <button type="button" class="chart-menu-item" data-menu-action="png">
+        <x-filament::icon icon="heroicon-o-photo" class="h-4 w-4" />
+        <span>Unduh gambar PNG</span>
+    </button>
+    <button type="button" class="chart-menu-item" data-menu-action="jpeg">
+        <x-filament::icon icon="heroicon-o-photo" class="h-4 w-4" />
+        <span>Unduh gambar JPEG</span>
+    </button>
+    <button type="button" class="chart-menu-item" data-menu-action="pdf">
+        <x-filament::icon icon="heroicon-o-document-arrow-down" class="h-4 w-4" />
+        <span>Unduh dokumen PDF</span>
+    </button>
+    <button type="button" class="chart-menu-item" data-menu-action="svg">
+        <x-filament::icon icon="heroicon-o-code-bracket-square" class="h-4 w-4" />
+        <span>Unduh vektor SVG</span>
+    </button>
+    <div class="chart-menu-divider" role="separator"></div>
+    <button type="button" class="chart-menu-item" data-menu-action="csv">
+        <x-filament::icon icon="heroicon-o-table-cells" class="h-4 w-4" />
+        <span>Unduh CSV</span>
+    </button>
+    <button type="button" class="chart-menu-item" data-menu-action="xls">
+        <x-filament::icon icon="heroicon-o-document-text" class="h-4 w-4" />
+        <span>Unduh Excel</span>
+    </button>
+    <div class="chart-menu-divider" role="separator"></div>
+    <button type="button" class="chart-menu-item" data-menu-action="viewData">
+        <x-filament::icon icon="heroicon-o-view-columns" class="h-4 w-4" />
+        <span data-menu-text="viewData">Lihat data tabel</span>
+    </button>
+</div>
+
+{{-- Floating Toolbar & Advanced Filter Modal inside Individual Chart Fullscreen --}}
+<div id="chart-fs-toolbar" class="chart-fs-toolbar" hidden>
+    <span id="chart-fs-filter-badge" class="chart-fs-filter-badge" hidden>Filter khusus aktif</span>
+    <button type="button" class="chart-fs-filter-btn" data-chart-fs-open-filter title="Filter lanjutan untuk grafik ini">
+        <x-filament::icon icon="heroicon-o-funnel" class="h-4 w-4" />
+        <span>Filter Grafik</span>
+    </button>
+    <button type="button" class="chart-fs-icon-btn" data-chart-fs-open-menu title="Opsi & ekspor grafik" aria-label="Opsi grafik">
+        <x-filament::icon icon="heroicon-o-bars-3" class="h-4 w-4" />
+    </button>
+    <button type="button" class="chart-fs-icon-btn is-danger" data-chart-fs-exit title="Sembunyikan layar penuh" aria-label="Sembunyikan layar penuh">
+        <x-filament::icon icon="heroicon-o-arrows-pointing-in" class="h-4 w-4" />
+    </button>
+</div>
+
+<div id="chart-fs-filter-modal" class="chart-fs-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="chart-fs-modal-title" hidden>
+    <div class="chart-fs-modal-dialog">
+        <div class="chart-fs-modal-header">
+            <div>
+                <span class="chart-fs-modal-eyebrow">ADVANCED CHART FILTER</span>
+                <h3 id="chart-fs-modal-title">Filter Grafik Layar Penuh</h3>
+                <p id="chart-fs-modal-subtitle">Filter ini hanya berlaku selama grafik berada di mode layar penuh dan otomatis kembali mengikuti filter halaman saat ditutup.</p>
+            </div>
+            <button type="button" class="chart-fs-modal-close" data-chart-fs-close-filter aria-label="Tutup dialog filter">
+                <x-filament::icon icon="heroicon-o-x-mark" class="h-5 w-5" />
+            </button>
+        </div>
+
+        <div class="chart-fs-modal-body">
+            <div class="chart-fs-grid">
+                <label class="chart-fs-field">
+                    <span>Mode ujian</span>
+                    <select id="cfs-mode">
+                        <option value="all">Semua mode</option>
+                        <option value="online">Online</option>
+                        <option value="ujian_daerah">Ujian Daerah (Onsite)</option>
+                    </select>
+                </label>
+
+                <label class="chart-fs-field">
+                    <span>Periode cepat</span>
+                    <select id="cfs-period">
+                        <option value="7d">7 hari terakhir</option>
+                        <option value="30d">30 hari terakhir</option>
+                        <option value="90d">90 hari terakhir</option>
+                        <option value="12m">12 bulan terakhir</option>
+                        <option value="last_month">Bulan lalu</option>
+                        <option value="this_year">Tahun ini</option>
+                        <option value="all">Semua periode</option>
+                        <option value="custom">Rentang khusus</option>
+                    </select>
+                </label>
+
+                <label class="chart-fs-field cfs-date-wrap" hidden>
+                    <span>Dari tanggal</span>
+                    <input type="date" id="cfs-start-date" />
+                </label>
+
+                <label class="chart-fs-field cfs-date-wrap" hidden>
+                    <span>Sampai tanggal</span>
+                    <input type="date" id="cfs-end-date" />
+                </label>
+            </div>
+
+            <div class="chart-fs-multi-grid">
+                {{-- Multi-select Level --}}
+                <div class="chart-fs-multi-box">
+                    <div class="chart-fs-multi-head">
+                        <span>Level kuesioner</span>
+                        <div class="chart-fs-multi-actions">
+                            <button type="button" data-cfs-select-all="levels">Pilih semua</button>
+                            <span>·</span>
+                            <button type="button" data-cfs-clear-all="levels">Batal</button>
+                        </div>
+                    </div>
+                    <div class="chart-fs-multi-list" id="cfs-levels-list">
+                        @foreach($levelOptions as $id => $name)
+                            <label class="chart-fs-check-item" title="{{ $name }}">
+                                <input type="checkbox" value="{{ $id }}" data-cfs-check="levels" />
+                                <span>{{ $name }}</span>
+                            </label>
+                        @endforeach
+                    </div>
+                </div>
+
+                {{-- Multi-select Program --}}
+                <div class="chart-fs-multi-box">
+                    <div class="chart-fs-multi-head">
+                        <span>Program / pelaksana</span>
+                        <div class="chart-fs-multi-actions">
+                            <button type="button" data-cfs-select-all="programs">Pilih semua</button>
+                            <span>·</span>
+                            <button type="button" data-cfs-clear-all="programs">Batal</button>
+                        </div>
+                    </div>
+                    @if(count($programOptions) > 5)
+                        <div class="chart-fs-multi-search">
+                            <input type="text" id="cfs-program-search" placeholder="Cari program / pelaksana..." />
+                        </div>
+                    @endif
+                    <div class="chart-fs-multi-list" id="cfs-programs-list">
+                        @foreach($programOptions as $id => $name)
+                            <label class="chart-fs-check-item" data-cfs-program-item="{{ strtolower($name) }}" title="{{ $name }}">
+                                <input type="checkbox" value="{{ $id }}" data-cfs-check="programs" />
+                                <span>{{ $name }}</span>
+                            </label>
+                        @endforeach
+                    </div>
+                </div>
+            </div>
+
+            <div class="chart-fs-divider"></div>
+
+            <div class="chart-fs-section-title">Pengaturan Tampilan Data Grafik</div>
+            <div class="chart-fs-grid">
+                <label class="chart-fs-field">
+                    <span>Urutan data / kategori</span>
+                    <select id="cfs-sort">
+                        <option value="default">Urutan bawaan</option>
+                        <option value="desc">Nilai tertinggi ke terendah</option>
+                        <option value="asc">Nilai terendah ke tertinggi</option>
+                        <option value="alpha">Abjad kategori (A–Z)</option>
+                    </select>
+                </label>
+
+                <label class="chart-fs-field">
+                    <span>Batas tampilan item (Top N)</span>
+                    <select id="cfs-limit">
+                        <option value="0">Tampilkan semua</option>
+                        <option value="5">Top 5 item</option>
+                        <option value="10">Top 10 item</option>
+                        <option value="15">Top 15 item</option>
+                    </select>
+                </label>
+            </div>
+        </div>
+
+        <div class="chart-fs-modal-footer">
+            <button type="button" class="chart-fs-btn-secondary" data-chart-fs-reset-filter>
+                <x-filament::icon icon="heroicon-o-arrow-path" class="h-4 w-4" />
+                <span>Ikuti filter halaman</span>
+            </button>
+            <div class="chart-fs-footer-right">
+                <button type="button" class="chart-fs-btn-ghost" data-chart-fs-close-filter>Batal</button>
+                <button type="button" class="chart-fs-btn-primary" data-chart-fs-apply-filter>
+                    <x-filament::icon icon="heroicon-o-check" class="h-4 w-4" />
+                    <span data-chart-fs-apply-label>Terapkan pada grafik</span>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
