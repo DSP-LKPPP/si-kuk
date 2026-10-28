@@ -1552,7 +1552,7 @@
             scrollbar-gutter: stable;
             animation: kukFullscreenFadeIn .16s ease-out;
         }
-        .kuk-report:fullscreen > * {
+        .kuk-report:fullscreen > *:not(.report-fullscreen-floating):not(.chart-dropdown-menu) {
             width: 100%;
             max-width: 1560px;
             margin-left: auto;
@@ -1586,43 +1586,75 @@
         .report-fullscreen-floating {
             display: none;
             position: fixed;
-            top: 18px;
-            right: 24px;
+            top: 20px;
+            right: 28px;
+            left: auto;
+            width: auto;
+            max-width: none;
+            margin: 0 !important;
             z-index: 9999999;
+            pointer-events: none;
         }
-        .kuk-report:fullscreen .report-fullscreen-floating {
-            display: block;
+        .kuk-report:fullscreen .report-fullscreen-floating,
+        .kuk-report:-webkit-full-screen .report-fullscreen-floating {
+            display: flex;
+            justify-content: flex-end;
+            align-items: center;
         }
         .report-fullscreen-floating-btn {
+            pointer-events: auto;
             display: inline-flex;
             align-items: center;
+            justify-content: center;
             gap: 8px;
-            min-height: 40px;
-            padding: 0 16px;
-            background: #0f172ae6;
+            min-height: 42px;
+            padding: 0 18px;
+            background: rgba(15, 23, 42, 0.92);
             color: #ffffff;
-            border: 1px solid #334155;
+            border: 1px solid rgba(148, 163, 184, 0.35);
             border-radius: 9999px;
             font-size: 12px;
             font-weight: 750;
-            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
-            backdrop-filter: blur(10px);
+            line-height: 1;
+            white-space: nowrap;
+            box-shadow: 0 12px 32px rgba(2, 6, 23, 0.42), 0 2px 8px rgba(2, 6, 23, 0.24);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
             cursor: pointer;
-            transition: all .16s ease;
+            transition: all .18s cubic-bezier(0.16, 1, 0.3, 1);
         }
         .report-fullscreen-floating-btn:hover {
             background: #ef4444;
-            border-color: #ef4444;
+            border-color: #f87171;
             color: #ffffff;
             transform: translateY(-1px);
-            box-shadow: 0 14px 32px rgba(239, 68, 68, 0.4);
+            box-shadow: 0 14px 34px rgba(239, 68, 68, 0.45);
+        }
+        .report-fullscreen-floating-btn:focus-visible {
+            outline: 3px solid #93c5fd;
+            outline-offset: 2px;
         }
         .report-fullscreen-floating-btn svg {
+            width: 16px;
+            height: 16px;
+            flex-shrink: 0;
             color: #fca5a5;
-            transition: color .16s ease;
+            transition: color .16s ease, transform .16s ease;
         }
         .report-fullscreen-floating-btn:hover svg {
             color: #ffffff;
+            transform: scale(1.06);
+        }
+        @media (max-width: 768px) {
+            .report-fullscreen-floating {
+                top: 14px;
+                right: 14px;
+            }
+            .report-fullscreen-floating-btn {
+                min-height: 38px;
+                padding: 0 14px;
+                font-size: 11px;
+            }
         }
 
         /* Individual Chart Fullscreen */

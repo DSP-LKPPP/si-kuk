@@ -229,7 +229,8 @@ test('organizer survey report in no_topbar layout preserves minimized sidebar st
         ->assertSee('Semua program')
         ->assertSee('startChartsAndReflow', false)
         ->assertSee('isChartFullscreen', false)
-        ->assertSee('performReflow(true)', false);
+        ->assertSee('performReflow(true)', false)
+        ->assertSee('.kuk-report:fullscreen > *:not(.report-fullscreen-floating):not(.chart-dropdown-menu)', false);
 
     $headScript = FilamentView::renderHook(PanelsRenderHook::HEAD_END);
     $bodyEndScript = FilamentView::renderHook(PanelsRenderHook::BODY_END);
