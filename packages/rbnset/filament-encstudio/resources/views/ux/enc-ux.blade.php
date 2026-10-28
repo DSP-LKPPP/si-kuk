@@ -312,6 +312,28 @@
         }
     }
 
+    function isDesktopPersistedCollapsed() {
+        try {
+            var storedDesktop = localStorage.getItem('_x_isOpenDesktop');
+            if (storedDesktop === null) {
+                storedDesktop = localStorage.getItem('isOpenDesktop');
+            }
+            if (storedDesktop !== null && storedDesktop !== '') {
+                return JSON.parse(storedDesktop) === false;
+            }
+
+            var storedOpen = localStorage.getItem('_x_isOpen');
+            if (storedOpen === null) {
+                storedOpen = localStorage.getItem('isOpen');
+            }
+            if (storedOpen !== null && storedOpen !== '') {
+                return JSON.parse(storedOpen) === false;
+            }
+        } catch (e) {}
+
+        return false;
+    }
+
     function syncNoTopbarSidebarState() {
         var layout = root.getAttribute('data-enc-layout');
         var sidebar = document.querySelector('.fi-sidebar');
@@ -324,15 +346,50 @@
         var isOpen = null;
         if (store && typeof store.isOpen !== 'undefined') {
             isOpen = !!store.isOpen;
+        } else {
+            isOpen = !isDesktopPersistedCollapsed();
         }
 
-        if (isOpen === null) {
-            var width = sidebar.getBoundingClientRect().width;
-            isOpen = width > 7.5 * 16;
+        var wasCollapsed = root.classList.contains('enc-no-topbar-sidebar-collapsed');
+        var isCollapsed = !isOpen;
+        root.classList.toggle('enc-no-topbar-sidebar-collapsed', isCollapsed);
+
+        var main = document.querySelector('.fi-main');
+        var width = Math.max(0, Math.ceil(sidebar.getBoundingClientRect().width));
+        if (isCollapsed && width > 96) {
+            var collapsedValue = 'var(--collapsed-sidebar-width, var(--enc-sidebar-collapsed-width, 4.5rem))';
+            root.style.setProperty('--enc-no-topbar-rail-width', collapsedValue);
+            if (main) main.style.setProperty('--enc-no-topbar-rail-width', collapsedValue);
+        } else if (width >= 48) {
+            root.style.setProperty('--enc-no-topbar-rail-width', width + 'px');
+            if (main) main.style.setProperty('--enc-no-topbar-rail-width', width + 'px');
         }
 
-        root.classList.toggle('enc-no-topbar-sidebar-collapsed', !isOpen);
+        if (wasCollapsed !== isCollapsed) {
+            window.dispatchEvent(new CustomEvent('enc-sidebar-toggled', { detail: { isOpen: isOpen } }));
+        }
     }
+
+    function bindSidebarStateWatcher() {
+        if (window.__encSidebarStateWatcherBound) return;
+        var store = getSidebarStore();
+        if (!store || !window.Alpine || typeof window.Alpine.effect !== 'function') {
+            setTimeout(bindSidebarStateWatcher, 80);
+            return;
+        }
+        window.__encSidebarStateWatcherBound = true;
+        var lastOpen = store.isOpen;
+        window.Alpine.effect(function () {
+            var currentOpen = !!store.isOpen;
+            syncNoTopbarSidebarState();
+            if (currentOpen !== lastOpen) {
+                lastOpen = currentOpen;
+                window.dispatchEvent(new CustomEvent('enc-sidebar-toggled', { detail: { isOpen: currentOpen } }));
+            }
+        });
+    }
+
+    var previousBoundLayout = null;
 
     function bindLayoutBehavior() {
         if (layoutCleanup) {
@@ -350,21 +407,37 @@
             return;
         }
 
+        bindSidebarStateWatcher();
+
         if (layout !== 'compact') {
-            try { store.open(); } catch (e) {}
+            // Respect Filament's persisted desktop collapse state (`_x_isOpenDesktop`)
+            // on page load/refresh. Only force `store.open()` when actively
+            // switching out of `compact` mode within the same session.
+            if (previousBoundLayout === 'compact') {
+                try { store.open(); } catch (e) {}
+            }
+            previousBoundLayout = layout;
             root.classList.remove('enc-compact-expanded');
+            syncNoTopbarSidebarState();
             return;
         }
 
+        previousBoundLayout = layout;
+
         var leaveTimer = null;
+        var setCompactOpen = function (openState) {
+            // Mutate `store.isOpen` directly without calling `store.close()` / `store.open()`
+            // so compact hover rail does not overwrite the user's persisted `isOpenDesktop` preference.
+            try { store.isOpen = openState; } catch (e) {}
+        };
         var open = function () {
             clearTimeout(leaveTimer);
-            try { store.open(); } catch (e) {}
+            setCompactOpen(true);
             root.classList.add('enc-compact-expanded');
         };
         var close = function () {
             clearTimeout(leaveTimer);
-            try { store.close(); } catch (e) {}
+            setCompactOpen(false);
             root.classList.remove('enc-compact-expanded');
         };
         var onEnter = function () { open(); };

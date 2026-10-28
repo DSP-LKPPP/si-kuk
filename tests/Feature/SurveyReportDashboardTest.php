@@ -18,10 +18,13 @@ use App\Models\SurveySubmission;
 use App\Models\SurveySubmissionIssue;
 use App\Models\User;
 use App\Services\SurveyReportAnalytics;
+use Filament\Support\Facades\FilamentView;
+use Filament\View\PanelsRenderHook;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Livewire;
+use Rbnset\FilamentEncstudio\Support\PreferenceResolver;
 
 uses(RefreshDatabase::class);
 
@@ -202,4 +205,38 @@ test('multi-select filter aggregates data across multiple selected levels and pr
         ->assertOk()
         ->assertSee('2 level terpilih')
         ->assertSee('2 program terpilih');
+});
+
+test('organizer survey report in no_topbar layout preserves minimized sidebar state on refresh', function (): void {
+    Gate::before(fn (): bool => true);
+
+    $admin = User::create([
+        'name' => 'Admin No Topbar',
+        'email' => 'admin.notopbar@example.com',
+        'password' => 'Password123!',
+        'account_status' => 'approved',
+        'approved_at' => now(),
+    ]);
+    $admin->forceFill(['nav_layout' => 'no_topbar'])->save();
+    PreferenceResolver::forget($admin);
+
+    $this->actingAs($admin);
+
+    Livewire::test(OrganizerSurveyReport::class)
+        ->assertOk()
+        ->assertSee('Hasil Kuesioner Penyelenggara')
+        ->assertSee('Semua level')
+        ->assertSee('Semua program')
+        ->assertSee('startChartsAndReflow', false);
+
+    $headScript = FilamentView::renderHook(PanelsRenderHook::HEAD_END);
+    $bodyEndScript = FilamentView::renderHook(PanelsRenderHook::BODY_END);
+
+    expect((string) $headScript)
+        ->toContain("root.setAttribute('data-enc-layout', 'no_topbar')")
+        ->toContain('applyInitialNoTopbarState()')
+        ->toContain("localStorage.getItem('_x_isOpenDesktop')")
+        ->and((string) $bodyEndScript)
+        ->toContain("previousBoundLayout === 'compact'")
+        ->toContain('bindSidebarStateWatcher()');
 });

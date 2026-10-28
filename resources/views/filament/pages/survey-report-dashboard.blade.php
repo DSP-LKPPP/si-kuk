@@ -89,14 +89,14 @@
                     }
                 }" @click.outside="open = false" @keydown.escape.window="open = false">
                     <span class="filter-field-label">Level kuesioner</span>
-                    <button type="button" class="filter-dropdown-trigger" @click="open = !open" :aria-expanded="open" :title="label">
-                        <span class="filter-trigger-text" x-text="label"></span>
-                        <span class="filter-count-badge" x-show="selected.length > 0" x-text="selected.length" x-cloak></span>
+                    <button type="button" class="filter-dropdown-trigger" @click="open = !open" :aria-expanded="open" :title="label" title="{{ $this->getLevelLabel() }}">
+                        <span class="filter-trigger-text" x-text="label">{{ $this->getLevelLabel() }}</span>
+                        <span class="filter-count-badge" x-show="selected.length > 0" x-text="selected.length" @if(count($levelIds) === 0) x-cloak style="display: none;" @endif>{{ count($levelIds) }}</span>
                         <x-filament::icon icon="heroicon-m-chevron-down" class="h-4 w-4 filter-chevron" ::class="open ? 'rotate-180' : ''" />
                     </button>
-                    <div class="filter-dropdown-panel" x-show="open" x-transition.origin.top x-cloak>
+                    <div class="filter-dropdown-panel" x-show="open" x-transition.origin.top x-cloak style="display: none;">
                         <div class="filter-panel-header">
-                            <span class="panel-counter" x-text="selected.length + ' dipilih'"></span>
+                            <span class="panel-counter" x-text="selected.length + ' dipilih'">{{ count($levelIds) }} dipilih</span>
                             <div class="panel-quick-actions">
                                 <button type="button" class="quick-btn" @click="selectAll()">Pilih semua</button>
                                 <span class="divider">·</span>
@@ -133,19 +133,19 @@
                     }
                 }" @click.outside="open = false" @keydown.escape.window="open = false">
                     <span class="filter-field-label">Program / pelaksana</span>
-                    <button type="button" class="filter-dropdown-trigger" @click="open = !open" :aria-expanded="open" :title="label">
-                        <span class="filter-trigger-text" x-text="label"></span>
-                        <span class="filter-count-badge" x-show="selected.length > 0" x-text="selected.length" x-cloak></span>
+                    <button type="button" class="filter-dropdown-trigger" @click="open = !open" :aria-expanded="open" :title="label" title="{{ $this->getProgramLabel() }}">
+                        <span class="filter-trigger-text" x-text="label">{{ $this->getProgramLabel() }}</span>
+                        <span class="filter-count-badge" x-show="selected.length > 0" x-text="selected.length" @if(count($programIds) === 0) x-cloak style="display: none;" @endif>{{ count($programIds) }}</span>
                         <x-filament::icon icon="heroicon-m-chevron-down" class="h-4 w-4 filter-chevron" ::class="open ? 'rotate-180' : ''" />
                     </button>
-                    <div class="filter-dropdown-panel" x-show="open" x-transition.origin.top x-cloak>
+                    <div class="filter-dropdown-panel" x-show="open" x-transition.origin.top x-cloak style="display: none;">
                         @if(count($programOptions) > 6)
                             <div class="filter-panel-search">
                                 <input type="text" x-model="search" placeholder="Cari program / pelaksana..." class="filter-search-input" />
                             </div>
                         @endif
                         <div class="filter-panel-header">
-                            <span class="panel-counter" x-text="selected.length + ' dipilih'"></span>
+                            <span class="panel-counter" x-text="selected.length + ' dipilih'">{{ count($programIds) }} dipilih</span>
                             <div class="panel-quick-actions">
                                 <button type="button" class="quick-btn" @click="selectAll()">Pilih semua</button>
                                 <span class="divider">·</span>
@@ -3528,15 +3528,25 @@
                 setTimeout(() => scheduleReflow(260), 100);
             });
 
-            if (document.readyState === 'loading') {
-                document.addEventListener('DOMContentLoaded', renderCharts, { once: true });
-            } else {
+            const startChartsAndReflow = () => {
                 renderCharts();
+                scheduleReflow(60);
+                setTimeout(() => scheduleReflow(180), 180);
+            };
+
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', startChartsAndReflow, { once: true });
+            } else {
+                startChartsAndReflow();
             }
+
+            window.addEventListener('load', () => {
+                scheduleReflow(50);
+            }, { once: true });
 
             document.addEventListener('livewire:navigated', () => {
                 setupReportFullscreen();
-                renderCharts();
+                startChartsAndReflow();
             });
         })();
     </script>
