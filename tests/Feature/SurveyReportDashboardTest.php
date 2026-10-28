@@ -227,7 +227,9 @@ test('organizer survey report in no_topbar layout preserves minimized sidebar st
         ->assertSee('Hasil Kuesioner Penyelenggara')
         ->assertSee('Semua level')
         ->assertSee('Semua program')
-        ->assertSee('startChartsAndReflow', false);
+        ->assertSee('startChartsAndReflow', false)
+        ->assertSee('isChartFullscreen', false)
+        ->assertSee('performReflow(true)', false);
 
     $headScript = FilamentView::renderHook(PanelsRenderHook::HEAD_END);
     $bodyEndScript = FilamentView::renderHook(PanelsRenderHook::BODY_END);

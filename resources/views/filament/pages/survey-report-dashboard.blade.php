@@ -1553,9 +1553,11 @@
             animation: kukFullscreenFadeIn .16s ease-out;
         }
         .kuk-report:fullscreen > * {
+            width: 100%;
             max-width: 1560px;
             margin-left: auto;
             margin-right: auto;
+            box-sizing: border-box;
         }
         .kuk-report:fullscreen .report-hero {
             flex-shrink: 0;
@@ -2380,8 +2382,9 @@
                 if (!val) return '';
                 const text = String(val);
                 const isMobile = window.innerWidth < 640;
-                const isFullscreen = Boolean(document.fullscreenElement);
-                const maxLen = isMobile ? maxMobile : (isFullscreen ? Math.max(maxDesktop, 64) : maxDesktop);
+                const activeFsElement = document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement || document.msFullscreenElement;
+                const isChartFullscreen = Boolean(activeFsElement && activeFsElement.classList && activeFsElement.classList.contains('chart-area'));
+                const maxLen = isMobile ? maxMobile : (isChartFullscreen ? Math.max(maxDesktop, 64) : maxDesktop);
                 const escapedFull = escapeHtml(text);
                 const isDark = document.documentElement.classList.contains('dark') || document.body.classList.contains('dark');
                 const catColor = isDark ? '#ffffff' : '#000000';
@@ -2389,7 +2392,7 @@
                     return `<span class="chart-axis-cat" style="color:${catColor};font-weight:600;" title="${escapedFull}">${escapedFull}</span>`;
                 }
                 const disp = text.substring(0, maxLen - 1) + '…';
-                const maxW = isMobile ? '120px' : (isFullscreen ? '420px' : '260px');
+                const maxW = isMobile ? '120px' : (isChartFullscreen ? '420px' : '240px');
                 return `<span class="chart-axis-cat is-cut" title="${escapedFull}" style="color:${catColor};font-weight:600;cursor:help;display:inline-block;max-width:${maxW};overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(disp)}</span>`;
             };
 
@@ -3362,38 +3365,44 @@
             /* Chart Reflow & Layout Helpers */
             let reflowTimer = null;
 
-            const scheduleReflow = (delay = 80) => {
-                clearTimeout(reflowTimer);
-                reflowTimer = setTimeout(() => {
-                    window.requestAnimationFrame(() => {
-                        if (window.Highcharts && window.Highcharts.charts) {
-                            window.Highcharts.charts.forEach(chart => {
-                                if (chart && chart.renderTo && chart.renderTo.isConnected && typeof chart.reflow === 'function') {
-                                    const { width, height } = chart.renderTo.getBoundingClientRect();
-                                    if (width > 0 && height > 0) {
-                                        const chartWidth = Math.round(width);
-                                        const chartHeight = Math.round(height);
+            const performReflow = (forceRedraw = false) => {
+                window.requestAnimationFrame(() => {
+                    if (window.Highcharts && window.Highcharts.charts) {
+                        window.Highcharts.charts.forEach(chart => {
+                            if (chart && chart.renderTo && chart.renderTo.isConnected && typeof chart.reflow === 'function') {
+                                const { width, height } = chart.renderTo.getBoundingClientRect();
+                                if (width > 0 && height > 0) {
+                                    const chartWidth = Math.round(width);
+                                    const chartHeight = Math.round(height);
 
-                                        if (chart.chartWidth !== chartWidth || chart.chartHeight !== chartHeight) {
-                                            chart.setSize(chartWidth, chartHeight, false);
-                                        } else {
-                                            chart.reflow();
-                                        }
+                                    if (chart.chartWidth !== chartWidth || chart.chartHeight !== chartHeight) {
+                                        chart.setSize(chartWidth, chartHeight, false);
+                                    } else {
+                                        chart.reflow();
+                                    }
 
-                                        if (chart.renderTo.id === 'rp-trend' && chart.xAxis?.[0]) {
-                                            const step = Math.max(1, Math.ceil(
-                                                report.trend.labels.length / Math.max(2, Math.floor(chart.chartWidth / 88))
-                                            ));
-                                            if (chart.xAxis[0].options.labels.step !== step) {
-                                                chart.xAxis[0].update({ labels: { step } }, false);
-                                                chart.redraw(false);
-                                            }
+                                    if (chart.renderTo.id === 'rp-trend' && chart.xAxis?.[0]) {
+                                        const step = Math.max(1, Math.ceil(
+                                            report.trend.labels.length / Math.max(2, Math.floor(chart.chartWidth / 88))
+                                        ));
+                                        if (chart.xAxis[0].options.labels.step !== step) {
+                                            chart.xAxis[0].update({ labels: { step } }, false);
+                                            chart.redraw(false);
                                         }
+                                    } else if (forceRedraw) {
+                                        chart.redraw(false);
                                     }
                                 }
-                            });
-                        }
-                    });
+                            }
+                        });
+                    }
+                });
+            };
+
+            const scheduleReflow = (delay = 80, forceRedraw = false) => {
+                clearTimeout(reflowTimer);
+                reflowTimer = setTimeout(() => {
+                    performReflow(forceRedraw);
                 }, delay);
             };
 
@@ -3485,27 +3494,45 @@
                 }
             });
 
+            let wasSingleChartFullscreen = false;
+
             const handleFullscreenChange = () => {
-                const isFullscreen = Boolean(
+                const activeFsElement = (
                     document.fullscreenElement ||
                     document.webkitFullscreenElement ||
                     document.mozFullScreenElement ||
                     document.msFullscreenElement
                 );
+                const isFullscreen = Boolean(activeFsElement);
+                const isSingleChartFullscreen = Boolean(activeFsElement && activeFsElement.classList && activeFsElement.classList.contains('chart-area'));
+                const exitedSingleChartFullscreen = !isFullscreen && wasSingleChartFullscreen;
+                wasSingleChartFullscreen = isSingleChartFullscreen;
+
                 document.querySelectorAll('[data-report-fullscreen]').forEach(btn => {
-                    btn.setAttribute('aria-pressed', String(isFullscreen));
+                    btn.setAttribute('aria-pressed', String(isFullscreen && !isSingleChartFullscreen));
                     const textSpan = btn.querySelector('span');
                     if (textSpan) {
-                        textSpan.textContent = isFullscreen ? 'Sembunyikan layar penuh' : 'Tampilkan layar penuh';
+                        textSpan.textContent = (isFullscreen && !isSingleChartFullscreen) ? 'Sembunyikan layar penuh' : 'Tampilkan layar penuh';
                     }
-                    if (isFullscreen) {
+                    if (isFullscreen && !isSingleChartFullscreen) {
                         btn.classList.add('is-fullscreen');
                     } else {
                         btn.classList.remove('is-fullscreen');
                     }
                 });
-                scheduleReflow(50);
-                setTimeout(() => scheduleReflow(280), 120);
+
+                if (!isSingleChartFullscreen && !exitedSingleChartFullscreen) {
+                    window.requestAnimationFrame(() => {
+                        renderCharts();
+                        performReflow(true);
+                    });
+                    [60, 180, 340].forEach(delay => {
+                        setTimeout(() => performReflow(true), delay);
+                    });
+                } else {
+                    scheduleReflow(50, true);
+                    setTimeout(() => performReflow(true), 220);
+                }
             };
 
             ['fullscreenchange', 'webkitfullscreenchange', 'mozfullscreenchange', 'MSFullscreenChange'].forEach(evt => {
