@@ -5,6 +5,7 @@
         'pelaksana' => 'Penyelenggara / Pelaksana',
         default => 'Peserta Ujian',
     };
+
     $user = $user ?? auth()->user();
     $version = $version ?? $link?->formVersion;
     $sections = $version?->sections ?? collect();
@@ -32,176 +33,524 @@
     <title>{{ $program->name }} · Kuesioner {{ $audienceLabel }} · KUK</title>
     <style>
         :root{
-            --ink:#172b4d;--muted:#607087;--line:#e3eaf4;--paper:#ffffff;--canvas:#f6f8fc;
-            --brand:#155eef;--brand-dark:#1248b8;--brand-soft:#edf4ff;
-            --green:#087443;--green-soft:#eaf8f0;--amber:#b54708;--amber-soft:#fff5eb;
-            --danger:#b42318;--danger-soft:#fef3f2;
-            --shadow:0 12px 32px rgba(20,42,78,.055);--radius:20px;
+            --ink:#0f172a;--muted:#64748b;--line:#e2e8f0;--paper:#ffffff;--canvas:#f8fafc;
+            --brand:#155eef;--brand-dark:#104ac0;--brand-soft:#edf4ff;
+            --green:#059669;--green-soft:#ecfdf5;--amber:#d97706;--amber-soft:#fffbeb;
+            --danger:#dc2626;--danger-soft:#fef2f2;
+            --shadow:0 10px 25px -5px rgba(15,23,42,.04), 0 8px 10px -6px rgba(15,23,42,.04);
+            --radius:16px;
         }
         *{box-sizing:border-box;margin:0}
-        html{scroll-behavior:smooth}
+        html,body{
+            height:100%;
+            height:100dvh;
+            overflow:hidden;
+        }
         body{
             background:var(--canvas);color:var(--ink);
             font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
-            font-size:14px;line-height:1.6;-webkit-font-smoothing:antialiased;min-height:100vh;
+            font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased;
             display:flex;flex-direction:column;
         }
         a{color:var(--brand);text-decoration:none;font-weight:700}
         a:hover{text-decoration:underline}
+
+        /* Topbar Header */
         .topbar{
-            position:sticky;top:0;z-index:40;background:rgba(255,255,255,.94);
-            border-bottom:1px solid var(--line);backdrop-filter:blur(16px);
+            flex:none;height:52px;background:rgba(255,255,255,.96);
+            border-bottom:1px solid var(--line);backdrop-filter:blur(16px);z-index:40;
         }
         .topbar-inner{
-            width:min(920px,100% - 32px);margin-inline:auto;min-height:66px;
+            width:min(1360px,100% - 24px);margin-inline:auto;height:100%;
             display:flex;align-items:center;justify-content:space-between;gap:12px;
         }
-        .brand{display:inline-flex;align-items:center;gap:11px;color:inherit;text-decoration:none}
+        .brand{display:inline-flex;align-items:center;gap:10px;color:inherit;text-decoration:none}
         .brand:hover{text-decoration:none}
         .brand-mark{
-            width:38px;height:38px;border-radius:12px;display:grid;place-items:center;
+            width:32px;height:32px;border-radius:9px;display:grid;place-items:center;
             background:linear-gradient(145deg,#2168e9,#0d3c9e);color:#fff;
-            font-weight:850;font-size:11px;letter-spacing:-1px;box-shadow:0 6px 14px rgba(21,94,239,.22);
+            font-weight:850;font-size:10px;letter-spacing:-1px;box-shadow:0 4px 10px rgba(21,94,239,.2);
         }
-        .brand-copy{display:flex;flex-direction:column;line-height:1.2}
-        .brand-copy strong{font-size:14px}
-        .brand-copy span{font-size:11px;color:var(--muted)}
-        .btn-back{
-            display:inline-flex;align-items:center;gap:7px;min-height:38px;padding:0 14px;
-            border:1px solid var(--line);border-radius:11px;background:var(--paper);color:var(--ink);
-            font-size:12.5px;font-weight:700;text-decoration:none;
+        .brand-copy{display:flex;flex-direction:column;line-height:1.15}
+        .brand-copy strong{font-size:13px}
+        .brand-copy span{font-size:10.5px;color:var(--muted)}
+        .topbar-actions{display:flex;align-items:center;gap:8px}
+        .btn-topbar{
+            display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:0 12px;
+            border:1px solid var(--line);border-radius:9px;background:var(--paper);color:var(--ink);
+            font-size:11.5px;font-weight:700;text-decoration:none;cursor:pointer;transition:all .15s;
         }
-        .btn-back:hover{text-decoration:none;border-color:#b7c8e4}
-        .container{
-            width:min(880px,100% - 28px);margin:28px auto 56px;display:grid;gap:20px;flex:1;
+        .btn-topbar:hover{border-color:#b7c8e4;background:var(--canvas)}
+        .btn-menu-mobile{display:none}
+
+        /* Shell 1 Layar Penuh */
+        .shell{
+            flex:1;min-height:0;width:100%;max-width:1360px;margin-inline:auto;
+            display:flex;flex-direction:column;gap:10px;padding:10px 12px;
         }
-        .hero-card{
-            background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);
-            padding:clamp(22px,4vw,32px);box-shadow:var(--shadow);position:relative;overflow:hidden;
+        .card{background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
+
+        /* Rail Kiri */
+        .rail{
+            display:flex;flex-direction:column;gap:10px;min-height:0;
         }
-        .hero-card::before{
-            content:"";position:absolute;inset:0 0 auto 0;height:5px;
-            background:linear-gradient(90deg,#155eef,#3b82f6,#06b6d4);
+        .program-card,.progress-card,.steps-title{display:none}
+
+        /* Hirarki Kartu Info Program */
+        .program-card{
+            padding:14px;position:relative;overflow:hidden;flex:none;
+            background:linear-gradient(180deg, #ffffff 0%, #f9fbff 100%);
+            border:1px solid #dbeafe;box-shadow:0 12px 28px -8px rgba(21,94,239,.08);
         }
-        .pill-row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+        .program-card::before{
+            content:"";position:absolute;inset:0 0 auto 0;height:4px;
+            background:linear-gradient(90deg,#155eef 0%,#3b82f6 50%,#06b6d4 100%);
+        }
+        .pill-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:8px}
         .pill{
-            display:inline-flex;align-items:center;gap:6px;padding:4px 11px;border-radius:999px;
-            font-size:11.5px;font-weight:750;background:var(--brand-soft);color:var(--brand);
+            display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;
+            font-size:10.5px;font-weight:750;background:var(--brand-soft);color:var(--brand);
+            border:1px solid #c7dcfd;letter-spacing:.02em;
         }
-        .pill.green{background:var(--green-soft);color:var(--green)}
-        .pill.amber{background:var(--amber-soft);color:var(--amber)}
-        .hero-card h1{font-size:clamp(21px,3vw,27px);letter-spacing:-.03em;line-height:1.25;margin-bottom:8px}
-        .hero-desc{color:var(--muted);font-size:13.5px;margin-bottom:16px}
-        .meta-grid{
-            display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;
-            padding-top:16px;border-top:1px solid var(--line);
+        .pill.green{background:var(--green-soft);color:var(--green);border-color:#bbf7d0}
+        .pill.amber{background:var(--amber-soft);color:var(--amber);border-color:#fde68a}
+        .program-card h1{
+            font-size:16px;font-weight:850;letter-spacing:-.02em;line-height:1.25;margin-bottom:4px;color:#0b1d3a;
         }
-        .meta-box{
-            background:var(--canvas);border:1px solid var(--line);border-radius:13px;padding:10px 13px;
+        .program-card .hero-desc{
+            color:var(--muted);font-size:11.5px;line-height:1.4;margin-bottom:6px;
         }
-        .meta-box small{display:block;font-size:11px;color:var(--muted);font-weight:600}
-        .meta-box strong{font-size:13px;color:var(--ink)}
-        .alert-error{
-            background:var(--danger-soft);border:1px solid #fecdca;color:var(--danger);
-            border-radius:15px;padding:14px 18px;font-size:13px;font-weight:650;
+
+        /* Modern Metadata Grid with SVG Icons */
+        .meta-mini{
+            display:grid;gap:6px;margin-top:8px;padding-top:10px;border-top:1px dashed #cbd5e1;
+            font-size:11px;color:var(--muted);
         }
-        .alert-error ul{margin-top:6px;padding-left:18px}
-        .section-card{
-            background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);
-            padding:clamp(20px,3.5vw,28px);box-shadow:var(--shadow);display:grid;gap:18px;
+        .meta-item{
+            display:flex;align-items:center;gap:8px;min-width:0;
         }
-        .section-head{border-bottom:1px solid var(--line);padding-bottom:13px}
+        .meta-item svg{
+            width:14px;height:14px;color:#64748b;flex:none;stroke-width:2;
+        }
+        .meta-item span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .meta-item b{color:#1e293b;font-weight:700}
+
+        /* Progress Card */
+        .progress-card{padding:10px 14px;align-items:center;gap:12px;flex:none}
+        @property --p{syntax:'<number>';inherits:false;initial-value:0}
+        .ring{
+            --p:0;width:44px;height:44px;border-radius:50%;flex:none;display:grid;place-items:center;
+            background:conic-gradient(var(--brand) calc(var(--p)*1%),var(--line) 0);transition:--p .5s;
+        }
+        .ring::after{
+            content:attr(data-label);width:34px;height:34px;border-radius:50%;background:var(--paper);
+            display:grid;place-items:center;font-size:11px;font-weight:800;color:var(--ink);
+        }
+        .progress-copy strong{display:block;font-size:12.5px;line-height:1.2}
+        .progress-copy span{font-size:11px;color:var(--muted)}
+
+        /* Stepper di Rail Kiri */
+        .steps-card{padding:8px;min-height:0;flex:1;display:flex;flex-direction:column;overflow:hidden}
+        .step-list{
+            list-style:none;padding:0;display:flex;flex-direction:column;gap:3px;overflow-x:hidden;overflow-y:auto;
+            scroll-behavior:smooth;scrollbar-width:thin;position:relative;min-height:0;flex:1;
+        }
+        .step-list::-webkit-scrollbar{width:4px}
+        .step-list::-webkit-scrollbar-thumb{background:#d0dbea;border-radius:4px}
+        .step-group{flex:none;position:relative}
+        .step-head{
+            display:flex;align-items:center;gap:8px;width:100%;padding:7px 9px;border:0;
+            border-radius:9px;background:transparent;color:var(--ink);font:inherit;text-align:left;
+            cursor:pointer;transition:all .2s cubic-bezier(.2,.8,.2,1);
+        }
+        .step-head:hover{background:var(--canvas)}
+        .step-badge{
+            width:24px;height:24px;border-radius:50%;flex:none;display:grid;place-items:center;
+            font-size:11px;font-weight:800;border:2px solid var(--line);background:var(--paper);
+            color:var(--muted);transition:all .3s cubic-bezier(.2,.8,.2,1);
+        }
+        .step-head-text{display:block;min-width:0;flex:1}
+        .step-head-text strong{display:block;font-size:12px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .step-head-text small{display:block;font-size:10.5px;color:var(--muted)}
+
+        /* Aturan Warna Stepper: Kalau belum selesai default saja, kalau sudah selesai barulah hijau */
+        .step-group.is-active .step-head{background:var(--brand-soft)}
+        .step-group.is-active .step-badge{border-color:var(--brand);background:var(--brand);color:#fff;box-shadow:0 0 0 3px rgba(21,94,239,.18)}
+        .step-group.is-done .step-head{border-color:#bbf7d0}
+        .step-group.is-done .step-badge{border-color:var(--green);background:var(--green);color:#fff}
+
+        /* Sub items pertanyaan di dalam accordion step (hanya terbuka untuk step yang aktif) */
+        .step-items{
+            list-style:none;padding:2px 0 2px 14px;margin:2px 0 4px 11px;border-left:2px solid var(--line);
+            display:none;
+        }
+        .step-group.is-active .step-items{
+            display:grid;gap:2px;
+        }
+        .step-item{
+            display:flex;align-items:center;gap:6px;width:100%;padding:4px 6px;border:0;border-radius:6px;
+            background:transparent;font:inherit;font-size:11px;color:var(--muted);text-align:left;cursor:pointer;
+            transition:background .15s,color .15s,transform .15s;
+        }
+        .step-item:hover{background:var(--canvas);color:var(--ink)}
+        .step-item .dot{width:6px;height:6px;border-radius:50%;background:var(--line);flex:none;transition:all .2s}
+        .step-item span.txt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .step-item.is-answered .dot{background:var(--green)}
+        .step-item.is-current{color:var(--brand);font-weight:750;background:var(--brand-soft);transform:translateX(2px)}
+        .step-item.is-current .dot{background:var(--brand);box-shadow:0 0 0 3px rgba(21,94,239,.18)}
+
+        /* Stage Kanan */
+        .stage{min-height:0;flex:1;display:flex;flex-direction:column;gap:8px}
+        .stage-notes{display:grid;gap:6px;max-height:16vh;overflow-y:auto;flex:none}
+        .stage-notes:not(:has(*)){display:none}
+        .alert-error{background:var(--danger-soft);border:1px solid #fecdca;color:var(--danger);border-radius:12px;padding:8px 12px;font-size:12px;font-weight:650}
+        .alert-error ul{margin-top:3px;padding-left:16px}
+
+        #surveyForm{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px}
+        .pages{position:relative;flex:1;min-height:0}
+        .page{
+            display:none;height:100%;overflow-y:auto;overscroll-behavior:contain;scroll-behavior:smooth;
+            background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);
+            padding:24px 28px;align-content:start;gap:18px;scrollbar-width:thin;
+        }
+        .page::-webkit-scrollbar{width:6px}
+        .page::-webkit-scrollbar-thumb{background:#cdd7e5;border-radius:4px}
+        .page.is-active{display:grid}
+        .page.enter-next{animation:enterNext .35s cubic-bezier(.2,.8,.2,1)}
+        .page.enter-prev{animation:enterPrev .35s cubic-bezier(.2,.8,.2,1)}
+        @keyframes enterNext{from{opacity:0;transform:translateX(20px)}to{opacity:1;transform:none}}
+        @keyframes enterPrev{from{opacity:0;transform:translateX(-20px)}to{opacity:1;transform:none}}
+        .page.shake{animation:shake .38s}
+        @keyframes shake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+
+        .section-head{
+            border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:4px;
+        }
         .section-step{
-            display:inline-block;font-size:11px;font-weight:800;text-transform:uppercase;
-            letter-spacing:.06em;color:var(--brand);margin-bottom:4px;
+            display:inline-flex;align-items:center;gap:6px;font-size:10.5px;font-weight:800;
+            text-transform:uppercase;letter-spacing:.06em;color:var(--brand);margin-bottom:4px;
         }
-        .section-head h2{font-size:18px;letter-spacing:-.02em}
-        .section-head p{font-size:12.5px;color:var(--muted);margin-top:3px}
-        .form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
-        .field{display:grid;gap:6px}
+        .section-head h2{font-size:18px;letter-spacing:-.02em;line-height:1.35}
+        .section-head p{font-size:12px;color:var(--muted);margin-top:3px}
+
+        .form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+        .field{display:grid;gap:5px;min-width:0}
         .field.full{grid-column:1 / -1}
-        .field-label{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;font-weight:750;color:var(--ink)}
-        .lock-tag{
-            display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:700;
-            color:var(--muted);background:var(--canvas);border:1px solid var(--line);
-            padding:1px 7px;border-radius:999px;
-        }
+        .field-label{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12.5px;font-weight:750;color:var(--ink)}
+        .lock-tag{display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:700;color:var(--muted);background:var(--canvas);border:1px solid var(--line);padding:1px 6px;border-radius:999px;white-space:nowrap}
         .req{color:var(--danger);margin-left:2px}
-        .field-help{font-size:12px;color:var(--muted);margin-top:-2px}
+        .field-help{font-size:12px;color:var(--muted)}
         .input,.select,.textarea{
-            width:100%;border:1px solid var(--line);border-radius:12px;background:var(--canvas);
-            color:var(--ink);font:inherit;font-size:13.5px;padding:10px 13px;transition:border-color .15s,box-shadow .15s;
+            width:100%;min-width:0;border:1px solid var(--line);border-radius:10px;background:var(--canvas);color:var(--ink);
+            font:inherit;font-size:14px;padding:9px 12px;transition:border-color .15s,box-shadow .15s,background .15s;
         }
-        .input,.select{min-height:44px}
-        .textarea{min-height:96px;resize:vertical}
-        .input:focus,.select:focus,.textarea:focus{
-            outline:none;border-color:var(--brand);box-shadow:0 0 0 3px rgba(21,94,239,.14);background:var(--paper);
-        }
-        .input.locked{
-            background:rgba(148,163,184,.12);color:var(--muted);border-style:dashed;
-            cursor:not-allowed;user-select:none;font-weight:650;
-        }
+        .input,.select{min-height:42px}
+        .textarea{min-height:100px;resize:vertical}
+        .input:focus,.select:focus,.textarea:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px rgba(21,94,239,.14);background:var(--paper)}
+        .is-invalid{border-color:var(--danger)!important;box-shadow:0 0 0 3px rgba(180,35,24,.12)!important}
+        .input.locked{background:rgba(148,163,184,.12);color:var(--muted);border-style:dashed;cursor:not-allowed;user-select:none;font-weight:650}
         .input.locked:focus{border-color:var(--line);box-shadow:none;background:rgba(148,163,184,.12)}
-        .question-block{
-            padding:16px;border:1px solid var(--line);border-radius:15px;background:var(--canvas);
-            display:grid;gap:10px;
+
+        /* Single Question Focus Block (1 Pertanyaan 1 Jawaban) */
+        .single-question-wrap{
+            display:grid;gap:18px;max-width:720px;
         }
+        .question-title{display:flex;gap:12px;align-items:flex-start;font-size:16px;font-weight:750;line-height:1.45}
         .q-num{
-            display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:24px;
-            padding:0 7px;border-radius:7px;background:var(--brand-soft);color:var(--brand);
-            font-size:11.5px;font-weight:800;margin-right:6px;
+            display:inline-flex;align-items:center;justify-content:center;min-width:32px;height:32px;
+            padding:0 6px;border-radius:9px;background:var(--brand-soft);color:var(--brand);font-size:13px;font-weight:850;flex:none;transition:all .25s;
         }
+        .q-error{
+            display:none;font-size:12.5px;font-weight:700;color:var(--danger);
+            background:var(--danger-soft);border:1px solid #fecaca;padding:8px 12px;border-radius:9px;
+        }
+        .page.has-error .q-error{display:block;animation:fadeIn .25s}
+
+        /* Choice item */
         .choice-list{display:grid;gap:8px}
         .choice-item{
-            display:flex;align-items:center;gap:10px;padding:10px 13px;border:1px solid var(--line);
-            border-radius:11px;background:var(--paper);cursor:pointer;font-size:13.5px;font-weight:600;
-            transition:border-color .15s,background .15s;
+            position:relative;display:flex;align-items:center;gap:11px;padding:12px 14px;border:1.5px solid var(--line);
+            border-radius:12px;background:var(--paper);cursor:pointer;font-size:14px;font-weight:600;overflow:hidden;
+            transition:border-color .18s,background .18s,transform .12s,box-shadow .15s;
         }
-        .choice-item:hover{border-color:#98b6ec}
-        .choice-item input{width:17px;height:17px;accent-color:var(--brand);cursor:pointer;flex:none}
-        .scale-wrap{
-            display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 0;
-        }
-        .scale-pill{
-            position:relative;display:inline-flex;
-        }
+        .choice-item:hover{border-color:#98b6ec;transform:translateY(-1px);box-shadow:0 4px 12px rgba(20,42,78,.04)}
+        .choice-item:active{transform:scale(.99)}
+        .choice-item:has(input:checked){border-color:var(--brand);background:var(--brand-soft);color:var(--ink)}
+        .choice-item input{width:18px;height:18px;accent-color:var(--brand);cursor:pointer;flex:none}
+        .ripple{position:absolute;border-radius:50%;background:rgba(21,94,239,.22);transform:scale(0);animation:ripple .5s ease-out;pointer-events:none}
+        @keyframes ripple{to{transform:scale(4);opacity:0}}
+
+        /* Linear Scale Pill */
+        .scale-wrap{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}
+        .scale-pill{position:relative;display:flex;min-width:0}
         .scale-pill input{position:absolute;opacity:0;pointer-events:none}
         .scale-pill span{
-            min-width:44px;height:42px;padding:0 12px;border-radius:11px;border:1px solid var(--line);
-            background:var(--paper);display:inline-flex;align-items:center;justify-content:center;
-            font-weight:750;cursor:pointer;transition:all .15s;
+            width:100%;height:44px;border-radius:11px;border:1.5px solid var(--line);background:var(--paper);
+            display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;cursor:pointer;
+            transition:all .18s cubic-bezier(.2,.8,.2,1);white-space:nowrap;
         }
-        .scale-pill input:checked + span{
-            background:var(--brand);border-color:var(--brand);color:#fff;box-shadow:0 4px 12px rgba(21,94,239,.25);
-        }
-        .scale-labels{display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted);font-weight:600}
-        .grid-table-wrap{overflow-x:auto}
-        .grid-table{width:100%;border-collapse:collapse;font-size:12.5px;background:var(--paper);border-radius:11px;overflow:hidden}
+        .scale-pill span:hover{border-color:#98b6ec;transform:translateY(-1px)}
+        .scale-pill input:checked + span{background:var(--brand);border-color:var(--brand);color:#fff;box-shadow:0 6px 14px rgba(21,94,239,.28);animation:pop .25s}
+        @keyframes pop{50%{transform:scale(1.08)}}
+        .scale-labels{display:flex;justify-content:space-between;gap:6px;font-size:11.5px;color:var(--muted);font-weight:600}
+
+        /* Tables & Issues */
+        .grid-table-wrap{max-width:100%;overflow-x:auto}
+        .grid-table{width:100%;border-collapse:collapse;font-size:12.5px;background:var(--paper)}
         .grid-table th,.grid-table td{padding:10px 12px;border:1px solid var(--line);text-align:center}
         .grid-table th:first-child,.grid-table td:first-child{text-align:left;font-weight:650}
-        .issue-toggle-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-        .issue-box{
-            display:grid;gap:14px;padding:18px;border-radius:14px;background:var(--amber-soft);
-            border:1px solid #fedf89;animation:fadeIn .18s ease-out;
-        }
+        .grid-table input{width:17px;height:17px;accent-color:var(--brand)}
+        .issue-toggle-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+        .issue-box{display:grid;gap:12px;padding:14px;border-radius:12px;background:var(--amber-soft);border:1px solid #fedf89;animation:fadeIn .25s ease-out}
         @keyframes fadeIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
-        .attendance-box{
-            display:grid;gap:14px;padding:16px;border-radius:14px;background:var(--brand-soft);
-            border:1px solid #b2ddff;
+        .attendance-box{display:grid;gap:10px;padding:14px;border-radius:12px;background:var(--brand-soft);border:1px solid #b2ddff}
+
+        /* Pager Bawah */
+        .pager{flex:none;padding:10px 16px;display:grid;gap:8px;background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
+        .pager-top{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11.5px;color:var(--muted);font-weight:650;min-width:0}
+        .pager-top > span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .pager-top b{color:var(--ink)}
+        .bar{height:5px;border-radius:99px;background:var(--line);overflow:hidden}
+        .bar > i{display:block;height:100%;width:0;border-radius:inherit;background:linear-gradient(90deg,#155eef,#06b6d4);transition:width .45s cubic-bezier(.2,.8,.2,1)}
+        .pager-row{display:flex;align-items:center;gap:8px;min-width:0}
+        .nums{flex:1;min-width:0;display:flex;justify-content:center;gap:6px;overflow-x:auto;scroll-behavior:smooth;padding:2px;scrollbar-width:none}
+        .nums::-webkit-scrollbar{display:none}
+        .num{
+            position:relative;overflow:hidden;min-width:34px;height:34px;padding:0 6px;border-radius:9px;border:1.5px solid var(--line);flex:none;
+            background:var(--paper);color:var(--muted);font:inherit;font-size:12px;font-weight:750;cursor:pointer;
+            display:inline-flex;align-items:center;justify-content:center;transition:all .18s cubic-bezier(.2,.8,.2,1);
         }
-        .submit-bar{
-            background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);
-            padding:18px 24px;box-shadow:var(--shadow);display:flex;align-items:center;
-            justify-content:space-between;gap:16px;flex-wrap:wrap;
+        .num.is-answered{background:var(--green-soft);border-color:#86efac;color:var(--green)}
+        .num.is-current{background:var(--brand);border-color:var(--brand);color:#fff;transform:scale(1.08);box-shadow:0 4px 12px rgba(21,94,239,.28)}
+        .num.is-error{border-color:var(--danger);color:var(--danger);background:var(--danger-soft)}
+        .nav-btn{
+            position:relative;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:38px;padding:0 16px;
+            border-radius:10px;border:1px solid var(--line);background:var(--paper);color:var(--ink);font:inherit;font-size:12.5px;font-weight:800;cursor:pointer;flex:none;
+            transition:background .18s,transform .12s,box-shadow .18s,opacity .18s;
         }
-        .submit-btn{
-            display:inline-flex;align-items:center;justify-content:center;gap:9px;
-            min-height:48px;padding:0 26px;border:0;border-radius:13px;background:var(--brand);
-            color:#fff;font-size:14.5px;font-weight:800;cursor:pointer;
-            box-shadow:0 8px 20px rgba(21,94,239,.26);transition:background .15s,transform .15s;
+        .nav-btn:active:not(:disabled){transform:scale(.96)}
+        .nav-btn:disabled{opacity:.4;cursor:not-allowed}
+        .nav-btn.primary{background:var(--brand);border-color:var(--brand);color:#fff;box-shadow:0 6px 14px rgba(21,94,239,.24)}
+        .nav-btn.primary:hover:not(:disabled){background:var(--brand-dark)}
+        .nav-btn.success{background:var(--green);border-color:var(--green);color:#fff;box-shadow:0 6px 14px rgba(8,116,67,.22)}
+        .kbd-hint{display:none}
+
+        /* Mobile Drawer / Sheet untuk Navigasi Bagian & Info Program */
+        .drawer-backdrop{
+            position:fixed;inset:0;background:rgba(15,23,42,.45);backdrop-filter:blur(4px);
+            z-index:90;opacity:0;pointer-events:none;transition:opacity .25s ease;
         }
-        .submit-btn:hover{background:var(--brand-dark)}
-        .submit-btn:active{transform:scale(.99)}
+        .drawer-backdrop.is-open{opacity:1;pointer-events:auto}
+
+        .drawer-panel{
+            position:fixed;top:0;right:0;bottom:0;width:min(340px,86vw);background:var(--paper);
+            z-index:95;box-shadow:-12px 0 35px rgba(15,23,42,.15);display:flex;flex-direction:column;
+            transform:translateX(100%);transition:transform .3s cubic-bezier(.2,.8,.2,1);padding:16px;gap:12px;
+        }
+        .drawer-backdrop.is-open .drawer-panel{transform:translateX(0)}
+        .drawer-header{
+            display:flex;align-items:center;justify-content:space-between;padding-bottom:12px;border-bottom:1px solid var(--line);
+        }
+        .drawer-header h3{font-size:14px;font-weight:800}
+        .btn-drawer-close{
+            width:32px;height:32px;border-radius:8px;border:1px solid var(--line);background:transparent;
+            display:grid;place-items:center;color:var(--muted);cursor:pointer;
+        }
+        .drawer-body{
+            flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:12px;
+        }
+
+        /* ===== ONBOARDING WELCOME OVERLAY (3 DETIK / INTERAKTIF) ===== */
+        .welcome-overlay{
+            position:fixed;inset:0;z-index:999;
+            background:radial-gradient(120% 120% at 50% 20%, #f0f7ff 0%, #e8f1fd 45%, #dce8fa 100%);
+            display:flex;align-items:center;justify-content:center;padding:20px;
+            opacity:1;visibility:visible;
+            transition:opacity .65s cubic-bezier(.4,0,.2,1), visibility .65s ease, transform .65s cubic-bezier(.4,0,.2,1);
+        }
+        .welcome-overlay.is-hidden{
+            opacity:0;visibility:hidden;pointer-events:none;transform:scale(1.03);
+        }
+        .welcome-card{
+            width:min(580px, 100%);background:rgba(255,255,255,.94);
+            backdrop-filter:blur(20px);border:1px solid rgba(255,255,255,.8);
+            border-radius:28px;box-shadow:0 25px 60px -15px rgba(21,94,239,.18), 0 0 0 1px rgba(21,94,239,.08);
+            padding:32px 36px;display:flex;flex-direction:column;gap:20px;position:relative;overflow:hidden;
+            animation:welcomePop .6s cubic-bezier(.16, 1, 0.3, 1) both;
+        }
+        @keyframes welcomePop{
+            0%{opacity:0;transform:scale(.92) translateY(24px)}
+            100%{opacity:1;transform:scale(1) translateY(0)}
+        }
+        .welcome-card::before{
+            content:"";position:absolute;top:0;left:0;right:0;height:5px;
+            background:linear-gradient(90deg, #155eef, #06b6d4, #10b981);
+        }
+        .welcome-top{
+            display:flex;align-items:center;gap:16px;
+        }
+        .welcome-avatar-wrap{
+            position:relative;flex:none;
+        }
+        .welcome-illustration{
+            width:64px;height:64px;border-radius:20px;
+            background:linear-gradient(135deg, #2563eb, #1d4ed8);
+            color:#fff;display:grid;place-items:center;
+            box-shadow:0 10px 25px -4px rgba(37,99,235,.4);
+            animation:floatIcon 3s ease-in-out infinite;
+        }
+        @keyframes floatIcon{
+            0%,100%{transform:translateY(0)}
+            50%{transform:translateY(-5px)}
+        }
+        .welcome-pulse{
+            position:absolute;inset:-4px;border-radius:24px;border:2px solid rgba(37,99,235,.25);
+            animation:pulseRing 2.2s ease-out infinite;
+        }
+        @keyframes pulseRing{
+            0%{transform:scale(.95);opacity:1}
+            100%{transform:scale(1.22);opacity:0}
+        }
+        .welcome-heading{min-width:0;flex:1}
+        .welcome-badge-pill{
+            display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;
+            background:var(--brand-soft);color:var(--brand);font-size:11.5px;font-weight:800;letter-spacing:.02em;margin-bottom:6px;
+        }
+        .welcome-heading h2{
+            font-size:22px;font-weight:850;color:#0b1d3a;letter-spacing:-.025em;line-height:1.2;
+        }
+        .welcome-heading p{
+            font-size:12.5px;color:var(--muted);margin-top:3px;
+        }
+        .welcome-info-box{
+            background:linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
+            border:1.5px solid #e2e8f0;border-radius:18px;padding:18px 20px;display:flex;flex-direction:column;gap:12px;
+        }
+        .welcome-info-title{
+            display:flex;align-items:flex-start;justify-content:space-between;gap:12px;
+        }
+        .welcome-info-title strong{
+            font-size:16px;font-weight:850;color:#0f172a;line-height:1.3;letter-spacing:-.015em;
+        }
+        .welcome-desc-text{
+            font-size:12px;color:#475569;line-height:1.45;
+        }
+        .welcome-meta-grid{
+            display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px;
+            padding-top:12px;border-top:1px dashed #cbd5e1;
+        }
+        .welcome-meta-cell{
+            display:flex;align-items:center;gap:8px;font-size:11.5px;color:#475569;min-width:0;
+        }
+        .welcome-meta-cell svg{
+            width:15px;height:15px;color:var(--brand);flex:none;stroke-width:2.2;
+        }
+        .welcome-meta-cell span{
+            white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+        }
+        .welcome-meta-cell b{
+            color:#0f172a;font-weight:750;
+        }
+        .welcome-action-bar{
+            display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:2px;
+        }
+        .welcome-timer-wrap{
+            display:flex;align-items:center;gap:9px;font-size:12px;color:var(--muted);font-weight:650;
+        }
+        .welcome-countdown-circle{
+            width:32px;height:32px;border-radius:50%;background:var(--brand-soft);color:var(--brand);
+            display:grid;place-items:center;font-weight:850;font-size:13px;border:2px solid var(--brand);
+        }
+        .btn-welcome-enter{
+            display:inline-flex;align-items:center;gap:8px;padding:10px 22px;border-radius:12px;
+            background:var(--brand);color:#fff;border:0;font:inherit;font-size:13px;font-weight:800;
+            cursor:pointer;box-shadow:0 8px 18px rgba(21,94,239,.26);
+            transition:transform .15s, background .15s, box-shadow .15s;
+        }
+        .btn-welcome-enter:hover{
+            background:var(--brand-dark);transform:translateY(-1px);box-shadow:0 12px 24px rgba(21,94,239,.32);
+        }
+        .btn-welcome-enter:active{transform:scale(.97)}
+        .welcome-progress-track{
+            position:absolute;bottom:0;left:0;right:0;height:4px;background:#e2e8f0;
+        }
+        .welcome-progress-fill{
+            height:100%;width:100%;background:linear-gradient(90deg, #155eef, #06b6d4);
+            transform-origin:left center;
+            animation:welcomeTimer 3s linear forwards;
+        }
+        @keyframes welcomeTimer{
+            from{transform:scaleX(1)}
+            to{transform:scaleX(0)}
+        }
+        @media(max-width:640px){
+            .welcome-card{padding:22px 20px;border-radius:20px;gap:16px}
+            .welcome-meta-grid{grid-template-columns:1fr}
+            .welcome-illustration{width:52px;height:52px;border-radius:16px}
+            .welcome-heading h2{font-size:18px}
+            .welcome-top{gap:12px}
+            .btn-welcome-enter{padding:9px 16px;font-size:12px}
+        }
+
+        :root[data-theme="dark"] .welcome-overlay{
+            background:radial-gradient(120% 120% at 50% 20%, #0d182b 0%, #08101d 50%, #030712 100%);
+        }
+        :root[data-theme="dark"] .welcome-card{
+            background:rgba(15,23,42,.92);border-color:rgba(255,255,255,.1);box-shadow:0 25px 60px -15px rgba(0,0,0,.6);
+        }
+        :root[data-theme="dark"] .welcome-heading h2,
+        :root[data-theme="dark"] .welcome-info-title strong,
+        :root[data-theme="dark"] .welcome-meta-cell b{
+            color:#f8fafc;
+        }
+        :root[data-theme="dark"] .welcome-info-box{
+            background:rgba(30,41,59,.6);border-color:#334155;
+        }
+        :root[data-theme="dark"] .welcome-desc-text,
+        :root[data-theme="dark"] .welcome-meta-cell{
+            color:#94a3b8;
+        }
+
+        /* Desktop Layout (Kiri-Kanan 1 Layar Penuh) */
+        @media(min-width:1024px){
+            .shell{
+                flex-direction:row;padding:12px 20px;gap:18px;align-items:stretch;
+            }
+            .rail{
+                width:310px;flex:none;height:100%;min-height:0;display:flex;
+            }
+            .program-card{display:block}
+            .progress-card{display:flex}
+            .steps-card{padding:8px}
+            .steps-title{display:block;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);padding:4px 8px 6px}
+            .step-list{
+                flex-direction:column;gap:3px;overflow-x:hidden;overflow-y:auto;min-height:0;
+            }
+            .step-head{width:100%;border:0;border-radius:9px;padding:6px 8px}
+            .step-head:hover{background:var(--canvas)}
+            .step-head-text{display:block}
+            .step-head-text small{display:block}
+            .step-head-text strong{max-width:none}
+            .step-group.is-active .step-head{padding-right:8px}
+            .kbd-hint{display:inline}
+        }
+        @media(max-width:1023px){
+            .rail{display:none} /* Sembunyikan rail desktop di mobile, pindah ke Drawer / Hamburger */
+            .btn-menu-mobile{display:inline-flex}
+            .shell{padding:8px 10px;gap:8px}
+            .stage{flex:1;min-height:0}
+            .page{padding:18px 16px;border-radius:14px}
+            .single-question-wrap{gap:14px}
+            .question-title{font-size:15px}
+            .nav-btn .lbl{display:none}
+            .nav-btn{padding:0 12px}
+        }
+        @media(max-width:640px){
+            .form-grid,.issue-toggle-grid{grid-template-columns:1fr}
+            .page{padding:16px 14px}
+        }
+        @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
         :root[data-theme="dark"]{
             color-scheme:dark;--ink:#e6edf7;--muted:#9fb0c7;--line:#283548;
             --paper:#141d2b;--canvas:#0b1320;--brand:#6ca0ff;--brand-dark:#8fb6ff;--brand-soft:#1b2d48;
@@ -209,14 +558,85 @@
             --danger:#fda29b;--danger-soft:#381a1e;
         }
         :root[data-theme="dark"] .topbar{background:rgba(16,25,39,.95)}
-        @media(max-width:640px){
-            .form-grid,.issue-toggle-grid{grid-template-columns:1fr}
-            .submit-bar{flex-direction:column;align-items:stretch}
-            .submit-btn{width:100%}
-        }
     </style>
 </head>
 <body>
+{{-- ONBOARDING WELCOME OVERLAY (3 DETIK / INTERAKTIF) --}}
+<div class="welcome-overlay" id="welcomeOverlay" role="dialog" aria-modal="true" aria-label="Selamat Datang di Kuesioner">
+    <div class="welcome-card">
+        <div class="welcome-top">
+            <div class="welcome-avatar-wrap">
+                <div class="welcome-illustration">
+                    <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                        <polyline points="14 2 14 8 20 8"/>
+                        <line x1="16" y1="13" x2="8" y2="13"/>
+                        <line x1="16" y1="17" x2="8" y2="17"/>
+                        <polyline points="10 9 9 9 8 9"/>
+                    </svg>
+                </div>
+                <div class="welcome-pulse"></div>
+            </div>
+            <div class="welcome-heading">
+                <span class="welcome-badge-pill">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                    Kuesioner {{ $audienceLabel }}
+                </span>
+                <h2>Selamat Datang, {{ $user?->name ?: 'Responden' }}! 👋</h2>
+                <p>Terima kasih atas partisipasi Anda dalam evaluasi mutu uji kompetensi.</p>
+            </div>
+        </div>
+
+        <div class="welcome-info-box">
+            <div class="welcome-info-title">
+                <strong>{{ $program->name }}</strong>
+                <span class="pill {{ $program->delivery_mode === 'online' ? 'amber' : 'green' }}" style="flex:none">
+                    {{ $program->delivery_mode === 'online' ? 'Online' : 'Onsite' }}
+                </span>
+            </div>
+            <p class="welcome-desc-text">
+                {{ $form?->name ?: 'Template UjiKom Level 1 Peserta Onsite · Kuesioner Uji Kompetensi' }}
+                @if($program->questionnaireType || $program->questionnaireLevel)
+                    · {{ $program->questionnaireType?->name }} {{ $program->questionnaireLevel ? '— '.$program->questionnaireLevel->name : '' }}
+                @endif
+            </p>
+            <div class="welcome-meta-grid">
+                <div class="welcome-meta-cell">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></svg>
+                    <span>Lokasi: <b>{{ $lockedLocation }}</b></span>
+                </div>
+                <div class="welcome-meta-cell">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                    <span>Batas: <b>{{ $program->ends_at?->translatedFormat('d M Y, H:i') ?: '29 Nov 2026, 23:59' }}</b></span>
+                </div>
+                <div class="welcome-meta-cell">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                    <span>Akun: <b>{{ $lockedEmail ?: 'Terautentikasi' }}</b></span>
+                </div>
+                <div class="welcome-meta-cell">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                    <span>Sistem: <b>Data Terverifikasi</b></span>
+                </div>
+            </div>
+        </div>
+
+        <div class="welcome-action-bar">
+            <div class="welcome-timer-wrap">
+                <div class="welcome-countdown-circle" id="welcomeCountdown">3</div>
+                <span>Masuk otomatis dalam 3 detik…</span>
+            </div>
+            <button type="button" class="btn-welcome-enter" id="btnWelcomeEnter">
+                <span>Mulai Sekarang</span>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m9 18 6-6-6-6"/></svg>
+            </button>
+        </div>
+
+        <div class="welcome-progress-track">
+            <div class="welcome-progress-fill"></div>
+        </div>
+    </div>
+</div>
+
 <header class="topbar">
     <div class="topbar-inner">
         <a href="{{ route('home') }}" class="brand">
@@ -226,445 +646,567 @@
                 <span>Portal Pengisian Terintegrasi</span>
             </span>
         </a>
-        <a href="{{ route('home', ['tab' => 'survei']) }}" class="btn-back">← Kembali ke Portal</a>
+        <div class="topbar-actions">
+            {{-- Tombol Hamburger Menu khusus Mobile untuk melihat Info & Progress Program --}}
+            <button type="button" class="btn-topbar btn-menu-mobile" id="btnToggleDrawer" aria-label="Buka menu progress">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/></svg>
+                <span id="mobileProgressLabel" style="font-weight:800;color:var(--brand)">0%</span>
+            </button>
+            <a href="{{ route('home', ['tab' => 'survei']) }}" class="btn-topbar">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+                <span>Portal</span>
+            </a>
+        </div>
     </div>
 </header>
 
-<main class="container">
-    <section class="hero-card">
-        <div class="pill-row">
-            <span class="pill">Peran: {{ $audienceLabel }}</span>
-            <span class="pill green">Status: OPEN</span>
-            <span class="pill amber">{{ $program->delivery_mode === 'online' ? 'Ujian Online (Daring)' : 'Ujian Daerah (Onsite)' }}</span>
-        </div>
-        <h1>{{ $program->name }}</h1>
-        <p class="hero-desc">
-            {{ $form?->name ?: 'Kuesioner Evaluasi Uji Kompetensi' }}
-            @if($program->questionnaireType || $program->questionnaireLevel)
-                · {{ $program->questionnaireType?->name }} {{ $program->questionnaireLevel ? '— '.$program->questionnaireLevel->name : '' }}
-            @endif
-        </p>
-        @if(filled($form?->description))
-            <div style="font-size:13px;color:var(--muted);margin-bottom:14px">{!! $form->description !!}</div>
-        @endif
-
-        <div class="meta-grid">
-            <div class="meta-box">
-                <small>Lokasi / TUK</small>
-                <strong>{{ $lockedLocation }}</strong>
+<main class="shell">
+    {{-- KOLOM KIRI: INFO PROGRAM, PROGRESS, STEP ACCORDION --}}
+    <aside class="rail" aria-label="Navigasi kuesioner">
+        <section class="card program-card">
+            <div class="pill-row">
+                <span class="pill">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                    {{ $audienceLabel }}
+                </span>
+                <span class="pill green">
+                    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
+                    OPEN
+                </span>
+                <span class="pill amber">
+                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>
+                    {{ $program->delivery_mode === 'online' ? 'Online' : 'Onsite' }}
+                </span>
             </div>
-            <div class="meta-box">
-                <small>Mulai Pengisian</small>
-                <strong>{{ $program->starts_at?->translatedFormat('d M Y, H:i') ?: 'Langsung dibuka' }}</strong>
-            </div>
-            <div class="meta-box">
-                <small>Batas Akhir Pengisian</small>
-                <strong>{{ $program->ends_at?->translatedFormat('d M Y, H:i') ?: 'Selama status Open' }}</strong>
-            </div>
-            <div class="meta-box">
-                <small>Akun Pengisi</small>
-                <strong>{{ $lockedEmail ?: 'Terautentikasi' }}</strong>
-            </div>
-        </div>
-    </section>
-
-    @if($errors->any())
-        <div class="alert-error" role="alert">
-            <strong>Mohon periksa kembali isian Anda:</strong>
-            <ul>
-                @foreach($errors->all() as $error)
-                    <li>{{ $error }}</li>
-                @endforeach
-            </ul>
-        </div>
-    @endif
-
-    <form method="post" action="{{ $submitAction }}" enctype="multipart/form-data" style="display:grid;gap:20px">
-        @csrf
-        <input type="hidden" name="audience" value="{{ $audience }}">
-
-        {{-- BAGIAN 1: TEMPLATE ATRIBUT MELEKAT --}}
-        <section class="section-card">
-            <div class="section-head">
-                <span class="section-step">Bagian 1 · Atribut Melekat</span>
-                <h2>Identitas & Informasi Pelaksanaan</h2>
-                <p>Data pelaksanaan, tanggal, lokasi, dan email terkunci otomatis sesuai jadwal ujian & akun Google Anda untuk mencegah kesalahan input.</p>
-            </div>
-
-            <div class="form-grid">
-                {{-- DATA TERKUNCI (TIDAK BISA DIEDIT) --}}
-                <div class="field">
-                    <label class="field-label" for="respondent_email_display">
-                        <span>Alamat Email</span>
-                        <span class="lock-tag">🔒 Sesuai Akun</span>
-                    </label>
-                    <input class="input locked" id="respondent_email_display" type="email" value="{{ $lockedEmail }}" readonly tabindex="-1">
-                    <input type="hidden" name="respondent_email" value="{{ $lockedEmail }}">
-                </div>
-
-                <div class="field">
-                    <label class="field-label" for="assessment_date_display">
-                        <span>Tanggal Pelaksanaan Ujian</span>
-                        <span class="lock-tag">🔒 Sesuai Jadwal</span>
-                    </label>
-                    <input class="input locked" id="assessment_date_display" type="text" value="{{ $lockedDateFormatted }}" readonly tabindex="-1">
-                    <input type="hidden" name="assessment_date" value="{{ $lockedDate }}">
-                </div>
-
-                <div class="field">
-                    <label class="field-label" for="execution_label_display">
-                        <span>{{ $program->delivery_mode === 'online' ? 'Data Pelaksanaan Ujian' : 'Pelaksana Uji Kompetensi' }}</span>
-                        <span class="lock-tag">🔒 Terkunci</span>
-                    </label>
-                    <input class="input locked" id="execution_label_display" type="text" value="{{ $lockedExecutionLabel }}" readonly tabindex="-1">
-                    <input type="hidden" name="execution_label" value="{{ $lockedExecutionLabel }}">
-                </div>
-
-                <div class="field">
-                    <label class="field-label" for="location_display">
-                        <span>Lokasi Pelaksanaan / TUK</span>
-                        <span class="lock-tag">🔒 Terkunci</span>
-                    </label>
-                    <input class="input locked" id="location_display" type="text" value="{{ $lockedLocation }}" readonly tabindex="-1">
-                    <input type="hidden" name="location" value="{{ $lockedLocation }}">
-                </div>
-
-                {{-- DATA PROFIL RESPONDEN --}}
-                <div class="field">
-                    <label class="field-label" for="respondent_name">
-                        <span>Nama Lengkap <span class="req">*</span></span>
-                    </label>
-                    <input class="input" id="respondent_name" name="respondent_name" value="{{ old('respondent_name', $user?->name) }}" required>
-                </div>
-
-                @if($audience === 'peserta')
-                    <div class="field">
-                        <label class="field-label" for="identity_number"><span>NIK / NIP</span></label>
-                        <input class="input" id="identity_number" name="identity_number" value="{{ old('identity_number', $user?->identity_number) }}" placeholder="Masukkan NIK atau NIP Anda">
-                    </div>
-
-                    <div class="field">
-                        <label class="field-label" for="institution"><span>Asal Instansi <span class="req">*</span></span></label>
-                        <input class="input" id="institution" name="institution" value="{{ old('institution', $user?->institution) }}" placeholder="Contoh: Kementerian / Pemerintah Daerah / Instansi" required>
-                    </div>
-
-                    <div class="field">
-                        <label class="field-label" for="main_proctor_name">
-                            <span>{{ $program->delivery_mode === 'online' ? 'Pengawas Ujian / BreakoutRoom' : 'Nama Pengawas Ujian' }} @if($proctorOptions !== [])<span class="req">*</span>@endif</span>
-                        </label>
-                        @if($proctorOptions !== [])
-                            <select class="select" id="main_proctor_name" name="main_proctor_name" required>
-                                @if(count($proctorOptions) > 1)
-                                    <option value="">— Pilih pengawas ujian —</option>
-                                @endif
-                                @foreach($proctorOptions as $proctorName)
-                                    <option value="{{ $proctorName }}" @selected($defaultProctor === $proctorName)>{{ $proctorName }}</option>
-                                @endforeach
-                            </select>
-                        @else
-                            <select class="select" id="main_proctor_name" disabled>
-                                <option value="">— Ditentukan oleh Pengelola —</option>
-                            </select>
-                        @endif
-                    </div>
-
-                    <div class="field">
-                        <label class="field-label" for="age_group"><span>Kelompok Usia</span></label>
-                        <select class="select" id="age_group" name="age_group">
-                            <option value="">— Pilih kelompok usia —</option>
-                            @foreach(['< 20 Tahun', '21 - 30 Tahun', '31 - 40 Tahun', '41 - 50 Tahun', '> 50 Tahun'] as $ageOpt)
-                                <option value="{{ $ageOpt }}" @selected(old('age_group') === $ageOpt)>{{ $ageOpt }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-
-                    <div class="field">
-                        <label class="field-label" for="occupation"><span>Pekerjaan</span></label>
-                        <select class="select" id="occupation" name="occupation">
-                            <option value="">— Pilih pekerjaan —</option>
-                            @foreach(['PNS', 'PPPK', 'TNI / Polri', 'Pegawai BUMN / BUMD', 'Swasta / Lainnya'] as $jobOpt)
-                                <option value="{{ $jobOpt }}" @selected(old('occupation') === $jobOpt)>{{ $jobOpt }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-
-                    <div class="field full">
-                        <label class="field-label" for="education"><span>Pendidikan Terakhir</span></label>
-                        <select class="select" id="education" name="education">
-                            <option value="">— Pilih pendidikan terakhir —</option>
-                            @foreach(['SMA / Sederajat', 'D1 / D2 / D3', 'D4 / S1', 'S2', 'S3'] as $eduOpt)
-                                <option value="{{ $eduOpt }}" @selected(old('education') === $eduOpt)>{{ $eduOpt }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                @elseif($audience === 'pengawas')
-                    <div class="field">
-                        <label class="field-label" for="identity_number"><span>NIP / Nomor Identitas</span></label>
-                        <input class="input" id="identity_number" name="identity_number" value="{{ old('identity_number', $user?->identity_number) }}" placeholder="Masukkan NIP Anda">
-                    </div>
-
-                    <div class="field full">
-                        <label class="field-label" for="institution"><span>Asal Instansi / Unit Kerja</span></label>
-                        <input class="input" id="institution" name="institution" value="{{ old('institution', $user?->institution ?: 'LKPP') }}">
-                    </div>
-
-                    <div class="field full">
-                        <div class="attendance-box">
-                            <div>
-                                <strong style="font-size:14px;display:block">Verifikasi Kehadiran Peserta (Cross-Check Evaluasi)</strong>
-                                <span style="font-size:12px;color:var(--muted)">
-                                    Jumlah Peserta Terdaftar di Master Data: <strong>{{ $program->registered_participants !== null ? $program->registered_participants.' Peserta' : 'Belum ditentukan admin' }}</strong>
-                                </span>
-                            </div>
-                            <div class="form-grid">
-                                <div class="field">
-                                    <label class="field-label" for="present_participants"><span>Jumlah Total Peserta yang Hadir</span></label>
-                                    <input class="input" id="present_participants" type="number" min="0" name="present_participants" value="{{ old('present_participants', $program->present_participants ?? $program->registered_participants) }}" placeholder="Masukkan jumlah hadir aktual">
-                                </div>
-                                <div class="field">
-                                    <label class="field-label" for="is_attendance_matched"><span>Apakah Jumlah Hadir Sesuai Daftar Hadir?</span></label>
-                                    <select class="select" id="is_attendance_matched" name="is_attendance_matched">
-                                        <option value="1" @selected((string) old('is_attendance_matched', '1') === '1')>Ya, Sesuai</option>
-                                        <option value="0" @selected((string) old('is_attendance_matched') === '0')>Tidak (Ada Peserta Tidak Hadir / Selisih)</option>
-                                    </select>
-                                </div>
-                                <div class="field full">
-                                    <label class="field-label" for="attendance_notes"><span>Catatan Kehadiran (Opsional)</span></label>
-                                    <input class="input" id="attendance_notes" name="attendance_notes" value="{{ old('attendance_notes', $program->attendance_notes) }}" placeholder="Contoh: 2 peserta izin sakit, 28 peserta mengikuti ujian hingga selesai">
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                @elseif($audience === 'pelaksana')
-                    <div class="field">
-                        <label class="field-label" for="institution"><span>Instansi Penyelenggara / Pelaksana</span></label>
-                        <input class="input locked" id="institution" name="institution" value="{{ $lockedExecutionLabel }}" readonly tabindex="-1">
-                    </div>
-
-                    <div class="field">
-                        <label class="field-label" for="main_proctor_name">
-                            <span>Nama Pengawas Ujian @if($proctorOptions !== [])<span class="req">*</span>@endif</span>
-                        </label>
-                        @if($proctorOptions !== [])
-                            <select class="select" id="main_proctor_name" name="main_proctor_name" required>
-                                @if(count($proctorOptions) > 1)
-                                    <option value="">— Pilih pengawas ujian —</option>
-                                @endif
-                                @foreach($proctorOptions as $proctorName)
-                                    <option value="{{ $proctorName }}" @selected($defaultProctor === $proctorName)>{{ $proctorName }}</option>
-                                @endforeach
-                            </select>
-                        @else
-                            <select class="select" id="main_proctor_name" disabled>
-                                <option value="">— Ditentukan oleh Pengelola —</option>
-                            </select>
-                        @endif
-                    </div>
-
-                    <div class="field">
-                        <label class="field-label" for="facilitator_name"><span>Nama Pengajar / Fasilitator Pelatihan</span></label>
-                        <input class="input" id="facilitator_name" name="facilitator_name" value="{{ old('facilitator_name') }}" placeholder="Isi jika didahului pelatihan (opsional)">
-                    </div>
+            <h1>{{ $program->name }}</h1>
+            <p class="hero-desc">
+                {{ $form?->name ?: 'Kuesioner Evaluasi Uji Kompetensi' }}
+                @if($program->questionnaireType || $program->questionnaireLevel)
+                    · {{ $program->questionnaireType?->name }} {{ $program->questionnaireLevel ? '— '.$program->questionnaireLevel->name : '' }}
                 @endif
+            </p>
+            <div class="meta-mini">
+                <div class="meta-item">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></svg>
+                    <span><b>{{ $lockedLocation }}</b></span>
+                </div>
+                <div class="meta-item">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                    <span>Batas: <b>{{ $program->ends_at?->translatedFormat('d M Y, H:i') ?: 'Selama status Open' }}</b></span>
+                </div>
+                <div class="meta-item">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                    <span><b>{{ $lockedEmail ?: 'Terautentikasi' }}</b></span>
+                </div>
             </div>
         </section>
 
-        {{-- BAGIAN PERTANYAAN KUESIONER DINAMIS --}}
-        @php $questionCounter = 1; @endphp
-        @foreach($sections as $sectionIndex => $section)
-            @php
-                $activeQuestions = $section->questions->where('is_active', true)->sortBy('sort_order')->values();
-            @endphp
-            @if($activeQuestions->isNotEmpty())
-                <section class="section-card">
+        <section class="card progress-card">
+            <div class="ring" id="progressRing" data-label="0%"></div>
+            <div class="progress-copy">
+                <strong id="progressTitle">Mulai mengisi</strong>
+                <span id="progressSub">0 dari 0 pertanyaan terjawab</span>
+            </div>
+        </section>
+
+        <nav class="card steps-card">
+            <div class="steps-title">Langkah Bagian</div>
+            <ol class="step-list" id="stepList"></ol>
+        </nav>
+    </aside>
+
+    {{-- KOLOM KANAN: 1 PERTANYAAN 1 JAWABAN PER LAYER & PAGER BAWAH --}}
+    <section class="stage">
+        <div class="stage-notes">
+            @if(filled($form?->description))
+                <div class="card" style="padding:8px 12px;font-size:11.5px;color:var(--muted)">{!! $form->description !!}</div>
+            @endif
+            @if($errors->any())
+                <div class="alert-error" role="alert">
+                    <strong>Mohon periksa kembali isian Anda:</strong>
+                    <ul>
+                        @foreach($errors->all() as $error)
+                            <li>{{ $error }}</li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
+        </div>
+
+        <form id="surveyForm" method="post" action="{{ $submitAction }}" enctype="multipart/form-data" novalidate>
+            @csrf
+            <input type="hidden" name="audience" value="{{ $audience }}">
+
+            <div class="pages" id="pages">
+                {{-- HALAMAN 1: TEMPLATE ATRIBUT MELEKAT & IDENTITAS RESPONDEN --}}
+                <section class="page" data-page data-kind="identity" data-group-key="identitas" data-group-title="Identitas Responden" data-label="Identitas & Data Responden">
                     <div class="section-head">
-                        <span class="section-step">Bagian {{ $sectionIndex + 2 }} · Instrumen Evaluasi</span>
-                        <h2>{{ $section->title ?: 'Pertanyaan Evaluasi' }}</h2>
-                        @if(filled($section->description))
-                            <p>{!! $section->description !!}</p>
-                        @endif
+                        <span class="section-step">Bagian 1 · Atribut Melekat</span>
+                        <h2>Identitas & Informasi Pelaksanaan</h2>
+                        <p>Data pelaksanaan, tanggal, lokasi, dan email terkunci otomatis sesuai akun Google Anda.</p>
                     </div>
 
-                    @foreach($activeQuestions as $question)
+                    <div class="form-grid">
+                        <div class="field">
+                            <label class="field-label" for="respondent_email_display">
+                                <span>Alamat Email</span>
+                                <span class="lock-tag">
+                                    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                                    Terkunci
+                                </span>
+                            </label>
+                            <input class="input locked" id="respondent_email_display" type="email" value="{{ $lockedEmail }}" readonly tabindex="-1">
+                            <input type="hidden" name="respondent_email" value="{{ $lockedEmail }}">
+                        </div>
+
+                        <div class="field">
+                            <label class="field-label" for="assessment_date_display">
+                                <span>Tanggal Pelaksanaan Ujian</span>
+                                <span class="lock-tag">
+                                    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                                    Terkunci
+                                </span>
+                            </label>
+                            <input class="input locked" id="assessment_date_display" type="text" value="{{ $lockedDateFormatted }}" readonly tabindex="-1">
+                            <input type="hidden" name="assessment_date" value="{{ $lockedDate }}">
+                        </div>
+
+                        <div class="field">
+                            <label class="field-label" for="execution_label_display">
+                                <span>{{ $program->delivery_mode === 'online' ? 'Data Pelaksanaan Ujian' : 'Pelaksana Uji Kompetensi' }}</span>
+                                <span class="lock-tag">
+                                    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                                    Terkunci
+                                </span>
+                            </label>
+                            <input class="input locked" id="execution_label_display" type="text" value="{{ $lockedExecutionLabel }}" readonly tabindex="-1">
+                            <input type="hidden" name="execution_label" value="{{ $lockedExecutionLabel }}">
+                        </div>
+
+                        <div class="field">
+                            <label class="field-label" for="location_display">
+                                <span>Lokasi Pelaksanaan / TUK</span>
+                                <span class="lock-tag">
+                                    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                                    Terkunci
+                                </span>
+                            </label>
+                            <input class="input locked" id="location_display" type="text" value="{{ $lockedLocation }}" readonly tabindex="-1">
+                            <input type="hidden" name="location" value="{{ $lockedLocation }}">
+                        </div>
+
+                        <div class="field">
+                            <label class="field-label" for="respondent_name">
+                                <span>Nama Lengkap <span class="req">*</span></span>
+                            </label>
+                            <input class="input" id="respondent_name" name="respondent_name" value="{{ old('respondent_name', $user?->name) }}" required>
+                        </div>
+
+                        @if($audience === 'peserta')
+                            <div class="field">
+                                <label class="field-label" for="identity_number"><span>NIK / NIP</span></label>
+                                <input class="input" id="identity_number" name="identity_number" value="{{ old('identity_number', $user?->identity_number) }}" placeholder="Masukkan NIK atau NIP Anda">
+                            </div>
+
+                            <div class="field">
+                                <label class="field-label" for="institution"><span>Asal Instansi <span class="req">*</span></span></label>
+                                <input class="input" id="institution" name="institution" value="{{ old('institution', $user?->institution) }}" placeholder="Contoh: Kementerian / Pemerintah Daerah / Instansi" required>
+                            </div>
+
+                            <div class="field">
+                                <label class="field-label" for="main_proctor_name">
+                                    <span>{{ $program->delivery_mode === 'online' ? 'Pengawas Ujian / BreakoutRoom' : 'Nama Pengawas Ujian' }} @if($proctorOptions !== [])<span class="req">*</span>@endif</span>
+                                </label>
+                                @if($proctorOptions !== [])
+                                    <select class="select" id="main_proctor_name" name="main_proctor_name" required>
+                                        @if(count($proctorOptions) > 1)
+                                            <option value="">— Pilih pengawas ujian —</option>
+                                        @endif
+                                        @foreach($proctorOptions as $proctorName)
+                                            <option value="{{ $proctorName }}" @selected($defaultProctor === $proctorName)>{{ $proctorName }}</option>
+                                        @endforeach
+                                    </select>
+                                @else
+                                    <select class="select" id="main_proctor_name" disabled>
+                                        <option value="">— Ditentukan oleh Pengelola —</option>
+                                    </select>
+                                @endif
+                            </div>
+
+                            <div class="field">
+                                <label class="field-label" for="age_group"><span>Kelompok Usia</span></label>
+                                <select class="select" id="age_group" name="age_group">
+                                    <option value="">— Pilih kelompok usia —</option>
+                                    @foreach(['< 20 Tahun', '21 - 30 Tahun', '31 - 40 Tahun', '41 - 50 Tahun', '> 50 Tahun'] as $ageOpt)
+                                        <option value="{{ $ageOpt }}" @selected(old('age_group') === $ageOpt)>{{ $ageOpt }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+
+                            <div class="field">
+                                <label class="field-label" for="occupation"><span>Pekerjaan</span></label>
+                                <select class="select" id="occupation" name="occupation">
+                                    <option value="">— Pilih pekerjaan —</option>
+                                    @foreach(['PNS', 'PPPK', 'TNI / Polri', 'Pegawai BUMN / BUMD', 'Swasta / Lainnya'] as $jobOpt)
+                                        <option value="{{ $jobOpt }}" @selected(old('occupation') === $jobOpt)>{{ $jobOpt }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+
+                            <div class="field full">
+                                <label class="field-label" for="education"><span>Pendidikan Terakhir</span></label>
+                                <select class="select" id="education" name="education">
+                                    <option value="">— Pilih pendidikan terakhir —</option>
+                                    @foreach(['SMA / Sederajat', 'D1 / D2 / D3', 'D4 / S1', 'S2', 'S3'] as $eduOpt)
+                                        <option value="{{ $eduOpt }}" @selected(old('education') === $eduOpt)>{{ $eduOpt }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        @elseif($audience === 'pengawas')
+                            <div class="field">
+                                <label class="field-label" for="identity_number"><span>NIP / Nomor Identitas</span></label>
+                                <input class="input" id="identity_number" name="identity_number" value="{{ old('identity_number', $user?->identity_number) }}" placeholder="Masukkan NIP Anda">
+                            </div>
+
+                            <div class="field full">
+                                <label class="field-label" for="institution"><span>Asal Instansi / Unit Kerja</span></label>
+                                <input class="input" id="institution" name="institution" value="{{ old('institution', $user?->institution ?: 'LKPP') }}">
+                            </div>
+
+                            <div class="field full">
+                                <div class="attendance-box">
+                                    <div>
+                                        <strong style="font-size:13px;display:block">Verifikasi Kehadiran Peserta (Cross-Check Evaluasi)</strong>
+                                        <span style="font-size:11px;color:var(--muted)">
+                                            Peserta Terdaftar: <strong>{{ $program->registered_participants !== null ? $program->registered_participants.' Peserta' : 'Belum ditentukan' }}</strong>
+                                        </span>
+                                    </div>
+                                    <div class="form-grid">
+                                        <div class="field">
+                                            <label class="field-label" for="present_participants"><span>Jumlah Total Peserta yang Hadir</span></label>
+                                            <input class="input" id="present_participants" type="number" min="0" name="present_participants" value="{{ old('present_participants', $program->present_participants ?? $program->registered_participants) }}" placeholder="Masukkan jumlah hadir aktual">
+                                        </div>
+                                        <div class="field">
+                                            <label class="field-label" for="is_attendance_matched"><span>Apakah Hadir Sesuai Daftar Hadir?</span></label>
+                                            <select class="select" id="is_attendance_matched" name="is_attendance_matched">
+                                                <option value="1" @selected((string) old('is_attendance_matched', '1') === '1')>Ya, Sesuai</option>
+                                                <option value="0" @selected((string) old('is_attendance_matched') === '0')>Tidak (Ada Selisih)</option>
+                                            </select>
+                                        </div>
+                                        <div class="field full">
+                                            <label class="field-label" for="attendance_notes"><span>Catatan Kehadiran (Opsional)</span></label>
+                                            <input class="input" id="attendance_notes" name="attendance_notes" value="{{ old('attendance_notes', $program->attendance_notes) }}" placeholder="Contoh: 2 peserta izin sakit">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        @elseif($audience === 'pelaksana')
+                            <div class="field">
+                                <label class="field-label" for="institution"><span>Instansi Penyelenggara / Pelaksana</span></label>
+                                <input class="input locked" id="institution" name="institution" value="{{ $lockedExecutionLabel }}" readonly tabindex="-1">
+                            </div>
+
+                            <div class="field">
+                                <label class="field-label" for="main_proctor_name">
+                                    <span>Nama Pengawas Ujian @if($proctorOptions !== [])<span class="req">*</span>@endif</span>
+                                </label>
+                                @if($proctorOptions !== [])
+                                    <select class="select" id="main_proctor_name" name="main_proctor_name" required>
+                                        @if(count($proctorOptions) > 1)
+                                            <option value="">— Pilih pengawas ujian —</option>
+                                        @endif
+                                        @foreach($proctorOptions as $proctorName)
+                                            <option value="{{ $proctorName }}" @selected($defaultProctor === $proctorName)>{{ $proctorName }}</option>
+                                        @endforeach
+                                    </select>
+                                @else
+                                    <select class="select" id="main_proctor_name" disabled>
+                                        <option value="">— Ditentukan oleh Pengelola —</option>
+                                    </select>
+                                @endif
+                            </div>
+
+                            <div class="field">
+                                <label class="field-label" for="facilitator_name"><span>Nama Pengajar / Fasilitator Pelatihan</span></label>
+                                <input class="input" id="facilitator_name" name="facilitator_name" value="{{ old('facilitator_name') }}" placeholder="Isi jika didahului pelatihan (opsional)">
+                            </div>
+                        @endif
+                    </div>
+                </section>
+
+                {{-- HALAMAN PERTANYAAN: 1 PERTANYAAN PER HALAMAN AGAR FOKUS --}}
+                @php $questionCounter = 1; @endphp
+                @foreach($sections as $sectionIndex => $section)
+                    @php
+                        $activeQuestions = $section->questions->where('is_active', true)->sortBy('sort_order')->values();
+                        $sectionKey = 'section_'.$sectionIndex;
+                        $sectionTitle = $section->title ?: 'Bagian '.($sectionIndex + 2);
+                    @endphp
+                    @foreach($activeQuestions as $qInSec => $question)
                         @php
                             $qId = $question->id;
                             $qName = "answers[{$qId}]";
                             $oldVal = old("answers.{$qId}");
                             $config = (array) ($question->config ?? []);
+                            $qTitleText = trim(strip_tags((string) $question->label));
+                            $currentQNo = $questionCounter++;
                         @endphp
-                        <div class="question-block">
-                            <label class="field-label" style="justify-content:flex-start">
-                                <span class="q-num">{{ $questionCounter++ }}</span>
-                                <span>{!! $question->label !!} @if($question->is_required)<span class="req">*</span>@endif</span>
-                            </label>
+                        <section class="page" data-page data-kind="question"
+                            data-group-key="{{ $sectionKey }}"
+                            data-group-title="{{ $sectionTitle }}"
+                            data-label="{{ \Illuminate\Support\Str::limit($qTitleText, 45) }}"
+                            data-number="{{ $currentQNo }}"
+                            data-required="{{ $question->is_required ? '1' : '0' }}">
 
-                            @if(filled($question->help_text))
-                                <div class="field-help">{!! $question->help_text !!}</div>
-                            @endif
-
-                            @if($question->type === 'textarea')
-                                <textarea class="textarea" name="{{ $qName }}" placeholder="{{ $config['placeholder'] ?? 'Tulis jawaban Anda di sini…' }}" @required($question->is_required)>{{ is_scalar($oldVal) ? $oldVal : '' }}</textarea>
-                            @elseif($question->type === 'number')
-                                <input class="input" type="number" step="any" name="{{ $qName }}" value="{{ is_scalar($oldVal) ? $oldVal : '' }}" placeholder="{{ $config['placeholder'] ?? 'Masukkan angka…' }}" @required($question->is_required)>
-                            @elseif($question->type === 'date')
-                                <input class="input" type="date" name="{{ $qName }}" value="{{ is_scalar($oldVal) ? $oldVal : '' }}" @required($question->is_required)>
-                            @elseif($question->type === 'time')
-                                <input class="input" type="time" name="{{ $qName }}" value="{{ is_scalar($oldVal) ? $oldVal : '' }}" @required($question->is_required)>
-                            @elseif($question->type === 'file')
-                                <input class="input" type="file" name="{{ $qName }}" @required($question->is_required)>
-                            @elseif($question->type === 'select')
-                                <select class="select" name="{{ $qName }}" @required($question->is_required)>
-                                    <option value="">— Pilih jawaban —</option>
-                                    @foreach($question->options->where('is_active', true)->sortBy('sort_order') as $option)
-                                        <option value="{{ $option->id }}" @selected((string) $oldVal === (string) $option->id || (string) $oldVal === (string) $option->label)>{{ $option->label }}</option>
-                                    @endforeach
-                                </select>
-                            @elseif($question->type === 'radio')
-                                <div class="choice-list">
-                                    @foreach($question->options->where('is_active', true)->sortBy('sort_order') as $option)
-                                        <label class="choice-item">
-                                            <input type="radio" name="{{ $qName }}" value="{{ $option->id }}" @checked((string) $oldVal === (string) $option->id || (string) $oldVal === (string) $option->label) @required($question->is_required && $loop->first)>
-                                            <span>{{ $option->label }}</span>
-                                        </label>
-                                    @endforeach
-                                </div>
-                            @elseif($question->type === 'checkbox')
-                                @php $checkedList = is_array($oldVal) ? array_map('strval', $oldVal) : []; @endphp
-                                <div class="choice-list">
-                                    @foreach($question->options->where('is_active', true)->sortBy('sort_order') as $option)
-                                        <label class="choice-item">
-                                            <input type="checkbox" name="{{ $qName }}[]" value="{{ $option->id }}" @checked(in_array((string) $option->id, $checkedList, true) || in_array((string) $option->label, $checkedList, true))>
-                                            <span>{{ $option->label }}</span>
-                                        </label>
-                                    @endforeach
-                                </div>
-                            @elseif($question->type === 'linear_scale' || $question->type === 'rating')
-                                @php
-                                    $min = $question->type === 'rating' ? 1 : (int) ($config['scale_min'] ?? 1);
-                                    $max = $question->type === 'rating' ? (int) ($config['rating_max'] ?? 5) : (int) ($config['scale_max'] ?? 5);
-                                    if ($max < $min) { $max = $min + 4; }
-                                @endphp
-                                <div class="scale-wrap">
-                                    @for($score = $min; $score <= $max; $score++)
-                                        <label class="scale-pill">
-                                            <input type="radio" name="{{ $qName }}" value="{{ $score }}" @checked((string) $oldVal === (string) $score) @required($question->is_required && $score === $min)>
-                                            <span>{{ $question->type === 'rating' ? '★ '.$score : $score }}</span>
-                                        </label>
-                                    @endfor
-                                </div>
-                                @if(!empty($config['min_label']) || !empty($config['max_label']))
-                                    <div class="scale-labels">
-                                        <span>{{ $config['min_label'] ?? '' }}</span>
-                                        <span>{{ $config['max_label'] ?? '' }}</span>
-                                    </div>
+                            <div class="section-head">
+                                <span class="section-step">Bagian {{ $sectionIndex + 2 }} · {{ $sectionTitle }}</span>
+                                <h2>Pertanyaan {{ $currentQNo }}</h2>
+                                @if(filled($section->description))
+                                    <p>{!! $section->description !!}</p>
                                 @endif
-                            @elseif($question->type === 'multiple_grid' || $question->type === 'checkbox_grid')
-                                @php
-                                    $rows = array_values(array_filter(array_map(fn ($r) => is_array($r) ? trim((string) ($r['label'] ?? '')) : trim((string) $r), (array) ($config['grid_rows'] ?? []))));
-                                    $cols = array_values(array_filter(array_map(fn ($c) => is_array($c) ? trim((string) ($c['label'] ?? '')) : trim((string) $c), (array) ($config['grid_columns'] ?? []))));
-                                @endphp
-                                <div class="grid-table-wrap">
-                                    <table class="grid-table">
-                                        <thead>
-                                            <tr>
-                                                <th>Aspek Penilaian</th>
-                                                @foreach($cols as $colLabel)
-                                                    <th>{{ $colLabel }}</th>
-                                                @endforeach
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            @foreach($rows as $rIdx => $rowLabel)
+                            </div>
+
+                            <div class="single-question-wrap">
+                                <div class="question-title">
+                                    <span class="q-num">{{ $currentQNo }}</span>
+                                    <span>{!! $question->label !!} @if($question->is_required)<span class="req">*</span>@endif</span>
+                                </div>
+
+                                @if(filled($question->help_text))
+                                    <div class="field-help">{!! $question->help_text !!}</div>
+                                @endif
+
+                                @if($question->type === 'textarea')
+                                    <textarea class="textarea" name="{{ $qName }}" placeholder="{{ $config['placeholder'] ?? 'Tulis jawaban Anda di sini…' }}" @required($question->is_required)>{{ is_scalar($oldVal) ? $oldVal : '' }}</textarea>
+                                @elseif($question->type === 'number')
+                                    <input class="input" type="number" step="any" name="{{ $qName }}" value="{{ is_scalar($oldVal) ? $oldVal : '' }}" placeholder="{{ $config['placeholder'] ?? 'Masukkan angka…' }}" @required($question->is_required)>
+                                @elseif($question->type === 'date')
+                                    <input class="input" type="date" name="{{ $qName }}" value="{{ is_scalar($oldVal) ? $oldVal : '' }}" @required($question->is_required)>
+                                @elseif($question->type === 'time')
+                                    <input class="input" type="time" name="{{ $qName }}" value="{{ is_scalar($oldVal) ? $oldVal : '' }}" @required($question->is_required)>
+                                @elseif($question->type === 'file')
+                                    <input class="input" type="file" name="{{ $qName }}" @required($question->is_required)>
+                                @elseif($question->type === 'select')
+                                    <select class="select" name="{{ $qName }}" @required($question->is_required)>
+                                        <option value="">— Pilih jawaban —</option>
+                                        @foreach($question->options->where('is_active', true)->sortBy('sort_order') as $option)
+                                            <option value="{{ $option->id }}" @selected((string) $oldVal === (string) $option->id || (string) $oldVal === (string) $option->label)>{{ $option->label }}</option>
+                                        @endforeach
+                                    </select>
+                                @elseif($question->type === 'radio')
+                                    <div class="choice-list">
+                                        @foreach($question->options->where('is_active', true)->sortBy('sort_order') as $option)
+                                            <label class="choice-item">
+                                                <input type="radio" name="{{ $qName }}" value="{{ $option->id }}" @checked((string) $oldVal === (string) $option->id || (string) $oldVal === (string) $option->label) @required($question->is_required && $loop->first)>
+                                                <span>{{ $option->label }}</span>
+                                            </label>
+                                        @endforeach
+                                    </div>
+                                @elseif($question->type === 'checkbox')
+                                    @php $checkedList = is_array($oldVal) ? array_map('strval', $oldVal) : []; @endphp
+                                    <div class="choice-list">
+                                        @foreach($question->options->where('is_active', true)->sortBy('sort_order') as $option)
+                                            <label class="choice-item">
+                                                <input type="checkbox" name="{{ $qName }}[]" value="{{ $option->id }}" @checked(in_array((string) $option->id, $checkedList, true) || in_array((string) $option->label, $checkedList, true))>
+                                                <span>{{ $option->label }}</span>
+                                            </label>
+                                        @endforeach
+                                    </div>
+                                @elseif($question->type === 'linear_scale' || $question->type === 'rating')
+                                    @php
+                                        $min = $question->type === 'rating' ? 1 : (int) ($config['scale_min'] ?? 1);
+                                        $max = $question->type === 'rating' ? (int) ($config['rating_max'] ?? 5) : (int) ($config['scale_max'] ?? 5);
+                                        if ($max < $min) { $max = $min + 4; }
+                                    @endphp
+                                    <div class="scale-wrap">
+                                        @for($score = $min; $score <= $max; $score++)
+                                            <label class="scale-pill">
+                                                <input type="radio" name="{{ $qName }}" value="{{ $score }}" @checked((string) $oldVal === (string) $score) @required($question->is_required && $score === $min)>
+                                                <span>{{ $question->type === 'rating' ? '★ '.$score : $score }}</span>
+                                            </label>
+                                        @endfor
+                                    </div>
+                                    @if(!empty($config['min_label']) || !empty($config['max_label']))
+                                        <div class="scale-labels">
+                                            <span>{{ $config['min_label'] ?? '' }}</span>
+                                            <span>{{ $config['max_label'] ?? '' }}</span>
+                                        </div>
+                                    @endif
+                                @elseif($question->type === 'multiple_grid' || $question->type === 'checkbox_grid')
+                                    @php
+                                        $rows = array_values(array_filter(array_map(fn ($r) => is_array($r) ? trim((string) ($r['label'] ?? '')) : trim((string) $r), (array) ($config['grid_rows'] ?? []))));
+                                        $cols = array_values(array_filter(array_map(fn ($c) => is_array($c) ? trim((string) ($c['label'] ?? '')) : trim((string) $c), (array) ($config['grid_columns'] ?? []))));
+                                    @endphp
+                                    <div class="grid-table-wrap">
+                                        <table class="grid-table">
+                                            <thead>
                                                 <tr>
-                                                    <td>{{ $rowLabel }}</td>
-                                                    @foreach($cols as $cIdx => $colLabel)
-                                                        <td>
-                                                            @if($question->type === 'checkbox_grid')
-                                                                @php $rowOld = is_array($oldVal[$rIdx] ?? null) ? array_map('strval', $oldVal[$rIdx]) : []; @endphp
-                                                                <input type="checkbox" name="{{ $qName }}[{{ $rIdx }}][]" value="{{ $colLabel }}" @checked(in_array($colLabel, $rowOld, true))>
-                                                            @else
-                                                                <input type="radio" name="{{ $qName }}[{{ $rIdx }}]" value="{{ $colLabel }}" @checked((string) ($oldVal[$rIdx] ?? '') === $colLabel) @required($question->is_required && $cIdx === 0)>
-                                                            @endif
-                                                        </td>
+                                                    <th>Aspek Penilaian</th>
+                                                    @foreach($cols as $colLabel)
+                                                        <th>{{ $colLabel }}</th>
                                                     @endforeach
                                                 </tr>
-                                            @endforeach
-                                        </tbody>
-                                    </table>
-                                </div>
-                            @else
-                                <input class="input" type="text" name="{{ $qName }}" value="{{ is_scalar($oldVal) ? $oldVal : '' }}" placeholder="{{ $config['placeholder'] ?? 'Ketik jawaban Anda…' }}" @required($question->is_required)>
-                            @endif
-                        </div>
-                    @endforeach
-                </section>
-            @endif
-        @endforeach
-
-        {{-- BAGIAN KENDALA TERSTRUKTUR DINAMIS (TABEL SURVEY_SUBMISSION_ISSUES) --}}
-        <section class="section-card">
-            <div class="section-head">
-                <span class="section-step">Bagian Akhir · Catatan Kendala</span>
-                <h2>Laporan Kendala Pelaksanaan Ujian</h2>
-                <p>Informasikan apabila terdapat kendala teknis maupun non-teknis selama pelaksanaan ujian berlangsung.</p>
-            </div>
-
-            <div class="field">
-                <label class="field-label"><span>Apakah terdapat kendala selama pelaksanaan ujian? <span class="req">*</span></span></label>
-                <div class="issue-toggle-grid">
-                    <label class="choice-item">
-                        <input type="radio" name="has_issue" value="0" @checked($hasIssueOld !== '1') data-issue-toggle="0">
-                        <span>Tidak ada kendala (Berjalan lancar)</span>
-                    </label>
-                    <label class="choice-item">
-                        <input type="radio" name="has_issue" value="1" @checked($hasIssueOld === '1') data-issue-toggle="1">
-                        <span>Ya, terdapat kendala</span>
-                    </label>
-                </div>
-            </div>
-
-            <div id="issueDetailsContainer" class="issue-box" style="{{ $hasIssueOld === '1' ? 'display:grid' : 'display:none' }}">
-                @if($program->delivery_mode === 'online')
-                    <div class="field">
-                        <label class="field-label" for="issue_handler_name">
-                            <span>Siapa Tim / Petugas yang Menangani Kendala? @if($issueHandlerOptions !== [])<span class="req">*</span>@endif</span>
-                        </label>
-                        @if($issueHandlerOptions !== [])
-                            <select class="select" id="issue_handler_name" name="issue_handler_name" @disabled($hasIssueOld !== '1') @required($hasIssueOld === '1')>
-                                @if(count($issueHandlerOptions) > 1)
-                                    <option value="">— Pilih tim / petugas penanganan kendala —</option>
+                                            </thead>
+                                            <tbody>
+                                                @foreach($rows as $rIdx => $rowLabel)
+                                                    <tr>
+                                                        <td>{{ $rowLabel }}</td>
+                                                        @foreach($cols as $cIdx => $colLabel)
+                                                            <td>
+                                                                @if($question->type === 'checkbox_grid')
+                                                                    @php $rowOld = is_array($oldVal[$rIdx] ?? null) ? array_map('strval', $oldVal[$rIdx]) : []; @endphp
+                                                                    <input type="checkbox" name="{{ $qName }}[{{ $rIdx }}][]" value="{{ $colLabel }}" @checked(in_array($colLabel, $rowOld, true))>
+                                                                @else
+                                                                    <input type="radio" name="{{ $qName }}[{{ $rIdx }}]" value="{{ $colLabel }}" @checked((string) ($oldVal[$rIdx] ?? '') === $colLabel) @required($question->is_required && $cIdx === 0)>
+                                                                @endif
+                                                            </td>
+                                                        @endforeach
+                                                    </tr>
+                                                @endforeach
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                @else
+                                    <input class="input" type="text" name="{{ $qName }}" value="{{ is_scalar($oldVal) ? $oldVal : '' }}" placeholder="{{ $config['placeholder'] ?? 'Ketik jawaban Anda…' }}" @required($question->is_required)>
                                 @endif
-                                @foreach($issueHandlerOptions as $handlerName)
-                                    <option value="{{ $handlerName }}" @selected($defaultIssueHandler === $handlerName)>{{ $handlerName }}</option>
-                                @endforeach
-                            </select>
-                        @else
-                            <select class="select" id="issue_handler_name" disabled>
-                                <option value="">— Tim Penanganan Kendala diatur oleh Pengelola —</option>
-                            </select>
-                        @endif
+                                <div class="q-error">Pertanyaan ini wajib diisi dengan benar sebelum melanjutkan.</div>
+                            </div>
+                        </section>
+                    @endforeach
+                @endforeach
+
+                {{-- HALAMAN AKHIR: LAPORAN KENDALA PELAKSANAAN --}}
+                <section class="page" data-page data-kind="issue" data-group-key="kendala" data-group-title="Catatan Kendala" data-label="Catatan & Laporan Kendala">
+                    <div class="section-head">
+                        <span class="section-step">Bagian Akhir · Catatan Kendala</span>
+                        <h2>Laporan Kendala Pelaksanaan Ujian</h2>
+                        <p>Informasikan apabila terdapat kendala teknis maupun non-teknis selama pelaksanaan ujian.</p>
                     </div>
-                @endif
-                <div class="field">
-                    <label class="field-label" for="issue_description">
-                        <span>Detail Kendala yang Dialami <span class="req">*</span></span>
-                    </label>
-                    <textarea class="textarea" id="issue_description" name="issue_description" placeholder="Jelaskan kendala yang terjadi serta bagaimana penanganannya…" @disabled($hasIssueOld !== '1') @required($hasIssueOld === '1')>{{ old('issue_description') }}</textarea>
+
+                    <div class="single-question-wrap">
+                        <div class="field">
+                            <label class="field-label"><span>Apakah terdapat kendala selama pelaksanaan ujian? <span class="req">*</span></span></label>
+                            <div class="issue-toggle-grid">
+                                <label class="choice-item">
+                                    <input type="radio" name="has_issue" value="0" @checked($hasIssueOld !== '1') data-issue-toggle="0">
+                                    <span>Tidak ada kendala (Berjalan lancar)</span>
+                                </label>
+                                <label class="choice-item">
+                                    <input type="radio" name="has_issue" value="1" @checked($hasIssueOld === '1') data-issue-toggle="1">
+                                    <span>Ya, terdapat kendala</span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div id="issueDetailsContainer" class="issue-box" style="{{ $hasIssueOld === '1' ? 'display:grid' : 'display:none' }}">
+                            @if($program->delivery_mode === 'online')
+                                <div class="field">
+                                    <label class="field-label" for="issue_handler_name">
+                                        <span>Siapa Tim / Petugas yang Menangani Kendala? @if($issueHandlerOptions !== [])<span class="req">*</span>@endif</span>
+                                    </label>
+                                    @if($issueHandlerOptions !== [])
+                                        <select class="select" id="issue_handler_name" name="issue_handler_name" @disabled($hasIssueOld !== '1') @required($hasIssueOld === '1')>
+                                            @if(count($issueHandlerOptions) > 1)
+                                                <option value="">— Pilih tim / petugas penanganan kendala —</option>
+                                            @endif
+                                            @foreach($issueHandlerOptions as $handlerName)
+                                                <option value="{{ $handlerName }}" @selected($defaultIssueHandler === $handlerName)>{{ $handlerName }}</option>
+                                            @endforeach
+                                        </select>
+                                    @else
+                                        <select class="select" id="issue_handler_name" disabled>
+                                            <option value="">— Tim Penanganan Kendala diatur oleh Pengelola —</option>
+                                        </select>
+                                    @endif
+                                </div>
+                            @endif
+                            <div class="field">
+                                <label class="field-label" for="issue_description">
+                                    <span>Detail Kendala yang Dialami <span class="req">*</span></span>
+                                </label>
+                                <textarea class="textarea" id="issue_description" name="issue_description" placeholder="Jelaskan kendala yang terjadi serta bagaimana penanganannya…" @disabled($hasIssueOld !== '1') @required($hasIssueOld === '1')>{{ old('issue_description') }}</textarea>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            {{-- PAGER DI BAWAH (NAVIGASI NEXT, PREV, & INDIKATOR BAGIAN CENTANG) --}}
+            <div class="pager" id="pager">
+                <div class="pager-top">
+                    <span>Pertanyaan <b id="pageNow">1</b> dari <b id="pageTotal">1</b> · <span id="pageGroup"></span></span>
+                    <span class="kbd-hint">Gunakan tombol Enter atau ← → untuk berpindah</span>
+                </div>
+                <div class="bar"><i id="pageBar"></i></div>
+                <div class="pager-row">
+                    <button type="button" class="nav-btn" id="prevBtn" aria-label="Sebelumnya">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m15 18-6-6 6-6"/></svg>
+                        <span class="lbl">Sebelumnya</span>
+                    </button>
+                    {{-- Pagination Per Bagian (Jika bagian selesai -> berubah jadi centang ✓) --}}
+                    <div class="nums" id="pageNums" role="tablist" aria-label="Navigasi bagian"></div>
+                    <button type="button" class="nav-btn primary" id="nextBtn">
+                        <span class="lbl">Berikutnya</span>
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m9 18 6-6-6-6"/></svg>
+                    </button>
                 </div>
             </div>
-        </section>
+        </form>
+    </section>
+</main>
 
-        <div class="submit-bar">
-            <div style="font-size:12.5px;color:var(--muted)">
-                Pastikan seluruh jawaban sudah sesuai sebelum menekan tombol kirim.
-            </div>
-            <button type="submit" class="submit-btn">
-                <span>Kirim Jawaban Kuesioner</span>
-                <span aria-hidden="true">→</span>
+{{-- DRAWER MODAL KHUSUS MOBILE UNTUK MENAMPILKAN DETAIL PROGRAM & STEP LIST --}}
+<div class="drawer-backdrop" id="drawerBackdrop" aria-hidden="true">
+    <div class="drawer-panel" role="dialog" aria-modal="true" aria-label="Menu Progres dan Info Ujian">
+        <div class="drawer-header">
+            <h3>Navigasi & Progres Kuesioner</h3>
+            <button type="button" class="btn-drawer-close" id="btnDrawerClose" aria-label="Tutup menu">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
             </button>
         </div>
-    </form>
-</main>
+        <div class="drawer-body">
+            <section class="card program-card" style="display:block">
+                <div class="pill-row">
+                    <span class="pill">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                        {{ $audienceLabel }}
+                    </span>
+                    <span class="pill green">OPEN</span>
+                    <span class="pill amber">{{ $program->delivery_mode === 'online' ? 'Online' : 'Onsite' }}</span>
+                </div>
+                <h1>{{ $program->name }}</h1>
+                <p class="hero-desc">{{ $form?->name ?: 'Kuesioner Evaluasi Uji Kompetensi' }}</p>
+                <div class="meta-mini">
+                    <div class="meta-item">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></svg>
+                        <span><b>{{ $lockedLocation }}</b></span>
+                    </div>
+                    <div class="meta-item">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                        <span>Batas: <b>{{ $program->ends_at?->translatedFormat('d M Y, H:i') ?: 'Selama status Open' }}</b></span>
+                    </div>
+                    <div class="meta-item">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                        <span><b>{{ $lockedEmail ?: 'Terautentikasi' }}</b></span>
+                    </div>
+                </div>
+            </section>
+
+            <section class="card progress-card" style="display:flex">
+                <div class="ring" id="drawerProgressRing" data-label="0%"></div>
+                <div class="progress-copy">
+                    <strong id="drawerProgressTitle">Mulai mengisi</strong>
+                    <span id="drawerProgressSub">0 dari 0 pertanyaan terjawab</span>
+                </div>
+            </section>
+
+            <nav class="card steps-card" style="display:flex">
+                <div class="steps-title" style="display:block">Langkah Bagian</div>
+                <ol class="step-list" id="drawerStepList"></ol>
+            </nav>
+        </div>
+    </div>
+</div>
 
 <script>
     (() => {
@@ -673,6 +1215,40 @@
             document.documentElement.dataset.theme = theme;
         } catch (_) {}
 
+        /* ===== ONBOARDING WELCOME OVERLAY (3 DETIK AUTO-DISMISS & INTERAKTIF) ===== */
+        const welcomeOverlay = document.getElementById('welcomeOverlay');
+        const btnWelcomeEnter = document.getElementById('btnWelcomeEnter');
+        const welcomeCountdown = document.getElementById('welcomeCountdown');
+
+        let remainingSeconds = 3;
+        let countdownTimer = null;
+        let overlayDismissed = false;
+
+        const dismissWelcome = () => {
+            if (overlayDismissed || !welcomeOverlay) return;
+            overlayDismissed = true;
+            if (countdownTimer) clearInterval(countdownTimer);
+            welcomeOverlay.classList.add('is-hidden');
+            setTimeout(() => {
+                welcomeOverlay.remove();
+            }, 700);
+        };
+
+        if (welcomeOverlay) {
+            btnWelcomeEnter?.addEventListener('click', dismissWelcome);
+
+            countdownTimer = setInterval(() => {
+                remainingSeconds -= 1;
+                if (welcomeCountdown) {
+                    welcomeCountdown.textContent = Math.max(0, remainingSeconds);
+                }
+                if (remainingSeconds <= 0) {
+                    dismissWelcome();
+                }
+            }, 1000);
+        }
+
+        /* Toggle Kendala */
         const issueRadios = document.querySelectorAll('[data-issue-toggle]');
         const issueContainer = document.getElementById('issueDetailsContainer');
         const issueHandlerSelect = document.getElementById('issue_handler_name');
@@ -695,6 +1271,444 @@
 
         issueRadios.forEach((radio) => radio.addEventListener('change', syncIssueVisibility));
         syncIssueVisibility();
+
+        /* Drawer Mobile Toggle */
+        const drawerBackdrop = document.getElementById('drawerBackdrop');
+        const btnToggleDrawer = document.getElementById('btnToggleDrawer');
+        const btnDrawerClose = document.getElementById('btnDrawerClose');
+        const drawerStepList = document.getElementById('drawerStepList');
+        const mobileProgressLabel = document.getElementById('mobileProgressLabel');
+
+        const openDrawer = () => {
+            drawerBackdrop.classList.add('is-open');
+            drawerBackdrop.setAttribute('aria-hidden', 'false');
+        };
+        const closeDrawer = () => {
+            drawerBackdrop.classList.remove('is-open');
+            drawerBackdrop.setAttribute('aria-hidden', 'true');
+        };
+
+        btnToggleDrawer?.addEventListener('click', openDrawer);
+        btnDrawerClose?.addEventListener('click', closeDrawer);
+        drawerBackdrop?.addEventListener('click', (e) => {
+            if (e.target === drawerBackdrop) closeDrawer();
+        });
+
+        /* ===== WIZARD CONTROLLER: 1 PERTANYAAN 1 HALAMAN ===== */
+        const form = document.getElementById('surveyForm');
+        const pages = [...document.querySelectorAll('[data-page]')];
+        const stepList = document.getElementById('stepList');
+        const numsWrap = document.getElementById('pageNums');
+        const prevBtn = document.getElementById('prevBtn');
+        const nextBtn = document.getElementById('nextBtn');
+        const hasServerErrors = @json($errors->any());
+        let current = 0;
+        let submitting = false;
+
+        const fieldsOf = (page) => [...page.querySelectorAll('input,select,textarea')]
+            .filter((el) => !el.disabled && el.type !== 'hidden' && !el.readOnly);
+
+        /* Pemeriksaan apakah 1 halaman sudah terisi / valid */
+        const isPageAnswered = (page) => {
+            if (page.dataset.kind === 'identity') {
+                return firstInvalid(page) === null;
+            }
+            if (page.dataset.kind === 'issue') {
+                return firstInvalid(page) === null;
+            }
+            // Question page
+            const fields = fieldsOf(page);
+            if (fields.length === 0) return true;
+            return fields.some((el) => {
+                if (el.type === 'radio' || el.type === 'checkbox') return el.checked;
+                if (el.type === 'file') return el.files && el.files.length > 0;
+                return el.value.trim() !== '';
+            });
+        };
+
+        const invalidIn = (scope) => [...scope.querySelectorAll('input,select,textarea')]
+            .filter((el) => !el.disabled && el.willValidate && !el.checkValidity());
+
+        const firstInvalid = (page) => invalidIn(page)[0] ?? null;
+
+        /* Bangun struktur Bagian (Groups) */
+        const groups = [];
+        pages.forEach((page, index) => {
+            page.dataset.index = index;
+            const gKey = page.dataset.groupKey;
+            let group = groups.find((g) => g.key === gKey);
+            if (!group) {
+                group = {
+                    key: gKey,
+                    title: page.dataset.groupTitle,
+                    pages: []
+                };
+                groups.push(group);
+            }
+            group.pages.push(index);
+        });
+
+        /* Render Step Groups di Kolom Kiri & Drawer Mobile */
+        const buildStepGroups = (container, isMobileDrawer = false) => {
+            if (!container) return;
+            container.innerHTML = '';
+            groups.forEach((group, gIndex) => {
+                const li = document.createElement('li');
+                li.className = 'step-group';
+                li.dataset.groupKey = group.key;
+
+                const isQuestions = group.pages.some(pIdx => pages[pIdx].dataset.kind === 'question');
+                li.innerHTML = `
+                    <button type="button" class="step-head">
+                        <span class="step-badge">${gIndex + 1}</span>
+                        <span class="step-head-text">
+                            <strong>${group.title}</strong>
+                            <small>${isQuestions ? group.pages.length + ' pertanyaan' : 'Formulir'}</small>
+                        </span>
+                    </button>
+                    <div class="step-items"></div>
+                `;
+
+                li.querySelector('.step-head').addEventListener('click', () => {
+                    const targetFirstPage = group.pages[0];
+                    if (targetFirstPage <= current) {
+                        go(targetFirstPage);
+                        if (isMobileDrawer) closeDrawer();
+                    } else {
+                        if (validateCurrent()) {
+                            go(targetFirstPage);
+                            if (isMobileDrawer) closeDrawer();
+                        }
+                    }
+                });
+
+                const itemsWrap = li.querySelector('.step-items');
+                if (isQuestions) {
+                    group.pages.forEach((pIdx) => {
+                        const page = pages[pIdx];
+                        const btn = document.createElement('button');
+                        btn.type = 'button';
+                        btn.className = 'step-item';
+                        btn.dataset.pageIndex = pIdx;
+                        btn.innerHTML = `<span class="dot"></span><span class="txt">${page.dataset.number}. ${page.dataset.label}</span>`;
+                        btn.title = page.dataset.label;
+                        btn.addEventListener('click', () => {
+                            if (pIdx <= current || validateCurrent()) {
+                                go(pIdx);
+                                if (isMobileDrawer) closeDrawer();
+                            }
+                        });
+                        itemsWrap.appendChild(btn);
+                    });
+                } else {
+                    itemsWrap.style.display = 'none';
+                }
+                container.appendChild(li);
+            });
+        };
+
+        buildStepGroups(stepList, false);
+        buildStepGroups(drawerStepList, true);
+
+        let activeRenderedGroupKey = null;
+
+        /* Render Pager di Bawah: HANYA SOAL PADA BAGIAN AKTIF SAJA
+           Format: nomor soal dalam bagian tsb (1, 2, 3...).
+           Begitu soal terisi -> Otomatis berubah menjadi centang (✓). */
+        const renderSectionPager = (groupKey) => {
+            if (activeRenderedGroupKey === groupKey) return;
+            activeRenderedGroupKey = groupKey;
+            numsWrap.innerHTML = '';
+
+            const group = groups.find(g => g.key === groupKey);
+            if (!group) return;
+
+            group.pages.forEach((pIdx, idxInGroup) => {
+                const page = pages[pIdx];
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'num';
+                btn.dataset.pageIndex = pIdx;
+                btn.dataset.idxInGroup = idxInGroup + 1;
+                btn.title = page.dataset.label || page.dataset.groupTitle;
+                btn.innerHTML = `<span class="num-val">${idxInGroup + 1}</span>`;
+
+                btn.addEventListener('click', () => {
+                    if (pIdx <= current || validateCurrent()) {
+                        go(pIdx);
+                    }
+                });
+                numsWrap.appendChild(btn);
+            });
+        };
+
+        const smoothCenter = (container, el, horizontal) => {
+            if (!container || !el) return;
+            const cRect = container.getBoundingClientRect();
+            const eRect = el.getBoundingClientRect();
+            if (horizontal) {
+                container.scrollTo({ left: container.scrollLeft + (eRect.left - cRect.left) - (cRect.width - eRect.width) / 2, behavior: 'smooth' });
+            } else {
+                container.scrollTo({ top: container.scrollTop + (eRect.top - cRect.top) - (cRect.height - eRect.height) / 2, behavior: 'smooth' });
+            }
+        };
+
+        /* Update Status & Progress Secara Akurat */
+        const refresh = () => {
+            const questionPages = pages.filter(p => p.dataset.kind === 'question');
+            const totalQuestions = questionPages.length;
+            const answeredQuestions = questionPages.filter(isPageAnswered).length;
+
+            const percent = totalQuestions > 0 ? Math.round((answeredQuestions / totalQuestions) * 100) : (isPageAnswered(pages[0]) ? 100 : 0);
+
+            // Progress Desktop & Mobile Drawer
+            const rings = [document.getElementById('progressRing'), document.getElementById('drawerProgressRing')];
+            rings.forEach(ring => {
+                if (!ring) return;
+                ring.style.setProperty('--p', percent);
+                ring.dataset.label = percent + '%';
+            });
+
+            const subTexts = [document.getElementById('progressSub'), document.getElementById('drawerProgressSub')];
+            subTexts.forEach(el => {
+                if (el) el.textContent = `${answeredQuestions} dari ${totalQuestions} pertanyaan terjawab`;
+            });
+
+            const titles = [document.getElementById('progressTitle'), document.getElementById('drawerProgressTitle')];
+            const titleMsg = percent === 100 ? 'Siap dikirim 🎉' : (percent === 0 ? 'Mulai mengisi' : 'Sedang mengisi…');
+            titles.forEach(el => {
+                if (el) el.textContent = titleMsg;
+            });
+
+            if (mobileProgressLabel) {
+                mobileProgressLabel.textContent = `${percent}%`;
+            }
+
+            const activePage = pages[current];
+            const activeGroupKey = activePage.dataset.groupKey;
+            const currentGroup = groups.find(g => g.key === activeGroupKey);
+            const currentGroupIndex = groups.indexOf(currentGroup);
+            const questionIdxInGroup = currentGroup.pages.indexOf(current) + 1;
+
+            document.getElementById('pageNow').textContent = activePage.dataset.kind === 'question'
+                ? `${questionIdxInGroup} dari ${currentGroup.pages.length} (${activePage.dataset.number ? 'No. ' + activePage.dataset.number : ''})`
+                : `${questionIdxInGroup} dari ${currentGroup.pages.length}`;
+            document.getElementById('pageTotal').textContent = `Bagian ${currentGroupIndex + 1} / ${groups.length}`;
+            document.getElementById('pageGroup').textContent = activePage.dataset.groupTitle;
+            document.getElementById('pageBar').style.width = (((current + 1) / pages.length) * 100) + '%';
+
+            // Pastikan tombol pager menampilkan HANYA soal-soal di bagian aktif saat ini
+            renderSectionPager(activeGroupKey);
+
+            // Update Tiap Tombol Soal di Pager Bawah:
+            // Jika soal aktif -> highlight.
+            // Jika soal SUDAH TERISI -> otomatis menjadi CENTANG (✓).
+            numsWrap.querySelectorAll('.num').forEach((btn) => {
+                const pIdx = Number(btn.dataset.pageIndex);
+                const isCur = pIdx === current;
+                const isAnswered = isPageAnswered(pages[pIdx]);
+                const numValEl = btn.querySelector('.num-val');
+                const defaultLabel = btn.dataset.idxInGroup;
+
+                btn.classList.toggle('is-current', isCur);
+                btn.classList.toggle('is-answered', isAnswered && !isCur);
+                btn.setAttribute('aria-current', isCur ? 'step' : 'false');
+
+                if (isAnswered) {
+                    btn.classList.add('is-done');
+                    numValEl.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
+                } else {
+                    btn.classList.remove('is-done');
+                    numValEl.textContent = defaultLabel;
+                }
+            });
+
+            // Update status Stepper (Desktop & Drawer)
+            [stepList, drawerStepList].forEach(container => {
+                if (!container) return;
+                container.querySelectorAll('.step-group').forEach((li) => {
+                    const gKey = li.dataset.groupKey;
+                    const group = groups.find(g => g.key === gKey);
+                    const isActive = group.pages.includes(current);
+                    const isGroupFullyAnswered = group.pages.every(pIdx => isPageAnswered(pages[pIdx]));
+
+                    li.classList.toggle('is-active', isActive);
+                    li.classList.toggle('is-done', isGroupFullyAnswered);
+
+                    const badge = li.querySelector('.step-badge');
+                    if (isGroupFullyAnswered) {
+                        badge.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>`;
+                    } else {
+                        const gIdx = groups.indexOf(group);
+                        badge.textContent = gIdx + 1;
+                    }
+
+                    const items = li.querySelectorAll('.step-item');
+                    items.forEach((item) => {
+                        const pIdx = Number(item.dataset.pageIndex);
+                        item.classList.toggle('is-current', pIdx === current);
+                        item.classList.toggle('is-answered', isPageAnswered(pages[pIdx]));
+                    });
+                });
+            });
+
+            prevBtn.disabled = current === 0;
+            const isLast = current === pages.length - 1;
+            nextBtn.classList.toggle('success', isLast);
+            nextBtn.classList.toggle('primary', !isLast);
+            nextBtn.innerHTML = isLast
+                ? '<span class="lbl">Kirim Jawaban</span> <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>'
+                : '<span class="lbl">Berikutnya</span> <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m9 18 6-6-6-6"/></svg>';
+        };
+
+        const scrollRail = () => {
+            setTimeout(() => {
+                const activeGroup = stepList?.querySelector('.step-group.is-active');
+                if (activeGroup) smoothCenter(stepList, activeGroup, false);
+                const activeNum = numsWrap.querySelector('.num.is-current');
+                if (activeNum) smoothCenter(numsWrap, activeNum, true);
+            }, 180);
+        };
+
+        function go(index) {
+            if (index < 0 || index >= pages.length || (index === current && pages[current].classList.contains('is-active'))) {
+                return;
+            }
+            const direction = index >= current ? 'enter-next' : 'enter-prev';
+            pages[current].classList.remove('is-active', 'enter-next', 'enter-prev', 'has-error');
+            current = index;
+            const page = pages[current];
+            page.scrollTop = 0;
+            page.classList.add('is-active', direction);
+            page.addEventListener('animationend', () => page.classList.remove(direction), { once: true });
+            refresh();
+            scrollRail();
+        }
+
+        /* Validasi & Error Responsif */
+        const flagErrors = (page) => {
+            const invalid = firstInvalid(page);
+            page.classList.remove('shake');
+            void page.offsetWidth;
+            page.classList.add('has-error', 'shake');
+
+            const pIdx = Number(page.dataset.index);
+            numsWrap.querySelector(`.num[data-page-index="${pIdx}"]`)?.classList.add('is-error');
+
+            if (invalid && !['radio', 'checkbox'].includes(invalid.type)) {
+                invalid.classList.add('is-invalid');
+                setTimeout(() => invalid.focus({ preventScroll: true }), 250);
+            }
+            if (page.dataset.kind === 'identity') {
+                invalid?.reportValidity();
+            }
+        };
+
+        const validateCurrent = () => {
+            const page = pages[current];
+            const invalid = firstInvalid(page);
+            if (invalid || !isPageAnswered(page)) {
+                flagErrors(page);
+                return false;
+            }
+            return true;
+        };
+
+        const submitForm = () => {
+            const badIndex = pages.findIndex((p) => firstInvalid(p) !== null || !isPageAnswered(p));
+            if (badIndex !== -1) {
+                go(badIndex);
+                setTimeout(() => flagErrors(pages[badIndex]), 120);
+                return;
+            }
+            submitting = true;
+            nextBtn.disabled = true;
+            nextBtn.innerHTML = 'Mengirim…';
+            form.submit();
+        };
+
+        prevBtn.addEventListener('click', () => {
+            if (current > 0) go(current - 1);
+        });
+
+        nextBtn.addEventListener('click', () => {
+            if (current === pages.length - 1) {
+                submitForm();
+                return;
+            }
+            if (validateCurrent()) {
+                go(current + 1);
+            }
+        });
+
+        form.addEventListener('submit', (event) => {
+            if (!submitting) {
+                event.preventDefault();
+                submitForm();
+            }
+        });
+
+        const onFieldChange = (target) => {
+            const page = target.closest('[data-page]');
+            if (!page) return;
+            target.classList.remove('is-invalid');
+            if (firstInvalid(page) === null && isPageAnswered(page)) {
+                page.classList.remove('has-error');
+                const pIdx = Number(page.dataset.index);
+                numsWrap.querySelector(`.num[data-page-index="${pIdx}"]`)?.classList.remove('is-error');
+            }
+            refresh();
+
+            // Auto-advance ke soal berikutnya setelah memilih opsi pilihan ganda
+            if (target.type === 'radio' && page.dataset.kind === 'question' && current < pages.length - 1) {
+                setTimeout(() => {
+                    if (Number(page.dataset.index) === current && validateCurrent()) {
+                        go(current + 1);
+                    }
+                }, 380);
+            }
+        };
+
+        form.addEventListener('input', (event) => onFieldChange(event.target));
+        form.addEventListener('change', (event) => onFieldChange(event.target));
+
+        form.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter' && event.target.matches('input:not([type=submit])')) {
+                event.preventDefault();
+                nextBtn.click();
+            }
+        });
+        document.addEventListener('keydown', (event) => {
+            if (event.target.matches('input[type=text],input[type=number],input[type=email],input[type=date],input[type=time],textarea,select')) {
+                return;
+            }
+            if (event.key === 'ArrowRight') {
+                nextBtn.click();
+            } else if (event.key === 'ArrowLeft') {
+                prevBtn.click();
+            }
+        });
+
+        /* Ripple effect interaktif saat klik */
+        document.addEventListener('pointerdown', (event) => {
+            const host = event.target.closest('.choice-item,.nav-btn,.num');
+            if (!host || host.disabled) return;
+            const rect = host.getBoundingClientRect();
+            const size = Math.max(rect.width, rect.height) / 2;
+            const ripple = document.createElement('span');
+            ripple.className = 'ripple';
+            ripple.style.cssText = `width:${size}px;height:${size}px;left:${event.clientX - rect.left - size / 2}px;top:${event.clientY - rect.top - size / 2}px`;
+            host.appendChild(ripple);
+            ripple.addEventListener('animationend', () => ripple.remove());
+        });
+
+        pages[0].classList.add('is-active');
+        refresh();
+        if (hasServerErrors) {
+            const badIndex = pages.findIndex((p) => firstInvalid(p) !== null);
+            if (badIndex > 0) go(badIndex);
+        }
+        scrollRail();
     })();
 </script>
 </body>

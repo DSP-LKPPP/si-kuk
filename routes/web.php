@@ -23,8 +23,8 @@ Route::middleware('guest')->group(function (): void {
 Route::middleware('auth')->group(function (): void {
     Route::put('/profil', [PortalAuthController::class, 'updateProfile'])->name('portal.profile.update');
     Route::post('/profil/sinkron-data-lama', [PortalAuthController::class, 'syncLegacyAccount'])->name('portal.profile.sync-legacy');
-    Route::get('/program/{assessmentSession}/kuesioner', [PortalHomeController::class, 'openProgram'])->name('portal.program.open');
-    Route::post('/program/{assessmentSession}/kuesioner', [PortalHomeController::class, 'submitProgram'])->name('portal.program.submit');
+    Route::get('/program/{assessmentSession:code}/kuesioner', [PortalHomeController::class, 'openProgram'])->name('portal.program.open');
+    Route::post('/program/{assessmentSession:code}/kuesioner', [PortalHomeController::class, 'submitProgram'])->name('portal.program.submit');
     Route::post('/keluar', [PortalAuthController::class, 'logout'])->name('portal.logout');
 });
 
