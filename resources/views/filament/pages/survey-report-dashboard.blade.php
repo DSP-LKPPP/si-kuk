@@ -55,6 +55,38 @@
         <script src="https://code.highcharts.com/modules/full-screen.js"></script>
         <script src="https://code.highcharts.com/modules/offline-exporting.js"></script>
         <script src="https://code.highcharts.com/modules/accessibility.js"></script>
+        <script src="{{ asset('vendor/xlsx.full.min.js') }}"></script>
+        <script src="{{ asset('vendor/html2pdf.bundle.min.js') }}"></script>
+        <script>
+            (function() {
+                if (typeof window.XLSX === 'undefined' && typeof XLSX !== 'undefined') {
+                    window.XLSX = XLSX;
+                }
+                if (typeof window.XLSX === 'undefined') {
+                    const s = document.createElement('script');
+                    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+                    s.onload = function() {
+                        if (typeof window.XLSX === 'undefined' && typeof XLSX !== 'undefined') {
+                            window.XLSX = XLSX;
+                        }
+                    };
+                    document.head.appendChild(s);
+                }
+                if (typeof window.html2pdf === 'undefined' && typeof html2pdf !== 'undefined') {
+                    window.html2pdf = html2pdf;
+                }
+                if (typeof window.html2pdf === 'undefined') {
+                    const s2 = document.createElement('script');
+                    s2.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';
+                    s2.onload = function() {
+                        if (typeof window.html2pdf === 'undefined' && typeof html2pdf !== 'undefined') {
+                            window.html2pdf = html2pdf;
+                        }
+                    };
+                    document.head.appendChild(s2);
+                }
+            })();
+        </script>
     @endonce
 
     @include('filament.pages.survey-report.styles')

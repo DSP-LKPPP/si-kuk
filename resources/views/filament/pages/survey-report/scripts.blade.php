@@ -104,6 +104,596 @@
             return isVisible;
         };
 
+        /* Helper Metadata Laporan Bersih & Terstruktur */
+        const getReportMetadata = (chart, targetId) => {
+            const renderEl = chart?.renderTo || (targetId ? document.getElementById(targetId) : null);
+            const panel = renderEl?.closest('.report-panel') || renderEl?.parentNode;
+            const chartTitle = panel?.querySelector('.panel-heading h2')?.textContent?.trim()
+                || chart?.options?.title?.text
+                || 'Laporan Grafik Kuesioner';
+            const chartSubtitle = panel?.querySelector('.panel-heading p')?.textContent?.trim()
+                || panel?.querySelector('.panel-overline')?.textContent?.trim()
+                || '';
+
+            const filterForm = document.querySelector('.report-filters');
+            const modeVal = filterForm?.querySelector('select[name="mode"] option:checked')?.textContent?.trim() || 'Semua mode';
+            const periodVal = filterForm?.querySelector('select[name="period"] option:checked')?.textContent?.trim() || 'Semua periode';
+            const startDate = filterForm?.querySelector('input[name="start_date"]')?.value;
+            const endDate = filterForm?.querySelector('input[name="end_date"]')?.value;
+
+            let periodDisplay = periodVal;
+            if (periodVal.toLowerCase().includes('khusus') || startDate || endDate) {
+                periodDisplay = `${startDate || '...'} s/d ${endDate || '...'}`;
+            }
+
+            const now = new Date();
+            const exportTime = now.toLocaleDateString('id-ID', {
+                day: 'numeric',
+                month: 'long',
+                year: 'numeric'
+            }) + ', ' + now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + ' WIB';
+
+            return {
+                chartTitle,
+                chartSubtitle,
+                mode: modeVal,
+                period: periodDisplay,
+                exportTime,
+                safeFileName: (chartTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'laporan-grafik')
+                    + '-' + now.toISOString().slice(0, 10)
+            };
+        };
+
+        /* Helper Informasi Variabel & Sumbu Grafik */
+        const getAxisAndVariableDetails = (chart, targetId) => {
+            const xAxis = chart?.xAxis?.[0];
+            const yAxis = chart?.yAxis?.[0];
+            const series = chart?.series || [];
+
+            let xLabel = xAxis?.options?.title?.text;
+            if (!xLabel) {
+                if (targetId === 'rp-trend') {
+                    xLabel = 'Waktu / Tanggal Pelaksanaan Ujian PBJP';
+                } else if (xAxis?.categories && xAxis.categories.length > 0) {
+                    xLabel = 'Indikator / Kategori Butir Evaluasi Kuesioner';
+                } else {
+                    xLabel = 'Kelompok Responden / Variabel Analisis';
+                }
+            }
+
+            let yLabel = yAxis?.options?.title?.text;
+            if (!yLabel) {
+                if (targetId === 'rp-trend' || targetId === 'rp-issue-handlers' || targetId === 'rp-attendance') {
+                    yLabel = 'Jumlah Responden / Peserta (Orang)';
+                } else if (targetId === 'rp-scale-stack' || targetId === 'rp-choice-stack') {
+                    yLabel = 'Persentase Distribusi Jawaban Responden (%)';
+                } else {
+                    yLabel = 'Indeks Rerata Penilaian (Skala 0–100)';
+                }
+            }
+
+            const seriesDetails = series.map(s => ({
+                name: s.name || 'Nilai',
+                color: s.color || '#2563eb'
+            }));
+
+            return { xLabel, yLabel, seriesDetails };
+        };
+
+        /* Ekstraksi Data Tabel dari Grafik */
+        const extractChartTableData = (chart, targetId) => {
+            let table = getTableElement(chart, targetId);
+            let tempCreatedTable = null;
+            if (!table || !table.querySelector('table')) {
+                if (typeof chart?.getTable === 'function') {
+                    try {
+                        tempCreatedTable = document.createElement('div');
+                        tempCreatedTable.innerHTML = chart.getTable();
+                        table = tempCreatedTable;
+                    } catch (e) {}
+                }
+            }
+
+            const rawTable = table?.querySelector('table');
+            let tableData = { headers: [], rows: [] };
+
+            if (rawTable) {
+                const headerRows = Array.from(rawTable.querySelectorAll('thead tr'));
+                const bodyRows = Array.from(rawTable.querySelectorAll('tbody tr'));
+
+                let colHeaders = [];
+                if (headerRows.length > 0) {
+                    colHeaders = Array.from(headerRows[headerRows.length - 1].children).map((th, idx) => {
+                        const txt = th.textContent.trim();
+                        if (idx === 0 && (txt.toLowerCase() === 'category' || !txt)) {
+                            return 'Kategori / Aspek Penilaian';
+                        }
+                        return txt || `Kolom ${idx + 1}`;
+                    });
+                } else {
+                    colHeaders = ['Kategori / Aspek Penilaian', 'Nilai'];
+                }
+
+                const rows = bodyRows.map(tr => {
+                    return Array.from(tr.children).map((cell, cellIdx) => {
+                        const raw = cell.textContent.trim();
+                        if (cellIdx === 0) return raw;
+
+                        let cleanNum = raw.replace(/%/g, '').trim();
+                        if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(cleanNum)) {
+                            cleanNum = cleanNum.replace(/\./g, '').replace(',', '.');
+                        } else if (/^-?\d+,\d+$/.test(cleanNum)) {
+                            cleanNum = cleanNum.replace(',', '.');
+                        }
+
+                        if (cleanNum !== '' && !isNaN(cleanNum) && !isNaN(parseFloat(cleanNum))) {
+                            return Number(cleanNum);
+                        }
+                        return raw;
+                    });
+                });
+
+                tableData = { headers: colHeaders, rows: rows };
+            } else {
+                const series = chart.series || [];
+                const categories = chart.xAxis?.[0]?.categories || [];
+
+                if (series[0]?.type === 'pie' || (!categories.length && series[0]?.data?.[0]?.name)) {
+                    const headers = ['Kategori / Aspek', series[0]?.name || 'Jumlah Responden'];
+                    const rows = (series[0]?.data || []).map(pt => [
+                        String(pt.name || 'Data'),
+                        typeof pt.y === 'number' ? pt.y : Number(pt.y || 0)
+                    ]);
+                    tableData = { headers, rows };
+                } else {
+                    const headers = ['Kategori / Aspek Penilaian', ...series.map(s => s.name || 'Nilai')];
+                    const rows = [];
+                    const maxLen = categories.length || (series[0]?.data?.length ?? 0);
+                    for (let i = 0; i < maxLen; i++) {
+                        const row = [categories[i] !== undefined ? String(categories[i]) : `Data ${i + 1}`];
+                        series.forEach(s => {
+                            const pt = s.data?.[i];
+                            const val = pt ? (typeof pt.y === 'number' ? pt.y : (pt.value ?? '')) : '';
+                            row.push(typeof val === 'number' ? val : (val !== '' && !isNaN(val) ? Number(val) : val));
+                        });
+                        rows.push(row);
+                    }
+                    tableData = { headers, rows };
+                }
+            }
+
+            if (tempCreatedTable) tempCreatedTable.remove();
+            return tableData;
+        };
+
+        /* Export Data Canggih & Rapi untuk Excel (.xlsx) dan CSV */
+        const exportChartDataWithStyle = (chart, format = 'xlsx', chartId = null) => {
+            if (!chart) return;
+            const targetId = chartId || chart.renderTo?.id;
+            const meta = getReportMetadata(chart, targetId);
+            const tableData = extractChartTableData(chart, targetId);
+
+            // Fungsi escape standar CSV (RFC 4180)
+            const escapeCsvCell = (val) => {
+                if (val === null || val === undefined) return '';
+                const str = String(val);
+                if (str.includes(',') || str.includes('"') || str.includes('\n') || str.includes('\r')) {
+                    return '"' + str.replace(/"/g, '""') + '"';
+                }
+                return str;
+            };
+
+            const xlsxLib = window.XLSX || (typeof XLSX !== 'undefined' ? XLSX : null);
+
+            // 1. Ekspor Format CSV (.csv) Rapi dan Kompatibel Excel
+            if (format === 'csv') {
+                const csvDataLines = [
+                    ['PORTAL EVALUASI & KUESIONER UJI KOMPETENSI LKPP'],
+                    [meta.chartTitle.toUpperCase()],
+                    meta.chartSubtitle ? ['Keterangan: ' + meta.chartSubtitle] : null,
+                    [],
+                    ['PARAMETER LAPORAN', 'NILAI FILTER'],
+                    ['Mode Ujian', meta.mode],
+                    ['Periode Data', meta.period],
+                    ['Waktu Unduh Laporan', meta.exportTime],
+                    [],
+                    ['TABEL DATA HASIL PENILAIAN'],
+                    tableData.headers,
+                    ...tableData.rows
+                ].filter(Boolean);
+
+                const csvContent = "\uFEFF" + csvDataLines.map(row => row.map(escapeCsvCell).join(',')).join("\r\n");
+                const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+                const link = document.createElement('a');
+                link.href = URL.createObjectURL(blob);
+                link.download = `${meta.safeFileName}.csv`;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+                return;
+            }
+
+            // 2. Ekspor Format Excel (.xlsx) dengan SheetJS Biner Resmi, Autofilter, dan Number Format
+            if (xlsxLib && xlsxLib.utils && typeof xlsxLib.utils.book_new === 'function') {
+                try {
+                    const wb = xlsxLib.utils.book_new();
+
+                    const aoa = [
+                        ['PORTAL EVALUASI & KUESIONER UJI KOMPETENSI LKPP'],
+                        [meta.chartTitle.toUpperCase()],
+                        meta.chartSubtitle ? ['Keterangan: ' + meta.chartSubtitle] : [''],
+                        [], // Baris 4 kosong
+                        ['PARAMETER LAPORAN', 'NILAI PENGATURAN'],
+                        ['Mode Ujian', meta.mode],
+                        ['Periode Data', meta.period],
+                        ['Waktu Unduh Laporan', meta.exportTime],
+                        [], // Baris 9 kosong
+                        ['TABEL DATA HASIL KUESIONER'],
+                        tableData.headers, // Baris Header Kolom (index 10 / baris ke-11)
+                        ...tableData.rows   // Baris-baris Data (mulai index 11)
+                    ];
+
+                    const ws = xlsxLib.utils.aoa_to_sheet(aoa);
+
+                    // Auto-Fit Column Widths agar teks kategori panjang tidak terpotong
+                    const colWidths = tableData.headers.map((h, colIdx) => {
+                        let maxChars = h.length;
+                        tableData.rows.forEach(r => {
+                            const val = r[colIdx];
+                            const len = val !== null && val !== undefined ? String(val).length : 0;
+                            if (len > maxChars) maxChars = len;
+                        });
+                        return {
+                            wch: colIdx === 0
+                                ? Math.min(75, Math.max(maxChars + 6, 36))
+                                : Math.max(maxChars + 6, 18)
+                        };
+                    });
+                    ws['!cols'] = colWidths;
+
+                    // Menggabungkan Baris Judul Laporan Agar Tampil Dominan & Terpusat
+                    const maxColIdx = Math.max(1, tableData.headers.length - 1);
+                    ws['!merges'] = [
+                        { s: { r: 0, c: 0 }, e: { r: 0, c: maxColIdx } },
+                        { s: { r: 1, c: 0 }, e: { r: 1, c: maxColIdx } },
+                        { s: { r: 2, c: 0 }, e: { r: 2, c: maxColIdx } },
+                        { s: { r: 9, c: 0 }, e: { r: 9, c: maxColIdx } }
+                    ];
+
+                    // Ketinggian Baris yang Proporsional & Menonjolkan Judul
+                    ws['!rows'] = [
+                        { hpt: 28 }, // Baris 1: Judul Utama Portal
+                        { hpt: 24 }, // Baris 2: Nama Grafik Laporan
+                        { hpt: 18 }, // Baris 3: Keterangan
+                        { hpt: 10 }, // Baris 4: Pemisah
+                        { hpt: 20 }, // Baris 5: Header Parameter
+                        { hpt: 18 }, // Baris 6: Mode Ujian
+                        { hpt: 18 }, // Baris 7: Periode Data
+                        { hpt: 18 }, // Baris 8: Waktu Ekspor
+                        { hpt: 10 }, // Baris 9: Pemisah
+                        { hpt: 22 }, // Baris 10: Judul Tabel Data
+                        { hpt: 24 }  // Baris 11: Header Kolom Data
+                    ];
+
+                    // Aktifkan Auto-Filter pada Baris Header Kolom (Baris ke-11 / index 10)
+                    const startRow = 10;
+                    const endRow = 10 + tableData.rows.length;
+                    const endCol = Math.max(0, tableData.headers.length - 1);
+                    ws['!autofilter'] = {
+                        ref: xlsxLib.utils.encode_range({
+                            s: { r: startRow, c: 0 },
+                            e: { r: endRow, c: endCol }
+                        })
+                    };
+
+                    // Format Tipe Data Sel (Number asli dengan format angka rapi)
+                    for (let r = 0; r < tableData.rows.length; r++) {
+                        const rowIdx = 11 + r;
+                        for (let c = 1; c < tableData.headers.length; c++) {
+                            const cellRef = xlsxLib.utils.encode_cell({ r: rowIdx, c: c });
+                            const cell = ws[cellRef];
+                            if (cell && cell.t === 'n') {
+                                cell.z = Number.isInteger(cell.v) ? '#,##0' : '0.0';
+                            }
+                        }
+                    }
+
+                    const sheetName = (meta.chartTitle.slice(0, 28) || 'Data Laporan').replace(/[\\/?*[\]:]/g, ' ');
+                    xlsxLib.utils.book_append_sheet(wb, ws, sheetName);
+
+                    // Buat file biner XLSX murni via ArrayBuffer dan Blob
+                    const wbout = xlsxLib.write(wb, { bookType: 'xlsx', type: 'array' });
+                    const blob = new Blob([wbout], {
+                        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+                    });
+                    const link = document.createElement('a');
+                    link.href = URL.createObjectURL(blob);
+                    link.download = `${meta.safeFileName}.xlsx`;
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+                    return;
+                } catch (err) {
+                    console.error('Gagal mengekspor file Excel via SheetJS:', err);
+                }
+            }
+
+            // Fallback Highcharts jika diperlukan
+            if (format === 'csv') {
+                chart.downloadCSV();
+            } else {
+                chart.downloadXLS();
+            }
+        };
+
+        /* Konversi SVG Highcharts ke PNG Data-URI untuk PDF Tajam & Pasti Tampil */
+        const getChartImageDataUrl = (chart) => {
+            return new Promise((resolve) => {
+                if (!chart) {
+                    resolve({ dataUrl: '', width: 718, height: 320 });
+                    return;
+                }
+                try {
+                    const chartEl = chart.renderTo;
+                    const renderedWidth = chart.chartWidth || chartEl?.offsetWidth || 718;
+                    const renderedHeight = chart.chartHeight || chartEl?.offsetHeight || 340;
+
+                    const targetWidth = 718;
+                    // Hitung tinggi yang proporsional sesuai rasio grafik asli di layar
+                    const targetHeight = Math.max(260, Math.min(520, Math.round(renderedHeight * (targetWidth / renderedWidth))));
+
+                    let svgStr = '';
+                    if (typeof chart.getSVG === 'function') {
+                        svgStr = chart.getSVG({
+                            chart: {
+                                width: targetWidth,
+                                height: targetHeight,
+                                backgroundColor: '#ffffff'
+                            },
+                            exporting: {
+                                sourceWidth: targetWidth,
+                                sourceHeight: targetHeight
+                            }
+                        });
+                    }
+                    if (!svgStr) {
+                        resolve({ dataUrl: '', width: targetWidth, height: targetHeight });
+                        return;
+                    }
+
+                    const blob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
+                    const url = URL.createObjectURL(blob);
+                    const img = new Image();
+                    img.crossOrigin = 'anonymous';
+
+                    const fallbackDataUri = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgStr);
+                    const timer = setTimeout(() => {
+                        URL.revokeObjectURL(url);
+                        resolve({ dataUrl: fallbackDataUri, width: targetWidth, height: targetHeight });
+                    }, 1200);
+
+                    img.onload = () => {
+                        clearTimeout(timer);
+                        try {
+                            const canvas = document.createElement('canvas');
+                            canvas.width = targetWidth * 2; // 2x Retina scale untuk ketajaman tinggi di kertas A4
+                            canvas.height = targetHeight * 2;
+                            const ctx = canvas.getContext('2d');
+                            ctx.fillStyle = '#ffffff';
+                            ctx.fillRect(0, 0, canvas.width, canvas.height);
+                            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                            URL.revokeObjectURL(url);
+                            resolve({ dataUrl: canvas.toDataURL('image/png', 0.96), width: targetWidth, height: targetHeight });
+                        } catch (err) {
+                            URL.revokeObjectURL(url);
+                            resolve({ dataUrl: fallbackDataUri, width: targetWidth, height: targetHeight });
+                        }
+                    };
+
+                    img.onerror = () => {
+                        clearTimeout(timer);
+                        URL.revokeObjectURL(url);
+                        resolve({ dataUrl: fallbackDataUri, width: targetWidth, height: targetHeight });
+                    };
+
+                    img.src = url;
+                } catch (e) {
+                    resolve({ dataUrl: '', width: 718, height: 320 });
+                }
+            });
+        };
+
+        /* Ekspor Dokumen PDF & Cetak Ber-Template Lengkap Ukuran Standar A4 */
+        const exportChartAsPdfTemplate = async (chart, chartId = null, isPrintOnly = false) => {
+            if (!chart) return;
+            const targetId = chartId || chart.renderTo?.id;
+            const meta = getReportMetadata(chart, targetId);
+            const axisInfo = getAxisAndVariableDetails(chart, targetId);
+            const tableData = extractChartTableData(chart, targetId);
+            const isTableActive = isTableShowing(chart, targetId);
+
+            // Dapatkan Data-URI gambar grafik PNG beserta dimensi eksplisit yang presisi
+            const chartImage = await getChartImageDataUrl(chart);
+
+            // Bangun Template Dokumen Resmi Standar A4 Proporsional (190mm printable width)
+            const templateHtml = `
+                <div class="pdf-document" style="font-family:'Inter',system-ui,-apple-system,BlinkMacSystemFont,sans-serif;color:#0f172a;background:#ffffff;padding:0;margin:0;box-sizing:border-box;width:100%;max-width:100%;">
+                    <!-- Kop Instansi Resmi LKPP -->
+                    <div style="border-bottom:2px solid #1e3a8a;padding-bottom:8px;margin-bottom:12px;display:flex;align-items:center;gap:12px;width:100%;box-sizing:border-box;">
+                        <div style="width:40px;height:40px;background:#1e3a8a;color:#ffffff;border-radius:8px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:14px;flex-shrink:0;">LKPP</div>
+                        <div style="flex:1;">
+                            <div style="font-size:9.5px;font-weight:700;color:#1e3a8a;letter-spacing:0.03em;text-transform:uppercase;">Lembaga Kebijakan Pengadaan Barang/Jasa Pemerintah (LKPP)</div>
+                            <div style="font-size:8px;font-weight:600;color:#64748b;letter-spacing:0.02em;">Direktorat Sertifikasi Profesi · Portal Evaluasi & Kuesioner Terintegrasi</div>
+                            <div style="font-size:11px;font-weight:800;color:#0f172a;margin-top:1px;">LAPORAN HASIL EVALUASI UJI KOMPETENSI PBJP</div>
+                        </div>
+                    </div>
+
+                    <!-- Judul Laporan Grafik -->
+                    <div style="text-align:center;margin-bottom:10px;width:100%;box-sizing:border-box;">
+                        <h2 style="font-size:14px;font-weight:800;color:#0f172a;margin:0 0 2px 0;letter-spacing:-0.01em;text-transform:uppercase;">${meta.chartTitle}</h2>
+                        ${meta.chartSubtitle ? `<div style="font-size:9px;color:#475569;margin:0;">${meta.chartSubtitle}</div>` : ''}
+                    </div>
+
+                    <!-- Kotak Parameter & Konteks Filter -->
+                    <table style="width:100%;border-collapse:collapse;margin-bottom:10px;font-size:8.5px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:5px;overflow:hidden;box-sizing:border-box;">
+                        <tr>
+                            <td style="padding:5px 10px;border-bottom:1px solid #e2e8f0;font-weight:700;color:#475569;width:18%;">Mode Ujian</td>
+                            <td style="padding:5px 10px;border-bottom:1px solid #e2e8f0;color:#0f172a;width:32%;">${meta.mode}</td>
+                            <td style="padding:5px 10px;border-bottom:1px solid #e2e8f0;font-weight:700;color:#475569;width:20%;">Periode Data</td>
+                            <td style="padding:5px 10px;border-bottom:1px solid #e2e8f0;color:#0f172a;width:30%;">${meta.period}</td>
+                        </tr>
+                        <tr>
+                            <td style="padding:5px 10px;font-weight:700;color:#475569;">Waktu Unduh</td>
+                            <td style="padding:5px 10px;color:#0f172a;">${meta.exportTime}</td>
+                            <td style="padding:5px 10px;font-weight:700;color:#475569;">Status Data</td>
+                            <td style="padding:5px 10px;color:#10b981;font-weight:700;">Data Agregat Terverifikasi</td>
+                        </tr>
+                    </table>
+
+                    <!-- Visualisasi Grafik Gambar Tajam -->
+                    <div style="text-align:center;margin-bottom:10px;border:1px solid #e2e8f0;border-radius:6px;padding:6px;background:#ffffff;box-sizing:border-box;width:100%;">
+                        ${chartImage.dataUrl ? `
+                            <img src="${chartImage.dataUrl}"
+                                 width="${chartImage.width}"
+                                 height="${chartImage.height}"
+                                 style="width:100%;max-width:100%;height:${chartImage.height}px;display:block;margin:0 auto;object-fit:contain;"
+                                 alt="${meta.chartTitle}" />
+                        ` : '<div style="padding:30px;color:#64748b;font-size:10px;">Visualisasi grafik kuesioner</div>'}
+                    </div>
+
+                    <!-- Keterangan Variabel Sumbu X & Y -->
+                    <div style="background:#f1f5f9;border-left:3px solid #2563eb;padding:8px 12px;margin-bottom:10px;border-radius:0 5px 5px 0;font-size:8.5px;box-sizing:border-box;width:100%;">
+                        <div style="font-weight:800;color:#1e3a8a;text-transform:uppercase;margin-bottom:4px;font-size:9px;">Keterangan Variabel & Indikator:</div>
+                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+                            <div><strong style="color:#1e293b;">Sumbu X:</strong> ${axisInfo.xLabel}</div>
+                            <div><strong style="color:#1e293b;">Sumbu Y:</strong> ${axisInfo.yLabel}</div>
+                        </div>
+                        ${axisInfo.seriesDetails.length > 0 ? `
+                            <div style="margin-top:4px;padding-top:4px;border-top:1px dashed #cbd5e1;">
+                                <strong style="color:#1e293b;">Seri Data:</strong>
+                                ${axisInfo.seriesDetails.map(s => `
+                                    <span style="display:inline-flex;align-items:center;margin-right:10px;margin-top:1px;">
+                                        <span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${s.color};margin-right:3px;"></span>
+                                        ${s.name}
+                                    </span>
+                                `).join('')}
+                            </div>
+                        ` : ''}
+                    </div>
+
+                    <!-- Tabel Data (Ditampilkan hanya saat Mode Show Tables Aktif) -->
+                    ${isTableActive && tableData.rows.length > 0 ? `
+                        <div style="margin-top:14px;margin-bottom:12px;page-break-inside:avoid;box-sizing:border-box;width:100%;">
+                            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                                <h3 style="font-size:10px;font-weight:800;color:#0f172a;margin:0;text-transform:uppercase;letter-spacing:0.02em;">Tabel Data Hasil Kuesioner</h3>
+                                <span style="font-size:8px;color:#64748b;">${tableData.rows.length} baris data</span>
+                            </div>
+                            <table style="width:100%;border-collapse:collapse;font-size:8px;box-sizing:border-box;">
+                                <thead>
+                                    <tr>
+                                        ${tableData.headers.map((h, hIdx) => `
+                                            <th style="background:#2563eb;color:#ffffff;font-weight:700;padding:6px 8px;text-align:${hIdx === 0 ? 'left' : 'right'};border:1px solid #1d4ed8;">${h}</th>
+                                        `).join('')}
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${tableData.rows.map((r, rIdx) => `
+                                        <tr style="background:${rIdx % 2 === 0 ? '#ffffff' : '#f8fafc'};page-break-inside:avoid;">
+                                            ${r.map((cell, cIdx) => `
+                                                <td style="padding:5px 8px;border:1px solid #e2e8f0;color:#1e293b;text-align:${cIdx === 0 ? 'left' : 'right'};font-weight:${cIdx === 0 ? '500' : '600'};">
+                                                    ${typeof cell === 'number' ? (Number.isInteger(cell) ? cell.toLocaleString('id-ID') : cell.toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 })) : cell}
+                                                </td>
+                                            `).join('')}
+                                        </tr>
+                                    `).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+                    ` : ''}
+
+                    <!-- Catatan Kaki / Footer Dokumen -->
+                    <div style="border-top:1px solid #e2e8f0;padding-top:8px;margin-top:14px;display:flex;justify-content:space-between;align-items:center;font-size:7.5px;color:#64748b;box-sizing:border-box;width:100%;">
+                        <div>
+                            <strong>Perlindungan Data:</strong> Data kuesioner disajikan secara agregat untuk monitoring mutu uji kompetensi PBJP LKPP.
+                        </div>
+                        <div style="text-align:right;flex-shrink:0;margin-left:14px;">
+                            ${meta.safeFileName}
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            // Eksekusi Cetak Pop-up Berukuran A4 Presisi
+            if (isPrintOnly) {
+                const printWin = window.open('', '_blank', 'width=900,height=800');
+                if (printWin) {
+                    printWin.document.title = meta.chartTitle;
+                    printWin.document.body.style.margin = '0';
+                    printWin.document.body.style.padding = '0';
+                    printWin.document.body.style.background = '#ffffff';
+                    printWin.document.body.innerHTML = `
+                        <style>
+                            @page { size: A4 portrait; margin: 10mm; }
+                            html, body { margin: 0; padding: 0; background: #ffffff; width: 100%; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+                            .print-wrapper { width: 100%; max-width: 190mm; margin: 0 auto; box-sizing: border-box; }
+                        </style>
+                        <div class="print-wrapper">
+                            ${templateHtml}
+                        </div>
+                    `;
+                    printWin.focus();
+                    setTimeout(() => {
+                        try {
+                            printWin.print();
+                        } catch (e) {}
+                    }, 350);
+                }
+                return;
+            }
+
+            // Ekspor File PDF Biner via html2pdf dengan Ukuran Kertas A4 Simetris & Full-Height
+            const pdfLib = window.html2pdf || (typeof html2pdf !== 'undefined' ? html2pdf : null);
+            if (pdfLib) {
+                const opt = {
+                    margin: 10, // Margin simetris 10mm di seluruh sisi kertas A4
+                    filename: `${meta.safeFileName}.pdf`,
+                    image: { type: 'jpeg', quality: 0.98 },
+                    html2canvas: {
+                        scale: 2,
+                        useCORS: true,
+                        logging: false,
+                        scrollY: 0
+                    },
+                    jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+                    pagebreak: { mode: ['css', 'legacy'] }
+                };
+
+                const element = document.createElement('div');
+                element.innerHTML = templateHtml;
+
+                // Pastikan decoding gambar selesai 100% sebelum kanvas di-render oleh html2canvas
+                const imgEl = element.querySelector('img');
+                if (imgEl && !imgEl.complete) {
+                    await new Promise((resolve) => {
+                        imgEl.onload = resolve;
+                        imgEl.onerror = resolve;
+                        setTimeout(resolve, 300);
+                    });
+                }
+
+                pdfLib().set(opt).from(element).save().catch(err => {
+                    console.error('Gagal men-generate PDF via html2pdf:', err);
+                    chart.exportChart({ type: 'application/pdf' });
+                });
+                return;
+            }
+
+            // Fallback Ekspor Standar jika html2pdf belum siap
+            chart.exportChart({ type: 'application/pdf' });
+        };
+
         const refreshRenderedDataTable = (chart, chartId = null) => {
             const table = getTableElement(chart, chartId);
             if (table && table.style.display !== 'none' && !table.hidden && typeof chart?.getTable === 'function') {
@@ -864,6 +1454,30 @@
                         textKey: 'viewData',
                         onclick: function() {
                             toggleTable(this, this.renderTo?.id);
+                        }
+                    },
+                    downloadCSV: {
+                        textKey: 'downloadCSV',
+                        onclick: function() {
+                            exportChartDataWithStyle(this, 'csv');
+                        }
+                    },
+                    downloadXLS: {
+                        textKey: 'downloadXLS',
+                        onclick: function() {
+                            exportChartDataWithStyle(this, 'xlsx');
+                        }
+                    },
+                    downloadPDF: {
+                        textKey: 'downloadPDF',
+                        onclick: function() {
+                            exportChartAsPdfTemplate(this, this.renderTo?.id, false);
+                        }
+                    },
+                    printChart: {
+                        textKey: 'printChart',
+                        onclick: function() {
+                            exportChartAsPdfTemplate(this, this.renderTo?.id, true);
                         }
                     }
                 },
@@ -1653,7 +2267,7 @@
                         openChartFilterModal(targetChartId);
                         break;
                     case 'print':
-                        chart.print();
+                        exportChartAsPdfTemplate(chart, targetChartId, true);
                         break;
                     case 'png':
                         chart.exportChart({ type: 'image/png' });
@@ -1662,16 +2276,16 @@
                         chart.exportChart({ type: 'image/jpeg' });
                         break;
                     case 'pdf':
-                        chart.exportChart({ type: 'application/pdf' });
+                        exportChartAsPdfTemplate(chart, targetChartId, false);
                         break;
                     case 'svg':
                         chart.exportChart({ type: 'image/svg+xml' });
                         break;
                     case 'csv':
-                        chart.downloadCSV();
+                        exportChartDataWithStyle(chart, 'csv', targetChartId);
                         break;
                     case 'xls':
-                        chart.downloadXLS();
+                        exportChartDataWithStyle(chart, 'xlsx', targetChartId);
                         break;
                     case 'viewData':
                         toggleTable(chart, targetChartId);

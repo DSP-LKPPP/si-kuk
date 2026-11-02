@@ -1231,15 +1231,24 @@ class SurveyResultImportService
         }
 
         if ($dates !== []) {
-            usort($dates, static fn (Carbon $a, Carbon $b): int => $a->timestamp <=> $b->timestamp);
-            $earliest = $dates[0]->copy()->startOfDay();
-            $latest = $dates[count($dates) - 1]->copy()->endOfDay();
+            // Filter tanggal yang valid (rentang tahun wajar untuk sistem ujian: 2020 - 2100)
+            $validDates = array_values(array_filter($dates, static function (Carbon $d): bool {
+                return $d->year >= 2020 && $d->year <= 2100;
+            }));
 
-            if (! $session->starts_at || $earliest->lt($session->starts_at)) {
-                $updates['starts_at'] = $earliest;
-            }
-            if (! $session->ends_at || $latest->gt($session->ends_at)) {
-                $updates['ends_at'] = $latest;
+            if ($validDates !== []) {
+                usort($validDates, static fn (Carbon $a, Carbon $b): int => $a->timestamp <=> $b->timestamp);
+                $earliest = $validDates[0]->copy()->startOfDay();
+                $latest = $validDates[count($validDates) - 1]->copy()->endOfDay();
+
+                // Perbarui starts_at jika belum ada atau nilai sekarang tidak valid (< 2020) atau earliest lebih awal
+                if (! $session->starts_at || $session->starts_at->year < 2020 || $earliest->lt($session->starts_at)) {
+                    $updates['starts_at'] = $earliest;
+                }
+                // Perbarui ends_at jika belum ada atau nilai sekarang tidak valid (< 2020) atau latest lebih akhir
+                if (! $session->ends_at || $session->ends_at->year < 2020 || $latest->gt($session->ends_at)) {
+                    $updates['ends_at'] = $latest;
+                }
             }
         }
 
@@ -1550,6 +1559,21 @@ class SurveyResultImportService
             $year = (int) $matches[1];
             $month = (int) $matches[2];
             $day = (int) $matches[3];
+
+            // Koreksi kesalahan input tahun 2 digit atau salah ketik (misal 0025 -> 2025, 0202 -> 2024/2025)
+            if ($year < 100) {
+                $year += ($year < 70) ? 2000 : 1900;
+            } elseif ($year < 1970 || $year > 2099) {
+                // Jika tahun di luar rentang wajar (misal 0025, 0202, 2924, 0226)
+                if (preg_match('/^00?(\d{2})$/', (string) $matches[1], $yrM)) {
+                    $year = 2000 + (int) $yrM[1];
+                } elseif (preg_match('/^02(\d{2})$/', (string) $matches[1], $yrM)) {
+                    $year = 2000 + (int) $yrM[1];
+                } elseif (preg_match('/^29(\d{2})$/', (string) $matches[1], $yrM)) {
+                    $year = 2000 + (int) $yrM[1];
+                }
+            }
+
             if (checkdate($month, $day, $year)) {
                 return Carbon::create($year, $month, $day)->startOfDay();
             }
