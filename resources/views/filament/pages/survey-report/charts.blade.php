@@ -55,7 +55,7 @@
                     </button>
                 </div>
             </div>
-            <div id="rp-lowest" class="chart-area chart-wide" style="height:{{ max(280, 34 * count($report['lowest_questions']['values']) + 80) }}px"></div>
+            <div id="rp-lowest" class="chart-area chart-wide" style="height:{{ max(320, 42 * count($report['lowest_questions']['values']) + 80) }}px"></div>
         </article>
         <article class="report-panel">
             <div class="panel-heading">

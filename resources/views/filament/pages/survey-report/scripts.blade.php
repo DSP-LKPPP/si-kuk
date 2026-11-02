@@ -22,7 +22,43 @@
                 .replace(/'/g, '&#039;');
         };
 
-        const formatCatLabel = (val, maxDesktop = 44, maxMobile = 20, axisCtx = null) => {
+        const wrapCatLabel = (text, maxCharsPerLine = 28, maxLines = 2) => {
+            if (text === null || text === undefined || text === '') return '';
+            const clean = String(text).trim();
+            if (clean.length <= maxCharsPerLine) {
+                return escapeHtml(clean);
+            }
+            const words = clean.split(/\s+/);
+            const lines = [];
+            let currentLine = '';
+
+            for (let i = 0; i < words.length; i++) {
+                const word = words[i];
+                if (!currentLine) {
+                    currentLine = word;
+                } else if ((currentLine + ' ' + word).length <= maxCharsPerLine) {
+                    currentLine += ' ' + word;
+                } else {
+                    lines.push(currentLine);
+                    currentLine = word;
+                    if (lines.length === maxLines - 1) {
+                        const remainingWords = [word, ...words.slice(i + 1)].join(' ');
+                        if (remainingWords.length > maxCharsPerLine) {
+                            currentLine = remainingWords.substring(0, maxCharsPerLine - 1).trim() + '…';
+                        } else {
+                            currentLine = remainingWords;
+                        }
+                        break;
+                    }
+                }
+            }
+            if (currentLine && lines.length < maxLines) {
+                lines.push(currentLine);
+            }
+            return lines.map(l => escapeHtml(l)).join('<br/>');
+        };
+
+        const formatCatLabel = (val, maxDesktop = 28, maxMobile = 18, axisCtx = null) => {
             if (val === null || val === undefined || val === '') return '';
             const text = String(val);
             const isMobile = window.innerWidth < 640;
@@ -30,37 +66,31 @@
             const isChartFullscreen = Boolean(activeFsElement && activeFsElement.classList && activeFsElement.classList.contains('chart-area'));
 
             const chartObj = axisCtx?.chart || null;
-            const containerWidth = Math.round(
-                chartObj?.chartWidth
-                || chartObj?.renderTo?.getBoundingClientRect?.().width
-                || chartObj?.renderTo?.clientWidth
-                || 0
-            );
+            const isExporting = Boolean(chartObj?.options?.chart?.forExport || chartObj?.renderer?.forExport);
 
-            let maxLen = maxDesktop;
-            let maxW = '220px';
+            let maxChars = maxDesktop;
+            let maxLines = 2;
 
-            if (isMobile) {
-                maxLen = maxMobile;
-                maxW = '120px';
+            if (isMobile && !isExporting) {
+                maxChars = maxMobile;
             } else if (isChartFullscreen) {
-                maxLen = Math.max(maxDesktop, 64);
-                maxW = '420px';
-            } else if (containerWidth > 0 && containerWidth < 560) {
-                maxLen = containerWidth < 430 ? 22 : (containerWidth < 500 ? 26 : 30);
-                maxW = Math.max(115, Math.min(185, Math.floor(containerWidth * 0.36))) + 'px';
-            } else if (containerWidth >= 560) {
-                maxW = Math.max(160, Math.min(240, Math.floor(containerWidth * 0.36))) + 'px';
+                maxChars = 40;
+            } else if (maxDesktop > 30) {
+                maxChars = 28;
+            }
+
+            const totalCats = chartObj?.xAxis?.[0]?.categories?.length || chartObj?.series?.[0]?.data?.length || 10;
+            if (totalCats <= 4) {
+                maxLines = 3;
             }
 
             const escapedFull = escapeHtml(text);
-            const isDark = document.documentElement.classList.contains('dark') || document.body.classList.contains('dark');
-            const catColor = isDark ? '#ffffff' : '#000000';
-            if (text.length <= maxLen) {
-                return `<span class="chart-axis-cat" style="color:${catColor};font-weight:600;display:inline-block;max-width:${maxW};overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle;" title="${escapedFull}">${escapedFull}</span>`;
-            }
-            const disp = text.substring(0, maxLen - 1) + '…';
-            return `<span class="chart-axis-cat is-cut" title="${escapedFull}" style="color:${catColor};font-weight:600;cursor:help;display:inline-block;max-width:${maxW};overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle;">${escapeHtml(disp)}</span>`;
+            const isDark = !isExporting && (document.documentElement.classList.contains('dark') || document.body.classList.contains('dark'));
+            const catColor = isExporting ? '#000000' : (isDark ? '#ffffff' : '#000000');
+
+            const wrapped = wrapCatLabel(text, maxChars, maxLines);
+
+            return `<span class="chart-axis-cat" title="${escapedFull}" style="color:${catColor};font-weight:600;display:inline-block;line-height:1.18;text-align:right;">${wrapped}</span>`;
         };
 
         let savedReportScrollTop = 0;
@@ -428,21 +458,29 @@
             }
         };
 
-        /* Konversi SVG Highcharts ke PNG Data-URI untuk PDF Tajam & Pasti Tampil */
+        /* Konversi SVG Highcharts ke PNG Data-URI untuk PDF Tajam & Pasti Tampil dengan Teks Hitam Pekat */
         const getChartImageDataUrl = (chart) => {
             return new Promise((resolve) => {
                 if (!chart) {
-                    resolve({ dataUrl: '', width: 718, height: 320 });
+                    resolve({ dataUrl: '', width: 680, height: 350 });
                     return;
                 }
                 try {
                     const chartEl = chart.renderTo;
-                    const renderedWidth = chart.chartWidth || chartEl?.offsetWidth || 718;
-                    const renderedHeight = chart.chartHeight || chartEl?.offsetHeight || 340;
+                    const renderedWidth = chart.chartWidth || chartEl?.offsetWidth || 680;
+                    const renderedHeight = chart.chartHeight || chartEl?.offsetHeight || 380;
 
-                    const targetWidth = 718;
-                    // Hitung tinggi yang proporsional sesuai rasio grafik asli di layar
-                    const targetHeight = Math.max(260, Math.min(520, Math.round(renderedHeight * (targetWidth / renderedWidth))));
+                    const targetWidth = 680; // Safe width optimal untuk halaman A4 (186mm printable area)
+
+                    // Hitung tinggi proporsional dan ramah UX dengan whitespace lega antar butir kategori
+                    const numCats = chart.xAxis?.[0]?.categories?.length || chart.series?.[0]?.data?.length || 0;
+                    let targetHeight;
+                    if (chart.inverted) {
+                        // Untuk grafik horizontal bar: berikan jarak vertikal lega (42px per butir pertanyaan)
+                        targetHeight = Math.max(260, Math.min(520, (numCats > 0 ? numCats : 8) * 42 + 70));
+                    } else {
+                        targetHeight = Math.max(280, Math.min(380, Math.round(renderedHeight * (targetWidth / renderedWidth))));
+                    }
 
                     let svgStr = '';
                     if (typeof chart.getSVG === 'function') {
@@ -451,6 +489,45 @@
                                 width: targetWidth,
                                 height: targetHeight,
                                 backgroundColor: '#ffffff'
+                            },
+                            title: { style: { color: '#000000', fontWeight: '800' } },
+                            subtitle: { style: { color: '#1e293b' } },
+                            xAxis: {
+                                labels: {
+                                    align: 'right',
+                                    x: -14,
+                                    reserveSpace: true,
+                                    style: {
+                                        color: '#000000',
+                                        fontSize: '9px',
+                                        fontWeight: '600',
+                                        textAlign: 'right',
+                                        lineHeight: '12px'
+                                    }
+                                }
+                            },
+                            yAxis: {
+                                labels: {
+                                    style: {
+                                        color: '#000000',
+                                        fontSize: '8.5px',
+                                        fontWeight: '600'
+                                    }
+                                }
+                            },
+                            legend: { itemStyle: { color: '#000000', fontWeight: '700' } },
+                            plotOptions: {
+                                series: {
+                                    dataLabels: {
+                                        color: '#000000',
+                                        style: { color: '#000000', textOutline: 'none', fontWeight: '700', fontSize: '9px' }
+                                    }
+                                },
+                                bar: {
+                                    maxPointWidth: 20,
+                                    pointPadding: 0.18,
+                                    groupPadding: 0.15
+                                }
                             },
                             exporting: {
                                 sourceWidth: targetWidth,
@@ -462,6 +539,14 @@
                         resolve({ dataUrl: '', width: targetWidth, height: targetHeight });
                         return;
                     }
+
+                    // Sanitasi teks SVG: Ubah semua warna teks putih/terang ke hitam pekat (#000000) tanpa merusak struktur XML/HTML
+                    svgStr = svgStr.replace(/color\s*:\s*(#ffffff|#fff|rgb\(\s*255\s*,\s*255\s*,\s*255\s*\)|white)/gi, 'color:#000000');
+                    svgStr = svgStr.replace(/(<(?:text|tspan)[^>]*?\sfill=)(["'])(?:#ffffff|#fff|rgb\(\s*255\s*,\s*255\s*,\s*255\s*\)|white)\2/gi, '$1$2#000000$2');
+                    svgStr = svgStr.replace(/(<(?:text|tspan)[^>]*?style="[^"]*?fill\s*:\s*)(?:#ffffff|#fff|rgb\(\s*255\s*,\s*255\s*,\s*255\s*\)|white)/gi, '$1#000000');
+                    svgStr = svgStr.replace(/(<(?:text|tspan)[^>]*?style="[^"]*?stroke\s*:\s*)(?:#ffffff|#fff|rgb\(\s*255\s*,\s*255\s*,\s*255\s*\)|white)/gi, '$1none');
+                    svgStr = svgStr.replace(/stroke="(?:\#ffffff|\#fff|white|rgb\(255,\s*255,\s*255\))"/gi, 'stroke="none"');
+                    svgStr = svgStr.replace(/text-shadow\s*:[^;"]+/gi, 'text-shadow:none');
 
                     const blob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
                     const url = URL.createObjectURL(blob);
@@ -500,7 +585,7 @@
 
                     img.src = url;
                 } catch (e) {
-                    resolve({ dataUrl: '', width: 718, height: 320 });
+                    resolve({ dataUrl: '', width: 680, height: 350 });
                 }
             });
         };
@@ -517,66 +602,66 @@
             // Dapatkan Data-URI gambar grafik PNG beserta dimensi eksplisit yang presisi
             const chartImage = await getChartImageDataUrl(chart);
 
-            // Bangun Template Dokumen Resmi Standar A4 Proporsional (190mm printable width)
+            // Bangun Template Dokumen Resmi Standar A4 Proporsional (Safe width 680px) - Bebas Pemotongan di Margin Kiri & Kanan
             const templateHtml = `
-                <div class="pdf-document" style="font-family:'Inter',system-ui,-apple-system,BlinkMacSystemFont,sans-serif;color:#0f172a;background:#ffffff;padding:0;margin:0;box-sizing:border-box;width:100%;max-width:100%;">
+                <div class="pdf-document" style="font-family:'Inter',system-ui,-apple-system,BlinkMacSystemFont,sans-serif;color:#000000;background:#ffffff;padding:0 6px;margin:0 auto;box-sizing:border-box;width:100%;max-width:680px;">
                     <!-- Kop Instansi Resmi LKPP -->
-                    <div style="border-bottom:2px solid #1e3a8a;padding-bottom:8px;margin-bottom:12px;display:flex;align-items:center;gap:12px;width:100%;box-sizing:border-box;">
-                        <div style="width:40px;height:40px;background:#1e3a8a;color:#ffffff;border-radius:8px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:14px;flex-shrink:0;">LKPP</div>
+                    <div class="pdf-card" style="border-bottom:2px solid #1e3a8a;padding-bottom:5px;margin-bottom:8px;display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;page-break-inside:avoid;break-inside:avoid;">
+                        <div style="width:34px;height:34px;background:#1e3a8a;color:#ffffff;border-radius:6px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:12px;flex-shrink:0;">LKPP</div>
                         <div style="flex:1;">
-                            <div style="font-size:9.5px;font-weight:700;color:#1e3a8a;letter-spacing:0.03em;text-transform:uppercase;">Lembaga Kebijakan Pengadaan Barang/Jasa Pemerintah (LKPP)</div>
-                            <div style="font-size:8px;font-weight:600;color:#64748b;letter-spacing:0.02em;">Direktorat Sertifikasi Profesi · Portal Evaluasi & Kuesioner Terintegrasi</div>
-                            <div style="font-size:11px;font-weight:800;color:#0f172a;margin-top:1px;">LAPORAN HASIL EVALUASI UJI KOMPETENSI PBJP</div>
+                            <div style="font-size:8.5px;font-weight:700;color:#1e3a8a;letter-spacing:0.02em;text-transform:uppercase;">Lembaga Kebijakan Pengadaan Barang/Jasa Pemerintah (LKPP)</div>
+                            <div style="font-size:7.5px;font-weight:600;color:#334155;">Direktorat Sertifikasi Profesi · Portal Evaluasi & Kuesioner Terintegrasi</div>
+                            <div style="font-size:10px;font-weight:800;color:#000000;margin-top:1px;">LAPORAN HASIL EVALUASI UJI KOMPETENSI PBJP</div>
                         </div>
                     </div>
 
                     <!-- Judul Laporan Grafik -->
-                    <div style="text-align:center;margin-bottom:10px;width:100%;box-sizing:border-box;">
-                        <h2 style="font-size:14px;font-weight:800;color:#0f172a;margin:0 0 2px 0;letter-spacing:-0.01em;text-transform:uppercase;">${meta.chartTitle}</h2>
-                        ${meta.chartSubtitle ? `<div style="font-size:9px;color:#475569;margin:0;">${meta.chartSubtitle}</div>` : ''}
+                    <div class="pdf-card" style="text-align:center;margin-bottom:6px;width:100%;box-sizing:border-box;page-break-inside:avoid;break-inside:avoid;">
+                        <h2 style="font-size:12px;font-weight:800;color:#000000;margin:0 0 2px 0;letter-spacing:-0.01em;text-transform:uppercase;">${meta.chartTitle}</h2>
+                        ${meta.chartSubtitle ? `<div style="font-size:8.5px;color:#1e293b;font-weight:600;margin:0;">${meta.chartSubtitle}</div>` : ''}
                     </div>
 
                     <!-- Kotak Parameter & Konteks Filter -->
-                    <table style="width:100%;border-collapse:collapse;margin-bottom:10px;font-size:8.5px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:5px;overflow:hidden;box-sizing:border-box;">
+                    <table class="pdf-card" style="width:100%;border-collapse:collapse;margin-bottom:8px;font-size:8px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:4px;overflow:hidden;box-sizing:border-box;color:#000000;page-break-inside:avoid;break-inside:avoid;">
                         <tr>
-                            <td style="padding:5px 10px;border-bottom:1px solid #e2e8f0;font-weight:700;color:#475569;width:18%;">Mode Ujian</td>
-                            <td style="padding:5px 10px;border-bottom:1px solid #e2e8f0;color:#0f172a;width:32%;">${meta.mode}</td>
-                            <td style="padding:5px 10px;border-bottom:1px solid #e2e8f0;font-weight:700;color:#475569;width:20%;">Periode Data</td>
-                            <td style="padding:5px 10px;border-bottom:1px solid #e2e8f0;color:#0f172a;width:30%;">${meta.period}</td>
+                            <td style="padding:4px 8px;border-bottom:1px solid #e2e8f0;font-weight:700;color:#000000;width:18%;">Mode Ujian</td>
+                            <td style="padding:4px 8px;border-bottom:1px solid #e2e8f0;color:#000000;font-weight:500;width:32%;">${meta.mode}</td>
+                            <td style="padding:4px 8px;border-bottom:1px solid #e2e8f0;font-weight:700;color:#000000;width:20%;">Periode Data</td>
+                            <td style="padding:4px 8px;border-bottom:1px solid #e2e8f0;color:#000000;font-weight:500;width:30%;">${meta.period}</td>
                         </tr>
                         <tr>
-                            <td style="padding:5px 10px;font-weight:700;color:#475569;">Waktu Unduh</td>
-                            <td style="padding:5px 10px;color:#0f172a;">${meta.exportTime}</td>
-                            <td style="padding:5px 10px;font-weight:700;color:#475569;">Status Data</td>
-                            <td style="padding:5px 10px;color:#10b981;font-weight:700;">Data Agregat Terverifikasi</td>
+                            <td style="padding:4px 8px;font-weight:700;color:#000000;">Waktu Unduh</td>
+                            <td style="padding:4px 8px;color:#000000;font-weight:500;">${meta.exportTime}</td>
+                            <td style="padding:4px 8px;font-weight:700;color:#000000;">Status Data</td>
+                            <td style="padding:4px 8px;color:#047857;font-weight:700;">Data Agregat Terverifikasi</td>
                         </tr>
                     </table>
 
                     <!-- Visualisasi Grafik Gambar Tajam -->
-                    <div style="text-align:center;margin-bottom:10px;border:1px solid #e2e8f0;border-radius:6px;padding:6px;background:#ffffff;box-sizing:border-box;width:100%;">
+                    <div class="pdf-card" style="text-align:center;margin-bottom:8px;border:1px solid #cbd5e1;border-radius:6px;padding:6px;background:#ffffff;box-sizing:border-box;width:100%;page-break-inside:avoid;break-inside:avoid;">
                         ${chartImage.dataUrl ? `
                             <img src="${chartImage.dataUrl}"
                                  width="${chartImage.width}"
                                  height="${chartImage.height}"
                                  style="width:100%;max-width:100%;height:${chartImage.height}px;display:block;margin:0 auto;object-fit:contain;"
                                  alt="${meta.chartTitle}" />
-                        ` : '<div style="padding:30px;color:#64748b;font-size:10px;">Visualisasi grafik kuesioner</div>'}
+                        ` : '<div style="padding:20px;color:#475569;font-size:9px;">Visualisasi grafik kuesioner</div>'}
                     </div>
 
                     <!-- Keterangan Variabel Sumbu X & Y -->
-                    <div style="background:#f1f5f9;border-left:3px solid #2563eb;padding:8px 12px;margin-bottom:10px;border-radius:0 5px 5px 0;font-size:8.5px;box-sizing:border-box;width:100%;">
-                        <div style="font-weight:800;color:#1e3a8a;text-transform:uppercase;margin-bottom:4px;font-size:9px;">Keterangan Variabel & Indikator:</div>
-                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
-                            <div><strong style="color:#1e293b;">Sumbu X:</strong> ${axisInfo.xLabel}</div>
-                            <div><strong style="color:#1e293b;">Sumbu Y:</strong> ${axisInfo.yLabel}</div>
+                    <div class="pdf-card" style="background:#f1f5f9;border-left:3px solid #1e3a8a;padding:6px 10px;margin-bottom:8px;border-radius:0 4px 4px 0;font-size:8px;box-sizing:border-box;width:100%;color:#000000;page-break-inside:avoid;break-inside:avoid;">
+                        <div style="font-weight:800;color:#000000;text-transform:uppercase;margin-bottom:3px;font-size:8.5px;">Keterangan Variabel & Indikator:</div>
+                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;color:#000000;">
+                            <div><strong style="color:#000000;">Sumbu X:</strong> <span style="color:#000000;font-weight:500;">${axisInfo.xLabel}</span></div>
+                            <div><strong style="color:#000000;">Sumbu Y:</strong> <span style="color:#000000;font-weight:500;">${axisInfo.yLabel}</span></div>
                         </div>
                         ${axisInfo.seriesDetails.length > 0 ? `
-                            <div style="margin-top:4px;padding-top:4px;border-top:1px dashed #cbd5e1;">
-                                <strong style="color:#1e293b;">Seri Data:</strong>
+                            <div style="margin-top:3px;padding-top:3px;border-top:1px dashed #94a3b8;color:#000000;">
+                                <strong style="color:#000000;">Seri Data:</strong>
                                 ${axisInfo.seriesDetails.map(s => `
-                                    <span style="display:inline-flex;align-items:center;margin-right:10px;margin-top:1px;">
-                                        <span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${s.color};margin-right:3px;"></span>
-                                        ${s.name}
+                                    <span style="display:inline-flex;align-items:center;margin-right:8px;margin-top:1px;color:#000000;">
+                                        <span style="display:inline-block;width:7px;height:7px;border-radius:2px;background:${s.color};margin-right:3px;border:1px solid #94a3b8;"></span>
+                                        <span style="color:#000000;font-weight:600;">${s.name}</span>
                                     </span>
                                 `).join('')}
                             </div>
@@ -585,40 +670,42 @@
 
                     <!-- Tabel Data (Ditampilkan hanya saat Mode Show Tables Aktif) -->
                     ${isTableActive && tableData.rows.length > 0 ? `
-                        <div style="margin-top:14px;margin-bottom:12px;page-break-inside:avoid;box-sizing:border-box;width:100%;">
-                            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-                                <h3 style="font-size:10px;font-weight:800;color:#0f172a;margin:0;text-transform:uppercase;letter-spacing:0.02em;">Tabel Data Hasil Kuesioner</h3>
-                                <span style="font-size:8px;color:#64748b;">${tableData.rows.length} baris data</span>
+                        <div class="pdf-table-container" style="margin-top:14px;margin-bottom:12px;box-sizing:border-box;width:100%;color:#000000;">
+                            <div class="pdf-card pdf-table-header" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;padding:0 2px;page-break-inside:avoid;break-inside:avoid;page-break-after:avoid;break-after:avoid;">
+                                <h3 style="font-size:10px;font-weight:800;color:#000000;margin:0;text-transform:uppercase;letter-spacing:0.02em;">Tabel Data Hasil Kuesioner</h3>
+                                <span style="font-size:8px;color:#334155;font-weight:600;">${tableData.rows.length} baris data</span>
                             </div>
-                            <table style="width:100%;border-collapse:collapse;font-size:8px;box-sizing:border-box;">
-                                <thead>
-                                    <tr>
-                                        ${tableData.headers.map((h, hIdx) => `
-                                            <th style="background:#2563eb;color:#ffffff;font-weight:700;padding:6px 8px;text-align:${hIdx === 0 ? 'left' : 'right'};border:1px solid #1d4ed8;">${h}</th>
-                                        `).join('')}
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    ${tableData.rows.map((r, rIdx) => `
-                                        <tr style="background:${rIdx % 2 === 0 ? '#ffffff' : '#f8fafc'};page-break-inside:avoid;">
-                                            ${r.map((cell, cIdx) => `
-                                                <td style="padding:5px 8px;border:1px solid #e2e8f0;color:#1e293b;text-align:${cIdx === 0 ? 'left' : 'right'};font-weight:${cIdx === 0 ? '500' : '600'};">
-                                                    ${typeof cell === 'number' ? (Number.isInteger(cell) ? cell.toLocaleString('id-ID') : cell.toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 })) : cell}
-                                                </td>
+                            <div style="border:1px solid #cbd5e1;border-radius:5px;overflow:hidden;box-sizing:border-box;width:100%;">
+                                <table style="width:100%;border-collapse:collapse;font-size:8px;box-sizing:border-box;color:#000000;table-layout:fixed;">
+                                    <thead style="display:table-header-group;">
+                                        <tr style="page-break-inside:avoid;break-inside:avoid;">
+                                            ${tableData.headers.map((h, hIdx) => `
+                                                <th style="background:#1e3a8a;color:#ffffff;font-weight:700;padding:6px 10px;text-align:${hIdx === 0 ? 'left' : 'right'};border-bottom:1px solid #1e3a8a;${hIdx === 0 ? 'width:82%;' : 'width:18%;'}">${h}</th>
                                             `).join('')}
                                         </tr>
-                                    `).join('')}
-                                </tbody>
-                            </table>
+                                    </thead>
+                                    <tbody>
+                                        ${tableData.rows.map((r, rIdx) => `
+                                            <tr style="background:${rIdx % 2 === 0 ? '#ffffff' : '#f8fafc'};page-break-inside:avoid;break-inside:avoid;">
+                                                ${r.map((cell, cIdx) => `
+                                                    <td style="padding:6px 10px;border-top:1px solid #e2e8f0;color:#000000;text-align:${cIdx === 0 ? 'left' : 'right'};font-weight:${cIdx === 0 ? '500' : '700'};line-height:1.4;word-break:break-word;">
+                                                        ${typeof cell === 'number' ? (Number.isInteger(cell) ? cell.toLocaleString('id-ID') : cell.toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 })) : cell}
+                                                    </td>
+                                                `).join('')}
+                                            </tr>
+                                        `).join('')}
+                                    </tbody>
+                                </table>
+                            </div>
                         </div>
                     ` : ''}
 
                     <!-- Catatan Kaki / Footer Dokumen -->
-                    <div style="border-top:1px solid #e2e8f0;padding-top:8px;margin-top:14px;display:flex;justify-content:space-between;align-items:center;font-size:7.5px;color:#64748b;box-sizing:border-box;width:100%;">
+                    <div class="pdf-card" style="border-top:1px solid #cbd5e1;padding-top:6px;margin-top:10px;display:flex;justify-content:space-between;align-items:center;font-size:7px;color:#334155;box-sizing:border-box;width:100%;page-break-inside:avoid;break-inside:avoid;">
                         <div>
-                            <strong>Perlindungan Data:</strong> Data kuesioner disajikan secara agregat untuk monitoring mutu uji kompetensi PBJP LKPP.
+                            <strong style="color:#000000;">Perlindungan Data:</strong> Data kuesioner disajikan secara agregat untuk monitoring mutu uji kompetensi PBJP LKPP.
                         </div>
-                        <div style="text-align:right;flex-shrink:0;margin-left:14px;">
+                        <div style="text-align:right;flex-shrink:0;margin-left:10px;color:#334155;font-weight:500;">
                             ${meta.safeFileName}
                         </div>
                     </div>
@@ -638,6 +725,8 @@
                             @page { size: A4 portrait; margin: 10mm; }
                             html, body { margin: 0; padding: 0; background: #ffffff; width: 100%; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
                             .print-wrapper { width: 100%; max-width: 190mm; margin: 0 auto; box-sizing: border-box; }
+                            .pdf-card, tr { page-break-inside: avoid; break-inside: avoid; }
+                            .pdf-table-header { page-break-after: avoid; break-after: avoid; }
                         </style>
                         <div class="print-wrapper">
                             ${templateHtml}
@@ -657,7 +746,7 @@
             const pdfLib = window.html2pdf || (typeof html2pdf !== 'undefined' ? html2pdf : null);
             if (pdfLib) {
                 const opt = {
-                    margin: 10, // Margin simetris 10mm di seluruh sisi kertas A4
+                    margin: [10, 12, 10, 12], // Margin simetris di sekeliling halaman kertas A4
                     filename: `${meta.safeFileName}.pdf`,
                     image: { type: 'jpeg', quality: 0.98 },
                     html2canvas: {
@@ -667,11 +756,24 @@
                         scrollY: 0
                     },
                     jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-                    pagebreak: { mode: ['css', 'legacy'] }
+                    pagebreak: {
+                        mode: ['avoid-all', 'css', 'legacy'],
+                        avoid: ['.pdf-card', 'tr', '.pdf-table-container']
+                    }
                 };
+
+                const container = document.createElement('div');
+                container.style.position = 'absolute';
+                container.style.top = '-9999px';
+                container.style.left = '0';
+                container.style.width = '680px';
+                container.style.background = '#ffffff';
+                container.style.zIndex = '-9999';
 
                 const element = document.createElement('div');
                 element.innerHTML = templateHtml;
+                container.appendChild(element);
+                document.body.appendChild(container);
 
                 // Pastikan decoding gambar selesai 100% sebelum kanvas di-render oleh html2canvas
                 const imgEl = element.querySelector('img');
@@ -683,15 +785,33 @@
                     });
                 }
 
-                pdfLib().set(opt).from(element).save().catch(err => {
+                try {
+                    await pdfLib().set(opt).from(element).save();
+                } catch (err) {
                     console.error('Gagal men-generate PDF via html2pdf:', err);
-                    chart.exportChart({ type: 'application/pdf' });
-                });
+                    chart.exportChart({ type: 'application/pdf' }, {
+                        chart: { backgroundColor: '#ffffff' },
+                        title: { style: { color: '#000000' } },
+                        xAxis: { labels: { style: { color: '#000000' } }, title: { style: { color: '#000000' } } },
+                        yAxis: { labels: { style: { color: '#000000' } }, title: { style: { color: '#000000' } } },
+                        legend: { itemStyle: { color: '#000000' } }
+                    });
+                } finally {
+                    if (container.parentNode) {
+                        container.parentNode.removeChild(container);
+                    }
+                }
                 return;
             }
 
             // Fallback Ekspor Standar jika html2pdf belum siap
-            chart.exportChart({ type: 'application/pdf' });
+            chart.exportChart({ type: 'application/pdf' }, {
+                chart: { backgroundColor: '#ffffff' },
+                title: { style: { color: '#000000' } },
+                xAxis: { labels: { style: { color: '#000000' } }, title: { style: { color: '#000000' } } },
+                yAxis: { labels: { style: { color: '#000000' } }, title: { style: { color: '#000000' } } },
+                legend: { itemStyle: { color: '#000000' } }
+            });
         };
 
         const refreshRenderedDataTable = (chart, chartId = null) => {
@@ -1518,12 +1638,14 @@
                     tickLength: 0,
                     reserveSpace: true,
                     labels: {
+                        align: 'right',
+                        x: -14,
                         style: {
                             color: axisText,
-                            fontSize: '10px',
+                            fontSize: '9.5px',
                             fontWeight: '600',
-                            textOverflow: 'ellipsis',
-                            whiteSpace: 'nowrap'
+                            textAlign: 'right',
+                            lineHeight: '1.25'
                         },
                         useHTML: true,
                         step: 1,
@@ -1532,14 +1654,16 @@
                         overflow: 'allow',
                         autoRotation: false,
                         rotation: 0,
-                        formatter: function() { return formatCatLabel(this.value, 44, 20, this); },
+                        formatter: function() { return formatCatLabel(this.value, 28, 18, this); },
                         ...extraLabels,
+                        align: extraLabels.align || 'right',
+                        x: extraLabels.x ?? -14,
                         step: extraLabels.step ?? 1,
                         allowOverlap: extraLabels.allowOverlap ?? true,
                         reserveSpace: true,
                         overflow: 'allow',
                         autoRotation: false,
-                        rotation: 0
+                        rotation: extraLabels.rotation ?? 0
                     },
                     ...mergedExtra
                 };
@@ -1916,9 +2040,11 @@
                 chart: { type: 'bar', backgroundColor: 'transparent' },
                 xAxis: xCat(report.lowest_questions.labels, {
                     labels: {
-                        style: { color: axisText, fontSize: '10px', fontWeight: '600' },
+                        align: 'right',
+                        x: -14,
+                        style: { color: axisText, fontSize: '9.5px', fontWeight: '600', textAlign: 'right', lineHeight: '1.25' },
                         useHTML: true,
-                        formatter: function() { return formatCatLabel(this.value, 46, 20, this); }
+                        formatter: function() { return formatCatLabel(this.value, 28, 18, this); }
                     }
                 }),
                 yAxis: yVal({ max: 100 }),
@@ -1931,8 +2057,8 @@
                 plotOptions: {
                     bar: {
                         borderRadius: 5,
-                        maxPointWidth: 34,
-                        pointPadding: 0.1,
+                        maxPointWidth: 22,
+                        pointPadding: 0.18,
                         groupPadding: 0.15,
                         colorByPoint: false,
                         dataLabels: {
