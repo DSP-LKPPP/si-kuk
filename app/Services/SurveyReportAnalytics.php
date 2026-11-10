@@ -68,10 +68,11 @@ class SurveyReportAnalytics
                 'occupation' => $this->breakdown($base, 'occupation'),
                 'education' => $this->breakdown($base, 'education'),
                 'institution' => $this->breakdown($base, 'institution'),
-                'execution_label' => $this->breakdown($base, 'execution_label'),
+                'execution_label' => $this->breakdown($base, 'execution_label', 0),
                 'main_proctor_name' => $this->breakdown($base, 'main_proctor_name'),
-                'location' => $this->breakdown($base, 'location'),
+                'location' => $this->breakdown($base, 'location', 0),
             ],
+            'execution_locations' => $this->executionLocations($base, 0),
             'issue_handlers' => $this->issueHandlers($ids),
             'recent_issues' => $this->recentIssues($ids),
             'attendance' => $this->attendance($programIds, $base),
@@ -176,19 +177,97 @@ class SurveyReportAnalytics
      */
     private function breakdown(Builder $base, string $column, int $limit = 10): array
     {
-        $rows = (clone $base)
+        $query = (clone $base)
             ->whereNotNull($column)
             ->where($column, '!=', '')
             ->selectRaw("{$column} as label, COUNT(*) as total")
             ->groupBy($column)
-            ->orderByDesc('total')
-            ->limit($limit)
-            ->get();
+            ->orderByDesc('total');
+
+        if ($limit > 0) {
+            $query->limit($limit);
+        }
+
+        $rows = $query->get();
 
         return [
             'labels' => $rows->pluck('label')->map(fn ($label): string => (string) $label)->values()->all(),
             'values' => $rows->pluck('total')->map(fn ($total): int => (int) $total)->values()->all(),
         ];
+    }
+
+    /**
+     * Mengelompokkan data lokasi pelaksanaan (TUK) per pelaksana uji kompetensi
+     * untuk mendukung drilldown interaktif pada grafik profil & asal data.
+     *
+     * @return array<string, array{labels: list<string>, values: list<int>, total: int}>
+     */
+    private function executionLocations(Builder $base, int $limit = 0): array
+    {
+        $rows = (clone $base)
+            ->whereNotNull('execution_label')
+            ->where('execution_label', '!=', '')
+            ->whereNotNull('location')
+            ->where('location', '!=', '')
+            ->selectRaw('execution_label, location, COUNT(*) as total')
+            ->groupBy('execution_label', 'location')
+            ->orderByDesc('total')
+            ->get();
+
+        $result = [];
+        foreach ($rows as $row) {
+            $exec = trim((string) $row->execution_label);
+            $loc = trim((string) $row->location);
+            $tot = (int) $row->total;
+
+            if ($exec === '' || $loc === '') {
+                continue;
+            }
+
+            if (! isset($result[$exec])) {
+                $result[$exec] = [
+                    'labels' => [],
+                    'values' => [],
+                    'total' => 0,
+                ];
+            }
+
+            if ($limit <= 0 || count($result[$exec]['labels']) < $limit) {
+                $result[$exec]['labels'][] = $loc;
+                $result[$exec]['values'][] = $tot;
+            }
+            $result[$exec]['total'] += $tot;
+        }
+
+        $missingLocationCounts = (clone $base)
+            ->whereNotNull('execution_label')
+            ->where('execution_label', '!=', '')
+            ->where(function (Builder $query): void {
+                $query->whereNull('location')->orWhere('location', '');
+            })
+            ->selectRaw('execution_label, COUNT(*) as total')
+            ->groupBy('execution_label')
+            ->pluck('total', 'execution_label');
+
+        foreach ($missingLocationCounts as $exec => $tot) {
+            $exec = trim((string) $exec);
+            $count = (int) $tot;
+            if ($exec === '' || $count <= 0) {
+                continue;
+            }
+            if (! isset($result[$exec])) {
+                $result[$exec] = [
+                    'labels' => [],
+                    'values' => [],
+                    'total' => 0,
+                ];
+            }
+            $result[$exec]['labels'][] = '(Lokasi belum tercatat)';
+            $result[$exec]['values'][] = $count;
+            $result[$exec]['total'] += $count;
+        }
+
+        return $result;
     }
 
     /**

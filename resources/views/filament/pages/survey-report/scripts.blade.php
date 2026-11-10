@@ -22,6 +22,173 @@
                 .replace(/'/g, '&#039;');
         };
 
+        /* Local Storage Eager Preloading & Instant Memory Cache */
+        const DRILLDOWN_SESSION_KEY = 'kuk_exec_drilldown_cache_v1';
+        const drilldownMemoryCache = new Map();
+
+        const eagerIndexExecutionData = (rep) => {
+            if (!rep) return;
+            try {
+                // 1. Index Pelaksana (PUK)
+                const execData = rep.breakdowns?.execution_label || { labels: [], values: [] };
+                const totalPelaksana = execData.labels?.length || 0;
+
+                drilldownMemoryCache.set('pelaksana:all', {
+                    labels: [...(execData.labels || [])],
+                    values: [...(execData.values || [])],
+                    total: totalPelaksana
+                });
+
+                drilldownMemoryCache.set('pelaksana:10', {
+                    labels: (execData.labels || []).slice(0, 10),
+                    values: (execData.values || []).slice(0, 10),
+                    total: totalPelaksana
+                });
+
+                // 2. Index TUKs for all Pelaksana
+                const locations = rep.execution_locations || {};
+                Object.keys(locations).forEach(pelaksana => {
+                    const tData = locations[pelaksana] || { labels: [], values: [], total: 0 };
+                    const totalTuk = tData.labels?.length || 0;
+
+                    drilldownMemoryCache.set(`tuk:${pelaksana}:all`, {
+                        labels: [...(tData.labels || [])],
+                        values: [...(tData.values || [])],
+                        total: totalTuk,
+                        totalRespondents: tData.total || 0
+                    });
+
+                    drilldownMemoryCache.set(`tuk:${pelaksana}:10`, {
+                        labels: (tData.labels || []).slice(0, 10),
+                        values: (tData.values || []).slice(0, 10),
+                        total: totalTuk,
+                        totalRespondents: (tData.values || []).slice(0, 10).reduce((a, b) => a + b, 0)
+                    });
+                });
+
+                // 3. Persist manifest to sessionStorage for instant reload
+                try {
+                    sessionStorage.setItem(DRILLDOWN_SESSION_KEY, JSON.stringify({
+                        totalPelaksana,
+                        pelaksanaKeys: Object.keys(locations).slice(0, 50),
+                        timestamp: Date.now()
+                    }));
+                } catch (e) {}
+            } catch (e) {
+                console.warn('Gagal melakukan eager indexing drilldown data:', e);
+            }
+        };
+
+        // Eagerly pre-load & index datasets on script initialization
+        eagerIndexExecutionData(report);
+
+        /* Loading Progress & Eager Status Indicator */
+        let progressTimeout = null;
+        let progressFinishTimeout = null;
+        const showEagerLoadingProgress = (label, targetPercent = 100, onDone = null) => {
+            const normalProgress = document.getElementById('rp-bd-exec-progress');
+            const normalFill = document.getElementById('rp-bd-exec-progress-fill');
+            const normalLabel = document.getElementById('rp-bd-exec-progress-label');
+            const normalSpinner = document.getElementById('rp-bd-exec-progress-spinner');
+
+            const fsProgress = document.getElementById('chart-fs-progress-banner');
+            const fsFill = document.getElementById('chart-fs-progress-fill');
+            const fsLabel = document.getElementById('chart-fs-progress-label');
+            const fsSpinner = document.getElementById('chart-fs-progress-spinner');
+
+            if (normalProgress) {
+                normalProgress.style.display = 'flex';
+                normalProgress.style.opacity = '1';
+            }
+            if (normalFill) normalFill.style.width = Math.min(targetPercent, 85) + '%';
+            if (normalLabel && label) normalLabel.textContent = label;
+            if (normalSpinner) normalSpinner.style.display = 'inline-block';
+
+            const activeChart = activeFullscreenChartId ? getChartById(activeFullscreenChartId) : getChartById('rp-bd-execution_label');
+            const isFs = Boolean(
+                document.fullscreenElement ||
+                document.webkitFullscreenElement ||
+                document.querySelector('.is-single-chart-fullscreen') ||
+                (activeChart && isSingleChartInFullscreen(activeChart))
+            );
+
+            if (fsProgress && isFs) {
+                fsProgress.hidden = false;
+                fsProgress.style.display = 'flex';
+                fsProgress.style.opacity = '1';
+                if (fsFill) fsFill.style.width = Math.min(targetPercent, 85) + '%';
+                if (fsLabel && label) fsLabel.textContent = label;
+                if (fsSpinner) fsSpinner.style.display = 'inline-block';
+            }
+
+            if (progressTimeout) clearTimeout(progressTimeout);
+            if (progressFinishTimeout) clearTimeout(progressFinishTimeout);
+
+            if (targetPercent >= 100) {
+                if (normalFill) normalFill.style.width = '100%';
+                if (fsFill) fsFill.style.width = '100%';
+                if (normalSpinner) normalSpinner.style.display = 'none';
+                if (fsSpinner) fsSpinner.style.display = 'none';
+
+                progressTimeout = setTimeout(() => {
+                    if (normalProgress) normalProgress.style.opacity = '0';
+                    if (fsProgress) fsProgress.style.opacity = '0';
+                    progressFinishTimeout = setTimeout(() => {
+                        if (normalProgress) normalProgress.style.display = 'none';
+                        if (fsProgress) {
+                            fsProgress.hidden = true;
+                            fsProgress.style.display = 'none';
+                        }
+                        if (typeof onDone === 'function') onDone();
+                    }, 250);
+                }, 400);
+            }
+        };
+
+        // Warm View State Tracker & Instant Cache Badge
+        const visitedViews = new Set();
+        visitedViews.add('pelaksana:10');
+
+        let instantBadgeTimeout = null;
+        const flashInstantCacheBadge = (text = '⚡ 0ms · Instan dari cache') => {
+            const normalBadge = document.getElementById('rp-bd-exec-instant-badge');
+            const fsBadge = document.getElementById('chart-fs-instant-badge');
+
+            if (normalBadge) {
+                normalBadge.textContent = text;
+                normalBadge.style.display = 'inline-flex';
+                normalBadge.style.opacity = '1';
+            }
+
+            const activeChart = activeFullscreenChartId ? getChartById(activeFullscreenChartId) : getChartById('rp-bd-execution_label');
+            const isFs = Boolean(
+                document.fullscreenElement ||
+                document.webkitFullscreenElement ||
+                document.querySelector('.is-single-chart-fullscreen') ||
+                (activeChart && isSingleChartInFullscreen(activeChart))
+            );
+            if (fsBadge && isFs) {
+                fsBadge.textContent = text;
+                fsBadge.hidden = false;
+                fsBadge.style.opacity = '1';
+            }
+
+            if (instantBadgeTimeout) clearTimeout(instantBadgeTimeout);
+            instantBadgeTimeout = setTimeout(() => {
+                if (normalBadge) normalBadge.style.opacity = '0';
+                if (fsBadge) fsBadge.style.opacity = '0';
+                setTimeout(() => {
+                    if (normalBadge) normalBadge.style.display = 'none';
+                    if (fsBadge) fsBadge.hidden = true;
+                }, 250);
+            }, 1200);
+        };
+
+        // Brief eager loading status on startup
+        setTimeout(() => {
+            showEagerLoadingProgress('⚡ Eager loading selesai: Seluruh data siap diakses instan', 100);
+        }, 150);
+
         const wrapCatLabel = (text, maxCharsPerLine = 28, maxLines = 2) => {
             if (text === null || text === undefined || text === '') return '';
             const clean = String(text).trim();
@@ -841,7 +1008,11 @@
                     renderEl.classList.add('has-fullscreen-data-table');
                     const rect = renderEl.getBoundingClientRect();
                     const targetWidth = Math.max(360, Math.round(renderEl.clientWidth || rect.width || window.innerWidth || 1024));
-                    const targetHeight = Math.max(420, Math.round((window.innerHeight || rect.height || 760) * 0.62));
+                    const categoryCount = chart.xAxis?.[0]?.categories?.length || 0;
+                    const isBar = chart.options?.chart?.type === 'bar';
+                    const barRowH = categoryCount > 100 ? 24 : (categoryCount > 40 ? 28 : 36);
+                    const minBarH = isBar ? Math.max(420, barRowH * categoryCount + 120) : 420;
+                    const targetHeight = Math.max(minBarH, Math.round((window.innerHeight || rect.height || 760) * 0.62));
                     chart.setSize(targetWidth, targetHeight, false);
                     chart.redraw(false);
 
@@ -856,9 +1027,16 @@
                     renderEl.classList.remove('has-fullscreen-data-table');
                     const rect = renderEl.getBoundingClientRect();
                     const targetWidth = Math.max(360, Math.round(renderEl.clientWidth || rect.width || window.innerWidth || 1024));
-                    const targetHeight = Math.max(360, Math.round(window.innerHeight || rect.height || 760));
+                    const categoryCount = chart.xAxis?.[0]?.categories?.length || 0;
+                    const isBar = chart.options?.chart?.type === 'bar';
+                    const barRowH = categoryCount > 100 ? 26 : (categoryCount > 40 ? 32 : 42);
+                    const minBarH = isBar ? Math.max(360, barRowH * categoryCount + 130) : 360;
+                    const targetHeight = Math.max(minBarH, Math.round(window.innerHeight || rect.height || 760));
                     chart.setSize(targetWidth, targetHeight, false);
                     chart.redraw(false);
+                    if (typeof syncFullscreenLimitToggle === 'function') {
+                        syncFullscreenLimitToggle(chart, chartId || renderEl.id);
+                    }
                 }
             } else {
                 renderEl.classList.remove('is-single-chart-fullscreen', 'highcharts-fullscreen-chart', 'has-fullscreen-data-table');
@@ -980,12 +1158,58 @@
         const floatingMenuHomeNextSibling = floatingMenu?.nextSibling;
         const chartFsToolbar = document.getElementById('chart-fs-toolbar');
         const chartFsToolbarHome = chartFsToolbar?.parentElement;
+        const chartFsProgressBanner = document.getElementById('chart-fs-progress-banner');
+        const chartFsProgressBannerHome = chartFsProgressBanner?.parentElement;
         const chartFsFilterBadge = document.getElementById('chart-fs-filter-badge');
         const chartFsFilterBtn = chartFsToolbar?.querySelector('[data-chart-fs-open-filter]');
         const chartFsModal = document.getElementById('chart-fs-filter-modal');
         const chartFsModalHome = chartFsModal?.parentElement;
         let activeFullscreenChartId = null;
         let chartCustomFilterState = {};
+
+        const syncFullscreenLimitToggle = (chart, chartId) => {
+            const fsLimitToggle = document.getElementById('chart-fs-limit-toggle');
+            const fsPillTop10 = document.getElementById('chart-fs-pill-top10');
+            const fsPillAll = document.getElementById('chart-fs-pill-all');
+            if (!fsLimitToggle || !chart) return;
+
+            if (chartId === 'rp-bd-execution_label') {
+                const mode = window.execDrilldownState?.currentMode || 'pelaksana';
+                let total = 0;
+                let lim = 10;
+                if (mode === 'tuk') {
+                    const pelaksana = window.execDrilldownState?.activePelaksana;
+                    const tukData = report.execution_locations?.[pelaksana] || { labels: [] };
+                    total = tukData.labels?.length || 0;
+                    lim = window.execDrilldownState?.tukLimit ?? (total > 10 ? 10 : 0);
+                } else {
+                    const execData = report.breakdowns?.execution_label || { labels: [] };
+                    total = execData.labels?.length || 0;
+                    lim = window.execDrilldownState?.pelaksanaLimit ?? (total > 10 ? 10 : 0);
+                }
+
+                if (total > 10) {
+                    fsLimitToggle.hidden = false;
+                    if (fsPillAll) fsPillAll.textContent = 'Semua (' + total + ')';
+                    if (fsPillTop10) fsPillTop10.classList.toggle('is-active', lim > 0);
+                    if (fsPillAll) fsPillAll.classList.toggle('is-active', lim === 0);
+                } else {
+                    fsLimitToggle.hidden = true;
+                }
+            } else {
+                const currentCustomLimit = chartCustomFilterState[chartId]?.limit;
+                const totalCats = chart.xAxis?.[0]?.categories?.length || 0;
+                if (totalCats > 10 || currentCustomLimit !== undefined) {
+                    fsLimitToggle.hidden = false;
+                    if (fsPillAll) fsPillAll.textContent = 'Semua' + (totalCats > 0 ? ' (' + totalCats + ')' : '');
+                    const isTop10 = currentCustomLimit === 10;
+                    if (fsPillTop10) fsPillTop10.classList.toggle('is-active', isTop10);
+                    if (fsPillAll) fsPillAll.classList.toggle('is-active', !isTop10);
+                } else {
+                    fsLimitToggle.hidden = true;
+                }
+            }
+        };
 
         const hideFloatingMenu = () => {
             if (floatingMenu) {
@@ -1026,6 +1250,7 @@
 
         const applyReportDatasetToChart = (chart, chartId, dataset, sort = 'default', limit = 0) => {
             if (!chart || !dataset) return;
+            eagerIndexExecutionData(dataset);
 
             if (chartId === 'rp-trend') {
                 const { labels, values } = applySortAndLimitPairs(dataset.trend.labels, dataset.trend.values, sort, limit);
@@ -1075,14 +1300,47 @@
                 });
             } else if (chartId.startsWith('rp-bd-')) {
                 const key = chartId.replace('rp-bd-', '');
-                const bd = dataset.breakdowns?.[key] || { labels: [], values: [] };
+                let bd = dataset.breakdowns?.[key] || { labels: [], values: [] };
+                let pointColor = '#4169e1';
+                if (key === 'execution_label' && typeof execDrilldownState !== 'undefined') {
+                    if (execDrilldownState.currentMode === 'tuk' && execDrilldownState.activePelaksana) {
+                        bd = dataset.execution_locations?.[execDrilldownState.activePelaksana] || { labels: [], values: [] };
+                        pointColor = '#059669';
+                    }
+                }
                 const { labels, values } = applySortAndLimitPairs(bd.labels, bd.values, sort, limit);
                 if (key === 'age_group' || key === 'education') {
                     const pairs = labels.map((label, idx) => ({ name: label, y: values[idx] }));
                     chart.series[0]?.setData(pairs, false);
                 } else {
                     chart.xAxis[0]?.setCategories(labels, false);
-                    chart.series[0]?.setData(values, false);
+                    if (key === 'execution_label') {
+                        chart.series[0]?.setData(values.map(v => ({ y: v, color: pointColor })), false, labels.length <= 25 ? { duration: 180 } : false);
+                        const titleEl = document.getElementById('rp-bd-exec-title');
+                        const subtitleEl = document.getElementById('rp-bd-exec-subtitle');
+                        const activeLim = Number(limit) || 0;
+                        if (typeof execDrilldownState !== 'undefined' && execDrilldownState.currentMode === 'tuk') {
+                            const total = bd.labels?.length || 0;
+                            if (activeLim > 0 && activeLim < total) {
+                                if (titleEl) titleEl.textContent = 'Lokasi Pelaksanaan / TUK (' + activeLim + ' Terbesar)';
+                                if (subtitleEl) subtitleEl.innerHTML = '<span class="text-slate-600 dark:text-slate-300">Menampilkan ' + activeLim + ' dari total ' + total + ' lokasi TUK untuk <strong>' + escapeHtml(execDrilldownState.activePelaksana) + '</strong></span>';
+                            } else {
+                                if (titleEl) titleEl.textContent = total > 10 ? 'Lokasi Pelaksanaan / TUK (Semua ' + total + ' Lokasi)' : 'Lokasi Pelaksanaan / TUK';
+                                if (subtitleEl) subtitleEl.innerHTML = '<span class="text-slate-600 dark:text-slate-300">Menampilkan seluruh ' + total + ' lokasi TUK untuk <strong>' + escapeHtml(execDrilldownState.activePelaksana) + '</strong></span>';
+                            }
+                        } else {
+                            const totalPelaksana = dataset.breakdowns?.execution_label?.labels?.length || 0;
+                            if (activeLim > 0 && activeLim < totalPelaksana) {
+                                if (titleEl) titleEl.textContent = 'Pelaksana uji kompetensi (' + activeLim + ' Terbesar)';
+                                if (subtitleEl) subtitleEl.textContent = 'Menampilkan ' + activeLim + ' dari total ' + totalPelaksana + ' pelaksana dengan responden terbanyak. Klik batang untuk rincian TUK.';
+                            } else {
+                                if (titleEl) titleEl.textContent = totalPelaksana > 10 ? 'Pelaksana uji kompetensi (Semua ' + totalPelaksana + ' Pelaksana)' : 'Pelaksana uji kompetensi';
+                                if (subtitleEl) subtitleEl.textContent = 'Menampilkan seluruh ' + totalPelaksana + ' pelaksana. Klik batang untuk rincian TUK.';
+                            }
+                        }
+                    } else {
+                        chart.series[0]?.setData(values, false);
+                    }
                 }
             } else if (chartId === 'rp-attendance') {
                 let rows = [...(dataset.attendance?.rows || [])];
@@ -1188,6 +1446,16 @@
         const restoreFloatingControlsHome = () => {
             hideFloatingMenu();
             closeChartFilterModal();
+            const fsDrilldownBack = document.getElementById('chart-fs-drilldown-back');
+            if (fsDrilldownBack) fsDrilldownBack.hidden = true;
+            const fsLimitToggle = document.getElementById('chart-fs-limit-toggle');
+            if (fsLimitToggle) fsLimitToggle.hidden = true;
+            if (chartFsProgressBanner) {
+                chartFsProgressBanner.hidden = true;
+                if (chartFsProgressBannerHome && chartFsProgressBanner.parentElement !== chartFsProgressBannerHome) {
+                    chartFsProgressBannerHome.appendChild(chartFsProgressBanner);
+                }
+            }
             if (chartFsToolbar) {
                 chartFsToolbar.hidden = true;
                 if (chartFsToolbarHome && chartFsToolbar.parentElement !== chartFsToolbarHome) {
@@ -1223,20 +1491,41 @@
             applyReportDatasetToChart(chart, targetId, report, 'default', 0);
         };
 
-        /* Bind Modal & Fullscreen Toolbar Events */
+        /* Bind Modal & Fullscreen Toolbar Events & Local Storage Cache */
+        const chartFilterMemoryCache = new Map();
         const callServerChartFilter = async (filterPayload) => {
+            const cacheKey = 'kuk_cfs_' + JSON.stringify(filterPayload);
+            if (chartFilterMemoryCache.has(cacheKey)) {
+                return chartFilterMemoryCache.get(cacheKey);
+            }
+            try {
+                const stored = sessionStorage.getItem(cacheKey);
+                if (stored) {
+                    const parsed = JSON.parse(stored);
+                    chartFilterMemoryCache.set(cacheKey, parsed);
+                    return parsed;
+                }
+            } catch (e) {}
+
             const wireEl = document.querySelector('.kuk-report')?.closest('[wire\\:id]') || document.querySelector('[wire\\:id]');
             const wireId = wireEl?.getAttribute('wire:id');
+            let result = null;
             if (wireId && window.Livewire && typeof window.Livewire.find === 'function') {
                 const component = window.Livewire.find(wireId);
                 if (component && typeof component.call === 'function') {
-                    return await component.call('filterFullscreenChartData', filterPayload);
+                    result = await component.call('filterFullscreenChartData', filterPayload);
                 }
+            } else if (typeof @this?.filterFullscreenChartData === 'function') {
+                result = await @this.filterFullscreenChartData(filterPayload);
             }
-            if (typeof @this?.filterFullscreenChartData === 'function') {
-                return await @this.filterFullscreenChartData(filterPayload);
+
+            if (result && typeof result === 'object') {
+                chartFilterMemoryCache.set(cacheKey, result);
+                try {
+                    sessionStorage.setItem(cacheKey, JSON.stringify(result));
+                } catch (e) {}
             }
-            return null;
+            return result;
         };
 
         ['mousedown', 'pointerdown', 'touchstart'].forEach(evtName => {
@@ -1741,6 +2030,16 @@
                                 chart.renderTo.append(chartFsToolbar);
                                 chartFsToolbar.hidden = false;
                                 updateChartFsFilterBadge(Boolean(chartCustomFilterState[el.id]));
+                                const fsDrilldownBack = document.getElementById('chart-fs-drilldown-back');
+                                if (fsDrilldownBack) {
+                                    fsDrilldownBack.hidden = (el.id !== 'rp-bd-execution_label' || window.execDrilldownState?.currentMode !== 'tuk');
+                                }
+                                if (typeof syncFullscreenLimitToggle === 'function') {
+                                    syncFullscreenLimitToggle(chart, el.id);
+                                }
+                            }
+                            if (chartFsProgressBanner && chart.renderTo && chartFsProgressBanner.parentElement !== chart.renderTo) {
+                                chart.renderTo.append(chartFsProgressBanner);
                             }
                             if (chartFsModal && chart.renderTo) {
                                 chart.renderTo.append(chartFsModal);
@@ -2140,9 +2439,330 @@
             stacked('rp-choice-stack', report.choice_stack, palette);
 
             /* 6. Breakdowns (Profil & Asal Responden) */
+            window.execDrilldownState = {
+                currentMode: 'pelaksana',
+                activePelaksana: null,
+                pelaksanaLimit: (report.breakdowns?.execution_label?.labels?.length ?? 0) > 10 ? 10 : 0,
+                tukLimit: 10
+            };
+
+            const switchToExecutionDrilldown = (mode, targetPelaksana, isInstant = false) => {
+                window.execDrilldownState.currentMode = mode;
+                window.execDrilldownState.activePelaksana = targetPelaksana;
+
+                const chart = getChartById('rp-bd-execution_label');
+                const container = document.getElementById('rp-bd-execution_label');
+                if (!chart) return;
+
+                const titleEl = document.getElementById('rp-bd-exec-title');
+                const subtitleEl = document.getElementById('rp-bd-exec-subtitle');
+                const crumbEl = document.getElementById('rp-bd-exec-crumb');
+                const crumbTextEl = document.getElementById('rp-bd-exec-crumb-text');
+                const backBtn = document.getElementById('rp-bd-exec-back-btn');
+                const limitPills = document.getElementById('rp-bd-exec-limit-pills');
+                const pillAll = document.getElementById('rp-bd-exec-pill-all');
+                const fsDrilldownBack = document.getElementById('chart-fs-drilldown-back');
+
+                let labels = [];
+                let values = [];
+                let seriesColor = '#4169e1';
+                let seriesName = 'Responden';
+
+                if (mode === 'tuk') {
+                    const lim = window.execDrilldownState.tukLimit ?? 10;
+                    const cacheKey = `tuk:${targetPelaksana}:${lim === 10 ? '10' : 'all'}`;
+
+                    let data = drilldownMemoryCache.get(cacheKey);
+                    if (!data) {
+                        const raw = report.execution_locations?.[targetPelaksana] || { labels: [], values: [], total: 0 };
+                        const totalTuk = raw.labels?.length || 0;
+                        data = {
+                            labels: (lim > 0 && lim < totalTuk) ? raw.labels.slice(0, lim) : [...(raw.labels || [])],
+                            values: (lim > 0 && lim < totalTuk) ? raw.values.slice(0, lim) : [...(raw.values || [])],
+                            total: totalTuk,
+                            totalRespondents: raw.total || 0
+                        };
+                        drilldownMemoryCache.set(cacheKey, data);
+                    }
+
+                    labels = data.labels || [];
+                    values = data.values || [];
+                    const totalTuk = data.total ?? labels.length;
+
+                    if (lim > 0 && lim < totalTuk) {
+                        if (titleEl) titleEl.textContent = 'Lokasi Pelaksanaan / TUK (' + lim + ' Terbesar)';
+                        if (subtitleEl) {
+                            subtitleEl.innerHTML = '<span class="text-slate-600 dark:text-slate-300">Menampilkan ' + lim + ' dari total ' + totalTuk + ' lokasi TUK untuk <strong>' + escapeHtml(targetPelaksana) + '</strong> (' + (data.totalRespondents || 0) + ' responden)</span>';
+                        }
+                    } else {
+                        if (titleEl) titleEl.textContent = totalTuk > 10 ? 'Lokasi Pelaksanaan / TUK (Semua ' + totalTuk + ' Lokasi)' : 'Lokasi Pelaksanaan / TUK';
+                        if (subtitleEl) {
+                            subtitleEl.innerHTML = '<span class="text-slate-600 dark:text-slate-300">Menampilkan seluruh ' + totalTuk + ' lokasi TUK untuk <strong>' + escapeHtml(targetPelaksana) + '</strong> (' + (data.totalRespondents || 0) + ' responden)</span>';
+                        }
+                    }
+
+                    seriesColor = '#059669';
+                    seriesName = 'Responden TUK';
+
+                    if (crumbEl && crumbTextEl) {
+                        crumbTextEl.textContent = targetPelaksana;
+                        crumbEl.style.display = 'inline-flex';
+                    }
+                    if (backBtn) backBtn.style.display = 'inline-flex';
+
+                    if (limitPills) {
+                        if (totalTuk > 10) {
+                            limitPills.style.display = 'inline-flex';
+                            if (pillAll) pillAll.textContent = 'Semua (' + totalTuk + ')';
+                            document.querySelectorAll('[data-exec-limit]').forEach(b => {
+                                const bLim = parseInt(b.dataset.execLimit, 10);
+                                b.classList.toggle('is-active', (lim > 0 && bLim === 10) || (lim === 0 && bLim === 0));
+                            });
+                        } else {
+                            limitPills.style.display = 'none';
+                        }
+                    }
+
+                    if (fsDrilldownBack && isSingleChartInFullscreen(chart)) {
+                        fsDrilldownBack.hidden = false;
+                    }
+                } else {
+                    const total = (report.breakdowns?.execution_label?.labels?.length) || 0;
+                    const lim = window.execDrilldownState.pelaksanaLimit ?? (total > 10 ? 10 : 0);
+                    const cacheKey = `pelaksana:${lim === 10 ? '10' : 'all'}`;
+
+                    let data = drilldownMemoryCache.get(cacheKey);
+                    if (!data) {
+                        const raw = report.breakdowns?.execution_label || { labels: [], values: [] };
+                        data = {
+                            labels: (lim > 0 && lim < total) ? raw.labels.slice(0, lim) : [...(raw.labels || [])],
+                            values: (lim > 0 && lim < total) ? raw.values.slice(0, lim) : [...(raw.values || [])],
+                            total: total
+                        };
+                        drilldownMemoryCache.set(cacheKey, data);
+                    }
+
+                    labels = data.labels || [];
+                    values = data.values || [];
+
+                    if (lim > 0 && lim < total) {
+                        if (titleEl) titleEl.textContent = 'Pelaksana uji kompetensi (' + lim + ' Terbesar)';
+                        if (subtitleEl) {
+                            subtitleEl.textContent = 'Menampilkan ' + lim + ' dari total ' + total + ' pelaksana dengan responden terbanyak. Klik batang untuk rincian TUK.';
+                        }
+                    } else {
+                        if (titleEl) titleEl.textContent = total > 10 ? 'Pelaksana uji kompetensi (Semua ' + total + ' Pelaksana)' : 'Pelaksana uji kompetensi';
+                        if (subtitleEl) {
+                            subtitleEl.textContent = 'Menampilkan seluruh ' + total + ' pelaksana. Klik batang untuk rincian TUK.';
+                        }
+                    }
+                    seriesColor = '#4169e1';
+                    seriesName = 'Responden';
+
+                    if (crumbEl) crumbEl.style.display = 'none';
+                    if (backBtn) backBtn.style.display = 'none';
+
+                    if (limitPills) {
+                        if (total > 10) {
+                            limitPills.style.display = 'inline-flex';
+                            if (pillAll) pillAll.textContent = 'Semua (' + total + ')';
+                            document.querySelectorAll('[data-exec-limit]').forEach(b => {
+                                const bLim = parseInt(b.dataset.execLimit, 10);
+                                b.classList.toggle('is-active', (lim > 0 && bLim === 10) || (lim === 0 && bLim === 0));
+                            });
+                        } else {
+                            limitPills.style.display = 'none';
+                        }
+                    }
+
+                    if (fsDrilldownBack) fsDrilldownBack.hidden = true;
+                }
+
+                // High-performance rendering: optimize animation and height for thousands of items
+                const isLargeDataset = labels.length > 25;
+                const animOption = (isInstant || isLargeDataset) ? false : { duration: 180 };
+
+                const formattedCategories = labels.length === 0
+                    ? ['(Belum ada data lokasi tercatat)']
+                    : labels;
+
+                const seriesData = labels.length === 0
+                    ? [{ y: 0, color: seriesColor }]
+                    : values.map((v, i) => ({
+                        name: String(labels[i] || ''),
+                        y: typeof v === 'number' ? v : (Number(v) || 0),
+                        color: seriesColor
+                    }));
+
+                // 1. Reset user extremes safely without locking scale to null
+                if (chart.xAxis && chart.xAxis[0]) {
+                    delete chart.xAxis[0].userMin;
+                    delete chart.xAxis[0].userMax;
+                    chart.xAxis[0].isDirty = true;
+                }
+                if (chart.yAxis && chart.yAxis[0]) {
+                    delete chart.yAxis[0].userMin;
+                    delete chart.yAxis[0].userMax;
+                    chart.yAxis[0].isDirty = true;
+                }
+
+                // 2. Update categories safely
+                chart.xAxis[0]?.setCategories(formattedCategories, false);
+
+                // 3. Update series cleanly without destroying series instance
+                if (chart.series && chart.series[0]) {
+                    chart.series[0].name = seriesName;
+                    chart.series[0].setData(seriesData, false, animOption);
+                } else {
+                    chart.addSeries({
+                        name: seriesName,
+                        color: seriesColor,
+                        data: seriesData
+                    }, false);
+                }
+
+                // 4. Update container height & dimensions
+                const inFs = isSingleChartInFullscreen(chart);
+                if (inFs) {
+                    syncChartFullscreenLayout(chart, 'rp-bd-execution_label', false);
+                } else {
+                    const rowHeight = labels.length > 100 ? 26 : (labels.length > 40 ? 32 : 42);
+                    const newHeight = Math.max(290, rowHeight * Math.max(labels.length, 1) + 80);
+                    if (container) {
+                        container.style.height = newHeight + 'px';
+                    }
+                    const targetWidth = Math.max(280, Math.round(container?.clientWidth || container?.getBoundingClientRect().width || chart.chartWidth || 600));
+                    chart.setSize(targetWidth, newHeight, animOption);
+                }
+
+                // 5. In next animation tick, guarantee reflow & table refresh
+                window.requestAnimationFrame(() => {
+                    chart.reflow();
+                    if (typeof syncFullscreenLimitToggle === 'function') {
+                        syncFullscreenLimitToggle(chart, 'rp-bd-execution_label');
+                    }
+                    refreshRenderedDataTable(chart, 'rp-bd-execution_label');
+                });
+            };
+
+            const performExecutionBack = () => {
+                const lim = window.execDrilldownState.pelaksanaLimit ?? 10;
+                const viewKey = `pelaksana:${lim === 10 ? '10' : 'all'}`;
+                const isWarm = visitedViews.has(viewKey);
+                visitedViews.add(viewKey);
+
+                showEagerLoadingProgress(isWarm ? '⚡ Menyiapkan grafik Pelaksana (dari cache)...' : 'Kembali ke grafik Pelaksana...', 75);
+
+                setTimeout(() => {
+                    switchToExecutionDrilldown('pelaksana', null, isWarm);
+                    if (isWarm) {
+                        flashInstantCacheBadge('⚡ 0ms · Instan dari cache');
+                    }
+                    showEagerLoadingProgress(isWarm ? '⚡ Grafik Pelaksana siap' : '✓ Selesai ditampilkan', 100);
+                }, isWarm ? 20 : 50);
+            };
+
+            const execBackBtn = document.getElementById('rp-bd-exec-back-btn');
+            if (execBackBtn && !execBackBtn._bound) {
+                execBackBtn._bound = true;
+                execBackBtn.addEventListener('click', performExecutionBack);
+            }
+
+            const fsDrilldownBack = document.getElementById('chart-fs-drilldown-back');
+            if (fsDrilldownBack && !fsDrilldownBack._bound) {
+                fsDrilldownBack._bound = true;
+                fsDrilldownBack.addEventListener('click', performExecutionBack);
+            }
+
+            const handleExecLimitChange = (lim) => {
+                const mode = window.execDrilldownState.currentMode;
+                const target = window.execDrilldownState.activePelaksana;
+                const viewKey = mode === 'tuk'
+                    ? `tuk:${target}:${lim === 10 ? '10' : 'all'}`
+                    : `pelaksana:${lim === 10 ? '10' : 'all'}`;
+
+                const isWarm = visitedViews.has(viewKey);
+                visitedViews.add(viewKey);
+
+                const msg = isWarm
+                    ? (lim === 0 ? '⚡ Menampilkan seluruh data (dari cache)...' : '⚡ Menampilkan Top 10 data (dari cache)...')
+                    : (lim === 0 ? 'Memuat seluruh data (Eager Loading)...' : 'Menyiapkan Top 10 data...');
+
+                showEagerLoadingProgress(msg, 75);
+
+                setTimeout(() => {
+                    if (mode === 'tuk') {
+                        window.execDrilldownState.tukLimit = lim;
+                        switchToExecutionDrilldown('tuk', target, isWarm);
+                    } else {
+                        window.execDrilldownState.pelaksanaLimit = lim;
+                        switchToExecutionDrilldown('pelaksana', null, isWarm);
+                    }
+                    if (isWarm) {
+                        flashInstantCacheBadge('⚡ 0ms · Instan dari cache');
+                    }
+                    showEagerLoadingProgress(lim === 0 ? '⚡ Seluruh data berhasil disajikan' : '✓ Top 10 data siap', 100);
+                }, isWarm ? 20 : 50);
+            };
+
+            document.querySelectorAll('[data-exec-limit]').forEach(btn => {
+                if (!btn._bound) {
+                    btn._bound = true;
+                    btn.addEventListener('click', () => {
+                        const lim = parseInt(btn.dataset.execLimit, 10);
+                        handleExecLimitChange(lim);
+                    });
+                }
+            });
+
+            document.querySelectorAll('[data-fs-limit]').forEach(btn => {
+                if (!btn._bound) {
+                    btn._bound = true;
+                    btn.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        const lim = parseInt(btn.dataset.fsLimit, 10);
+                        const activeId = activeFullscreenChartId || 'rp-bd-execution_label';
+                        const chart = getChartById(activeId);
+
+                        if (activeId === 'rp-bd-execution_label') {
+                            handleExecLimitChange(lim);
+                        } else if (chart) {
+                            const viewKey = `${activeId}:${lim}`;
+                            const isWarm = visitedViews.has(viewKey);
+                            const currentSort = chartCustomFilterState[activeId]?.sort || 'default';
+                            chartCustomFilterState[activeId] = {
+                                ...(chartCustomFilterState[activeId] || {}),
+                                limit: lim
+                            };
+                            visitedViews.add(viewKey);
+
+                            const msg = isWarm
+                                ? (lim === 0 ? '⚡ Menampilkan seluruh data (dari cache)...' : '⚡ Menampilkan Top 10 data (dari cache)...')
+                                : (lim === 0 ? 'Memuat seluruh data grafik...' : 'Menampilkan Top 10 data...');
+
+                            showEagerLoadingProgress(msg, 75);
+
+                            setTimeout(() => {
+                                applyReportDatasetToChart(chart, activeId, report, currentSort, lim);
+                                syncChartFullscreenLayout(chart, activeId, false);
+                                if (typeof syncFullscreenLimitToggle === 'function') {
+                                    syncFullscreenLimitToggle(chart, activeId);
+                                }
+                                if (isWarm) {
+                                    flashInstantCacheBadge('⚡ 0ms · Instan dari cache');
+                                }
+                                showEagerLoadingProgress(lim === 0 ? '⚡ Seluruh data berhasil dimuat' : '✓ Top 10 data siap', 100);
+                            }, isWarm ? 20 : 50);
+                        }
+                    });
+                }
+            });
+
             const bdTypes = { age_group: 'pie', education: 'pie' };
             Object.entries(report.breakdowns).forEach(([key, data]) => {
                 if (!data.labels.length) return;
+                if (key === 'location' && (report.breakdowns.execution_label?.labels?.length ?? 0) > 0) return;
+
                 const pairs = data.labels.map((label, i) => ({ name: label, y: data.values[i] }));
                 if (bdTypes[key] === 'pie') {
                     make('rp-bd-' + key, {
@@ -2164,6 +2784,86 @@
                             }
                         },
                         series: [{ name: 'Responden', data: pairs }]
+                    });
+                } else if (key === 'execution_label') {
+                    const total = data.labels.length;
+                    const lim = window.execDrilldownState.pelaksanaLimit ?? (total > 10 ? 10 : 0);
+                    const cachedPelaksana = drilldownMemoryCache.get('pelaksana:' + (lim === 10 ? '10' : 'all'));
+                    const initLabels = cachedPelaksana ? cachedPelaksana.labels : (lim > 0 && lim < total ? data.labels.slice(0, lim) : data.labels);
+                    const initValues = cachedPelaksana ? cachedPelaksana.values : (lim > 0 && lim < total ? data.values.slice(0, lim) : data.values);
+
+                    make('rp-bd-' + key, {
+                        chart: { type: 'bar', backgroundColor: 'transparent' },
+                        xAxis: xCat(initLabels, {
+                            lineColor: 'transparent',
+                            labels: {
+                                style: { color: axisText, fontSize: '10px', fontWeight: '600' },
+                                useHTML: true,
+                                formatter: function() { return formatCatLabel(this.value, 40, 18, this); }
+                            }
+                        }),
+                        yAxis: yVal({ allowDecimals: false }),
+                        legend: { enabled: false },
+                        tooltip: {
+                            useHTML: true,
+                            formatter: function() {
+                                const mode = window.execDrilldownState?.currentMode || 'pelaksana';
+                                const pt = this.point;
+                                if (mode === 'pelaksana') {
+                                    return '<div style="font-weight:750;font-size:12px;margin-bottom:4px;max-width:440px;white-space:normal;word-break:break-word;line-height:1.4;color:' + (dark ? '#ffffff' : '#000000') + '">' + escapeHtml(pt.category || pt.name) + '</div>' +
+                                        '<div style="font-size:11px;color:' + (dark ? '#f8fafc' : '#0f172a') + '">Jumlah: <b>' + pt.y + '</b> responden</div>' +
+                                        '<div style="margin-top:7px;padding-top:5px;border-top:1px dashed ' + (dark ? 'rgba(255,255,255,0.15)' : '#e2e8f0') + ';font-size:10.5px;color:#2563eb;font-weight:700;display:flex;align-items:center;gap:4px;">' +
+                                        '<span>👉 Klik batang untuk rincian TUK / lokasi</span></div>';
+                                } else {
+                                    return '<div style="font-size:10px;text-transform:uppercase;letter-spacing:.04em;font-weight:700;color:#059669;margin-bottom:2px;">TUK · ' + escapeHtml(window.execDrilldownState?.activePelaksana || '') + '</div>' +
+                                        '<div style="font-weight:750;font-size:12px;margin-bottom:4px;max-width:440px;white-space:normal;word-break:break-word;line-height:1.4;color:' + (dark ? '#ffffff' : '#000000') + '">' + escapeHtml(pt.category || pt.name) + '</div>' +
+                                        '<div style="font-size:11px;color:' + (dark ? '#f8fafc' : '#0f172a') + '">Jumlah: <b>' + pt.y + '</b> responden</div>';
+                                }
+                            }
+                        },
+                        plotOptions: {
+                            bar: {
+                                cursor: 'pointer',
+                                borderRadius: 5,
+                                maxPointWidth: 30,
+                                turboThreshold: 0,
+                                cropThreshold: 1000,
+                                dataLabels: {
+                                    enabled: true,
+                                    style: { fontSize: '10px', fontWeight: '700', textOutline: 'none', color: dataLabelText }
+                                },
+                                point: {
+                                    events: {
+                                        click: function() {
+                                            if ((window.execDrilldownState?.currentMode || 'pelaksana') === 'pelaksana') {
+                                                const clickedPelaksana = this.category;
+                                                if (clickedPelaksana) {
+                                                    const lim = window.execDrilldownState.tukLimit ?? 10;
+                                                    const viewKey = `tuk:${clickedPelaksana}:${lim === 10 ? '10' : 'all'}`;
+                                                    const isWarm = visitedViews.has(viewKey);
+                                                    visitedViews.add(viewKey);
+
+                                                    const msg = isWarm
+                                                        ? '⚡ Menyiapkan detail TUK ' + clickedPelaksana + ' (dari cache)...'
+                                                        : 'Memuat rincian TUK untuk ' + clickedPelaksana + ' (Eager Loading)...';
+
+                                                    showEagerLoadingProgress(msg, 75);
+
+                                                    setTimeout(() => {
+                                                        switchToExecutionDrilldown('tuk', clickedPelaksana, isWarm);
+                                                        if (isWarm) {
+                                                            flashInstantCacheBadge('⚡ 0ms · Instan dari cache');
+                                                        }
+                                                        showEagerLoadingProgress('⚡ Detail lokasi TUK berhasil dimuat', 100);
+                                                    }, isWarm ? 20 : 50);
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        series: [{ name: 'Responden', data: initValues, color: '#4169e1' }]
                     });
                 } else {
                     make('rp-bd-' + key, {

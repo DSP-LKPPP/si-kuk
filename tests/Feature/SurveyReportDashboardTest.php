@@ -314,3 +314,88 @@ test('fullscreen chart advanced filter returns isolated report dataset without m
         ->and($filtered['kpis']['programs'])->toBe(1)
         ->and($instance->mode)->toBe('all');
 });
+
+test('organizer report provides execution locations drilldown data and renders unified interactive chart panel', function (): void {
+    Gate::before(fn (): bool => true);
+
+    $type = QuestionnaireType::firstOrCreate(['code' => 'uji_kompetensi'], ['name' => 'Kuesioner Uji Kompetensi', 'is_active' => true]);
+    $level = QuestionnaireLevel::firstOrCreate(['code' => 'level_1'], ['name' => 'PBJP Level 1', 'sort_order' => 1, 'is_active' => true]);
+    $session = AssessmentSession::create([
+        'questionnaire_type_id' => $type->id,
+        'questionnaire_level_id' => $level->id,
+        'name' => 'Uji Kompetensi Jabar',
+        'delivery_mode' => 'ujian_daerah',
+        'status' => 'open',
+        'starts_at' => now()->subHour(),
+        'ends_at' => now()->addHour(),
+    ]);
+
+    $form = SurveyForm::firstOrCreate(['code' => 'FRM-pelaksana-drilldown'], ['name' => 'Form Pelaksana Drilldown', 'audience' => 'pelaksana', 'is_active' => true]);
+    $version = SurveyFormVersion::firstOrCreate(['survey_form_id' => $form->id, 'version' => 1], ['status' => 'published']);
+
+    SurveySubmission::create([
+        'survey_form_version_id' => $version->id,
+        'assessment_session_id' => $session->id,
+        'respondent_type' => 'pelaksana',
+        'execution_label' => 'BPSDM Jabar',
+        'location' => 'Lab Komputer A',
+        'status' => 'submitted',
+        'completion_percentage' => 100,
+        'submitted_at' => now(),
+    ]);
+    SurveySubmission::create([
+        'survey_form_version_id' => $version->id,
+        'assessment_session_id' => $session->id,
+        'respondent_type' => 'pelaksana',
+        'execution_label' => 'BPSDM Jabar',
+        'location' => 'Lab Komputer B',
+        'status' => 'submitted',
+        'completion_percentage' => 100,
+        'submitted_at' => now(),
+    ]);
+    SurveySubmission::create([
+        'survey_form_version_id' => $version->id,
+        'assessment_session_id' => $session->id,
+        'respondent_type' => 'pelaksana',
+        'execution_label' => 'BKD Jateng',
+        'location' => 'Gedung CAT',
+        'status' => 'submitted',
+        'completion_percentage' => 100,
+        'submitted_at' => now(),
+    ]);
+
+    $report = (new SurveyReportAnalytics('pelaksana', [
+        'mode' => 'all',
+        'level' => 'all',
+        'program' => 'all',
+        'from' => null,
+        'to' => null,
+    ]))->build();
+
+    expect($report['breakdowns']['execution_label']['labels'])->toContain('BPSDM Jabar', 'BKD Jateng')
+        ->and($report['execution_locations'])->toHaveKey('BPSDM Jabar')
+        ->and($report['execution_locations']['BPSDM Jabar']['labels'])->toEqualCanonicalizing(['Lab Komputer A', 'Lab Komputer B'])
+        ->and($report['execution_locations']['BPSDM Jabar']['total'])->toBe(2)
+        ->and($report['execution_locations']['BKD Jateng']['labels'])->toBe(['Gedung CAT'])
+        ->and($report['execution_locations']['BKD Jateng']['total'])->toBe(1);
+
+    $admin = User::create([
+        'name' => 'Admin Drilldown',
+        'email' => 'admin.drilldown@example.com',
+        'password' => 'Password123!',
+        'account_status' => 'approved',
+        'approved_at' => now(),
+    ]);
+
+    Livewire::actingAs($admin)
+        ->test(OrganizerSurveyReport::class)
+        ->assertOk()
+        ->assertSee('report-drilldown-panel', false)
+        ->assertSee('rp-bd-exec-back-btn', false)
+        ->assertSee('chart-fs-drilldown-back', false)
+        ->assertSee('chart-fs-limit-toggle', false)
+        ->assertSee('chart-fs-progress-banner', false)
+        ->assertSee('showEagerLoadingProgress', false)
+        ->assertSee('switchToExecutionDrilldown', false)
+        ->assertDontSee('Semua TUK', false);
+});

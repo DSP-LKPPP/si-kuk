@@ -127,7 +127,16 @@
     </section>
 @endif
 
-@php($visibleBreakdowns = collect($breakdownMeta)->filter(fn ($meta, $key) => count($report['breakdowns'][$key]['labels'] ?? []) > 0))
+@php
+    $hasExecutionData = count($report['breakdowns']['execution_label']['labels'] ?? []) > 0;
+    $totalPelaksana = count($report['breakdowns']['execution_label']['labels'] ?? []);
+    $visibleBreakdowns = collect($breakdownMeta)->filter(function ($meta, $key) use ($report, $hasExecutionData) {
+        if ($key === 'location' && $hasExecutionData) {
+            return false;
+        }
+        return count($report['breakdowns'][$key]['labels'] ?? []) > 0;
+    });
+@endphp
 @if($visibleBreakdowns->isNotEmpty())
     <section class="report-detail-section">
         <div class="detail-heading">
@@ -139,20 +148,66 @@
         </div>
         <div class="report-bd-grid">
             @foreach($visibleBreakdowns as $key => $meta)
-                <article class="report-panel">
-                    <div class="panel-heading">
-                        <div>
-                            <span class="panel-overline">{{ strtoupper($meta[1]) }}</span>
-                            <h2>{{ $meta[0] }}</h2>
+                @if($key === 'execution_label')
+                    <article class="report-panel report-drilldown-panel{{ $visibleBreakdowns->count() === 1 ? ' col-span-full' : '' }}">
+                        <div class="panel-heading">
+                            <div class="drilldown-heading-wrap">
+                                <div class="drilldown-trail">
+                                    <span class="panel-overline" id="rp-bd-exec-overline">{{ strtoupper($meta[1]) }}</span>
+                                    <span class="drilldown-crumb" id="rp-bd-exec-crumb" style="display:none;">
+                                        <x-filament::icon icon="heroicon-m-chevron-right" class="h-3 w-3 inline text-slate-400" />
+                                        <span class="drilldown-crumb-text" id="rp-bd-exec-crumb-text"></span>
+                                    </span>
+                                    <span id="rp-bd-exec-instant-badge" class="chart-instant-badge" style="display:none;">⚡ 0ms · Instan dari cache</span>
+                                </div>
+                                <h2 id="rp-bd-exec-title">{{ $totalPelaksana > 10 ? $meta[0] . ' (10 Terbesar)' : $meta[0] }}</h2>
+                                <p id="rp-bd-exec-subtitle" class="drilldown-subtitle">
+                                    @if($totalPelaksana > 10)
+                                        Menampilkan 10 dari total {{ $totalPelaksana }} pelaksana dengan responden terbanyak. Klik batang untuk rincian TUK.
+                                    @else
+                                        Menampilkan seluruh {{ $totalPelaksana }} pelaksana. Klik batang untuk rincian TUK.
+                                    @endif
+                                </p>
+                            </div>
+                            <div class="panel-header-actions">
+                                <div class="drilldown-limit-toggle" id="rp-bd-exec-limit-pills" title="Beralih batas tampilan data" style="{{ $totalPelaksana > 10 ? '' : 'display:none;' }}">
+                                    <button type="button" class="drilldown-pill is-active" data-exec-limit="10">Top 10</button>
+                                    <button type="button" class="drilldown-pill" data-exec-limit="0" id="rp-bd-exec-pill-all">Semua ({{ $totalPelaksana }})</button>
+                                </div>
+                                <button type="button" class="drilldown-btn drilldown-back-btn" id="rp-bd-exec-back-btn" style="display:none;" title="Kembali ke semua pelaksana">
+                                    <x-filament::icon icon="heroicon-o-arrow-uturn-left" class="h-3.5 w-3.5" />
+                                    <span>Kembali ke Pelaksana</span>
+                                </button>
+                                <button type="button" class="chart-header-menu-btn" data-chart-menu="rp-bd-{{ $key }}" aria-label="Opsi grafik {{ $meta[0] }}" title="Opsi grafik">
+                                    <x-filament::icon icon="heroicon-o-bars-3" class="h-4 w-4" />
+                                </button>
+                            </div>
                         </div>
-                        <div class="panel-header-actions">
-                            <button type="button" class="chart-header-menu-btn" data-chart-menu="rp-bd-{{ $key }}" aria-label="Opsi grafik {{ $meta[0] }}" title="Opsi grafik">
-                                <x-filament::icon icon="heroicon-o-bars-3" class="h-4 w-4" />
-                            </button>
+                        <div class="drilldown-progress-container" id="rp-bd-exec-progress" style="display:none;">
+                            <div class="drilldown-progress-line"><div class="drilldown-progress-bar-fill" id="rp-bd-exec-progress-fill"></div></div>
+                            <div class="drilldown-progress-text-row">
+                                <span class="chart-inline-spinner" id="rp-bd-exec-progress-spinner"></span>
+                                <span id="rp-bd-exec-progress-label">Menyiapkan data (Eager Loading)...</span>
+                            </div>
                         </div>
-                    </div>
-                    <div id="rp-bd-{{ $key }}" class="chart-area chart-bd"></div>
-                </article>
+                        <div id="rp-bd-{{ $key }}" class="chart-area chart-bd chart-drilldown-area" style="height:{{ max(290, 42 * min(10, max($totalPelaksana, 1)) + 80) }}px"></div>
+                    </article>
+                @else
+                    <article class="report-panel">
+                        <div class="panel-heading">
+                            <div>
+                                <span class="panel-overline">{{ strtoupper($meta[1]) }}</span>
+                                <h2>{{ $meta[0] }}</h2>
+                            </div>
+                            <div class="panel-header-actions">
+                                <button type="button" class="chart-header-menu-btn" data-chart-menu="rp-bd-{{ $key }}" aria-label="Opsi grafik {{ $meta[0] }}" title="Opsi grafik">
+                                    <x-filament::icon icon="heroicon-o-bars-3" class="h-4 w-4" />
+                                </button>
+                            </div>
+                        </div>
+                        <div id="rp-bd-{{ $key }}" class="chart-area chart-bd"></div>
+                    </article>
+                @endif
             @endforeach
         </div>
     </section>
@@ -257,4 +312,3 @@
         </section>
     @endif
 @endif
-

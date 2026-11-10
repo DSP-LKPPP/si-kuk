@@ -583,6 +583,252 @@
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 15px;
     }
+    .report-drilldown-panel.col-span-full {
+        grid-column: 1 / -1;
+    }
+    .drilldown-heading-wrap {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        min-width: 0;
+    }
+    .drilldown-trail {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+    .drilldown-crumb {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        color: #2563eb;
+        font-weight: 700;
+        font-size: 10px;
+        letter-spacing: .02em;
+        text-transform: uppercase;
+    }
+    .drilldown-crumb-text {
+        max-width: 280px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .drilldown-subtitle {
+        margin: 0;
+        font-size: 11.5px;
+        color: var(--kr-mute);
+    }
+    .drilldown-hint {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        font-weight: 600;
+        color: #4b6cb7;
+    }
+    .drilldown-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 11px;
+        border-radius: 8px;
+        font-size: 11.5px;
+        font-weight: 650;
+        cursor: pointer;
+        transition: all .15s ease;
+        line-height: 1.3;
+        white-space: nowrap;
+    }
+    .drilldown-back-btn {
+        background: #eef4ff;
+        border: 1px solid #c7d9fe;
+        color: #2563eb;
+    }
+    .drilldown-back-btn:hover {
+        background: #dbeafe;
+        color: #1d4ed8;
+        border-color: #93c5fd;
+    }
+    .drilldown-limit-toggle {
+        display: inline-flex;
+        align-items: center;
+        background: #f1f5f9;
+        border: 1px solid var(--kr-line);
+        border-radius: 8px;
+        padding: 2px;
+        gap: 2px;
+    }
+    .drilldown-pill {
+        padding: 3px 8px;
+        font-size: 11px;
+        font-weight: 650;
+        border-radius: 6px;
+        border: none;
+        background: transparent;
+        color: #64748b;
+        cursor: pointer;
+        transition: all .15s ease;
+        line-height: 1.2;
+    }
+    .drilldown-pill:hover {
+        color: #0f172a;
+    }
+    .drilldown-pill.is-active {
+        background: #ffffff;
+        color: #2563eb;
+        font-weight: 750;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+    }
+    .chart-fs-drilldown-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 34px;
+        padding: 0 12px;
+        border-radius: 9px;
+        background: #2563eb;
+        border: 1px solid #1d4ed8;
+        color: #ffffff !important;
+        font-size: 11.5px;
+        font-weight: 700;
+        cursor: pointer;
+        transition: all .15s ease;
+        box-shadow: 0 2px 8px rgba(37, 99, 235, 0.35);
+    }
+    .chart-fs-drilldown-btn:hover {
+        background: #1d4ed8;
+        box-shadow: 0 4px 12px rgba(37, 99, 235, 0.45);
+    }
+    .chart-fs-limit-toggle {
+        display: inline-flex;
+        align-items: center;
+        background: #ffffff;
+        border: 1px solid #cbd5e1;
+        border-radius: 9px;
+        padding: 2px;
+        gap: 2px;
+        box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+        height: 34px;
+        box-sizing: border-box;
+    }
+    .chart-fs-limit-toggle .drilldown-pill {
+        height: 28px;
+        padding: 0 10px;
+        display: inline-flex;
+        align-items: center;
+        font-size: 11px;
+    }
+    .chart-instant-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 3px 9px;
+        font-size: 10.5px;
+        font-weight: 750;
+        color: #059669;
+        background: #ecfdf5;
+        border: 1px solid #a7f3d0;
+        border-radius: 9999px;
+        box-shadow: 0 2px 6px rgba(16, 185, 129, 0.15);
+        animation: kukBadgePopIn .18s cubic-bezier(0.16, 1, 0.3, 1);
+        transition: opacity .25s ease;
+        line-height: 1.2;
+    }
+    .chart-instant-badge[hidden] {
+        display: none !important;
+    }
+    @keyframes kukBadgePopIn {
+        from { transform: scale(0.92); opacity: 0; }
+        to { transform: scale(1); opacity: 1; }
+    }
+    .drilldown-progress-container {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding: 8px 14px;
+        margin: 0 0 10px 0;
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        transition: opacity .25s ease;
+    }
+    .drilldown-progress-line {
+        position: relative;
+        width: 100%;
+        height: 4px;
+        background: #e2e8f0;
+        border-radius: 9999px;
+        overflow: hidden;
+    }
+    .drilldown-progress-bar-fill {
+        height: 100%;
+        width: 0%;
+        background: linear-gradient(90deg, #3b82f6, #10b981);
+        border-radius: 9999px;
+        transition: width .2s ease-out;
+    }
+    .drilldown-progress-text-row {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        font-size: 11px;
+        font-weight: 650;
+        color: #475569;
+    }
+    .chart-inline-spinner {
+        display: inline-block;
+        width: 13px;
+        height: 13px;
+        border: 2px solid #3b82f6;
+        border-right-color: transparent;
+        border-radius: 50%;
+        animation: chartSpinnerRot .6s linear infinite;
+        flex-shrink: 0;
+    }
+    @keyframes chartSpinnerRot {
+        to { transform: rotate(360deg); }
+    }
+    .chart-fs-progress-banner {
+        position: fixed;
+        top: 72px;
+        right: 28px;
+        z-index: 999995;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        min-width: 250px;
+        padding: 10px 14px;
+        background: #ffffff;
+        border: 1px solid #cbd5e1;
+        border-radius: 10px;
+        box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.15);
+        pointer-events: auto;
+        animation: kukFullscreenFadeIn .15s ease-out;
+    }
+    .chart-fs-progress-banner[hidden] {
+        display: none !important;
+    }
+    .chart-fs-progress-bar-line {
+        width: 100%;
+        height: 4px;
+        background: #e2e8f0;
+        border-radius: 9999px;
+        overflow: hidden;
+    }
+    .chart-fs-progress-bar-fill {
+        height: 100%;
+        width: 0%;
+        background: linear-gradient(90deg, #2563eb, #10b981);
+        border-radius: 9999px;
+        transition: width .2s ease;
+    }
+    .chart-fs-progress-text-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 11.5px;
+        font-weight: 650;
+        color: #1e293b;
+    }
     .chart-note {
         display: flex;
         align-items: flex-start;
@@ -2276,6 +2522,70 @@
     .dark .highcharts-fullscreen-chart .highcharts-data-table tbody tr:hover,
     html.dark .highcharts-fullscreen-chart .highcharts-data-table tbody tr:hover {
         background: #16243d;
+    }
+    .dark .drilldown-back-btn, html.dark .drilldown-back-btn {
+        background: rgba(37, 99, 235, 0.16);
+        border-color: rgba(96, 165, 250, 0.35);
+        color: #93c5fd;
+    }
+    .dark .drilldown-back-btn:hover, html.dark .drilldown-back-btn:hover {
+        background: rgba(37, 99, 235, 0.28);
+        color: #bfdbfe;
+    }
+    .dark .drilldown-limit-toggle, html.dark .drilldown-limit-toggle {
+        background: rgba(255, 255, 255, 0.06);
+        border-color: rgba(255, 255, 255, 0.12);
+    }
+    .dark .drilldown-pill, html.dark .drilldown-pill {
+        color: #94a3b8;
+    }
+    .dark .drilldown-pill:hover, html.dark .drilldown-pill:hover {
+        color: #f8fafc;
+    }
+    .dark .drilldown-pill.is-active, html.dark .drilldown-pill.is-active {
+        background: #1e293b;
+        color: #60a5fa;
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+    }
+    .dark .chart-fs-drilldown-btn, html.dark .chart-fs-drilldown-btn {
+        background: #2563eb;
+        border-color: #3b82f6;
+        color: #ffffff !important;
+    }
+    .dark .drilldown-hint, html.dark .drilldown-hint {
+        color: #93c5fd;
+    }
+    .dark .drilldown-crumb, html.dark .drilldown-crumb {
+        color: #60a5fa;
+    }
+    .dark .chart-fs-limit-toggle, html.dark .chart-fs-limit-toggle {
+        background: #1e293b;
+        border-color: #334155;
+    }
+    .dark .drilldown-progress-container, html.dark .drilldown-progress-container {
+        background: #1e293b;
+        border-color: #334155;
+    }
+    .dark .drilldown-progress-line, html.dark .drilldown-progress-line,
+    .dark .chart-fs-progress-bar-line, html.dark .chart-fs-progress-bar-line {
+        background: #334155;
+    }
+    .dark .drilldown-progress-text-row, html.dark .drilldown-progress-text-row {
+        color: #94a3b8;
+    }
+    .dark .chart-fs-progress-banner, html.dark .chart-fs-progress-banner {
+        background: #0f172a;
+        border-color: #334155;
+        box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5);
+    }
+    .dark .chart-fs-progress-text-row, html.dark .chart-fs-progress-text-row {
+        color: #f1f5f9;
+    }
+    .dark .chart-instant-badge, html.dark .chart-instant-badge {
+        color: #34d399;
+        background: rgba(6, 78, 59, 0.5);
+        border-color: rgba(16, 185, 129, 0.3);
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
     }
 </style>
 

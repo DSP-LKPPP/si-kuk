@@ -60,6 +60,23 @@
 
 {{-- Floating Toolbar & Advanced Filter Modal inside Individual Chart Fullscreen --}}
 <div id="chart-fs-toolbar" class="chart-fs-toolbar" hidden>
+    <button type="button" class="chart-fs-drilldown-btn" id="chart-fs-drilldown-back" title="Kembali ke grafik Pelaksana" hidden>
+        <x-filament::icon icon="heroicon-o-arrow-uturn-left" class="h-4 w-4" />
+        <span>Kembali ke Pelaksana</span>
+    </button>
+    {{-- Direct Fullscreen Limit Toggle (Top 10 vs Lihat Semua) --}}
+    <div class="drilldown-limit-toggle chart-fs-limit-toggle" id="chart-fs-limit-toggle" title="Batas tampilan grafik" hidden>
+        <button type="button" class="drilldown-pill is-active" data-fs-limit="10" id="chart-fs-pill-top10">Top 10</button>
+        <button type="button" class="drilldown-pill" data-fs-limit="0" id="chart-fs-pill-all">Lihat Semua</button>
+    </div>
+    {{-- Fullscreen Loading Progress Indicator --}}
+    <div class="chart-fs-progress-item" id="chart-fs-progress-item" hidden>
+        <div class="chart-fs-progress-bar-line"><div class="chart-fs-progress-bar-fill" id="chart-fs-progress-fill"></div></div>
+        <div class="chart-fs-progress-text-row">
+            <span class="chart-inline-spinner" id="chart-fs-progress-spinner"></span>
+            <span id="chart-fs-progress-label">Menyiapkan data (Eager Loading)...</span>
+        </div>
+    </div>
     <span id="chart-fs-filter-badge" class="chart-fs-filter-badge" hidden>Filter khusus aktif</span>
     <button type="button" class="chart-fs-filter-btn" data-chart-fs-open-filter title="Filter lanjutan untuk grafik ini">
         <x-filament::icon icon="heroicon-o-funnel" class="h-4 w-4" />
@@ -71,6 +88,15 @@
     <button type="button" class="chart-fs-icon-btn is-danger" data-chart-fs-exit title="Sembunyikan layar penuh" aria-label="Sembunyikan layar penuh">
         <x-filament::icon icon="heroicon-o-arrows-pointing-in" class="h-4 w-4" />
     </button>
+</div>
+
+{{-- Fullscreen Loading Progress Banner --}}
+<div id="chart-fs-progress-banner" class="chart-fs-progress-banner" hidden>
+    <div class="chart-fs-progress-bar-line"><div class="chart-fs-progress-bar-fill" id="chart-fs-progress-fill"></div></div>
+    <div class="chart-fs-progress-text-row">
+        <span class="chart-inline-spinner" id="chart-fs-progress-spinner"></span>
+        <span id="chart-fs-progress-label">Menyiapkan data (Eager Loading)...</span>
+    </div>
 </div>
 
 <div id="chart-fs-filter-modal" class="chart-fs-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="chart-fs-modal-title" hidden>
