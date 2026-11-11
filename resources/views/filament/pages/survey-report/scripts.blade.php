@@ -2594,34 +2594,25 @@
                         color: seriesColor
                     }));
 
-                // 1. Reset user extremes safely without locking scale to null
-                if (chart.xAxis && chart.xAxis[0]) {
-                    delete chart.xAxis[0].userMin;
-                    delete chart.xAxis[0].userMax;
-                    chart.xAxis[0].isDirty = true;
-                }
-                if (chart.yAxis && chart.yAxis[0]) {
-                    delete chart.yAxis[0].userMin;
-                    delete chart.yAxis[0].userMax;
-                    chart.yAxis[0].isDirty = true;
-                }
+                // 1. Reset axis extremes from the drilldown view
+                [chart.xAxis?.[0], chart.yAxis?.[0]].forEach(axis => {
+                    if (axis) {
+                        axis.userMin = undefined;
+                        axis.userMax = undefined;
+                        axis.setExtremes(null, null, false, false);
+                    }
+                });
 
-                // 2. Update categories safely
+                // 2. Replace categories and data, then redraw once as one transaction
                 chart.xAxis[0]?.setCategories(formattedCategories, false);
-
-                // 3. Update series cleanly without destroying series instance
                 if (chart.series && chart.series[0]) {
-                    chart.series[0].name = seriesName;
-                    chart.series[0].setData(seriesData, false, animOption);
+                    chart.series[0].update({ name: seriesName, color: seriesColor }, false);
+                    chart.series[0].setData(seriesData, false, false, false);
                 } else {
-                    chart.addSeries({
-                        name: seriesName,
-                        color: seriesColor,
-                        data: seriesData
-                    }, false);
+                    chart.addSeries({ name: seriesName, color: seriesColor, data: seriesData }, false);
                 }
 
-                // 4. Update container height & dimensions
+                // 3. Restore a stable chart size; reflow measures the container's actual width
                 const inFs = isSingleChartInFullscreen(chart);
                 if (inFs) {
                     syncChartFullscreenLayout(chart, 'rp-bd-execution_label', false);
@@ -2631,11 +2622,11 @@
                     if (container) {
                         container.style.height = newHeight + 'px';
                     }
-                    const targetWidth = Math.max(280, Math.round(container?.clientWidth || container?.getBoundingClientRect().width || chart.chartWidth || 600));
-                    chart.setSize(targetWidth, newHeight, animOption);
+                    chart.setSize(undefined, newHeight, false);
                 }
+                chart.redraw(false);
 
-                // 5. In next animation tick, guarantee reflow & table refresh
+                // 4. Reflow after the DOM has applied the restored height
                 window.requestAnimationFrame(() => {
                     chart.reflow();
                     if (typeof syncFullscreenLimitToggle === 'function') {
