@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Filament\Pages\Dashboard;
+use App\Models\AssessmentSession;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
@@ -52,4 +53,31 @@ test('pimpinan dapat melihat dasbor dengan tampilan ringkasan eksekutif dan eval
         ->assertSee('Evaluasi Mutu Nasional')
         ->assertSee('Total Partisipan Survei')
         ->assertDontSee('Pusat Aksi Cepat Operasional');
+});
+
+test('dasbor menampilkan kalender pelaksanaan ujian dengan jadwal mulai dan selesai', function (): void {
+    $admin = User::create([
+        'name' => 'Admin Kalender',
+        'email' => 'kalender.admin@example.com',
+        'password' => bcrypt('password'),
+        'account_status' => 'approved',
+    ]);
+    $admin->assignRole('admin');
+
+    AssessmentSession::query()->create([
+        'name' => 'Uji Kompetensi PBJP Level 1 Surabaya',
+        'code' => 'uk-pbjp-surabaya',
+        'delivery_mode' => 'ujian_daerah',
+        'location' => 'Graha ITS Surabaya',
+        'status' => 'open',
+        'starts_at' => now()->setTime(8, 0),
+        'ends_at' => now()->addDays(2)->setTime(16, 0),
+    ]);
+
+    Livewire::actingAs($admin)
+        ->test(Dashboard::class)
+        ->assertSuccessful()
+        ->assertSee('Kalender Pelaksanaan Ujian')
+        ->assertSee('Uji Kompetensi PBJP Level 1 Surabaya')
+        ->assertSee('Graha ITS Surabaya');
 });

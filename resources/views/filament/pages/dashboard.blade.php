@@ -305,6 +305,8 @@
                     </div>
                 </div>
 
+                @include('filament.pages.partials.assessment-calendar')
+
             </div>
 
         {{-- ============================================================== --}}
@@ -563,6 +565,8 @@
                         </div>
                     </div>
                 </div>
+
+                @include('filament.pages.partials.assessment-calendar')
 
             </div>
         @endif
