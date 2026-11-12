@@ -25,7 +25,16 @@ class PelaksanaRelationManager extends RelationManager
 
     protected static ?string $title = 'Penyelenggara';
 
+    protected static string|\BackedEnum|null $icon = 'heroicon-o-building-office-2';
+
     protected static ?string $recordTitleAttribute = 'respondent_name';
+
+    public static function getBadge(Model $ownerRecord, string $pageClass): ?string
+    {
+        $count = $ownerRecord->submissions()->where('respondent_type', 'pelaksana')->count();
+
+        return (string) $count;
+    }
 
     public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
     {

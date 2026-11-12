@@ -11,6 +11,7 @@ use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 
 class IssuesRelationManager extends RelationManager
 {
@@ -18,7 +19,21 @@ class IssuesRelationManager extends RelationManager
 
     protected static ?string $title = 'Kendala & Penanganan';
 
+    protected static string|\BackedEnum|null $icon = 'heroicon-o-exclamation-triangle';
+
     protected static ?string $recordTitleAttribute = 'issue_description';
+
+    public static function getBadge(Model $ownerRecord, string $pageClass): ?string
+    {
+        $count = $ownerRecord->issues()->where('has_issue', true)->count();
+
+        return (string) $count;
+    }
+
+    public static function getBadgeColor(Model $ownerRecord, string $pageClass): ?string
+    {
+        return $ownerRecord->issues()->where('has_issue', true)->exists() ? 'danger' : 'gray';
+    }
 
     public function form(Schema $schema): Schema
     {

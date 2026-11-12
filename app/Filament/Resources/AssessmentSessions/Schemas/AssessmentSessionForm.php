@@ -153,19 +153,41 @@ class AssessmentSessionForm
                         ->columnSpanFull(),
                 ])->columns(3),
 
-            Section::make('Jadwal & status')
-                ->description('Rentang waktu otomatis menyesuaikan tanggal pelaksanaan dari data yang diimport.')
+            Section::make('Jadwal pelaksanaan')
+                ->description('Tentukan waktu mulai dan selesai agenda ini, lalu pilih status pelaksanaannya.')
                 ->schema([
-                    Select::make('status')->label('Status')->options([
-                        'draft' => 'Draft',
-                        'scheduled' => 'Terjadwal',
-                        'open' => 'Dibuka',
-                        'closed' => 'Ditutup',
-                        'cancelled' => 'Dibatalkan',
-                    ])->native(false)->default('open')->required(),
-                    DateTimePicker::make('starts_at')->label('Tanggal mulai / awal pelaksanaan')->seconds(false)->required(),
-                    DateTimePicker::make('ends_at')->label('Tanggal selesai / akhir pelaksanaan')->seconds(false)->required()->after('starts_at'),
-                ])->columns(3),
+                    DateTimePicker::make('starts_at')
+                        ->label('Mulai')
+                        ->placeholder('Pilih tanggal dan waktu mulai')
+                        ->native(false)
+                        ->displayFormat('d/m/Y H:i')
+                        ->seconds(false)
+                        ->required()
+                        ->helperText('Tanggal dan waktu dimulainya pelaksanaan.'),
+                    DateTimePicker::make('ends_at')
+                        ->label('Selesai')
+                        ->placeholder('Pilih tanggal dan waktu selesai')
+                        ->native(false)
+                        ->displayFormat('d/m/Y H:i')
+                        ->seconds(false)
+                        ->required()
+                        ->after('starts_at')
+                        ->helperText('Harus setelah waktu mulai.'),
+                    Select::make('status')
+                        ->label('Status agenda')
+                        ->options([
+                            'draft' => 'Draft',
+                            'scheduled' => 'Terjadwal',
+                            'open' => 'Dibuka',
+                            'closed' => 'Ditutup',
+                            'cancelled' => 'Dibatalkan',
+                        ])
+                        ->native(false)
+                        ->default('open')
+                        ->required()
+                        ->helperText('Pilih Terjadwal untuk agenda mendatang atau Dibuka saat pelaksanaan berlangsung.')
+                        ->columnSpanFull(),
+                ])->columns(2),
 
             Section::make(fn (Get $get): string => $get('delivery_mode') === 'online'
                 ? 'Master Dropdown Pengawas BreakoutRoom & Tim Kendala (Ujian Online)'

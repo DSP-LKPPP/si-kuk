@@ -1,5 +1,11 @@
 <?php
 
+use App\Filament\Resources\AssessmentSessions\AssessmentSessionResource;
+use App\Filament\Resources\AssessmentSessions\Pages\EditAssessmentSession;
+use App\Filament\Resources\AssessmentSessions\RelationManagers\IssuesRelationManager;
+use App\Filament\Resources\AssessmentSessions\RelationManagers\PelaksanaRelationManager;
+use App\Filament\Resources\AssessmentSessions\RelationManagers\PengawasRelationManager;
+use App\Filament\Resources\AssessmentSessions\RelationManagers\PesertaRelationManager;
 use App\Models\AssessmentSession;
 use App\Models\SurveyAnswer;
 use App\Models\SurveyForm;
@@ -144,4 +150,17 @@ test('renders submission detail modal with question labels and formatted answers
         ->toContain('Bagaimana tingkat kepuasan Anda terhadap fasilitas ruang ujian?')
         ->toContain('Iya')
         ->toContain('4 <small>/ 4</small>');
+});
+
+test('places relation manager tabs at the top with Ringkasan as the content tab', function () {
+    $page = new EditAssessmentSession;
+
+    expect($page->hasCombinedRelationManagerTabsWithContent())->toBeTrue();
+    expect($page->getContentTabLabel())->toBe('Ringkasan');
+    expect(AssessmentSessionResource::getRelations())->toBe([
+        PesertaRelationManager::class,
+        PelaksanaRelationManager::class,
+        PengawasRelationManager::class,
+        IssuesRelationManager::class,
+    ]);
 });

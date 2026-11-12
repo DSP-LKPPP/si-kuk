@@ -33,11 +33,27 @@ class AssessmentSession extends Model
     }
 
     protected $fillable = [
-        'questionnaire_type_id', 'questionnaire_level_id', 'code', 'name', 'description', 'location',
-        'status', 'delivery_mode', 'starts_at', 'ends_at',
-        'registered_participants', 'present_participants', 'is_attendance_matched',
-        'attendance_notes', 'attendance_recorded_by', 'attendance_recorded_at',
-        'created_by', 'metadata',
+        'questionnaire_type_id',
+        'questionnaire_level_id',
+        'code',
+        'source',
+        'external_code',
+        'external_status',
+        'name',
+        'description',
+        'location',
+        'status',
+        'delivery_mode',
+        'starts_at',
+        'ends_at',
+        'registered_participants',
+        'present_participants',
+        'is_attendance_matched',
+        'attendance_notes',
+        'attendance_recorded_by',
+        'attendance_recorded_at',
+        'created_by',
+        'metadata',
     ];
 
     public static function uniqueCodeFromName(string $name, ?int $ignoreId = null): string
@@ -49,7 +65,8 @@ class AssessmentSession extends Model
         while (self::query()
             ->where('code', $code)
             ->when($ignoreId, fn ($query) => $query->whereKeyNot($ignoreId))
-            ->exists()) {
+            ->exists()
+        ) {
             $suffixText = '-'.$suffix++;
             $code = rtrim(substr($base, 0, 80 - strlen($suffixText)), '-').$suffixText;
         }
@@ -122,7 +139,7 @@ class AssessmentSession extends Model
     public function members()
     {
         return $this->belongsToMany(User::class, 'assessment_session_members')
-            ->withPivot(['role', 'assigned_by'])
+            ->withPivot(['role', 'assigned_by', 'identity_number', 'email', 'full_name', 'attendance_status'])
             ->withTimestamps();
     }
 

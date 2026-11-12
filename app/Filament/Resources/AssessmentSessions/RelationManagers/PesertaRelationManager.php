@@ -17,6 +17,7 @@ use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 
 class PesertaRelationManager extends RelationManager
 {
@@ -24,7 +25,16 @@ class PesertaRelationManager extends RelationManager
 
     protected static ?string $title = 'Peserta';
 
+    protected static string|\BackedEnum|null $icon = 'heroicon-o-users';
+
     protected static ?string $recordTitleAttribute = 'respondent_name';
+
+    public static function getBadge(Model $ownerRecord, string $pageClass): ?string
+    {
+        $count = $ownerRecord->submissions()->where('respondent_type', 'peserta')->count();
+
+        return (string) $count;
+    }
 
     public function form(Schema $schema): Schema
     {

@@ -52,6 +52,21 @@ class EditAssessmentSession extends EditRecord
         $this->record->forms()->whereNotIn('audience', $session->delivery_mode === 'online' ? ['peserta'] : ['peserta', 'pelaksana', 'pengawas'])->update(['is_active' => false]);
     }
 
+    public function hasCombinedRelationManagerTabsWithContent(): bool
+    {
+        return true;
+    }
+
+    public function getContentTabLabel(): ?string
+    {
+        return 'Ringkasan';
+    }
+
+    public function getContentTabIcon(): ?string
+    {
+        return 'heroicon-o-clipboard-document-list';
+    }
+
     public function getTitle(): string
     {
         return 'Data Pelaksana · '.$this->record->name;

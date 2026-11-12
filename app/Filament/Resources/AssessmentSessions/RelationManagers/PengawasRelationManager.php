@@ -25,7 +25,16 @@ class PengawasRelationManager extends RelationManager
 
     protected static ?string $title = 'Pengawas';
 
+    protected static string|\BackedEnum|null $icon = 'heroicon-o-shield-check';
+
     protected static ?string $recordTitleAttribute = 'respondent_name';
+
+    public static function getBadge(Model $ownerRecord, string $pageClass): ?string
+    {
+        $count = $ownerRecord->submissions()->where('respondent_type', 'pengawas')->count();
+
+        return (string) $count;
+    }
 
     public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
     {
