@@ -2,6 +2,7 @@
 
 use App\Filament\Resources\AssessmentSessions\AssessmentSessionResource;
 use App\Filament\Resources\AssessmentSessions\Pages\EditAssessmentSession;
+use App\Filament\Resources\AssessmentSessions\Pages\ViewAssessmentSession;
 use App\Filament\Resources\AssessmentSessions\RelationManagers\IssuesRelationManager;
 use App\Filament\Resources\AssessmentSessions\RelationManagers\PelaksanaRelationManager;
 use App\Filament\Resources\AssessmentSessions\RelationManagers\PengawasRelationManager;
@@ -154,9 +155,16 @@ test('renders submission detail modal with question labels and formatted answers
 
 test('places relation manager tabs at the top with Ringkasan as the content tab', function () {
     $page = new EditAssessmentSession;
+    $editPage = new EditAssessmentSession;
+    $viewPage = new ViewAssessmentSession;
 
     expect($page->hasCombinedRelationManagerTabsWithContent())->toBeTrue();
     expect($page->getContentTabLabel())->toBe('Ringkasan');
+    expect($editPage->hasCombinedRelationManagerTabsWithContent())->toBeTrue();
+    expect($editPage->getContentTabLabel())->toBe('Ringkasan');
+    expect($viewPage->hasCombinedRelationManagerTabsWithContent())->toBeTrue();
+    expect($viewPage->getContentTabLabel())->toBe('Ringkasan');
+    expect(array_keys(AssessmentSessionResource::getPages()))->toBe(['index', 'create', 'view', 'edit']);
     expect(AssessmentSessionResource::getRelations())->toBe([
         PesertaRelationManager::class,
         PelaksanaRelationManager::class,

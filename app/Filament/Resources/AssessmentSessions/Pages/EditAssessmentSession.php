@@ -6,11 +6,21 @@ namespace App\Filament\Resources\AssessmentSessions\Pages;
 
 use App\Filament\Resources\AssessmentSessions\AssessmentSessionResource;
 use App\Models\AssessmentSession;
+use Filament\Actions\ViewAction;
 use Filament\Resources\Pages\EditRecord;
 
 class EditAssessmentSession extends EditRecord
 {
     protected static string $resource = AssessmentSessionResource::class;
+
+    protected function getHeaderActions(): array
+    {
+        return [
+            ViewAction::make()
+                ->label('Mode Pratinjau')
+                ->icon('heroicon-o-eye'),
+        ];
+    }
 
     protected function mutateFormDataBeforeFill(array $data): array
     {

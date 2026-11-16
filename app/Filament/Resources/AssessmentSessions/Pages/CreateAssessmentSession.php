@@ -12,6 +12,11 @@ class CreateAssessmentSession extends CreateRecord
 {
     protected static string $resource = AssessmentSessionResource::class;
 
+    public function getTitle(): string
+    {
+        return 'Buat Jadwal Pelaksanaan Ujian Baru';
+    }
+
     protected function mutateFormDataBeforeCreate(array $data): array
     {
         $data['created_by'] = auth()->id();

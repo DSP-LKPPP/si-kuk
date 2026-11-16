@@ -7,6 +7,7 @@ namespace App\Filament\Resources\AssessmentSessions;
 use App\Filament\Resources\AssessmentSessions\Pages\CreateAssessmentSession;
 use App\Filament\Resources\AssessmentSessions\Pages\EditAssessmentSession;
 use App\Filament\Resources\AssessmentSessions\Pages\ListAssessmentSessions;
+use App\Filament\Resources\AssessmentSessions\Pages\ViewAssessmentSession;
 use App\Filament\Resources\AssessmentSessions\RelationManagers\IssuesRelationManager;
 use App\Filament\Resources\AssessmentSessions\RelationManagers\PelaksanaRelationManager;
 use App\Filament\Resources\AssessmentSessions\RelationManagers\PengawasRelationManager;
@@ -59,6 +60,7 @@ class AssessmentSessionResource extends Resource
         return [
             'index' => ListAssessmentSessions::route('/'),
             'create' => CreateAssessmentSession::route('/create'),
+            'view' => ViewAssessmentSession::route('/{record}'),
             'edit' => EditAssessmentSession::route('/{record}/edit'),
         ];
     }

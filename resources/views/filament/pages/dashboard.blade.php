@@ -1,49 +1,57 @@
 <x-filament-panels::page>
     <div class="space-y-6">
 
-        {{-- 1. HERO GREETING BANNER --}}
-        <div class="relative overflow-hidden rounded-2xl bg-gradient-to-br from-indigo-900 via-indigo-800 to-slate-900 p-6 text-white shadow-xl dark:from-slate-900 dark:via-indigo-950 dark:to-slate-950 sm:p-8">
+        {{-- ============================================================== --}}
+        {{-- PRIORITAS 1: COMPACT HERO & QUICK COMMAND BAR                  --}}
+        {{-- ============================================================== --}}
+        <div class="relative overflow-hidden rounded-2xl bg-gradient-to-br from-indigo-900 via-indigo-800 to-slate-900 p-5 text-white shadow-xl dark:from-slate-900 dark:via-indigo-950 dark:to-slate-950 sm:p-6">
             <div class="absolute -right-12 -top-12 h-64 w-64 rounded-full bg-indigo-500/10 blur-3xl"></div>
             <div class="absolute -bottom-10 right-20 h-48 w-48 rounded-full bg-purple-500/15 blur-2xl"></div>
 
-            <div class="relative z-10 flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
-                <div class="space-y-2">
-                    <div class="flex flex-wrap items-center gap-2.5">
-                        <span class="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-indigo-100 backdrop-blur-md">
+            <div class="relative z-10 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                <div class="space-y-1.5">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-0.5 text-xs font-semibold text-indigo-100 backdrop-blur-md">
                             <span class="h-2 w-2 rounded-full bg-emerald-400 animate-pulse"></span>
                             {{ $roleBadge }}
                         </span>
-                        <span class="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-medium text-slate-200 backdrop-blur-md">
+                        <span class="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-0.5 text-xs font-medium text-slate-200 backdrop-blur-md">
                             <x-filament::icon icon="heroicon-o-calendar" class="h-3.5 w-3.5 text-indigo-300" />
                             {{ $currentDateFormatted }}
                         </span>
                     </div>
 
-                    <h1 class="text-2xl font-bold tracking-tight text-white sm:text-3xl">
+                    <h1 class="text-xl font-bold tracking-tight text-white sm:text-2xl">
                         {{ $greeting }}, {{ $user->name }}!
                     </h1>
 
-                    <p class="max-w-2xl text-sm leading-relaxed text-indigo-100/80 sm:text-base">
+                    <p class="max-w-2xl text-xs leading-relaxed text-indigo-100/80 sm:text-sm">
                         @if($isPimpinan && ! $isSuperAdmin)
-                            Selamat datang di portal ringkasan eksekutif. Anda dapat memantau indikator mutu, partisipasi responden, evaluasi pelaksana, serta potensi kendala pelaksanaan uji kompetensi secara menyeluruh.
+                            Pantau jadwal pelaksanaan ujian nasional pada kalender utama, indikator mutu, partisipasi responden, serta potensi kendala secara waktu nyata.
                         @else
-                            Selamat datang di pusat komando operasional KUK. Kelola sesi ujian, lakukan impor data hasil survei, konfigurasi instrumen evaluasi, dan pantau metrik analitik secara waktu nyata.
+                            Pusat komando jadwal & operasional KUK. Pantau kalender pelaksanaan ujian, kelola sesi, impor hasil survei, dan evaluasi metrik analitik.
                         @endif
                     </p>
                 </div>
 
                 {{-- Status Quick Info --}}
-                <div class="flex flex-shrink-0 flex-wrap items-center gap-3">
+                <div class="flex flex-shrink-0 flex-wrap items-center gap-2.5">
                     @if($isAdmin || $isSuperAdmin)
+                        <a href="{{ route('filament.admin.resources.assessment-sessions.create') }}"
+                           class="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-3.5 py-2 text-xs font-bold text-white shadow-lg shadow-emerald-500/25 transition hover:bg-emerald-400 focus:outline-none sm:text-sm">
+                            <x-filament::icon icon="heroicon-m-plus" class="h-4 w-4" />
+                            <span>Jadwal Baru</span>
+                        </a>
+
                         <a href="{{ route('filament.admin.resources.survey-submissions.import') }}"
-                           class="inline-flex items-center gap-2 rounded-xl bg-indigo-500 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-indigo-500/25 transition hover:bg-indigo-400 hover:shadow-indigo-500/40 focus:outline-none focus:ring-2 focus:ring-white/30">
+                           class="inline-flex items-center gap-2 rounded-xl bg-indigo-500 px-3.5 py-2 text-xs font-semibold text-white shadow-lg shadow-indigo-500/25 transition hover:bg-indigo-400 focus:outline-none sm:text-sm">
                             <x-filament::icon icon="heroicon-o-arrow-up-tray" class="h-4 w-4" />
                             <span>Impor Hasil Survei</span>
                         </a>
                     @endif
 
                     <a href="{{ route('filament.admin.pages.participant-survey-report') }}"
-                       class="inline-flex items-center gap-2 rounded-xl bg-white/10 px-4 py-2.5 text-sm font-semibold text-white backdrop-blur-md transition hover:bg-white/20 focus:outline-none">
+                       class="inline-flex items-center gap-2 rounded-xl bg-white/10 px-3.5 py-2 text-xs font-semibold text-white backdrop-blur-md transition hover:bg-white/20 focus:outline-none sm:text-sm">
                         <x-filament::icon icon="heroicon-o-chart-pie" class="h-4 w-4 text-indigo-300" />
                         <span>Lihat Analitik</span>
                     </a>
@@ -52,96 +60,108 @@
         </div>
 
         {{-- ============================================================== --}}
+        {{-- PRIORITAS 2 (UTAMA): KALENDER PELAKSANAAN UJIAN (GOOGLE STYLE) --}}
+        {{-- ============================================================== --}}
+        @include('filament.pages.partials.assessment-calendar')
+
+        {{-- ============================================================== --}}
         {{-- VIEW ROLE A: PIMPINAN & STAKEHOLDER (EXECUTIVE SURVEILLANCE)    --}}
         {{-- ============================================================== --}}
         @if($isPimpinan && ! $isSuperAdmin)
             <div class="space-y-6">
 
-                {{-- Executive KPI Grid --}}
-                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                    {{-- KPI 1: Responden --}}
-                    <div class="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm transition hover:shadow-md dark:border-slate-800 dark:bg-slate-900">
-                        <div class="flex items-center justify-between">
-                            <span class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Total Partisipan Survei</span>
-                            <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-400">
-                                <x-filament::icon icon="heroicon-o-users" class="h-5 w-5" />
-                            </div>
-                        </div>
-                        <div class="mt-3 flex items-baseline gap-2">
-                            <span class="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-3xl">
-                                {{ number_format($totalSubmissions, 0, ',', '.') }}
-                            </span>
-                            <span class="text-xs font-semibold text-emerald-600 dark:text-emerald-400">Responden</span>
-                        </div>
-                        <div class="mt-3 flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-500 dark:border-slate-800/80 dark:text-slate-400">
-                            <span>Peserta: <strong>{{ number_format($audienceCounts['peserta'], 0, ',', '.') }}</strong></span>
-                            <span>Pengawas: <strong>{{ number_format($audienceCounts['pengawas'], 0, ',', '.') }}</strong></span>
-                        </div>
+                {{-- PRIORITAS 3: Executive KPI Grid --}}
+                <div>
+                    <div class="mb-3 flex items-center justify-between">
+                        <h2 class="text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Ringkasan Indikator Eksekutif</h2>
+                        <span class="text-xs text-slate-400">Akumulasi data nasional</span>
                     </div>
 
-                    {{-- KPI 2: Program & Sesi --}}
-                    <div class="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm transition hover:shadow-md dark:border-slate-800 dark:bg-slate-900">
-                        <div class="flex items-center justify-between">
-                            <span class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Sesi Ujian Dipantau</span>
-                            <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400">
-                                <x-filament::icon icon="heroicon-o-calendar-days" class="h-5 w-5" />
+                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                        {{-- KPI 1: Responden --}}
+                        <div class="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm transition hover:shadow-md dark:border-slate-800 dark:bg-slate-900">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Total Partisipan Survei</span>
+                                <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-400">
+                                    <x-filament::icon icon="heroicon-o-users" class="h-5 w-5" />
+                                </div>
+                            </div>
+                            <div class="mt-3 flex items-baseline gap-2">
+                                <span class="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-3xl">
+                                    {{ number_format($totalSubmissions, 0, ',', '.') }}
+                                </span>
+                                <span class="text-xs font-semibold text-emerald-600 dark:text-emerald-400">Responden</span>
+                            </div>
+                            <div class="mt-3 flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-500 dark:border-slate-800/80 dark:text-slate-400">
+                                <span>Peserta: <strong>{{ number_format($audienceCounts['peserta'], 0, ',', '.') }}</strong></span>
+                                <span>Pengawas: <strong>{{ number_format($audienceCounts['pengawas'], 0, ',', '.') }}</strong></span>
                             </div>
                         </div>
-                        <div class="mt-3 flex items-baseline gap-2">
-                            <span class="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-3xl">
-                                {{ number_format($totalSessions, 0, ',', '.') }}
-                            </span>
-                            <span class="text-xs font-semibold text-blue-600 dark:text-blue-400">Program</span>
-                        </div>
-                        <div class="mt-3 flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-500 dark:border-slate-800/80 dark:text-slate-400">
-                            <span>Sesi Aktif: <strong>{{ number_format($activeSessions, 0, ',', '.') }}</strong></span>
-                            <span>Nasional</span>
-                        </div>
-                    </div>
 
-                    {{-- KPI 3: Lembaga Pelaksana --}}
-                    <div class="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm transition hover:shadow-md dark:border-slate-800 dark:bg-slate-900">
-                        <div class="flex items-center justify-between">
-                            <span class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Pelaksana Terdaftar (PUK)</span>
-                            <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-purple-50 text-purple-600 dark:bg-purple-950/60 dark:text-purple-400">
-                                <x-filament::icon icon="heroicon-o-building-office-2" class="h-5 w-5" />
+                        {{-- KPI 2: Program & Sesi --}}
+                        <div class="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm transition hover:shadow-md dark:border-slate-800 dark:bg-slate-900">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Sesi Ujian Dipantau</span>
+                                <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400">
+                                    <x-filament::icon icon="heroicon-o-calendar-days" class="h-5 w-5" />
+                                </div>
+                            </div>
+                            <div class="mt-3 flex items-baseline gap-2">
+                                <span class="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-3xl">
+                                    {{ number_format($totalSessions, 0, ',', '.') }}
+                                </span>
+                                <span class="text-xs font-semibold text-blue-600 dark:text-blue-400">Program</span>
+                            </div>
+                            <div class="mt-3 flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-500 dark:border-slate-800/80 dark:text-slate-400">
+                                <span>Sesi Aktif: <strong>{{ number_format($activeSessions, 0, ',', '.') }}</strong></span>
+                                <span>Nasional</span>
                             </div>
                         </div>
-                        <div class="mt-3 flex items-baseline gap-2">
-                            <span class="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-3xl">
-                                {{ number_format($totalPelaksana, 0, ',', '.') }}
-                            </span>
-                            <span class="text-xs font-semibold text-purple-600 dark:text-purple-400">Lembaga</span>
-                        </div>
-                        <div class="mt-3 flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-500 dark:border-slate-800/80 dark:text-slate-400">
-                            <span>Respon Pelaksana: <strong>{{ number_format($audienceCounts['pelaksana'], 0, ',', '.') }}</strong></span>
-                        </div>
-                    </div>
 
-                    {{-- KPI 4: Indeks Risiko / Kendala --}}
-                    <div class="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm transition hover:shadow-md dark:border-slate-800 dark:bg-slate-900">
-                        <div class="flex items-center justify-between">
-                            <span class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Laporan Kendala / Isu</span>
-                            <div class="flex h-10 w-10 items-center justify-center rounded-xl {{ $issueCount > 0 ? 'bg-amber-50 text-amber-600 dark:bg-amber-950/60 dark:text-amber-400' : 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400' }}">
-                                <x-filament::icon icon="{{ $issueCount > 0 ? 'heroicon-o-exclamation-triangle' : 'heroicon-o-shield-check' }}" class="h-5 w-5" />
+                        {{-- KPI 3: Lembaga Pelaksana --}}
+                        <div class="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm transition hover:shadow-md dark:border-slate-800 dark:bg-slate-900">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Pelaksana Terdaftar (PUK)</span>
+                                <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-purple-50 text-purple-600 dark:bg-purple-950/60 dark:text-purple-400">
+                                    <x-filament::icon icon="heroicon-o-building-office-2" class="h-5 w-5" />
+                                </div>
+                            </div>
+                            <div class="mt-3 flex items-baseline gap-2">
+                                <span class="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-3xl">
+                                    {{ number_format($totalPelaksana, 0, ',', '.') }}
+                                </span>
+                                <span class="text-xs font-semibold text-purple-600 dark:text-purple-400">Lembaga</span>
+                            </div>
+                            <div class="mt-3 flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-500 dark:border-slate-800/80 dark:text-slate-400">
+                                <span>Respon Pelaksana: <strong>{{ number_format($audienceCounts['pelaksana'], 0, ',', '.') }}</strong></span>
                             </div>
                         </div>
-                        <div class="mt-3 flex items-baseline gap-2">
-                            <span class="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-3xl">
-                                {{ $issueCount }}
-                            </span>
-                            <span class="text-xs font-semibold {{ $issueRate > 5 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400' }}">
-                                ({{ $issueRate }}% dari total)
-                            </span>
-                        </div>
-                        <div class="mt-3 flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-500 dark:border-slate-800/80 dark:text-slate-400">
-                            <span>Status: <strong>{{ $issueCount === 0 ? 'Nihil Insiden' : 'Terkendali' }}</strong></span>
-                            <span class="text-emerald-600 dark:text-emerald-400 font-medium">Monitoring 24/7</span>
+
+                        {{-- KPI 4: Indeks Risiko / Kendala --}}
+                        <div class="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm transition hover:shadow-md dark:border-slate-800 dark:bg-slate-900">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Laporan Kendala / Isu</span>
+                                <div class="flex h-10 w-10 items-center justify-center rounded-xl {{ $issueCount > 0 ? 'bg-amber-50 text-amber-600 dark:bg-amber-950/60 dark:text-amber-400' : 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400' }}">
+                                    <x-filament::icon icon="{{ $issueCount > 0 ? 'heroicon-o-exclamation-triangle' : 'heroicon-o-shield-check' }}" class="h-5 w-5" />
+                                </div>
+                            </div>
+                            <div class="mt-3 flex items-baseline gap-2">
+                                <span class="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-3xl">
+                                    {{ $issueCount }}
+                                </span>
+                                <span class="text-xs font-semibold {{ $issueRate > 5 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400' }}">
+                                    ({{ $issueRate }}% dari total)
+                                </span>
+                            </div>
+                            <div class="mt-3 flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-500 dark:border-slate-800/80 dark:text-slate-400">
+                                <span>Status: <strong>{{ $issueCount === 0 ? 'Nihil Insiden' : 'Terkendali' }}</strong></span>
+                                <span class="text-emerald-600 dark:text-emerald-400 font-medium">Monitoring 24/7</span>
+                            </div>
                         </div>
                     </div>
                 </div>
 
-                {{-- Executive Surveillance: 3 Pilar Laporan Utama --}}
+                {{-- PRIORITAS 4: Executive Surveillance: 3 Pilar Laporan Utama --}}
                 <div>
                     <div class="mb-3 flex items-center justify-between">
                         <h2 class="text-base font-bold text-slate-900 dark:text-white">Pusat Laporan & Evaluasi Mutu Nasional</h2>
@@ -238,7 +258,7 @@
                     </div>
                 </div>
 
-                {{-- Strategic Tables: Top Pelaksana & Sesi Terkini --}}
+                {{-- PRIORITAS 5: Strategic Tables: Top Pelaksana & Sesi Terkini --}}
                 <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
                     {{-- Top Pelaksana --}}
                     <div class="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
@@ -305,8 +325,6 @@
                     </div>
                 </div>
 
-                @include('filament.pages.partials.assessment-calendar')
-
             </div>
 
         {{-- ============================================================== --}}
@@ -315,54 +333,7 @@
         @else
             <div class="space-y-6">
 
-                {{-- Quick Actions Hub --}}
-                <div class="rounded-2xl border border-indigo-100 bg-indigo-50/50 p-5 dark:border-slate-800 dark:bg-slate-900/60">
-                    <div class="mb-3 flex items-center justify-between">
-                        <div class="flex items-center gap-2">
-                            <x-filament::icon icon="heroicon-m-bolt" class="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
-                            <h2 class="text-xs font-bold uppercase tracking-wider text-indigo-900 dark:text-indigo-200">
-                                Pusat Aksi Cepat Operasional
-                            </h2>
-                        </div>
-                        <span class="text-[11px] text-indigo-600 dark:text-indigo-400">Jalan pintas alur kerja</span>
-                    </div>
-
-                    <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                        <a href="{{ route('filament.admin.resources.survey-submissions.import') }}"
-                           class="flex flex-col items-center justify-center gap-2 rounded-xl border border-indigo-200 bg-white p-3 text-center shadow-sm transition hover:border-indigo-400 hover:shadow-md dark:border-slate-800 dark:bg-slate-800/90 dark:hover:border-indigo-600">
-                            <div class="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-500 text-white">
-                                <x-filament::icon icon="heroicon-o-arrow-up-tray" class="h-4 w-4" />
-                            </div>
-                            <span class="text-xs font-bold text-slate-800 dark:text-slate-100">Impor Hasil Kuesioner</span>
-                        </a>
-
-                        <a href="{{ route('filament.admin.resources.assessment-sessions.create') }}"
-                           class="flex flex-col items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white p-3 text-center shadow-sm transition hover:border-indigo-400 hover:shadow-md dark:border-slate-800 dark:bg-slate-800/90 dark:hover:border-indigo-600">
-                            <div class="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-500 text-white">
-                                <x-filament::icon icon="heroicon-o-plus" class="h-4 w-4" />
-                            </div>
-                            <span class="text-xs font-bold text-slate-800 dark:text-slate-100">Buat Sesi Ujian Baru</span>
-                        </a>
-
-                        <a href="{{ route('filament.admin.resources.survey-forms.index') }}"
-                           class="flex flex-col items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white p-3 text-center shadow-sm transition hover:border-indigo-400 hover:shadow-md dark:border-slate-800 dark:bg-slate-800/90 dark:hover:border-indigo-600">
-                            <div class="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-500 text-white">
-                                <x-filament::icon icon="heroicon-o-document-text" class="h-4 w-4" />
-                            </div>
-                            <span class="text-xs font-bold text-slate-800 dark:text-slate-100">Kelola Formulir Kuesioner</span>
-                        </a>
-
-                        <a href="{{ route('filament.admin.resources.users.index') }}"
-                           class="flex flex-col items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white p-3 text-center shadow-sm transition hover:border-indigo-400 hover:shadow-md dark:border-slate-800 dark:bg-slate-800/90 dark:hover:border-indigo-600">
-                            <div class="flex h-9 w-9 items-center justify-center rounded-lg bg-purple-500 text-white">
-                                <x-filament::icon icon="heroicon-o-users" class="h-4 w-4" />
-                            </div>
-                            <span class="text-xs font-bold text-slate-800 dark:text-slate-100">Manajemen Pengguna</span>
-                        </a>
-                    </div>
-                </div>
-
-                {{-- Operational Stat Cards --}}
+                {{-- PRIORITAS 3: Operational Stat Cards & Laporan Survei --}}
                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                     {{-- 1. Respon Masuk --}}
                     <div class="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
@@ -429,7 +400,7 @@
                     </div>
                 </div>
 
-                {{-- Akses 3 Laporan Survei --}}
+                {{-- PRIORITAS 4: Akses 3 Laporan Survei & Pusat Aksi Cepat Operasional --}}
                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
                     <a href="{{ route('filament.admin.pages.participant-survey-report') }}"
                        class="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-blue-400 hover:shadow-md dark:border-slate-800 dark:bg-slate-900">
@@ -474,7 +445,54 @@
                     </a>
                 </div>
 
-                {{-- Operational Detail: Batch Impor & Sesi Ujian --}}
+                {{-- Quick Actions Hub --}}
+                <div class="rounded-2xl border border-indigo-100 bg-indigo-50/50 p-5 dark:border-slate-800 dark:bg-slate-900/60">
+                    <div class="mb-3 flex items-center justify-between">
+                        <div class="flex items-center gap-2">
+                            <x-filament::icon icon="heroicon-m-bolt" class="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
+                            <h2 class="text-xs font-bold uppercase tracking-wider text-indigo-900 dark:text-indigo-200">
+                                Pusat Aksi Cepat Operasional
+                            </h2>
+                        </div>
+                        <span class="text-[11px] text-indigo-600 dark:text-indigo-400">Jalan pintas alur kerja</span>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                        <a href="{{ route('filament.admin.resources.survey-submissions.import') }}"
+                           class="flex flex-col items-center justify-center gap-2 rounded-xl border border-indigo-200 bg-white p-3 text-center shadow-sm transition hover:border-indigo-400 hover:shadow-md dark:border-slate-800 dark:bg-slate-800/90 dark:hover:border-indigo-600">
+                            <div class="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-500 text-white">
+                                <x-filament::icon icon="heroicon-o-arrow-up-tray" class="h-4 w-4" />
+                            </div>
+                            <span class="text-xs font-bold text-slate-800 dark:text-slate-100">Impor Hasil Kuesioner</span>
+                        </a>
+
+                        <a href="{{ route('filament.admin.resources.assessment-sessions.create') }}"
+                           class="flex flex-col items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white p-3 text-center shadow-sm transition hover:border-indigo-400 hover:shadow-md dark:border-slate-800 dark:bg-slate-800/90 dark:hover:border-indigo-600">
+                            <div class="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-500 text-white">
+                                <x-filament::icon icon="heroicon-o-plus" class="h-4 w-4" />
+                            </div>
+                            <span class="text-xs font-bold text-slate-800 dark:text-slate-100">Buat Sesi Ujian Baru</span>
+                        </a>
+
+                        <a href="{{ route('filament.admin.resources.survey-forms.index') }}"
+                           class="flex flex-col items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white p-3 text-center shadow-sm transition hover:border-indigo-400 hover:shadow-md dark:border-slate-800 dark:bg-slate-800/90 dark:hover:border-indigo-600">
+                            <div class="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-500 text-white">
+                                <x-filament::icon icon="heroicon-o-document-text" class="h-4 w-4" />
+                            </div>
+                            <span class="text-xs font-bold text-slate-800 dark:text-slate-100">Kelola Formulir Kuesioner</span>
+                        </a>
+
+                        <a href="{{ route('filament.admin.resources.users.index') }}"
+                           class="flex flex-col items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white p-3 text-center shadow-sm transition hover:border-indigo-400 hover:shadow-md dark:border-slate-800 dark:bg-slate-800/90 dark:hover:border-indigo-600">
+                            <div class="flex h-9 w-9 items-center justify-center rounded-lg bg-purple-500 text-white">
+                                <x-filament::icon icon="heroicon-o-users" class="h-4 w-4" />
+                            </div>
+                            <span class="text-xs font-bold text-slate-800 dark:text-slate-100">Manajemen Pengguna</span>
+                        </a>
+                    </div>
+                </div>
+
+                {{-- PRIORITAS 5: Operational Detail: Batch Impor & Sesi Ujian --}}
                 <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
                     {{-- Status Batch Impor Terakhir --}}
                     <div class="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
@@ -565,8 +583,6 @@
                         </div>
                     </div>
                 </div>
-
-                @include('filament.pages.partials.assessment-calendar')
 
             </div>
         @endif
