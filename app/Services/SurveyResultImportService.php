@@ -118,11 +118,9 @@ class SurveyResultImportService
                         break;
                     }
                 }
-            } elseif ($metaTarget === 'metadata:assessment_date' || self::isTimestampHeader($normHeader)) {
+            } elseif ($metaTarget === 'metadata:assessment_date') {
                 foreach (array_slice($colValues, 0, 200) as $rawDateVal) {
-                    $dt = $metaTarget === 'metadata:assessment_date'
-                        ? self::parseDate($rawDateVal)
-                        : self::parseDateTime($rawDateVal);
+                    $dt = self::parseDate($rawDateVal);
                     if ($dt) {
                         $parsedDates[] = $dt->toDateString();
                     }
@@ -1003,12 +1001,22 @@ class SurveyResultImportService
         $typeId = $config['questionnaire_type_id'] ?? QuestionnaireType::query()->where('is_active', true)->orderBy('id')->value('id');
         $levelId = $config['questionnaire_level_id'] ?? QuestionnaireLevel::query()->where('is_active', true)->orderBy('sort_order')->orderBy('id')->value('id');
 
-        $startsAt = isset($config['starts_at']) && $config['starts_at'] !== null
+        $startsAt = isset($config['starts_at']) && $config['starts_at'] !== null && $config['starts_at'] !== ''
             ? Carbon::parse((string) $config['starts_at'])
-            : now()->startOfDay();
-        $endsAt = isset($config['ends_at']) && $config['ends_at'] !== null
+            : null;
+        $endsAt = isset($config['ends_at']) && $config['ends_at'] !== null && $config['ends_at'] !== ''
             ? Carbon::parse((string) $config['ends_at'])
-            : $startsAt->copy()->endOfDay()->addDay();
+            : null;
+
+        $metadata = [
+            'created_via' => 'survey_result_import',
+        ];
+        if (! empty($config['assessment_date'])) {
+            $metadata['assessment_date'] = (string) $config['assessment_date'];
+        }
+        if (! empty($config['assessment_date_end'])) {
+            $metadata['assessment_date_end'] = (string) $config['assessment_date_end'];
+        }
 
         return AssessmentSession::query()->create([
             'questionnaire_type_id' => $typeId ?: null,
@@ -1018,11 +1026,9 @@ class SurveyResultImportService
             'location' => $deliveryMode === 'online' ? null : (isset($config['location']) && trim((string) $config['location']) !== '' ? trim((string) $config['location']) : null),
             'status' => 'open',
             'starts_at' => $startsAt,
-            'ends_at' => $endsAt->lte($startsAt) ? $startsAt->copy()->addHours(8) : $endsAt,
+            'ends_at' => ($startsAt && $endsAt && $endsAt->lte($startsAt)) ? $startsAt->copy()->addHours(8) : $endsAt,
             'created_by' => $userId,
-            'metadata' => [
-                'created_via' => 'survey_result_import',
-            ],
+            'metadata' => $metadata,
         ]);
     }
 
@@ -1160,9 +1166,6 @@ class SurveyResultImportService
         $dates = [];
 
         foreach ($submissions as $sub) {
-            if ($sub->submitted_at) {
-                $dates[] = $sub->submitted_at->copy();
-            }
             if ($sub->assessment_date) {
                 $dates[] = $sub->assessment_date->copy();
             }
@@ -1224,32 +1227,28 @@ class SurveyResultImportService
             $sessionMeta['last_import_batch_id'] = $batchId;
         }
 
-        $updates = ['metadata' => $sessionMeta];
-
-        if ($session->delivery_mode === 'ujian_daerah' && $uniqueLocations !== [] && (empty($session->location) || $session->location === 'Lokasi Ujian')) {
-            $updates['location'] = Str::limit(implode(' · ', array_slice($uniqueLocations, 0, 2)), 255, '');
-        }
-
         if ($dates !== []) {
-            // Filter tanggal yang valid (rentang tahun wajar untuk sistem ujian: 2020 - 2100)
+            // Filter tanggal pelaksanaan yang valid dari kolom Tanggal Pelaksanaan (2020 - 2100)
             $validDates = array_values(array_filter($dates, static function (Carbon $d): bool {
                 return $d->year >= 2020 && $d->year <= 2100;
             }));
 
             if ($validDates !== []) {
                 usort($validDates, static fn (Carbon $a, Carbon $b): int => $a->timestamp <=> $b->timestamp);
-                $earliest = $validDates[0]->copy()->startOfDay();
-                $latest = $validDates[count($validDates) - 1]->copy()->endOfDay();
-
-                // Perbarui starts_at jika belum ada atau nilai sekarang tidak valid (< 2020) atau earliest lebih awal
-                if (! $session->starts_at || $session->starts_at->year < 2020 || $earliest->lt($session->starts_at)) {
-                    $updates['starts_at'] = $earliest;
-                }
-                // Perbarui ends_at jika belum ada atau nilai sekarang tidak valid (< 2020) atau latest lebih akhir
-                if (! $session->ends_at || $session->ends_at->year < 2020 || $latest->gt($session->ends_at)) {
-                    $updates['ends_at'] = $latest;
-                }
+                $uniqueDateStrings = array_values(array_unique(array_map(
+                    static fn (Carbon $d): string => $d->format('Y-m-d'),
+                    $validDates,
+                )));
+                $sessionMeta['assessment_date'] = $uniqueDateStrings[0];
+                $sessionMeta['assessment_date_end'] = $uniqueDateStrings[count($uniqueDateStrings) - 1];
+                $sessionMeta['assessment_dates'] = $uniqueDateStrings;
             }
+        }
+
+        $updates = ['metadata' => $sessionMeta];
+
+        if ($session->delivery_mode === 'ujian_daerah' && $uniqueLocations !== [] && (empty($session->location) || $session->location === 'Lokasi Ujian')) {
+            $updates['location'] = Str::limit(implode(' · ', array_slice($uniqueLocations, 0, 2)), 255, '');
         }
 
         if ($session->status === 'draft') {
@@ -2012,5 +2011,494 @@ class SurveyResultImportService
     {
         return in_array($value, ['email', 'email address', 'alamat email', 'alamat e mail', 'alamat surel', 'surel', 'e mail'], true)
             || str_starts_with($value, 'email address ');
+    }
+
+    /**
+     * Hasilkan spesifikasi standar Google Form (kolom identitas/atribut melekat + kendala + pertanyaan evaluasi)
+     * yang selaras langsung dengan struktur tabel database (assessment_sessions, survey_submissions, survey_submission_issues, survey_questions).
+     *
+     * @return array{
+     *     title: string,
+     *     audience: string,
+     *     delivery_mode: string,
+     *     metadata_fields: list<array<string, mixed>>,
+     *     question_fields: list<array<string, mixed>>,
+     *     all_headers: list<string>,
+     *     sample_row: list<string>
+     * }
+     */
+    public static function googleFormStandardSpecification(
+        string $audience = 'peserta',
+        string $deliveryMode = 'online',
+        ?int $formId = null,
+    ): array {
+        $audience = in_array($audience, ['peserta', 'pengawas', 'pelaksana'], true) ? $audience : 'peserta';
+        $deliveryMode = in_array($audience, ['pengawas', 'pelaksana'], true)
+            ? 'ujian_daerah'
+            : (in_array($deliveryMode, ['online', 'ujian_daerah'], true) ? $deliveryMode : 'online');
+
+        $title = match ($audience) {
+            'pengawas' => 'Standar Google Form · Pengawas Ujian Daerah (Onsite)',
+            'pelaksana' => 'Standar Google Form · Penyelenggara / Pelaksana Ujian Daerah (Onsite)',
+            default => $deliveryMode === 'online'
+                ? 'Standar Google Form · Peserta Ujian Online (Daring)'
+                : 'Standar Google Form · Peserta Ujian Daerah (Onsite)',
+        };
+
+        $metadataFields = match ($audience) {
+            'pengawas' => [
+                [
+                    'header' => 'Timestamp',
+                    'google_form_type' => 'Otomatis Google Form',
+                    'db_column' => 'survey_submissions.submitted_at',
+                    'required' => true,
+                    'sample' => '2025-05-17 14:15:00',
+                    'note' => 'Waktu pengiriman kuesioner (bukan Tanggal Pelaksanaan ujian).',
+                ],
+                [
+                    'header' => 'Email Address',
+                    'google_form_type' => 'Setelan Kumpulkan Email',
+                    'db_column' => 'survey_submissions.respondent_email',
+                    'required' => false,
+                    'sample' => 'pengawas.ujian@lkpp.go.id',
+                    'note' => 'Digunakan untuk deteksi duplikat dan pengaitan akun Pengawas.',
+                ],
+                [
+                    'header' => 'Tanggal Pelaksanaan',
+                    'google_form_type' => 'Tanggal (Date)',
+                    'db_column' => 'survey_submissions.assessment_date',
+                    'required' => true,
+                    'sample' => '2025-05-17',
+                    'note' => 'Acuan utama Tanggal Pelaksanaan pada Kalender (starts_at & ends_at dibiarkan nullable).',
+                ],
+                [
+                    'header' => 'Pengawas Ujian',
+                    'google_form_type' => 'Dropdown / Jawaban Singkat',
+                    'db_column' => 'survey_submissions.respondent_name & main_proctor_name',
+                    'required' => true,
+                    'sample' => 'Laksamana',
+                    'note' => 'Nama Pengawas Ujian yang bertugas.',
+                ],
+                [
+                    'header' => 'Pelaksana Uji Kompetensi',
+                    'google_form_type' => 'Dropdown / Jawaban Singkat',
+                    'db_column' => 'assessment_sessions.name & survey_submissions.execution_label',
+                    'required' => true,
+                    'sample' => 'Balai Diklat Aparatur KKP',
+                    'note' => 'Kunci pengelompokan otomatis Data Pelaksana Ujian.',
+                ],
+                [
+                    'header' => 'Lokasi Pelaksanaan',
+                    'google_form_type' => 'Jawaban Singkat',
+                    'db_column' => 'assessment_sessions.location & survey_submissions.location',
+                    'required' => true,
+                    'sample' => 'TUK BDA Sukamandi',
+                    'note' => 'Nama Tempat Uji Kompetensi (TUK).',
+                ],
+                [
+                    'header' => 'Tuliskan kendala yang terjadi pada saat pelaksanaan uji kompetensi secara keseluruhaan (Bila ada)',
+                    'google_form_type' => 'Paragraf (Opsional)',
+                    'db_column' => 'survey_submission_issues.issue_description',
+                    'required' => false,
+                    'sample' => 'Tidak ada kendala',
+                    'note' => 'Otomatis dipisahkan ke tabel Kendala & Penanganan bila berisi kendala nyata.',
+                ],
+            ],
+            'pelaksana' => [
+                [
+                    'header' => 'Timestamp',
+                    'google_form_type' => 'Otomatis Google Form',
+                    'db_column' => 'survey_submissions.submitted_at',
+                    'required' => true,
+                    'sample' => '2025-05-17 15:00:00',
+                    'note' => 'Waktu pengiriman kuesioner (bukan Tanggal Pelaksanaan ujian).',
+                ],
+                [
+                    'header' => 'Email Address',
+                    'google_form_type' => 'Setelan Kumpulkan Email',
+                    'db_column' => 'survey_submissions.respondent_email',
+                    'required' => false,
+                    'sample' => 'penyelenggara@instansi.go.id',
+                    'note' => 'Digunakan untuk pengaitan akun Penyelenggara.',
+                ],
+                [
+                    'header' => 'Pelaksana Uji Kompetensi',
+                    'google_form_type' => 'Dropdown / Jawaban Singkat',
+                    'db_column' => 'assessment_sessions.name & survey_submissions.execution_label',
+                    'required' => true,
+                    'sample' => 'Balai Diklat Aparatur KKP',
+                    'note' => 'Kunci pengelompokan otomatis Data Pelaksana Ujian.',
+                ],
+                [
+                    'header' => 'Tanggal Pelaksanaan',
+                    'google_form_type' => 'Tanggal (Date)',
+                    'db_column' => 'survey_submissions.assessment_date',
+                    'required' => true,
+                    'sample' => '2025-05-17',
+                    'note' => 'Acuan utama Tanggal Pelaksanaan pada Kalender (starts_at & ends_at dibiarkan nullable).',
+                ],
+                [
+                    'header' => 'Pengawas Ujian',
+                    'google_form_type' => 'Dropdown / Jawaban Singkat',
+                    'db_column' => 'survey_submissions.main_proctor_name',
+                    'required' => true,
+                    'sample' => 'Laksamana',
+                    'note' => 'Nama Pengawas Ujian yang dievaluasi oleh Penyelenggara.',
+                ],
+                [
+                    'header' => 'Pengajar/Fasilitator Pelatihan',
+                    'google_form_type' => 'Jawaban Singkat',
+                    'db_column' => 'survey_submissions.facilitator_name',
+                    'required' => false,
+                    'sample' => 'Dr. Budi Santoso',
+                    'note' => 'Nama pengajar atau fasilitator pelatihan.',
+                ],
+                [
+                    'header' => 'Lokasi Pelaksanaan',
+                    'google_form_type' => 'Jawaban Singkat',
+                    'db_column' => 'assessment_sessions.location & survey_submissions.location',
+                    'required' => true,
+                    'sample' => 'TUK BDA Sukamandi',
+                    'note' => 'Nama lokasi TUK pelaksanaan.',
+                ],
+                [
+                    'header' => 'Tuliskan kendala yang terjadi pada saat pelaksanaan uji kompetensi (bila ada)',
+                    'google_form_type' => 'Paragraf (Opsional)',
+                    'db_column' => 'survey_submission_issues.issue_description',
+                    'required' => false,
+                    'sample' => 'Tidak ada kendala',
+                    'note' => 'Otomatis dipisahkan ke tabel Kendala & Penanganan bila berisi kendala nyata.',
+                ],
+            ],
+            default => $deliveryMode === 'online'
+                ? [
+                    [
+                        'header' => 'Timestamp',
+                        'google_form_type' => 'Otomatis Google Form',
+                        'db_column' => 'survey_submissions.submitted_at',
+                        'required' => true,
+                        'sample' => '2025-05-17 11:30:00',
+                        'note' => 'Waktu pengiriman kuesioner (bukan Tanggal Pelaksanaan ujian).',
+                    ],
+                    [
+                        'header' => 'Email Address',
+                        'google_form_type' => 'Setelan Kumpulkan Email',
+                        'db_column' => 'survey_submissions.respondent_email',
+                        'required' => true,
+                        'sample' => 'peserta.online@instansi.go.id',
+                        'note' => 'Email responden untuk deteksi duplikat & sinkronisasi akun Peserta.',
+                    ],
+                    [
+                        'header' => 'Data pelaksanaan Ujian',
+                        'google_form_type' => 'Dropdown / Pilihan Ganda',
+                        'db_column' => 'assessment_sessions.name & survey_submissions.execution_label',
+                        'required' => true,
+                        'sample' => 'Ujian Khusus satu Instansi',
+                        'note' => 'Kategori pelaksanaan daring (kunci pengelompokan otomatis).',
+                    ],
+                    [
+                        'header' => 'Tanggal Pelaksanaan Ujian',
+                        'google_form_type' => 'Tanggal (Date)',
+                        'db_column' => 'survey_submissions.assessment_date',
+                        'required' => true,
+                        'sample' => '2025-05-17',
+                        'note' => 'Acuan utama Tanggal Pelaksanaan pada Kalender (starts_at & ends_at dibiarkan nullable).',
+                    ],
+                    [
+                        'header' => 'Lokasi Ujian',
+                        'google_form_type' => 'Jawaban Singkat',
+                        'db_column' => 'survey_submissions.location',
+                        'required' => false,
+                        'sample' => 'Kantor (Daring)',
+                        'note' => 'Lokasi peserta mengikuti ujian daring.',
+                    ],
+                    [
+                        'header' => 'Nama Lengkap',
+                        'google_form_type' => 'Jawaban Singkat',
+                        'db_column' => 'survey_submissions.respondent_name',
+                        'required' => true,
+                        'sample' => 'Maulana Aditiya Wilman',
+                        'note' => 'Otomatis dinormalisasi ke Title Case.',
+                    ],
+                    [
+                        'header' => 'Usia',
+                        'google_form_type' => 'Pilihan Ganda',
+                        'db_column' => 'survey_submissions.age_group',
+                        'required' => false,
+                        'sample' => '26 - 35 Tahun',
+                        'note' => 'Rentang usia atau angka usia peserta.',
+                    ],
+                    [
+                        'header' => 'Pekerjaan',
+                        'google_form_type' => 'Pilihan Ganda',
+                        'db_column' => 'survey_submissions.occupation',
+                        'required' => false,
+                        'sample' => 'ASN',
+                        'note' => 'Contoh: ASN, TNI, POLRI, BUMN/BUMD, Swasta.',
+                    ],
+                    [
+                        'header' => 'Pendidikan Terakhir',
+                        'google_form_type' => 'Pilihan Ganda',
+                        'db_column' => 'survey_submissions.education',
+                        'required' => false,
+                        'sample' => 'D4/S1/Sederajat',
+                        'note' => 'Jenjang pendidikan terakhir peserta.',
+                    ],
+                    [
+                        'header' => 'Asal Instansi',
+                        'google_form_type' => 'Jawaban Singkat',
+                        'db_column' => 'survey_submissions.institution',
+                        'required' => true,
+                        'sample' => 'Bawaslu',
+                        'note' => 'Instansi asal peserta (akronim distandarisasi otomatis).',
+                    ],
+                    [
+                        'header' => 'Nama Pengawas Utama di BreakoutRoom',
+                        'google_form_type' => 'Dropdown',
+                        'db_column' => 'survey_submissions.main_proctor_name',
+                        'required' => true,
+                        'sample' => 'Laksamana',
+                        'note' => 'Masuk ke daftar Pengawas Utama pada sesi ujian.',
+                    ],
+                    [
+                        'header' => 'Nama Pengawas Penanganan Kendala (bila ada kendala)',
+                        'google_form_type' => 'Dropdown (Opsional)',
+                        'db_column' => 'survey_submission_issues.issue_handler_name',
+                        'required' => false,
+                        'sample' => '',
+                        'note' => 'Khusus Ujian Online bila peserta mengalami kendala teknis.',
+                    ],
+                    [
+                        'header' => 'Catatan kendala yang dialami (bila ada kendala)',
+                        'google_form_type' => 'Paragraf (Opsional)',
+                        'db_column' => 'survey_submission_issues.issue_description',
+                        'required' => false,
+                        'sample' => 'Tidak ada kendala',
+                        'note' => 'Otomatis masuk ke tab Kendala & Penanganan jika berisi kendala nyata.',
+                    ],
+                ]
+                : [
+                    [
+                        'header' => 'Timestamp',
+                        'google_form_type' => 'Otomatis Google Form',
+                        'db_column' => 'survey_submissions.submitted_at',
+                        'required' => true,
+                        'sample' => '2025-05-17 13:50:00',
+                        'note' => 'Waktu pengiriman kuesioner (bukan Tanggal Pelaksanaan ujian).',
+                    ],
+                    [
+                        'header' => 'Email Address',
+                        'google_form_type' => 'Setelan Kumpulkan Email',
+                        'db_column' => 'survey_submissions.respondent_email',
+                        'required' => true,
+                        'sample' => 'peserta.daerah@instansi.go.id',
+                        'note' => 'Email responden untuk deteksi duplikat & sinkronisasi akun Peserta.',
+                    ],
+                    [
+                        'header' => 'NIK/NIP',
+                        'google_form_type' => 'Jawaban Singkat',
+                        'db_column' => 'survey_submissions.identity_number',
+                        'required' => true,
+                        'sample' => '198806202010121004',
+                        'note' => 'Nomor identitas peserta untuk pencocokan akun otomatis.',
+                    ],
+                    [
+                        'header' => 'Tanggal Pelaksanaan',
+                        'google_form_type' => 'Tanggal (Date)',
+                        'db_column' => 'survey_submissions.assessment_date',
+                        'required' => true,
+                        'sample' => '2025-05-17',
+                        'note' => 'Acuan utama Tanggal Pelaksanaan pada Kalender (starts_at & ends_at dibiarkan nullable).',
+                    ],
+                    [
+                        'header' => 'Lokasi Pelaksanaan',
+                        'google_form_type' => 'Jawaban Singkat',
+                        'db_column' => 'assessment_sessions.location & survey_submissions.location',
+                        'required' => true,
+                        'sample' => 'TUK BDA Sukamandi',
+                        'note' => 'Nama lokasi TUK pelaksanaan ujian daerah.',
+                    ],
+                    [
+                        'header' => 'Nama Lengkap (Tanpa Gelar)',
+                        'google_form_type' => 'Jawaban Singkat',
+                        'db_column' => 'survey_submissions.respondent_name',
+                        'required' => true,
+                        'sample' => 'Adi Surya',
+                        'note' => 'Otomatis dinormalisasi ke Title Case.',
+                    ],
+                    [
+                        'header' => 'Usia (diisi dengan angka saja)',
+                        'google_form_type' => 'Jawaban Singkat / Angka',
+                        'db_column' => 'survey_submissions.age_group',
+                        'required' => false,
+                        'sample' => '36',
+                        'note' => 'Usia responden.',
+                    ],
+                    [
+                        'header' => 'Pekerjaan',
+                        'google_form_type' => 'Pilihan Ganda',
+                        'db_column' => 'survey_submissions.occupation',
+                        'required' => false,
+                        'sample' => 'ASN',
+                        'note' => 'Contoh: ASN, TNI, POLRI, BUMN/BUMD, Swasta.',
+                    ],
+                    [
+                        'header' => 'Pendidikan Terakhir',
+                        'google_form_type' => 'Pilihan Ganda',
+                        'db_column' => 'survey_submissions.education',
+                        'required' => false,
+                        'sample' => 'D4/S1/Sederajat',
+                        'note' => 'Jenjang pendidikan terakhir peserta.',
+                    ],
+                    [
+                        'header' => 'Asal Instansi',
+                        'google_form_type' => 'Jawaban Singkat',
+                        'db_column' => 'survey_submissions.institution',
+                        'required' => true,
+                        'sample' => 'KKP',
+                        'note' => 'Instansi asal peserta.',
+                    ],
+                    [
+                        'header' => 'Nama Pengawas Ujian',
+                        'google_form_type' => 'Dropdown',
+                        'db_column' => 'survey_submissions.main_proctor_name',
+                        'required' => true,
+                        'sample' => 'Laksamana',
+                        'note' => 'Nama Pengawas Ujian yang bertugas di lokasi TUK.',
+                    ],
+                    [
+                        'header' => 'Pelaksana Uji Kompetensi',
+                        'google_form_type' => 'Dropdown / Jawaban Singkat',
+                        'db_column' => 'assessment_sessions.name & survey_submissions.execution_label',
+                        'required' => true,
+                        'sample' => 'Balai Diklat Aparatur KKP',
+                        'note' => 'Kunci pengelompokan otomatis Data Pelaksana Ujian.',
+                    ],
+                    [
+                        'header' => 'Catatan kendala yang dialami (bila ada kendala)',
+                        'google_form_type' => 'Paragraf (Opsional)',
+                        'db_column' => 'survey_submission_issues.issue_description',
+                        'required' => false,
+                        'sample' => 'Tidak ada kendala',
+                        'note' => 'Otomatis masuk ke tab Kendala & Penanganan bila ada kendala.',
+                    ],
+                ],
+        };
+
+        $questionFields = [];
+        if ($formId) {
+            $form = SurveyForm::with('versions.sections.questions.options')->find($formId);
+            $version = $form?->versions->sortByDesc('version')->first();
+            foreach ($version?->sections ?? [] as $section) {
+                foreach ($section->questions->where('is_active', true)->sortBy('sort_order') as $q) {
+                    $opts = $q->options->pluck('label')->all();
+                    $questionFields[] = [
+                        'section' => $section->title,
+                        'header' => $q->label,
+                        'type' => $q->type,
+                        'google_form_type' => self::googleFormTypeLabel($q->type, $opts, is_array($q->config) ? $q->config : []),
+                        'options' => $opts,
+                        'sample' => self::sampleAnswerForQuestion($q->type, $opts, is_array($q->config) ? $q->config : []),
+                    ];
+                }
+            }
+        }
+
+        if ($questionFields === []) {
+            $defaultSections = SurveySubmissionService::defaultTemplateSectionsFor($audience, $deliveryMode);
+            foreach ($defaultSections as $section) {
+                foreach ($section['questions'] ?? [] as $q) {
+                    $opts = array_values(array_filter(array_map(
+                        static fn ($o): string => is_array($o) ? (string) ($o['label'] ?? '') : (string) $o,
+                        $q['options'] ?? [],
+                    )));
+                    $type = (string) ($q['type'] ?? 'text');
+                    $cfg = is_array($q['config'] ?? null) ? $q['config'] : [];
+                    $questionFields[] = [
+                        'section' => (string) ($section['title'] ?? 'Pertanyaan Evaluasi'),
+                        'header' => (string) ($q['label'] ?? ''),
+                        'type' => $type,
+                        'google_form_type' => self::googleFormTypeLabel($type, $opts, $cfg),
+                        'options' => $opts,
+                        'sample' => self::sampleAnswerForQuestion($type, $opts, $cfg),
+                    ];
+                }
+            }
+        }
+
+        $allHeaders = array_merge(
+            array_column($metadataFields, 'header'),
+            array_column($questionFields, 'header'),
+        );
+        $sampleRow = array_merge(
+            array_column($metadataFields, 'sample'),
+            array_column($questionFields, 'sample'),
+        );
+
+        return [
+            'title' => $title,
+            'audience' => $audience,
+            'delivery_mode' => $deliveryMode,
+            'metadata_fields' => $metadataFields,
+            'question_fields' => $questionFields,
+            'all_headers' => $allHeaders,
+            'sample_row' => $sampleRow,
+        ];
+    }
+
+    public static function generateStandardCsvTemplate(
+        string $audience = 'peserta',
+        string $deliveryMode = 'online',
+        ?int $formId = null,
+    ): string {
+        $spec = self::googleFormStandardSpecification($audience, $deliveryMode, $formId);
+        $handle = fopen('php://temp', 'r+');
+        if ($handle === false) {
+            return '';
+        }
+
+        // UTF-8 BOM for Excel compatibility
+        fwrite($handle, "\xEF\xBB\xBF");
+        fputcsv($handle, $spec['all_headers']);
+        fputcsv($handle, $spec['sample_row']);
+        rewind($handle);
+        $csv = (string) stream_get_contents($handle);
+        fclose($handle);
+
+        return $csv;
+    }
+
+    private static function googleFormTypeLabel(string $type, array $options = [], array $config = []): string
+    {
+        return match ($type) {
+            'radio' => 'Pilihan Ganda ('.($options !== [] ? implode(' / ', array_slice($options, 0, 3)) : 'Ya / Tidak').')',
+            'select' => 'Dropdown',
+            'checkbox' => 'Kotak Centang (Checkbox)',
+            'linear_scale' => 'Skala Linier ('.($config['scale_min'] ?? 1).' s/d '.($config['scale_max'] ?? 4).')',
+            'rating' => 'Rating (1 s/d '.($config['rating_max'] ?? 5).')',
+            'date' => 'Tanggal (Date)',
+            'time' => 'Waktu (Time)',
+            'number' => 'Jawaban Singkat (Angka)',
+            'textarea' => 'Paragraf',
+            default => 'Jawaban Singkat',
+        };
+    }
+
+    private static function sampleAnswerForQuestion(string $type, array $options = [], array $config = []): string
+    {
+        if ($options !== []) {
+            return (string) $options[0];
+        }
+
+        return match ($type) {
+            'linear_scale' => (string) ($config['scale_max'] ?? 4),
+            'rating' => (string) ($config['rating_max'] ?? 5),
+            'radio', 'select' => 'Ya',
+            'number' => '100',
+            'date' => '2025-05-17',
+            'time' => '08:00',
+            'textarea' => 'Pelaksanaan sudah berjalan baik dan lancar.',
+            default => 'Baik',
+        };
     }
 }

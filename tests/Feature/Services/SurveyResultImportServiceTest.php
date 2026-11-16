@@ -160,6 +160,9 @@ CSV;
     $session = $sessions->first();
     expect($session->name)->toBe('Balai Diklat Aparatur KKP')
         ->and($session->delivery_mode)->toBe('ujian_daerah')
+        ->and($session->starts_at)->toBeNull()
+        ->and($session->ends_at)->toBeNull()
+        ->and($session->metadata['assessment_date'] ?? null)->toBe('2025-01-23')
         ->and($session->submissions()->where('respondent_type', 'peserta')->count())->toBe(1)
         ->and($session->submissions()->where('respondent_type', 'pengawas')->count())->toBe(1)
         ->and($session->submissions()->where('respondent_type', 'pelaksana')->count())->toBe(1);
@@ -206,4 +209,20 @@ CSV;
         ->and($pelaksanaSub->fresh()->user_id)->not->toBeNull()
         ->and($session->fresh()->pengawas()->where('users.id', $pengawasSub->fresh()->user_id)->exists())->toBeTrue()
         ->and($session->fresh()->pelaksana()->where('users.id', $pelaksanaSub->fresh()->user_id)->exists())->toBeTrue();
+});
+
+test('generates standard google form specification and csv template from database schema', function () {
+    $specOnline = SurveyResultImportService::googleFormStandardSpecification('peserta', 'online');
+    $specDaerah = SurveyResultImportService::googleFormStandardSpecification('peserta', 'ujian_daerah');
+    $specPengawas = SurveyResultImportService::googleFormStandardSpecification('pengawas', 'ujian_daerah');
+    $specPelaksana = SurveyResultImportService::googleFormStandardSpecification('pelaksana', 'ujian_daerah');
+
+    expect($specOnline['all_headers'])->toContain('Timestamp', 'Data pelaksanaan Ujian', 'Tanggal Pelaksanaan Ujian', 'Nama Pengawas Utama di BreakoutRoom')
+        ->and($specDaerah['all_headers'])->toContain('Timestamp', 'Pelaksana Uji Kompetensi', 'Tanggal Pelaksanaan', 'NIK/NIP')
+        ->and($specPengawas['all_headers'])->toContain('Timestamp', 'Tanggal Pelaksanaan', 'Pengawas Ujian', 'Pelaksana Uji Kompetensi')
+        ->and($specPelaksana['all_headers'])->toContain('Timestamp', 'Pelaksana Uji Kompetensi', 'Tanggal Pelaksanaan', 'Pengajar/Fasilitator Pelatihan');
+
+    $csv = SurveyResultImportService::generateStandardCsvTemplate('peserta', 'online');
+    expect($csv)->toContain('Tanggal Pelaksanaan Ujian')
+        ->and($csv)->toContain('Ujian Khusus satu Instansi');
 });

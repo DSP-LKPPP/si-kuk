@@ -83,6 +83,10 @@ class ImportSurveyResults extends Page implements HasForms
 
     public bool $importFinished = false;
 
+    public bool $googleFormStandardModalOpen = false;
+
+    public string $standardSpecTab = 'peserta_online';
+
     public function mount(): void
     {
         $sessionId = request()->integer('assessment_session_id') ?: null;
@@ -435,8 +439,10 @@ class ImportSurveyResults extends Page implements HasForms
                     'delivery_mode' => $state['delivery_mode'] ?? ($verifiedInspection['analysis']['delivery_mode_hint'] ?? 'online'),
                     'questionnaire_type_id' => $state['questionnaire_type_id'] ?? null,
                     'questionnaire_level_id' => $state['questionnaire_level_id'] ?? null,
-                    'starts_at' => $dateRange['min'] ?? null,
-                    'ends_at' => $dateRange['max'] ?? null,
+                    'starts_at' => null,
+                    'ends_at' => null,
+                    'assessment_date' => $dateRange['min'] ?? null,
+                    'assessment_date_end' => $dateRange['max'] ?? null,
                 ], auth()->id());
                 $resolvedSessionId = $createdSession->id;
                 $this->data['assessment_session_id'] = $resolvedSessionId;
@@ -545,6 +551,82 @@ class ImportSurveyResults extends Page implements HasForms
         }
         $this->previewDialogOpen = true;
         $this->previewDialogMinimized = false;
+    }
+
+    public function openGoogleFormStandardModal(?string $preset = null): void
+    {
+        if ($preset !== null && in_array($preset, ['peserta_online', 'peserta_daerah', 'pengawas_daerah', 'pelaksana_daerah'], true)) {
+            $this->standardSpecTab = $preset;
+        } else {
+            $audience = (string) ($this->data['audience'] ?? 'peserta');
+            $deliveryMode = (string) ($this->data['delivery_mode'] ?? 'online');
+            $this->standardSpecTab = match ($audience) {
+                'pengawas' => 'pengawas_daerah',
+                'pelaksana' => 'pelaksana_daerah',
+                default => $deliveryMode === 'ujian_daerah' ? 'peserta_daerah' : 'peserta_online',
+            };
+        }
+        $this->googleFormStandardModalOpen = true;
+    }
+
+    public function closeGoogleFormStandardModal(): void
+    {
+        $this->googleFormStandardModalOpen = false;
+    }
+
+    public function setStandardSpecTab(string $tab): void
+    {
+        if (in_array($tab, ['peserta_online', 'peserta_daerah', 'pengawas_daerah', 'pelaksana_daerah'], true)) {
+            $this->standardSpecTab = $tab;
+        }
+    }
+
+    public function currentGoogleFormSpecification(): array
+    {
+        [$audience, $deliveryMode] = match ($this->standardSpecTab) {
+            'peserta_daerah' => ['peserta', 'ujian_daerah'],
+            'pengawas_daerah' => ['pengawas', 'ujian_daerah'],
+            'pelaksana_daerah' => ['pelaksana', 'ujian_daerah'],
+            default => ['peserta', 'online'],
+        };
+
+        $targetFormId = ! empty($this->data['target_form_id']) ? (int) $this->data['target_form_id'] : null;
+        if ($targetFormId) {
+            $selectedForm = SurveyForm::find($targetFormId);
+            if ($selectedForm && $selectedForm->audience !== $audience) {
+                $targetFormId = null;
+            }
+        }
+
+        return SurveyResultImportService::googleFormStandardSpecification($audience, $deliveryMode, $targetFormId);
+    }
+
+    public function downloadGoogleFormTemplate(?string $preset = null)
+    {
+        $tab = $preset ?: $this->standardSpecTab;
+        [$audience, $deliveryMode] = match ($tab) {
+            'peserta_daerah' => ['peserta', 'ujian_daerah'],
+            'pengawas_daerah' => ['pengawas', 'ujian_daerah'],
+            'pelaksana_daerah' => ['pelaksana', 'ujian_daerah'],
+            default => ['peserta', 'online'],
+        };
+
+        $targetFormId = ! empty($this->data['target_form_id']) ? (int) $this->data['target_form_id'] : null;
+        if ($targetFormId) {
+            $selectedForm = SurveyForm::find($targetFormId);
+            if ($selectedForm && $selectedForm->audience !== $audience) {
+                $targetFormId = null;
+            }
+        }
+
+        $csv = SurveyResultImportService::generateStandardCsvTemplate($audience, $deliveryMode, $targetFormId);
+        $filename = "standar-google-form-{$tab}.csv";
+
+        return response()->streamDownload(static function () use ($csv): void {
+            echo $csv;
+        }, $filename, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+        ]);
     }
 
     public function setPreviewTab(string $tab): void

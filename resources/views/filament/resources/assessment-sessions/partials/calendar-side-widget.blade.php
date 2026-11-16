@@ -46,10 +46,11 @@
         init() {
             this.syncCalendarToStart();
             this.$watch('$wire.data.starts_at', () => this.syncCalendarToStart());
+            this.$watch('$wire.data.metadata.assessment_date', () => this.syncCalendarToStart());
         },
 
         syncCalendarToStart() {
-            const raw = $wire.get('data.starts_at');
+            const raw = $wire.get('data.starts_at') || $wire.get('data.metadata.assessment_date');
             if (!raw) return;
             const d = new Date(String(raw).replace(' ', 'T'));
             if (!Number.isNaN(d.getTime())) {
@@ -59,7 +60,7 @@
         },
 
         get startDateStr() {
-            const raw = $wire.get('data.starts_at');
+            const raw = $wire.get('data.starts_at') || $wire.get('data.metadata.assessment_date');
             if (!raw) return '';
             return String(raw).slice(0, 10);
         },

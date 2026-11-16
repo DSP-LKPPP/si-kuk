@@ -27,6 +27,8 @@
             </div>
         </x-filament::section>
 
+        @include('filament.resources.survey-submissions.partials.google-form-standard')
+
         {{ $this->form }}
 
         @if($hasPreview && ! $previewDialogOpen)

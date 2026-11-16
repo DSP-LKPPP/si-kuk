@@ -121,17 +121,34 @@ class Dashboard extends BaseDashboard
 
         $nowJakarta = Carbon::now('Asia/Jakarta');
 
-        $calendarEvents = $calendarSessions->map(function (AssessmentSession $session) use ($nowJakarta): array {
-            $start = $session->starts_at
-                ? Carbon::parse($session->starts_at)->timezone('Asia/Jakarta')
-                : ($session->created_at ? Carbon::parse($session->created_at)->timezone('Asia/Jakarta')->setTime(8, 0) : $nowJakarta->copy()->setTime(8, 0));
+        $calendarEvents = $calendarSessions->map(function (AssessmentSession $session): ?array {
+            $hasExplicitTime = $session->starts_at !== null;
+            $metaStartDate = is_string($session->metadata['assessment_date'] ?? null) ? trim($session->metadata['assessment_date']) : '';
+            $metaEndDate = is_string($session->metadata['assessment_date_end'] ?? null) ? trim($session->metadata['assessment_date_end']) : '';
 
-            $end = $session->ends_at
-                ? Carbon::parse($session->ends_at)->timezone('Asia/Jakarta')
-                : $start->copy()->addHours(4);
-
-            if ($end->lessThan($start)) {
-                $end = $start->copy()->addHours(2);
+            if ($hasExplicitTime) {
+                $start = Carbon::parse($session->starts_at)->timezone('Asia/Jakarta');
+                $end = $session->ends_at
+                    ? Carbon::parse($session->ends_at)->timezone('Asia/Jakarta')
+                    : $start->copy()->addHours(4);
+                if ($end->lessThan($start)) {
+                    $end = $start->copy()->addHours(2);
+                }
+            } elseif ($metaStartDate !== '') {
+                $start = Carbon::parse($metaStartDate)->timezone('Asia/Jakarta')->startOfDay();
+                $end = $metaEndDate !== ''
+                    ? Carbon::parse($metaEndDate)->timezone('Asia/Jakarta')->endOfDay()
+                    : $start->copy()->endOfDay();
+            } else {
+                $minSubmissionDate = $session->submissions()->whereNotNull('assessment_date')->min('assessment_date');
+                $maxSubmissionDate = $session->submissions()->whereNotNull('assessment_date')->max('assessment_date');
+                if (! $minSubmissionDate) {
+                    return null;
+                }
+                $start = Carbon::parse((string) $minSubmissionDate)->timezone('Asia/Jakarta')->startOfDay();
+                $end = $maxSubmissionDate
+                    ? Carbon::parse((string) $maxSubmissionDate)->timezone('Asia/Jakarta')->endOfDay()
+                    : $start->copy()->endOfDay();
             }
 
             $status = (string) ($session->status ?: 'open');
@@ -151,21 +168,28 @@ class Dashboard extends BaseDashboard
             $pesertaCount = (int) ($session->peserta_submissions_count ?? 0);
             $participationRate = $session->participationRate($pesertaCount);
 
+            $dateRangeFormatted = $hasExplicitTime
+                ? ($start->isSameDay($end)
+                    ? $start->translatedFormat('d F Y').' · '.$start->format('H:i').' – '.$end->format('H:i').' WIB'
+                    : $start->translatedFormat('d M Y, H:i').' – '.$end->translatedFormat('d M Y, H:i').' WIB')
+                : ($start->isSameDay($end)
+                    ? $start->translatedFormat('d F Y').' · Tanggal Pelaksanaan (Waktu mulai/selesai belum diatur)'
+                    : $start->translatedFormat('d M Y').' – '.$end->translatedFormat('d M Y').' · Tanggal Pelaksanaan');
+
             return [
                 'id' => $session->id,
                 'title' => $session->name,
                 'code' => $session->code,
+                'hasExplicitTime' => $hasExplicitTime,
                 'start' => $start->format('Y-m-d\TH:i:s'),
                 'end' => $end->format('Y-m-d\TH:i:s'),
                 'startDate' => $start->format('Y-m-d'),
                 'endDate' => $end->format('Y-m-d'),
-                'startTime' => $start->format('H:i'),
-                'endTime' => $end->format('H:i'),
-                'startFormatted' => $start->translatedFormat('d M Y, H:i'),
-                'endFormatted' => $end->translatedFormat('d M Y, H:i'),
-                'dateRangeFormatted' => $start->isSameDay($end)
-                    ? $start->translatedFormat('d F Y').' · '.$start->format('H:i').' – '.$end->format('H:i').' WIB'
-                    : $start->translatedFormat('d M Y, H:i').' – '.$end->translatedFormat('d M Y, H:i').' WIB',
+                'startTime' => $hasExplicitTime ? $start->format('H:i') : 'Seharian',
+                'endTime' => $hasExplicitTime ? $end->format('H:i') : 'Tanggal Pelaksanaan',
+                'startFormatted' => $hasExplicitTime ? $start->translatedFormat('d M Y, H:i') : $start->translatedFormat('d M Y'),
+                'endFormatted' => $hasExplicitTime ? $end->translatedFormat('d M Y, H:i') : $end->translatedFormat('d M Y'),
+                'dateRangeFormatted' => $dateRangeFormatted,
                 'durationDays' => (int) $start->copy()->startOfDay()->diffInDays($end->copy()->startOfDay()) + 1,
                 'status' => $status,
                 'statusLabel' => $statusLabel,
@@ -190,7 +214,7 @@ class Dashboard extends BaseDashboard
                     'relation' => $deliveryMode === 'online' ? '1' : '3',
                 ]),
             ];
-        })->values()->all();
+        })->filter()->values()->all();
 
         $currentMonthPrefix = $nowJakarta->format('Y-m');
         $hasEventInCurrentMonth = collect($calendarEvents)->contains(

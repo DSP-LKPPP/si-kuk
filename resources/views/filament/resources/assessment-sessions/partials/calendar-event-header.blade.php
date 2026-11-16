@@ -32,8 +32,20 @@
         get endsAt() {
             return $wire.get('data.ends_at') || '';
         },
+        get assessmentDate() {
+            return $wire.get('data.metadata.assessment_date') || '';
+        },
         get scheduleSummary() {
-            if (!this.startsAt) return 'Pilih tanggal & waktu mulai – selesai pelaksanaan';
+            if (!this.startsAt) {
+                if (this.assessmentDate) {
+                    const ad = new Date(String(this.assessmentDate).slice(0, 10) + 'T00:00:00');
+                    const label = Number.isNaN(ad.getTime())
+                        ? String(this.assessmentDate)
+                        : ad.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+                    return `Tanggal Pelaksanaan: ${label} (Waktu mulai/selesai belum diatur)`;
+                }
+                return 'Tanggal pelaksanaan & waktu mulai–selesai belum diatur (Nullable)';
+            }
             const s = new Date(String(this.startsAt).replace(' ', 'T'));
             const e = this.endsAt ? new Date(String(this.endsAt).replace(' ', 'T')) : null;
             if (Number.isNaN(s.getTime())) return String(this.startsAt);
@@ -48,7 +60,9 @@
                 : `${fmtDate(s)} (${fmtTime(s)}) → ${fmtDate(e)} (${fmtTime(e)})`;
         },
         get durationLabel() {
-            if (!this.startsAt || !this.endsAt) return 'Durasi belum diatur';
+            if (!this.startsAt || !this.endsAt) {
+                return this.assessmentDate ? 'Seharian (Dari Tanggal Pelaksanaan)' : 'Waktu mulai/selesai kosong';
+            }
             const s = new Date(String(this.startsAt).replace(' ', 'T'));
             const e = new Date(String(this.endsAt).replace(' ', 'T'));
             if (Number.isNaN(s.getTime()) || Number.isNaN(e.getTime()) || e < s) return '—';

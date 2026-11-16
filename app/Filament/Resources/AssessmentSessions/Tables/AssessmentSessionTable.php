@@ -26,11 +26,11 @@ class AssessmentSessionTable
     public static function configure(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(fn (Builder $query) => $query->withCount([
-                'submissions as peserta_submissions_count' => fn (Builder $q) => $q->where('respondent_type', 'peserta'),
-                'submissions as pengawas_submissions_count' => fn (Builder $q) => $q->where('respondent_type', 'pengawas'),
-                'submissions as pelaksana_submissions_count' => fn (Builder $q) => $q->where('respondent_type', 'pelaksana'),
-                'issues as issues_count' => fn (Builder $q) => $q->where('has_issue', true),
+            ->modifyQueryUsing(fn(Builder $query) => $query->withCount([
+                'submissions as peserta_submissions_count' => fn(Builder $q) => $q->where('respondent_type', 'peserta'),
+                'submissions as pengawas_submissions_count' => fn(Builder $q) => $q->where('respondent_type', 'pengawas'),
+                'submissions as pelaksana_submissions_count' => fn(Builder $q) => $q->where('respondent_type', 'pelaksana'),
+                'issues as issues_count' => fn(Builder $q) => $q->where('has_issue', true),
             ]))
             ->columns([
                 TextColumn::make('name')
@@ -41,7 +41,7 @@ class AssessmentSessionTable
                     ->description(function (AssessmentSession $record): ?string {
                         $proctors = $record->metadata['proctors'] ?? [];
                         if (is_array($proctors) && $proctors !== []) {
-                            return 'Pengawas: '.implode(', ', array_slice($proctors, 0, 3)).(count($proctors) > 3 ? ' (+'.(count($proctors) - 3).')' : '');
+                            return 'Pengawas: ' . implode(', ', array_slice($proctors, 0, 3)) . (count($proctors) > 3 ? ' (+' . (count($proctors) - 3) . ')' : '');
                         }
 
                         return null;
@@ -49,8 +49,8 @@ class AssessmentSessionTable
                 TextColumn::make('delivery_mode')
                     ->label('Mode')
                     ->badge()
-                    ->color(fn (?string $state): string => $state === 'online' ? 'info' : 'success')
-                    ->formatStateUsing(fn (?string $state): string => $state === 'online' ? 'Online · Data Pelaksanaan' : 'Daerah · Pelaksana Uji'),
+                    ->color(fn(?string $state): string => $state === 'online' ? 'info' : 'success')
+                    ->formatStateUsing(fn(?string $state): string => $state === 'online' ? 'Online · Data Pelaksanaan' : 'Daerah · Pelaksana Uji'),
                 TextColumn::make('registered_participants')
                     ->label('Terdaftar')
                     ->numeric()
@@ -60,7 +60,7 @@ class AssessmentSessionTable
                 TextColumn::make('present_participants')
                     ->label('Hadir (Pengawas)')
                     ->badge()
-                    ->color(fn (AssessmentSession $record): string => match ($record->is_attendance_matched) {
+                    ->color(fn(AssessmentSession $record): string => match ($record->is_attendance_matched) {
                         true => 'success',
                         false => 'warning',
                         default => 'gray',
@@ -75,7 +75,7 @@ class AssessmentSessionTable
                             default => '',
                         };
 
-                        return number_format((int) $state, 0, ',', '.').($status !== '' ? " ({$status})" : '');
+                        return number_format((int) $state, 0, ',', '.') . ($status !== '' ? " ({$status})" : '');
                     })
                     ->sortable(),
                 TextColumn::make('peserta_submissions_count')
@@ -87,27 +87,27 @@ class AssessmentSessionTable
                         $rate = $record->participationRate($count);
 
                         return $rate !== null
-                            ? number_format($count, 0, ',', '.')." ({$rate}%)"
+                            ? number_format($count, 0, ',', '.') . " ({$rate}%)"
                             : number_format($count, 0, ',', '.');
                     })
                     ->sortable(),
                 TextColumn::make('pengawas_submissions_count')
                     ->label('Pengawas')
                     ->badge()
-                    ->color(fn (AssessmentSession $record): string => $record->delivery_mode === 'online' ? 'gray' : 'warning')
-                    ->formatStateUsing(fn ($state, AssessmentSession $record): string => $record->delivery_mode === 'online' ? '—' : (string) ((int) $state))
+                    ->color(fn(AssessmentSession $record): string => $record->delivery_mode === 'online' ? 'gray' : 'warning')
+                    ->formatStateUsing(fn($state, AssessmentSession $record): string => $record->delivery_mode === 'online' ? '—' : (string) ((int) $state))
                     ->sortable(),
                 TextColumn::make('pelaksana_submissions_count')
                     ->label('Penyelenggara')
                     ->badge()
-                    ->color(fn (AssessmentSession $record): string => $record->delivery_mode === 'online' ? 'gray' : 'success')
-                    ->formatStateUsing(fn ($state, AssessmentSession $record): string => $record->delivery_mode === 'online' ? '—' : (string) ((int) $state))
+                    ->color(fn(AssessmentSession $record): string => $record->delivery_mode === 'online' ? 'gray' : 'success')
+                    ->formatStateUsing(fn($state, AssessmentSession $record): string => $record->delivery_mode === 'online' ? '—' : (string) ((int) $state))
                     ->sortable(),
                 TextColumn::make('issues_count')
                     ->label('Kendala')
                     ->badge()
-                    ->color(fn ($state): string => (int) $state > 0 ? 'danger' : 'gray')
-                    ->formatStateUsing(fn ($state): string => (int) $state > 0 ? $state.' kendala' : '0')
+                    ->color(fn($state): string => (int) $state > 0 ? 'danger' : 'gray')
+                    ->formatStateUsing(fn($state): string => (int) $state > 0 ? $state . ' kendala' : '0')
                     ->sortable(),
                 TextColumn::make('location')
                     ->label('Lokasi TUK')
@@ -115,10 +115,50 @@ class AssessmentSessionTable
                     ->limit(36)
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('questionnaireLevel.name')->label('Level')->badge()->toggleable(isToggledHiddenByDefault: true),
-                TextColumn::make('status')->label('Status')->badge()->formatStateUsing(fn (?string $state): string => match ($state) {
-                    'scheduled' => 'Terjadwal', 'open' => 'Dibuka', 'closed' => 'Ditutup', 'cancelled' => 'Dibatalkan', default => 'Draft',
+                TextColumn::make('status')->label('Status')->badge()->formatStateUsing(fn(?string $state): string => match ($state) {
+                    'scheduled' => 'Terjadwal',
+                    'open' => 'Dibuka',
+                    'closed' => 'Ditutup',
+                    'cancelled' => 'Dibatalkan',
+                    default => 'Draft',
                 })->toggleable(isToggledHiddenByDefault: true),
-                TextColumn::make('starts_at')->label('Tanggal Pelaksanaan')->dateTime('d M Y')->sortable(),
+                TextColumn::make('starts_at')
+                    ->label('Tanggal Pelaksanaan')
+                    ->state(function (AssessmentSession $record): ?string {
+                        if ($record->starts_at) {
+                            return $record->starts_at->translatedFormat('d M Y');
+                        }
+                        $metaDate = $record->metadata['assessment_date'] ?? null;
+                        if (is_string($metaDate) && $metaDate !== '') {
+                            try {
+                                return \Carbon\Carbon::parse($metaDate)->translatedFormat('d M Y');
+                            } catch (\Throwable) {
+                                return $metaDate;
+                            }
+                        }
+
+                        return null;
+                    })
+                    ->description(function (AssessmentSession $record): ?string {
+                        if ($record->starts_at && $record->ends_at) {
+                            return $record->starts_at->format('H:i') . ' – ' . $record->ends_at->format('H:i') . ' WIB';
+                        }
+                        if (! $record->starts_at && ! empty($record->metadata['assessment_date'])) {
+                            $endDate = $record->metadata['assessment_date_end'] ?? null;
+                            if ($endDate && $endDate !== $record->metadata['assessment_date']) {
+                                try {
+                                    return 's/d ' . \Carbon\Carbon::parse((string) $endDate)->translatedFormat('d M Y');
+                                } catch (\Throwable) {
+                                }
+                            }
+
+                            return 'Waktu mulai/selesai belum diatur';
+                        }
+
+                        return null;
+                    })
+                    ->placeholder('Belum diatur')
+                    ->sortable(),
             ])
             ->filters([
                 SelectFilter::make('delivery_mode')
@@ -140,10 +180,10 @@ class AssessmentSessionTable
                     ->label('Verifikasi Kehadiran')
                     ->icon('heroicon-o-user-group')
                     ->color('info')
-                    ->modalHeading(fn (AssessmentSession $record): string => 'Verifikasi Kehadiran Peserta · '.$record->name)
+                    ->modalHeading(fn(AssessmentSession $record): string => 'Verifikasi Kehadiran Peserta · ' . $record->name)
                     ->modalDescription('Isi jumlah peserta terdaftar dan jumlah peserta yang hadir menurut Pengawas untuk mengevaluasi rasio partisipasi pengisian kuesioner.')
                     ->modalWidth('lg')
-                    ->fillForm(fn (AssessmentSession $record): array => [
+                    ->fillForm(fn(AssessmentSession $record): array => [
                         'registered_participants' => $record->registered_participants,
                         'present_participants' => $record->present_participants,
                         'is_attendance_matched' => $record->is_attendance_matched === null ? null : ($record->is_attendance_matched ? 1 : 0),
