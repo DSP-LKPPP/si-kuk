@@ -1171,10 +1171,41 @@
             const fsLimitToggle = document.getElementById('chart-fs-limit-toggle');
             const fsPillTop10 = document.getElementById('chart-fs-pill-top10');
             const fsPillAll = document.getElementById('chart-fs-pill-all');
+            const fsSectionModeToggle = document.getElementById('chart-fs-section-mode-toggle');
+            const fsDrilldownBack = document.getElementById('chart-fs-drilldown-back');
+            const fsDrilldownBackLabel = document.getElementById('chart-fs-drilldown-back-label');
             if (!fsLimitToggle || !chart) return;
+
+            if (chartId === 'rp-section-index') {
+                const secMode = window.sectionIndexState?.viewMode || 'pie';
+                if (fsDrilldownBackLabel) {
+                    fsDrilldownBackLabel.textContent = 'Semua Bagian';
+                }
+                if (fsDrilldownBack) {
+                    fsDrilldownBack.hidden = (secMode !== 'section_drilldown');
+                }
+                if (fsSectionModeToggle) {
+                    fsSectionModeToggle.hidden = (secMode === 'section_drilldown');
+                    fsSectionModeToggle.querySelectorAll('[data-fs-section-mode]').forEach(btn => {
+                        btn.classList.toggle('is-active', btn.dataset.fsSectionMode === secMode);
+                    });
+                }
+                fsLimitToggle.hidden = true;
+                return;
+            }
+
+            if (fsSectionModeToggle) {
+                fsSectionModeToggle.hidden = true;
+            }
 
             if (chartId === 'rp-bd-execution_label') {
                 const mode = window.execDrilldownState?.currentMode || 'pelaksana';
+                if (fsDrilldownBackLabel) {
+                    fsDrilldownBackLabel.textContent = 'Kembali ke Pelaksana';
+                }
+                if (fsDrilldownBack) {
+                    fsDrilldownBack.hidden = (mode !== 'tuk');
+                }
                 let total = 0;
                 let lim = 10;
                 if (mode === 'tuk') {
@@ -1197,6 +1228,9 @@
                     fsLimitToggle.hidden = true;
                 }
             } else {
+                if (fsDrilldownBack) {
+                    fsDrilldownBack.hidden = true;
+                }
                 const currentCustomLimit = chartCustomFilterState[chartId]?.limit;
                 const totalCats = chart.xAxis?.[0]?.categories?.length || 0;
                 if (totalCats > 10 || currentCustomLimit !== undefined) {
@@ -1454,6 +1488,8 @@
             closeChartFilterModal();
             const fsDrilldownBack = document.getElementById('chart-fs-drilldown-back');
             if (fsDrilldownBack) fsDrilldownBack.hidden = true;
+            const fsSectionModeToggle = document.getElementById('chart-fs-section-mode-toggle');
+            if (fsSectionModeToggle) fsSectionModeToggle.hidden = true;
             const fsLimitToggle = document.getElementById('chart-fs-limit-toggle');
             if (fsLimitToggle) fsLimitToggle.hidden = true;
             if (chartFsProgressBanner) {
@@ -1586,9 +1622,17 @@
                 event.stopPropagation();
                 const chart = getChartById(activeFullscreenChartId);
                 if (chart?.fullscreen) {
-                    chart.fullscreen.close();
-                } else if (document.fullscreenElement) {
-                    document.exitFullscreen();
+                    try {
+                        chart.fullscreen.close();
+                    } catch (e) {}
+                }
+                const activeFsEl = document.fullscreenElement || document.webkitFullscreenElement;
+                if (activeFsEl) {
+                    if (document.exitFullscreen) {
+                        document.exitFullscreen().catch(() => {});
+                    } else if (document.webkitExitFullscreen) {
+                        document.webkitExitFullscreen();
+                    }
                 }
                 return true;
             }
@@ -1983,6 +2027,16 @@
                 if (el.dataset.initialHeight === undefined) {
                     el.dataset.initialHeight = el.style.height || '';
                 }
+                const activeFsElement = document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement || document.msFullscreenElement;
+                const wasAlreadyInFullscreen = Boolean(
+                    activeFsElement === el ||
+                    el.classList.contains('is-single-chart-fullscreen') ||
+                    activeFullscreenChartId === id
+                );
+                const existingChart = getChartById(id);
+                const savedNormalWidth = existingChart?._savedNormalWidth || Math.round(el.getBoundingClientRect().width) || 0;
+                const savedNormalHeight = existingChart?._savedNormalHeight || Math.round(el.getBoundingClientRect().height) || 0;
+
                 if (
                     (floatingMenu && el.contains(floatingMenu)) ||
                     (chartFsToolbar && el.contains(chartFsToolbar)) ||
@@ -1990,18 +2044,19 @@
                 ) {
                     restoreFloatingControlsHome();
                 }
-                const existingChart = getChartById(id);
                 if (existingChart && typeof existingChart.destroy === 'function') {
                     existingChart._isClosingFullscreen = true;
                     try {
                         existingChart.destroy();
                     } catch (e) {}
                 }
-                el.classList.remove('is-single-chart-fullscreen', 'highcharts-fullscreen-chart', 'has-fullscreen-data-table');
-                el.style.width = '';
-                el.style.minHeight = '';
-                el.style.maxHeight = '';
-                el.style.height = el.dataset.initialHeight;
+                if (!wasAlreadyInFullscreen) {
+                    el.classList.remove('is-single-chart-fullscreen', 'highcharts-fullscreen-chart', 'has-fullscreen-data-table');
+                    el.style.width = '';
+                    el.style.minHeight = '';
+                    el.style.maxHeight = '';
+                    el.style.height = el.dataset.initialHeight;
+                }
 
                 const panel = el.closest('.report-panel');
                 panel?.querySelectorAll('.highcharts-data-table').forEach(tableEl => tableEl.remove());
@@ -2225,7 +2280,7 @@
                     }
                 };
 
-                Highcharts.chart(el, {
+                const createdChart = Highcharts.chart(el, {
                     ...base,
                     ...options,
                     chart: mergedChart,
@@ -2253,6 +2308,72 @@
                         }
                     }
                 });
+
+                if (wasAlreadyInFullscreen && createdChart) {
+                    createdChart._isClosingFullscreen = false;
+                    createdChart._savedNormalWidth = savedNormalWidth;
+                    createdChart._savedNormalHeight = savedNormalHeight;
+                    if (createdChart.fullscreen) {
+                        createdChart.fullscreen.isOpen = true;
+                    }
+                    activeFullscreenChartId = el.id;
+
+                    if (floatingMenu && createdChart.renderTo && floatingMenu.parentElement !== createdChart.renderTo) {
+                        createdChart.renderTo.append(floatingMenu);
+                    }
+                    if (chartFsToolbar && createdChart.renderTo) {
+                        createdChart.renderTo.append(chartFsToolbar);
+                        chartFsToolbar.hidden = false;
+                        updateChartFsFilterBadge(Boolean(chartCustomFilterState[el.id]));
+                        if (typeof syncFullscreenLimitToggle === 'function') {
+                            syncFullscreenLimitToggle(createdChart, el.id);
+                        }
+                    }
+                    if (chartFsProgressBanner && createdChart.renderTo && chartFsProgressBanner.parentElement !== createdChart.renderTo) {
+                        createdChart.renderTo.append(chartFsProgressBanner);
+                    }
+                    if (chartFsModal && createdChart.renderTo) {
+                        createdChart.renderTo.append(chartFsModal);
+                    }
+
+                    createdChart.update({
+                        chart: {
+                            backgroundColor: dark ? '#070b12' : '#ffffff',
+                            spacingTop: 28,
+                            spacingRight: 32,
+                            spacingBottom: 24,
+                            spacingLeft: 24
+                        },
+                        title: {
+                            text: headingTitle,
+                            align: 'left',
+                            style: {
+                                fontSize: '18px',
+                                fontWeight: '800',
+                                color: dark ? '#ffffff' : '#000000',
+                                letterSpacing: '-0.02em',
+                                fontFamily: 'Inter, ui-sans-serif, system-ui, sans-serif'
+                            },
+                            margin: 16
+                        },
+                        subtitle: {
+                            text: headingSubtitle,
+                            align: 'left',
+                            style: {
+                                fontSize: '12px',
+                                color: dark ? '#ffffff' : '#000000',
+                                fontFamily: 'Inter, ui-sans-serif, system-ui, sans-serif'
+                            },
+                            margin: 24
+                        }
+                    }, false);
+
+                    window.requestAnimationFrame(() => {
+                        if (createdChart && createdChart.renderTo && createdChart.renderTo.isConnected) {
+                            syncChartFullscreenLayout(createdChart, el.id, false, false);
+                        }
+                    });
+                }
             };
 
             /* 1. Tren Perkembangan Pengisian */
@@ -2298,25 +2419,221 @@
                 }]
             });
 
-            /* 2. Indeks Penilaian Tiap Bagian (Default: Pie / Donut dengan Toggle ke Bar) */
-            window.sectionIndexChartType = window.sectionIndexChartType || 'pie';
+            /* 2. Panel Terpadu (3-in-1): Indeks & Rasio Respons per Bagian + Drilldown ke Butir & Indeks Terendah */
+            window.sectionIndexState = window.sectionIndexState || {
+                viewMode: 'pie', // 'pie' | 'bar' | 'lowest' | 'section_drilldown'
+                lastSummaryMode: 'pie',
+                activeSectionTitle: null
+            };
             const sectionPiePalette = ['#10b981', '#3b82f6', '#8b5cf6', '#f59e0b', '#06b6d4', '#ec4899', '#84cc16'];
 
-            const renderSectionIndexChart = (chartType = 'pie') => {
-                window.sectionIndexChartType = chartType;
-                const labels = report.section_chart.index_labels || [];
-                const vals = report.section_chart.index_values || [];
-                if (!labels.length) return;
+            const buildUnifiedSectionItems = () => {
+                const rawSections = Array.isArray(report.sections) ? report.sections : [];
+                const totalAnswers = rawSections.reduce((sum, s) => sum + (Number(s.answer_count) || 0), 0);
 
-                document.querySelectorAll('[data-section-index-type]').forEach(btn => {
-                    btn.classList.toggle('is-active', btn.dataset.sectionIndexType === chartType);
+                if (rawSections.length > 0) {
+                    return rawSections.map((sec, idx) => {
+                        const ansCount = Number(sec.answer_count) || 0;
+                        const ansRatio = totalAnswers > 0 ? Math.round((ansCount / totalAnswers) * 1000) / 10 : 0;
+                        const idxVal = sec.index !== null && sec.index !== undefined ? Number(sec.index) : null;
+                        return {
+                            title: String(sec.title || `Bagian ${idx + 1}`),
+                            index: idxVal,
+                            yVal: idxVal !== null ? idxVal : ansCount,
+                            answerCount: ansCount,
+                            answerRatio: ansRatio,
+                            questions: Array.isArray(sec.questions) ? sec.questions : [],
+                            color: sectionPiePalette[idx % sectionPiePalette.length]
+                        };
+                    });
+                }
+
+                const labels = report.section_chart?.index_labels || [];
+                const vals = report.section_chart?.index_values || [];
+                const counts = report.section_chart?.count_values || [];
+                const sumCounts = counts.reduce((a, b) => a + (Number(b) || 0), 0);
+
+                return labels.map((lbl, idx) => {
+                    const ansCount = Number(counts[idx]) || 0;
+                    const ansRatio = sumCounts > 0 ? Math.round((ansCount / sumCounts) * 1000) / 10 : 0;
+                    return {
+                        title: String(lbl || `Bagian ${idx + 1}`),
+                        index: Number(vals[idx]) || 0,
+                        yVal: Number(vals[idx]) || 0,
+                        answerCount: ansCount,
+                        answerRatio: ansRatio,
+                        questions: [],
+                        color: sectionPiePalette[idx % sectionPiePalette.length]
+                    };
+                });
+            };
+
+            const renderUnifiedSectionPanel = (mode = 'pie', targetSectionTitle = null) => {
+                const sectionItems = buildUnifiedSectionItems();
+                if (!sectionItems.length) return;
+
+                if (mode === 'pie' || mode === 'bar') {
+                    window.sectionIndexState.lastSummaryMode = mode;
+                }
+                window.sectionIndexState.viewMode = mode;
+                window.sectionIndexState.activeSectionTitle = targetSectionTitle;
+                window.sectionIndexChartType = mode === 'pie' ? 'pie' : 'bar';
+
+                const titleEl = document.getElementById('rp-sec-title');
+                const subtitleEl = document.getElementById('rp-sec-subtitle');
+                const crumbEl = document.getElementById('rp-sec-crumb');
+                const crumbTextEl = document.getElementById('rp-sec-crumb-text');
+                const backBtn = document.getElementById('rp-sec-back-btn');
+                const toggleWrap = document.getElementById('rp-section-index-type-toggle');
+
+                document.querySelectorAll('[data-section-view-mode]').forEach(btn => {
+                    btn.classList.toggle('is-active', btn.dataset.sectionViewMode === mode);
                 });
 
-                if (chartType === 'pie') {
-                    const pieData = vals.map((val, idx) => ({
-                        name: String(labels[idx] || `Bagian ${idx + 1}`),
-                        y: Number(val) || 0,
-                        color: sectionPiePalette[idx % sectionPiePalette.length]
+                // A. DRILLDOWN KE BUTIR PERTANYAAN DALAM SATU BAGIAN (DIURUTKAN DARI INDEKS TERENDAH)
+                if (mode === 'section_drilldown' && targetSectionTitle) {
+                    const secObj = sectionItems.find(s => s.title === targetSectionTitle) || sectionItems[0];
+                    const questions = [...(secObj.questions || [])].sort((a, b) => {
+                        const ia = a.index !== null && a.index !== undefined ? Number(a.index) : 999;
+                        const ib = b.index !== null && b.index !== undefined ? Number(b.index) : 999;
+                        return ia - ib;
+                    });
+
+                    if (titleEl) titleEl.textContent = secObj.title;
+                    if (subtitleEl) {
+                        subtitleEl.innerHTML = `Rincian <strong>${questions.length} butir</strong> pada aspek ini (diurutkan dari indeks terendah · total <strong>${secObj.answerCount}</strong> jawaban / <strong>${secObj.answerRatio}%</strong>)`;
+                    }
+                    if (crumbEl && crumbTextEl) {
+                        crumbTextEl.textContent = secObj.title;
+                        crumbEl.style.display = 'inline-flex';
+                    }
+                    if (backBtn) backBtn.style.display = 'inline-flex';
+                    if (toggleWrap) toggleWrap.style.display = 'none';
+
+                    const qLabels = questions.map(q => String(q.label || 'Pertanyaan'));
+                    const qData = questions.map(q => {
+                        const hasIdx = q.index !== null && q.index !== undefined;
+                        const y = hasIdx ? Number(q.index) : (Number(q.answer_count) || 0);
+                        let color = '#10b981';
+                        if (hasIdx) {
+                            if (y < 75) color = '#ef4444';
+                            else if (y < 85) color = '#f59e0b';
+                        } else {
+                            color = '#4169e1';
+                        }
+                        return {
+                            name: String(q.label || ''),
+                            y,
+                            hasIdx,
+                            answerCount: Number(q.answer_count) || 0,
+                            avgScore: q.average_score,
+                            qType: q.type || 'Butir',
+                            color
+                        };
+                    });
+
+                    make('rp-section-index', {
+                        chart: { type: 'bar', backgroundColor: 'transparent' },
+                        xAxis: xCat(qLabels, {
+                            labels: {
+                                style: { color: axisText, fontSize: '9.5px', fontWeight: '600' },
+                                useHTML: true,
+                                formatter: function() { return formatCatLabel(this.value, 32, 18, this); }
+                            }
+                        }),
+                        yAxis: yVal({
+                            max: qData.some(d => d.hasIdx) ? 100 : undefined,
+                            labels: { style: { color: axisText, fontSize: '10px' } }
+                        }),
+                        legend: { enabled: false },
+                        tooltip: {
+                            useHTML: true,
+                            formatter: function() {
+                                const pt = this.point;
+                                const metricLine = pt.hasIdx
+                                    ? `Indeks butir: <b style="color:#10b981">${Highcharts.numberFormat(pt.y, 1, ',', '.')}</b> / 100`
+                                    : `Total jawaban: <b>${pt.answerCount}</b>`;
+                                return `<div style="font-size:10px;font-weight:700;color:#2563eb;text-transform:uppercase;margin-bottom:2px;">${escapeHtml(secObj.title)}</div>` +
+                                    `<div style="font-weight:750;font-size:11.5px;margin-bottom:5px;max-width:360px;white-space:normal;line-height:1.4;color:${dark ? '#ffffff' : '#000000'}">${escapeHtml(pt.name)}</div>` +
+                                    `<div style="font-size:11px;color:${dark ? '#f8fafc' : '#0f172a'}">${metricLine} · <b>${pt.answerCount}</b> respons</div>`;
+                            }
+                        },
+                        plotOptions: {
+                            bar: {
+                                borderRadius: 5,
+                                maxPointWidth: 26,
+                                dataLabels: {
+                                    enabled: true,
+                                    formatter: function() {
+                                        return this.point.hasIdx
+                                            ? `${Highcharts.numberFormat(this.y, 1, ',', '.')} (${this.point.answerCount} resp)`
+                                            : `${this.y} resp`;
+                                    },
+                                    style: { fontSize: '9.5px', fontWeight: '700', textOutline: 'none', color: dataLabelText }
+                                }
+                            }
+                        },
+                        series: [{ name: 'Indeks Butir', data: qData }]
+                    });
+                    return;
+                }
+
+                if (crumbEl) crumbEl.style.display = 'none';
+                if (backBtn) backBtn.style.display = 'none';
+                if (toggleWrap) toggleWrap.style.display = 'inline-flex';
+
+                // B. MODE 10 BUTIR DENGAN INDEKS TERENDAH LINTAS BAGIAN
+                if (mode === 'lowest') {
+                    if (titleEl) titleEl.textContent = '10 Butir dengan indeks terendah';
+                    if (subtitleEl) subtitleEl.textContent = 'Prioritas evaluasi lintas bagian (skala 0–100 · bukan nilai kelulusan)';
+
+                    const lowLabels = report.lowest_questions?.labels || [];
+                    const lowValues = report.lowest_questions?.values || [];
+
+                    make('rp-section-index', {
+                        chart: { type: 'bar', backgroundColor: 'transparent' },
+                        xAxis: xCat(lowLabels, {
+                            labels: {
+                                style: { color: axisText, fontSize: '9.5px', fontWeight: '600' },
+                                useHTML: true,
+                                formatter: function() { return formatCatLabel(this.value, 32, 18, this); }
+                            }
+                        }),
+                        yAxis: yVal({ max: 100 }),
+                        legend: { enabled: false },
+                        tooltip: {
+                            useHTML: true,
+                            headerFormat: '<div style="font-weight:750;font-size:12px;margin-bottom:5px;max-width:380px;white-space:normal;word-break:break-word;line-height:1.45;color:' + (dark ? '#fca5a5' : '#b91c1c') + '">{point.key}</div>',
+                            pointFormat: '<div style="font-size:11px;color:' + (dark ? '#f8fafc' : '#0f172a') + '">Indeks butir: <b style="color:' + (dark ? '#f87171' : '#dc2626') + '">{point.y:.1f}</b> / 100</div>'
+                        },
+                        plotOptions: {
+                            bar: {
+                                borderRadius: 5,
+                                maxPointWidth: 24,
+                                dataLabels: {
+                                    enabled: true,
+                                    format: '{y:.1f}',
+                                    style: { fontSize: '10px', fontWeight: '700', textOutline: 'none', color: dataLabelText }
+                                }
+                            }
+                        },
+                        series: [{ name: 'Indeks Terendah', data: lowValues, color: '#ef4444' }]
+                    });
+                    return;
+                }
+
+                // C. MODE UTAMA (PIE + RASIO ATAU BATANG): MENAMPILKAN INDEKS SEKALIGUS RASIO RESPONS PER ASPEK
+                if (titleEl) titleEl.textContent = 'Indeks & rasio respons tiap bagian';
+                if (subtitleEl) subtitleEl.textContent = 'Klik bagian untuk drilldown ke rincian butir pertanyaan & indeks terendah pada aspek tersebut.';
+
+                if (mode === 'pie') {
+                    const pieData = sectionItems.map(item => ({
+                        name: item.title,
+                        y: item.yVal,
+                        indexScore: item.index,
+                        answerCount: item.answerCount,
+                        answerRatio: item.answerRatio,
+                        color: item.color
                     }));
 
                     make('rp-section-index', {
@@ -2330,68 +2647,111 @@
                         },
                         tooltip: {
                             useHTML: true,
-                            headerFormat: '',
-                            pointFormat: '<div style="font-weight:750;font-size:12px;margin-bottom:4px;max-width:320px;white-space:normal;color:' + (dark ? '#ffffff' : '#000000') + '">{point.name}</div>' +
-                                '<div style="font-size:11px;color:' + (dark ? '#f8fafc' : '#0f172a') + '">Indeks penilaian: <b style="color:#10b981">{point.y:.1f}</b> / 100 ({point.percentage:.1f}%)</div>'
+                            formatter: function() {
+                                const pt = this.point;
+                                const idxLine = pt.indexScore !== null && pt.indexScore !== undefined
+                                    ? `<div>Indeks penilaian: <b style="color:#10b981">${Highcharts.numberFormat(pt.indexScore, 1, ',', '.')}</b> / 100</div>`
+                                    : '';
+                                return `<div style="font-weight:750;font-size:12px;margin-bottom:4px;max-width:320px;white-space:normal;color:${dark ? '#ffffff' : '#000000'}">${escapeHtml(pt.name)}</div>` +
+                                    `<div style="font-size:11px;line-height:1.5;color:${dark ? '#f8fafc' : '#0f172a'}">` +
+                                    idxLine +
+                                    `<div>Volume & rasio aspek: <b>${pt.answerCount} jawaban</b> (${pt.answerRatio}%)</div>` +
+                                    `<div style="margin-top:5px;padding-top:4px;border-top:1px dashed ${dark ? 'rgba(255,255,255,0.15)' : '#cbd5e1'};font-size:10px;font-weight:700;color:#2563eb;">👉 Klik untuk drilldown butir aspek ini</div>` +
+                                    `</div>`;
+                            }
                         },
                         plotOptions: {
                             pie: {
-                                innerSize: '56%',
+                                cursor: 'pointer',
+                                innerSize: '55%',
                                 borderWidth: 2,
                                 borderColor: dark ? '#0f172a' : '#ffffff',
                                 showInLegend: true,
+                                point: {
+                                    events: {
+                                        click: function() {
+                                            if (this.name) {
+                                                performSectionDrilldown(String(this.name));
+                                            }
+                                        }
+                                    }
+                                },
                                 dataLabels: {
                                     enabled: true,
                                     distance: 14,
                                     formatter: function() {
-                                        const shortName = String(this.point.name || '').length > 22
-                                            ? String(this.point.name).substring(0, 21) + '…'
-                                            : String(this.point.name || '');
-                                        return `<span style="font-weight:700">${escapeHtml(shortName)}</span>: <b>${Highcharts.numberFormat(this.point.y, 1, ',', '.')}</b>`;
+                                        const pt = this.point;
+                                        const shortName = String(pt.name || '').length > 18
+                                            ? String(pt.name).substring(0, 17) + '…'
+                                            : String(pt.name || '');
+                                        const idxTxt = pt.indexScore !== null && pt.indexScore !== undefined
+                                            ? Highcharts.numberFormat(pt.indexScore, 1, ',', '.')
+                                            : `${pt.answerCount}`;
+                                        return `<span style="font-weight:700">${escapeHtml(shortName)}</span>: <b>${idxTxt}</b> <span style="opacity:.75">(${pt.answerRatio}%)</span>`;
                                     },
-                                    style: { fontSize: '10px', textOutline: 'none', color: dataLabelText }
+                                    style: { fontSize: '9.5px', textOutline: 'none', color: dataLabelText }
                                 }
                             }
                         },
-                        series: [{ name: 'Indeks', data: pieData }]
+                        series: [{ name: 'Indeks & Rasio', data: pieData }]
                     });
                 } else {
-                    const barData = vals.map((val, idx) => {
-                        let color = '#10b981';
-                        if (val < 70) color = '#f59e0b';
-                        else if (val < 80) color = '#4169e1';
-                        return { name: String(labels[idx] || ''), y: val, color };
-                    });
+                    const barLabels = sectionItems.map(i => i.title);
+                    const barData = sectionItems.map(item => ({
+                        name: item.title,
+                        y: item.yVal,
+                        indexScore: item.index,
+                        answerCount: item.answerCount,
+                        answerRatio: item.answerRatio,
+                        color: item.color
+                    }));
 
                     make('rp-section-index', {
                         chart: { type: 'bar', backgroundColor: 'transparent' },
-                        xAxis: xCat(labels, {
+                        xAxis: xCat(barLabels, {
                             labels: {
                                 style: { color: axisText, fontSize: '10px', fontWeight: '600' },
                                 useHTML: true,
-                                formatter: function() { return formatCatLabel(this.value, 34, 18, this); }
+                                formatter: function() { return formatCatLabel(this.value, 44, 20, this); }
                             }
                         }),
                         yAxis: yVal({
-                            max: 100,
+                            max: sectionItems.some(i => i.index !== null) ? 100 : undefined,
                             labels: { format: '{value}', style: { color: axisText, fontSize: '10px' } }
                         }),
                         legend: { enabled: false },
                         tooltip: {
                             useHTML: true,
-                            headerFormat: '<div style="font-weight:750;font-size:12px;margin-bottom:5px;max-width:440px;white-space:normal;word-break:break-word;line-height:1.5;color:' + (dark ? '#ffffff' : '#000000') + '">{point.key}</div>',
-                            pointFormat: '<div style="font-size:11px;color:' + (dark ? '#f8fafc' : '#0f172a') + '">Indeks penilaian: <b style="color:' + (dark ? '#34d399' : '#059669') + '">{point.y:.1f}</b> / 100</div>'
+                            formatter: function() {
+                                const pt = this.point;
+                                return `<div style="font-weight:750;font-size:12px;margin-bottom:4px;max-width:340px;white-space:normal;color:${dark ? '#ffffff' : '#000000'}">${escapeHtml(pt.name)}</div>` +
+                                    `<div style="font-size:11px;line-height:1.5;color:${dark ? '#f8fafc' : '#0f172a'}">` +
+                                    `<div>Indeks penilaian: <b style="color:#10b981">${Highcharts.numberFormat(pt.y, 1, ',', '.')}</b> / 100</div>` +
+                                    `<div>Volume & rasio aspek: <b>${pt.answerCount} jawaban</b> (${pt.answerRatio}%)</div>` +
+                                    `<div style="margin-top:5px;padding-top:4px;border-top:1px dashed ${dark ? 'rgba(255,255,255,0.15)' : '#cbd5e1'};font-size:10px;font-weight:700;color:#2563eb;">👉 Klik untuk drilldown butir aspek ini</div>` +
+                                    `</div>`;
+                            }
                         },
                         plotOptions: {
                             bar: {
+                                cursor: 'pointer',
                                 borderRadius: 6,
-                                maxPointWidth: 34,
-                                pointPadding: 0.1,
-                                groupPadding: 0.15,
+                                maxPointWidth: 32,
+                                point: {
+                                    events: {
+                                        click: function() {
+                                            if (this.name || this.category) {
+                                                performSectionDrilldown(String(this.name || this.category));
+                                            }
+                                        }
+                                    }
+                                },
                                 dataLabels: {
                                     enabled: true,
-                                    format: '{y:.1f}',
-                                    style: { fontSize: '10px', fontWeight: '750', textOutline: 'none', color: dataLabelText }
+                                    formatter: function() {
+                                        return `${Highcharts.numberFormat(this.y, 1, ',', '.')} (${this.point.answerCount} resp · ${this.point.answerRatio}%)`;
+                                    },
+                                    style: { fontSize: '9.5px', fontWeight: '750', textOutline: 'none', color: dataLabelText }
                                 }
                             }
                         },
@@ -2400,85 +2760,101 @@
                 }
             };
 
-            renderSectionIndexChart(window.sectionIndexChartType);
+            const performSectionDrilldown = (targetSecTitle) => {
+                const viewKey = `sec_drilldown:${targetSecTitle}`;
+                const isWarm = visitedViews.has(viewKey);
+                visitedViews.add(viewKey);
 
-            document.querySelectorAll('[data-section-index-type]').forEach(btn => {
+                showEagerLoadingProgress(
+                    isWarm ? `⚡ Membuka rincian "${targetSecTitle}" (dari cache)...` : `Memuat rincian bagian "${targetSecTitle}"...`,
+                    75
+                );
+
+                setTimeout(() => {
+                    renderUnifiedSectionPanel('section_drilldown', targetSecTitle);
+                    if (isWarm) {
+                        flashInstantCacheBadge('⚡ 0ms · Instan dari cache');
+                    }
+                    showEagerLoadingProgress(isWarm ? '⚡ Rincian bagian siap' : '✓ Rincian bagian ditampilkan', 100);
+                }, isWarm ? 20 : 45);
+            };
+
+            const performSectionBack = () => {
+                const targetMode = window.sectionIndexState.lastSummaryMode || 'pie';
+                const viewKey = `sec_summary:${targetMode}`;
+                const isWarm = visitedViews.has(viewKey);
+                visitedViews.add(viewKey);
+
+                showEagerLoadingProgress(
+                    isWarm ? '⚡ Kembali ke Semua Bagian (dari cache)...' : 'Kembali ke Semua Bagian...',
+                    75
+                );
+
+                setTimeout(() => {
+                    renderUnifiedSectionPanel(targetMode, null);
+                    if (isWarm) {
+                        flashInstantCacheBadge('⚡ 0ms · Instan dari cache');
+                    }
+                    showEagerLoadingProgress(isWarm ? '⚡ Semua Bagian siap' : '✓ Selesai ditampilkan', 100);
+                }, isWarm ? 20 : 45);
+            };
+
+            const performSectionModeChange = (targetMode) => {
+                const viewKey = `sec_summary:${targetMode}`;
+                const isWarm = visitedViews.has(viewKey);
+                visitedViews.add(viewKey);
+
+                showEagerLoadingProgress(
+                    isWarm ? '⚡ Menyiapkan tampilan bagian (dari cache)...' : 'Mengubah tampilan bagian...',
+                    75
+                );
+
+                setTimeout(() => {
+                    renderUnifiedSectionPanel(targetMode || 'pie', null);
+                    if (isWarm) {
+                        flashInstantCacheBadge('⚡ 0ms · Instan dari cache');
+                    }
+                    showEagerLoadingProgress('✓ Tampilan diperbarui', 100);
+                }, isWarm ? 20 : 45);
+            };
+
+            window._performSectionBack = performSectionBack;
+            window._performSectionModeChange = performSectionModeChange;
+
+            visitedViews.add(`sec_summary:${window.sectionIndexState.viewMode || 'pie'}`);
+            renderUnifiedSectionPanel(window.sectionIndexState.viewMode || 'pie', window.sectionIndexState.activeSectionTitle);
+
+            document.querySelectorAll('[data-section-view-mode]').forEach(btn => {
                 if (!btn._bound) {
                     btn._bound = true;
                     btn.addEventListener('click', () => {
-                        renderSectionIndexChart(btn.dataset.sectionIndexType || 'pie');
+                        if (typeof window._performSectionModeChange === 'function') {
+                            window._performSectionModeChange(btn.dataset.sectionViewMode || 'pie');
+                        }
                     });
                 }
             });
 
-            /* 3. Butir dengan Indeks Terendah */
-            make('rp-lowest', {
-                chart: { type: 'bar', backgroundColor: 'transparent' },
-                xAxis: xCat(report.lowest_questions.labels, {
-                    labels: {
-                        align: 'right',
-                        x: -14,
-                        style: { color: axisText, fontSize: '9.5px', fontWeight: '600', textAlign: 'right', lineHeight: '1.25' },
-                        useHTML: true,
-                        formatter: function() { return formatCatLabel(this.value, 28, 18, this); }
-                    }
-                }),
-                yAxis: yVal({ max: 100 }),
-                legend: { enabled: false },
-                tooltip: {
-                    useHTML: true,
-                    headerFormat: '<div style="font-weight:750;font-size:12px;margin-bottom:5px;max-width:440px;white-space:normal;word-break:break-word;line-height:1.5;color:' + (dark ? '#fca5a5' : '#b91c1c') + '">{point.key}</div>',
-                    pointFormat: '<div style="font-size:11px;color:' + (dark ? '#f8fafc' : '#0f172a') + '">Indeks butir: <b style="color:' + (dark ? '#f87171' : '#dc2626') + '">{point.y:.1f}</b> / 100</div>'
-                },
-                plotOptions: {
-                    bar: {
-                        borderRadius: 5,
-                        maxPointWidth: 22,
-                        pointPadding: 0.18,
-                        groupPadding: 0.15,
-                        colorByPoint: false,
-                        dataLabels: {
-                            enabled: true,
-                            format: '{y:.1f}',
-                            style: { fontSize: '10px', fontWeight: '700', textOutline: 'none', color: dataLabelText }
+            document.querySelectorAll('[data-fs-section-mode]').forEach(btn => {
+                if (!btn._bound) {
+                    btn._bound = true;
+                    btn.addEventListener('click', () => {
+                        if (typeof window._performSectionModeChange === 'function') {
+                            window._performSectionModeChange(btn.dataset.fsSectionMode || 'pie');
                         }
-                    }
-                },
-                series: [{ name: 'Indeks', data: report.lowest_questions.values, color: '#ef4444' }]
+                    });
+                }
             });
 
-            /* 4. Distribusi Jumlah Jawaban per Aspek */
-            make('rp-section-counts', {
-                chart: { type: 'bar', backgroundColor: 'transparent' },
-                xAxis: xCat(report.section_chart.count_labels, {
-                    lineColor: 'transparent',
-                    labels: {
-                        style: { color: axisText, fontSize: '10px', fontWeight: '600' },
-                        useHTML: true,
-                        formatter: function() { return formatCatLabel(this.value, 44, 20, this); }
+            const secBackBtn = document.getElementById('rp-sec-back-btn');
+            if (secBackBtn && !secBackBtn._bound) {
+                secBackBtn._bound = true;
+                secBackBtn.addEventListener('click', () => {
+                    if (typeof window._performSectionBack === 'function') {
+                        window._performSectionBack();
                     }
-                }),
-                yAxis: yVal({ allowDecimals: false }),
-                legend: { enabled: false },
-                tooltip: {
-                    useHTML: true,
-                    headerFormat: '<div style="font-weight:750;font-size:12px;margin-bottom:5px;max-width:440px;white-space:normal;word-break:break-word;line-height:1.5;color:' + (dark ? '#ffffff' : '#000000') + '">{point.key}</div>',
-                    pointFormat: '<div style="font-size:11px;color:' + (dark ? '#f8fafc' : '#0f172a') + '">Total jawaban: <b>{point.y}</b></div>'
-                },
-                plotOptions: {
-                    bar: {
-                        borderRadius: 5,
-                        maxPointWidth: 34,
-                        pointPadding: 0.1,
-                        groupPadding: 0.15,
-                        dataLabels: {
-                            enabled: true,
-                            style: { fontSize: '10px', fontWeight: '700', textOutline: 'none', color: dataLabelText }
-                        }
-                    }
-                },
-                series: [{ name: 'Jawaban', data: report.section_chart.count_values, color: '#4169e1' }]
-            });
+                });
+            }
 
             /* 5. Stacked Percent Bars: Skala & Pilihan */
             const stacked = (id, data, colors) => make(id, {
@@ -2730,16 +3106,35 @@
                 }, isWarm ? 20 : 50);
             };
 
+            window._performExecutionBack = performExecutionBack;
+
             const execBackBtn = document.getElementById('rp-bd-exec-back-btn');
             if (execBackBtn && !execBackBtn._bound) {
                 execBackBtn._bound = true;
-                execBackBtn.addEventListener('click', performExecutionBack);
+                execBackBtn.addEventListener('click', () => {
+                    if (typeof window._performExecutionBack === 'function') {
+                        window._performExecutionBack();
+                    }
+                });
             }
 
             const fsDrilldownBack = document.getElementById('chart-fs-drilldown-back');
             if (fsDrilldownBack && !fsDrilldownBack._bound) {
                 fsDrilldownBack._bound = true;
-                fsDrilldownBack.addEventListener('click', performExecutionBack);
+                fsDrilldownBack.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const secCard = document.getElementById('rp-section-index')?.closest('.rp-card');
+                    const isSecFs = activeFullscreenChartId === 'rp-section-index'
+                        || Boolean(secCard && secCard.classList.contains('is-single-chart-fullscreen'));
+
+                    if (isSecFs) {
+                        if (typeof window._performSectionBack === 'function') {
+                            window._performSectionBack();
+                        }
+                    } else if (typeof window._performExecutionBack === 'function') {
+                        window._performExecutionBack();
+                    }
+                });
             }
 
             const handleExecLimitChange = (lim) => {

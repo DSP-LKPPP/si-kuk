@@ -1,6 +1,9 @@
-{{-- BARIS 1: HIERARKI UTAMA (8 KOLOM TREN LEBAR : 4 KOLOM PIE INDEKS BAGIAN) --}}
+{{-- ========================================================================== --}}
+{{-- BARIS 1: FOKUS UTAMA (7 KOLOM TREN LEBAR : 5 KOLOM INDEKS & RASIO + DRILLDOWN) --}}
+{{-- Menggabungkan 3 Grafik: (1) Indeks Tiap Bagian + (2) Rasio Respons per Aspek + (3) Drilldown Butir Indeks Terendah --}}
+{{-- ========================================================================== --}}
 <section class="report-bento-grid">
-    <article class="report-panel report-trend-panel bento-span-8 panel-accent-primary">
+    <article class="report-panel report-trend-panel bento-span-7 panel-accent-primary">
         <div class="panel-heading">
             <div>
                 <span class="panel-overline"><span class="overline-dot blue"></span> FOKUS UTAMA · TREN WAKTU (LEBAR)</span>
@@ -17,129 +20,139 @@
         <div id="rp-trend" class="chart-area chart-trend-hero"></div>
     </article>
 
-    <article class="report-panel bento-span-4 panel-accent-emerald">
+    <article class="report-panel bento-span-5 panel-accent-emerald" id="rp-section-unified-panel">
         <div class="panel-heading">
-            <div>
-                <span class="panel-overline"><span class="overline-dot green"></span> KOMPOSISI INDEKS · PIE / DONUT</span>
-                <h2>Indeks penilaian tiap bagian</h2>
-                <p>Proporsi & capaian indeks (0–100) antar bagian evaluasi</p>
+            <div class="drilldown-heading-wrap">
+                <div class="drilldown-trail">
+                    <span class="panel-overline" id="rp-sec-overline"><span class="overline-dot green"></span> INDEKS & RASIO RESPONS ASPEK</span>
+                    <span class="drilldown-crumb" id="rp-sec-crumb" style="display:none;">
+                        <x-filament::icon icon="heroicon-m-chevron-right" class="h-3 w-3 inline text-slate-400" />
+                        <span class="drilldown-crumb-text" id="rp-sec-crumb-text"></span>
+                    </span>
+                </div>
+                <h2 id="rp-sec-title">Indeks & rasio respons tiap bagian</h2>
+                <p id="rp-sec-subtitle" class="drilldown-subtitle">
+                    Klik bagian pada Pie/Batang untuk drilldown ke butir pertanyaan & indeks terendah pada aspek tersebut.
+                </p>
             </div>
             <div class="panel-header-actions">
-                @if(count($report['section_chart']['index_values']))
-                    <div class="drilldown-limit-toggle" id="rp-section-index-type-toggle" title="Ubah tampilan grafik">
-                        <button type="button" class="drilldown-pill is-active" data-section-index-type="pie">Pie</button>
-                        <button type="button" class="drilldown-pill" data-section-index-type="bar">Batang</button>
+                @if(count($report['section_chart']['index_values']) || count($report['section_chart']['count_values']))
+                    <div class="drilldown-limit-toggle" id="rp-section-index-type-toggle" title="Pilih mode tampilan atau lihat butir terendah">
+                        <button type="button" class="drilldown-pill is-active" data-section-view-mode="pie">Pie + Rasio</button>
+                        <button type="button" class="drilldown-pill" data-section-view-mode="bar">Batang</button>
+                        @if(count($report['lowest_questions']['values']))
+                            <button type="button" class="drilldown-pill" data-section-view-mode="lowest" title="Lihat 10 butir dengan indeks terendah">🔥 Terendah</button>
+                        @endif
                     </div>
                 @endif
+                <button type="button" class="drilldown-btn drilldown-back-btn" id="rp-sec-back-btn" style="display:none;" title="Kembali ke ringkasan bagian">
+                    <x-filament::icon icon="heroicon-o-arrow-uturn-left" class="h-3.5 w-3.5" />
+                    <span>Semua Bagian</span>
+                </button>
                 <button type="button" class="chart-header-menu-btn" data-chart-menu="rp-section-index" aria-label="Opsi grafik Indeks penilaian tiap bagian" title="Opsi grafik">
                     <x-filament::icon icon="heroicon-o-bars-3" class="h-4 w-4" />
                 </button>
             </div>
         </div>
-        @if(count($report['section_chart']['index_values']))
-            <div id="rp-section-index" class="chart-area chart-pie-featured" style="height:330px"></div>
+        @if(count($report['section_chart']['index_values']) || count($report['section_chart']['count_values']))
+            <div id="rp-section-index" class="chart-area chart-pie-featured" style="height:340px"></div>
         @else
             <div class="chart-note">
                 <x-filament::icon icon="heroicon-o-information-circle" class="h-5 w-5" />
-                <span>Belum ada butir skala/rating pada data ini.</span>
+                <span>Belum ada data aspek penilaian pada filter ini.</span>
             </div>
         @endif
     </article>
 </section>
 
-{{-- BARIS 2: PRIORITAS PERBAIKAN (7 KOLOM) VS DISTRIBUSI JAWABAN PER ASPEK (5 KOLOM) --}}
-@if(count($report['lowest_questions']['values']))
-    <section class="report-bento-grid">
-        <article class="report-panel bento-span-7 panel-accent-amber">
-            <div class="panel-heading">
-                <div>
-                    <span class="panel-overline"><span class="overline-dot red"></span> PRIORITAS EVALUASI (LEBAR & TINGGI)</span>
-                    <h2>Butir dengan indeks terendah</h2>
-                    <p>Sepuluh pertanyaan skala dengan indeks terendah (0–100) yang memerlukan perhatian utama</p>
-                </div>
-                <div class="panel-header-actions">
-                    <span class="panel-badge neutral">Bukan nilai kelulusan</span>
-                    <button type="button" class="chart-header-menu-btn" data-chart-menu="rp-lowest" aria-label="Opsi grafik Butir dengan indeks terendah" title="Opsi grafik">
+{{-- ========================================================================== --}}
+{{-- BARIS 2: PANEL MATRIKS TERPADU (MENGGABUNGKAN SKALA/RATING & PILIHAN YA/TIDAK) --}}
+{{-- ========================================================================== --}}
+@php
+    $hasScaleStack = count($report['scale_stack']['series']) > 0;
+    $hasChoiceStack = count($report['choice_stack']['series']) > 0;
+@endphp
+@if($hasScaleStack || $hasChoiceStack)
+    <section
+        x-data="{ activeMatrixTab: '{{ $hasScaleStack ? 'scale' : 'choice' }}' }"
+        class="report-panel panel-full-matrix"
+    >
+        <div class="panel-heading">
+            <div>
+                <span class="panel-overline"><span class="overline-dot violet"></span> MATRIKS DISTRIBUSI JAWABAN PER BUTIR (LEBAR PENUH & TINGGI)</span>
+                <h2 x-text="activeMatrixTab === 'scale' ? 'Distribusi skor per butir pertanyaan (Skala)' : 'Sebaran jawaban pertanyaan pilihan (Ya/Tidak & Opsi)'">
+                    Distribusi skor per butir pertanyaan
+                </h2>
+                <p x-text="activeMatrixTab === 'scale' ? 'Persentase pilihan skor pada tiap butir skala/rating (maks. 20 butir pertama)' : 'Persentase setiap pilihan (Ya/Tidak, dropdown, dll.) pada tiap butir'">
+                    Persentase pilihan skor pada tiap butir skala/rating (maks. 20 butir pertama)
+                </p>
+            </div>
+            <div class="panel-header-actions">
+                @if($hasScaleStack && $hasChoiceStack)
+                    <div class="drilldown-limit-toggle" role="tablist" aria-label="Pilih jenis matriks pertanyaan">
+                        <button
+                            type="button"
+                            @click="activeMatrixTab = 'scale'; $nextTick(() => window.dispatchEvent(new Event('resize')))"
+                            :class="activeMatrixTab === 'scale' ? 'is-active' : ''"
+                            class="drilldown-pill"
+                        >
+                            Skala / Rating ({{ count($report['scale_stack']['categories']) }})
+                        </button>
+                        <button
+                            type="button"
+                            @click="activeMatrixTab = 'choice'; $nextTick(() => window.dispatchEvent(new Event('resize')))"
+                            :class="activeMatrixTab === 'choice' ? 'is-active' : ''"
+                            class="drilldown-pill"
+                        >
+                            Pilihan / Ya-Tidak ({{ count($report['choice_stack']['categories']) }})
+                        </button>
+                    </div>
+                @endif
+                @if($hasScaleStack)
+                    <button
+                        type="button"
+                        x-show="activeMatrixTab === 'scale'"
+                        class="chart-header-menu-btn"
+                        data-chart-menu="rp-scale-stack"
+                        aria-label="Opsi grafik Distribusi skor per butir pertanyaan"
+                        title="Opsi grafik"
+                    >
                         <x-filament::icon icon="heroicon-o-bars-3" class="h-4 w-4" />
                     </button>
-                </div>
-            </div>
-            <div id="rp-lowest" class="chart-area chart-wide" style="height:{{ max(340, 44 * count($report['lowest_questions']['values']) + 80) }}px"></div>
-        </article>
-        <article class="report-panel bento-span-5">
-            <div class="panel-heading">
-                <div>
-                    <span class="panel-overline">VOLUME SAMPEL PER BAGIAN</span>
-                    <h2>Respons per aspek</h2>
-                    <p>Jumlah jawaban yang terekam di setiap bagian kuesioner</p>
-                </div>
-                <div class="panel-header-actions">
-                    <button type="button" class="chart-header-menu-btn" data-chart-menu="rp-section-counts" aria-label="Opsi grafik Respons per aspek" title="Opsi grafik">
+                @endif
+                @if($hasChoiceStack)
+                    <button
+                        type="button"
+                        x-show="activeMatrixTab === 'choice'"
+                        x-cloak
+                        class="chart-header-menu-btn"
+                        data-chart-menu="rp-choice-stack"
+                        aria-label="Opsi grafik Sebaran jawaban pertanyaan pilihan"
+                        title="Opsi grafik"
+                    >
                         <x-filament::icon icon="heroicon-o-bars-3" class="h-4 w-4" />
                     </button>
-                </div>
-            </div>
-            <div id="rp-section-counts" class="chart-area chart-wide" style="height:{{ max(340, 44 * count($report['section_chart']['count_labels']) + 80) }}px"></div>
-        </article>
-    </section>
-@else
-    <section class="report-panel">
-        <div class="panel-heading">
-            <div>
-                <span class="panel-overline">DISTRIBUSI JAWABAN</span>
-                <h2>Respons per aspek</h2>
-                <p>Jumlah jawaban yang terekam di setiap bagian</p>
-            </div>
-            <div class="panel-header-actions">
-                <button type="button" class="chart-header-menu-btn" data-chart-menu="rp-section-counts" aria-label="Opsi grafik Respons per aspek" title="Opsi grafik">
-                    <x-filament::icon icon="heroicon-o-bars-3" class="h-4 w-4" />
-                </button>
+                @endif
             </div>
         </div>
-        <div id="rp-section-counts" class="chart-area chart-bars" style="height:{{ max(280, 42 * count($report['section_chart']['count_labels']) + 80) }}px"></div>
+
+        @if($hasScaleStack)
+            <div x-show="activeMatrixTab === 'scale'">
+                <div id="rp-scale-stack" class="chart-area chart-stack" style="height:{{ max(340, 38 * count($report['scale_stack']['categories']) + 95) }}px"></div>
+            </div>
+        @endif
+
+        @if($hasChoiceStack)
+            <div x-show="activeMatrixTab === 'choice'" @if($hasScaleStack) x-cloak @endif>
+                <div id="rp-choice-stack" class="chart-area chart-stack" style="height:{{ max(320, 38 * count($report['choice_stack']['categories']) + 95) }}px"></div>
+            </div>
+        @endif
     </section>
 @endif
 
-{{-- BARIS 3: GRAFIK MATRIKS PENUH (12 KOLOM LEBAR & TINGGI DINAMIS UNTUK RINCIAN BUTIR) --}}
-@if(count($report['scale_stack']['series']))
-    <section class="report-panel panel-full-matrix">
-        <div class="panel-heading">
-            <div>
-                <span class="panel-overline"><span class="overline-dot violet"></span> MATRIKS DETAIL SKOR (LEBAR PENUH & TINGGI)</span>
-                <h2>Distribusi skor per butir pertanyaan</h2>
-                <p>Persentase pilihan skor pada tiap butir skala/rating (maks. 20 butir pertama)</p>
-            </div>
-            <div class="panel-header-actions">
-                <span class="panel-badge neutral">{{ count($report['scale_stack']['categories']) }} butir skala</span>
-                <button type="button" class="chart-header-menu-btn" data-chart-menu="rp-scale-stack" aria-label="Opsi grafik Distribusi skor per butir pertanyaan" title="Opsi grafik">
-                    <x-filament::icon icon="heroicon-o-bars-3" class="h-4 w-4" />
-                </button>
-            </div>
-        </div>
-        <div id="rp-scale-stack" class="chart-area chart-stack" style="height:{{ max(340, 38 * count($report['scale_stack']['categories']) + 95) }}px"></div>
-    </section>
-@endif
-
-@if(count($report['choice_stack']['series']))
-    <section class="report-panel panel-full-matrix">
-        <div class="panel-heading">
-            <div>
-                <span class="panel-overline"><span class="overline-dot blue"></span> MATRIKS PERTANYAAN PILIHAN (LEBAR PENUH)</span>
-                <h2>Sebaran jawaban pertanyaan pilihan</h2>
-                <p>Persentase setiap pilihan (Ya/Tidak, dropdown, dll.) pada tiap butir</p>
-            </div>
-            <div class="panel-header-actions">
-                <span class="panel-badge neutral">{{ count($report['choice_stack']['categories']) }} butir pilihan</span>
-                <button type="button" class="chart-header-menu-btn" data-chart-menu="rp-choice-stack" aria-label="Opsi grafik Sebaran jawaban pertanyaan pilihan" title="Opsi grafik">
-                    <x-filament::icon icon="heroicon-o-bars-3" class="h-4 w-4" />
-                </button>
-            </div>
-        </div>
-        <div id="rp-choice-stack" class="chart-area chart-stack" style="height:{{ max(320, 38 * count($report['choice_stack']['categories']) + 95) }}px"></div>
-    </section>
-@endif
-
-{{-- BARIS 4: PROFIL & ASAL DATA (HIERARKI ASIMETRIS DRILLDOWN PELAKSANA LEBAR 8 KOLOM : PROFIL 4 KOLOM) --}}
+{{-- ========================================================================== --}}
+{{-- BARIS 3: PROFIL & SEBARAN PENYELENGGARAAN (DRILLDOWN PELAKSANA → TUK)      --}}
+{{-- ========================================================================== --}}
 @php
     $hasExecutionData = count($report['breakdowns']['execution_label']['labels'] ?? []) > 0;
     $totalPelaksana = count($report['breakdowns']['execution_label']['labels'] ?? []);
@@ -157,7 +170,7 @@
             <div>
                 <span class="panel-overline">PROFIL & SEBARAN PENYELENGGARAAN</span>
                 <h2>Siapa yang mengisi dan di mana</h2>
-                <p>Ukuran panel disesuaikan dengan tingkat kedalaman data: grafik Pelaksana & Drilldown TUK ditampilkan lebih lebar.</p>
+                <p>Klik batang Pelaksana Uji Kompetensi untuk melakukan drilldown instan ke rincian Lokasi TUK.</p>
             </div>
         </div>
         <div class="report-bento-grid">
@@ -178,7 +191,7 @@
                         <div class="panel-heading">
                             <div class="drilldown-heading-wrap">
                                 <div class="drilldown-trail">
-                                    <span class="panel-overline" id="rp-bd-exec-overline"><span class="overline-dot blue"></span> {{ strtoupper($meta[1]) }} · DRILLDOWN UTAMA</span>
+                                    <span class="panel-overline" id="rp-bd-exec-overline"><span class="overline-dot blue"></span> {{ strtoupper($meta[1]) }} · DRILLDOWN LOKASI TUK</span>
                                     <span class="drilldown-crumb" id="rp-bd-exec-crumb" style="display:none;">
                                         <x-filament::icon icon="heroicon-m-chevron-right" class="h-3 w-3 inline text-slate-400" />
                                         <span class="drilldown-crumb-text" id="rp-bd-exec-crumb-text"></span>
@@ -238,6 +251,9 @@
     </section>
 @endif
 
+{{-- ========================================================================== --}}
+{{-- BARIS 4: KEHADIRAN & KENDALA TERPADU (PROPORSI PIE DRILLDOWN KE PETUGAS)    --}}
+{{-- ========================================================================== --}}
 @if(count($att['rows']))
     <section class="report-panel panel-full-matrix">
         <div class="panel-heading">
@@ -262,79 +278,84 @@
     </section>
 @endif
 
-{{-- BARIS 5: KENDALA (5 KOLOM PIE RINGKAS) VS PETUGAS PENANGANAN (7 KOLOM BAR LEBAR) --}}
 @if($kpi['issues'] > 0 || count($report['issue_handlers']['labels']))
     <section class="report-bento-grid">
-        <article class="report-panel bento-span-5">
+        <article
+            x-data="{ issueView: 'ratio' }"
+            class="report-panel {{ count($report['recent_issues']) ? 'bento-span-6' : 'bento-span-12' }} panel-accent-amber"
+        >
             <div class="panel-heading">
                 <div>
-                    <span class="panel-overline"><span class="overline-dot red"></span> PROPORSI KENDALA · PIE</span>
-                    <h2>Proporsi kendala pelaksanaan</h2>
-                    <p>Perbandingan responden dengan kendala vs tanpa kendala</p>
+                    <span class="panel-overline"><span class="overline-dot red"></span> ANALISIS KENDALA & PENANGANAN TERPADU</span>
+                    <h2 x-text="issueView === 'ratio' ? 'Proporsi kendala pelaksanaan' : 'Petugas penanganan kendala'">Proporsi kendala pelaksanaan</h2>
+                    <p x-text="issueView === 'ratio' ? 'Klik irisan Ada Kendala atau tombol di kanan untuk melihat distribusi petugas penanganan' : 'Jumlah laporan kendala yang ditangani per pengawas / tim teknis'">
+                        Perbandingan responden dengan kendala vs tanpa kendala
+                    </p>
                 </div>
                 <div class="panel-header-actions">
-                    <button type="button" class="chart-header-menu-btn" data-chart-menu="rp-issue-ratio" aria-label="Opsi grafik Proporsi kendala pelaksanaan" title="Opsi grafik">
+                    @if(count($report['issue_handlers']['labels']))
+                        <div class="drilldown-limit-toggle">
+                            <button type="button" @click="issueView = 'ratio'; $nextTick(() => window.dispatchEvent(new Event('resize')))" :class="issueView === 'ratio' ? 'is-active' : ''" class="drilldown-pill">Proporsi (Pie)</button>
+                            <button type="button" @click="issueView = 'handlers'; $nextTick(() => window.dispatchEvent(new Event('resize')))" :class="issueView === 'handlers' ? 'is-active' : ''" class="drilldown-pill">Petugas ({{ count($report['issue_handlers']['labels']) }})</button>
+                        </div>
+                    @endif
+                    <button type="button" x-show="issueView === 'ratio'" class="chart-header-menu-btn" data-chart-menu="rp-issue-ratio" aria-label="Opsi grafik Proporsi kendala pelaksanaan" title="Opsi grafik">
+                        <x-filament::icon icon="heroicon-o-bars-3" class="h-4 w-4" />
+                    </button>
+                    <button type="button" x-show="issueView === 'handlers'" x-cloak class="chart-header-menu-btn" data-chart-menu="rp-issue-handlers" aria-label="Opsi grafik Petugas penanganan kendala" title="Opsi grafik">
                         <x-filament::icon icon="heroicon-o-bars-3" class="h-4 w-4" />
                     </button>
                 </div>
             </div>
-            <div id="rp-issue-ratio" class="chart-area chart-bd"></div>
-        </article>
-        <article class="report-panel bento-span-7">
-            <div class="panel-heading">
-                <div>
-                    <span class="panel-overline"><span class="overline-dot blue"></span> DISTRIBUSI PENANGANAN (LEBAR)</span>
-                    <h2>Petugas penanganan kendala</h2>
-                    <p>Jumlah laporan kendala yang ditangani per pengawas / tim teknis</p>
-                </div>
-                <div class="panel-header-actions">
-                    <button type="button" class="chart-header-menu-btn" data-chart-menu="rp-issue-handlers" aria-label="Opsi grafik Petugas penanganan kendala" title="Opsi grafik">
-                        <x-filament::icon icon="heroicon-o-bars-3" class="h-4 w-4" />
-                    </button>
-                </div>
+
+            <div x-show="issueView === 'ratio'">
+                <div id="rp-issue-ratio" class="chart-area chart-bd"></div>
             </div>
-            @if(count($report['issue_handlers']['labels']))
-                <div id="rp-issue-handlers" class="chart-area chart-bd"></div>
-            @else
-                <div class="chart-note">
-                    <x-filament::icon icon="heroicon-o-information-circle" class="h-5 w-5" />
-                    <span>Belum ada data petugas penanganan kendala.</span>
-                </div>
-            @endif
-        </article>
-    </section>
-    @if(count($report['recent_issues']))
-        <section class="report-panel">
-            <div class="panel-heading">
-                <div>
-                    <span class="panel-overline">CATATAN KENDALA</span>
-                    <h2>Kendala terbaru yang dilaporkan</h2>
-                    <p>Ditampilkan tanpa identitas responden</p>
-                </div>
+            <div x-show="issueView === 'handlers'" x-cloak>
+                @if(count($report['issue_handlers']['labels']))
+                    <div id="rp-issue-handlers" class="chart-area chart-bd"></div>
+                @else
+                    <div class="chart-note">
+                        <x-filament::icon icon="heroicon-o-information-circle" class="h-5 w-5" />
+                        <span>Belum ada data petugas penanganan kendala.</span>
+                    </div>
+                @endif
             </div>
-            <div class="section-table-wrap">
-                <table class="section-table">
-                    <caption class="section-table-caption">Daftar kendala terbaru</caption>
-                    <thead>
-                        <tr>
-                            <th scope="col">Program</th>
-                            <th scope="col">Tanggal</th>
-                            <th scope="col">Petugas</th>
-                            <th scope="col">Kendala</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach($report['recent_issues'] as $issue)
+        </article>
+
+        @if(count($report['recent_issues']))
+            <article class="report-panel bento-span-6">
+                <div class="panel-heading">
+                    <div>
+                        <span class="panel-overline">CATATAN KENDALA TERBARU</span>
+                        <h2>Rincian kendala yang dilaporkan</h2>
+                        <p>Ditampilkan tanpa identitas responden untuk evaluasi tindak lanjut</p>
+                    </div>
+                </div>
+                <div class="section-table-wrap">
+                    <table class="section-table">
+                        <caption class="section-table-caption">Daftar kendala terbaru</caption>
+                        <thead>
                             <tr>
-                                <td data-label="Program" title="{{ $issue['program'] }}">{{ $issue['program'] }}</td>
-                                <td data-label="Tanggal">{{ $issue['date'] ?? '—' }}</td>
-                                <td data-label="Petugas" title="{{ $issue['handler'] ?? '—' }}">{{ $issue['handler'] ?? '—' }}</td>
-                                <td data-label="Kendala" title="{{ $issue['description'] }}">{{ $issue['description'] }}</td>
+                                <th scope="col">Program</th>
+                                <th scope="col">Tanggal</th>
+                                <th scope="col">Petugas</th>
+                                <th scope="col">Kendala</th>
                             </tr>
-                        @endforeach
-                    </tbody>
-                </table>
-            </div>
-        </section>
-    @endif
+                        </thead>
+                        <tbody>
+                            @foreach($report['recent_issues'] as $issue)
+                                <tr>
+                                    <td data-label="Program" title="{{ $issue['program'] }}">{{ $issue['program'] }}</td>
+                                    <td data-label="Tanggal">{{ $issue['date'] ?? '—' }}</td>
+                                    <td data-label="Petugas" title="{{ $issue['handler'] ?? '—' }}">{{ $issue['handler'] ?? '—' }}</td>
+                                    <td data-label="Kendala" title="{{ $issue['description'] }}">{{ $issue['description'] }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </article>
+        @endif
+    </section>
 @endif

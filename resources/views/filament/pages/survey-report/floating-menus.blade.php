@@ -60,10 +60,18 @@
 
 {{-- Floating Toolbar & Advanced Filter Modal inside Individual Chart Fullscreen --}}
 <div id="chart-fs-toolbar" class="chart-fs-toolbar" hidden>
-    <button type="button" class="chart-fs-drilldown-btn" id="chart-fs-drilldown-back" title="Kembali ke grafik Pelaksana" hidden>
+    <button type="button" class="chart-fs-drilldown-btn" id="chart-fs-drilldown-back" title="Kembali ke langkah sebelumnya" hidden>
         <x-filament::icon icon="heroicon-o-arrow-uturn-left" class="h-4 w-4" />
-        <span>Kembali ke Pelaksana</span>
+        <span id="chart-fs-drilldown-back-label">Kembali ke Pelaksana</span>
     </button>
+    {{-- Fullscreen Mode Switcher for Unified Section Chart (Pie + Rasio | Batang | Terendah) --}}
+    <div class="drilldown-limit-toggle chart-fs-limit-toggle" id="chart-fs-section-mode-toggle" title="Pilih tampilan grafik aspek" hidden>
+        <button type="button" class="drilldown-pill is-active" data-fs-section-mode="pie">Pie + Rasio</button>
+        <button type="button" class="drilldown-pill" data-fs-section-mode="bar">Batang</button>
+        @if(count($report['lowest_questions']['values'] ?? []))
+            <button type="button" class="drilldown-pill" data-fs-section-mode="lowest">🔥 Terendah</button>
+        @endif
+    </div>
     {{-- Direct Fullscreen Limit Toggle (Top 10 vs Lihat Semua) --}}
     <div class="drilldown-limit-toggle chart-fs-limit-toggle" id="chart-fs-limit-toggle" title="Batas tampilan grafik" hidden>
         <button type="button" class="drilldown-pill is-active" data-fs-limit="10" id="chart-fs-pill-top10">Top 10</button>
