@@ -472,16 +472,64 @@
         letter-spacing: 0;
     }
 
-    /* Charts & Panels */
+    /* Charts & Panels — Asymmetric 12-Column Bento Hierarchy */
     .report-chart-grid {
         display: grid;
         grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr));
-        gap: 15px;
+        gap: 16px;
     }
+    .report-bento-grid {
+        display: grid;
+        grid-template-columns: repeat(12, minmax(0, 1fr));
+        gap: 16px;
+        align-items: stretch;
+    }
+    .bento-span-12 { grid-column: span 12 / span 12; }
+    .bento-span-8 { grid-column: span 12 / span 12; }
+    .bento-span-7 { grid-column: span 12 / span 12; }
+    .bento-span-6 { grid-column: span 12 / span 12; }
+    .bento-span-5 { grid-column: span 12 / span 12; }
+    .bento-span-4 { grid-column: span 12 / span 12; }
+
+    @media (min-width: 1024px) {
+        .bento-span-8 { grid-column: span 8 / span 8; }
+        .bento-span-7 { grid-column: span 7 / span 7; }
+        .bento-span-6 { grid-column: span 6 / span 6; }
+        .bento-span-5 { grid-column: span 5 / span 5; }
+        .bento-span-4 { grid-column: span 4 / span 4; }
+    }
+
     .report-panel {
+        position: relative;
         padding: 20px;
         min-width: 0;
+        overflow: hidden;
     }
+    .panel-accent-primary {
+        border-top: 3px solid #315ee7;
+        box-shadow: 0 8px 24px rgba(49, 94, 231, 0.06);
+    }
+    .panel-accent-emerald {
+        border-top: 3px solid #10b981;
+        box-shadow: 0 8px 24px rgba(16, 185, 129, 0.06);
+    }
+    .panel-accent-amber {
+        border-top: 3px solid #f59e0b;
+        box-shadow: 0 8px 24px rgba(245, 158, 11, 0.06);
+    }
+    .panel-full-matrix {
+        border-left: 4px solid #4169e1;
+    }
+    .overline-dot {
+        display: inline-block;
+        width: 6px;
+        height: 6px;
+        border-radius: 999px;
+    }
+    .overline-dot.blue { background: #315ee7; }
+    .overline-dot.green { background: #10b981; }
+    .overline-dot.red { background: #ef4444; }
+    .overline-dot.violet { background: #7c3aed; }
     .panel-heading {
         display: flex;
         justify-content: space-between;
@@ -558,6 +606,14 @@
     .chart-trend {
         height: 290px;
         margin-top: 8px;
+    }
+    .chart-trend-hero {
+        height: 330px;
+        margin-top: 10px;
+    }
+    .chart-pie-featured {
+        height: 330px;
+        margin-top: 10px;
     }
     .chart-bars {
         height: 290px;

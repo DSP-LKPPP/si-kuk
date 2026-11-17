@@ -1258,13 +1258,19 @@
                 chart.series[0]?.setData(values, false);
             } else if (chartId === 'rp-section-index') {
                 const { labels, values } = applySortAndLimitPairs(dataset.section_chart.index_labels, dataset.section_chart.index_values, sort, limit);
-                const sectionIndexData = values.map(val => {
-                    let color = '#10b981';
-                    if (val < 70) color = '#f59e0b';
-                    else if (val < 80) color = '#4169e1';
-                    return { y: val, color };
+                const sectionPalette = ['#10b981', '#3b82f6', '#8b5cf6', '#f59e0b', '#06b6d4', '#ec4899', '#84cc16'];
+                const isPieMode = (window.sectionIndexChartType || 'pie') === 'pie';
+                const sectionIndexData = values.map((val, idx) => {
+                    let color = isPieMode ? sectionPalette[idx % sectionPalette.length] : '#10b981';
+                    if (!isPieMode) {
+                        if (val < 70) color = '#f59e0b';
+                        else if (val < 80) color = '#4169e1';
+                    }
+                    return { name: String(labels[idx] || ''), y: val, color };
                 });
-                chart.xAxis[0]?.setCategories(labels, false);
+                if (!isPieMode) {
+                    chart.xAxis[0]?.setCategories(labels, false);
+                }
                 chart.series[0]?.setData(sectionIndexData, false);
             } else if (chartId === 'rp-lowest') {
                 const { labels, values } = applySortAndLimitPairs(dataset.lowest_questions.labels, dataset.lowest_questions.values, sort, limit);
@@ -2292,46 +2298,117 @@
                 }]
             });
 
-            /* 2. Indeks Penilaian Tiap Bagian */
-            const sectionIndexData = report.section_chart.index_values.map(val => {
-                let color = '#10b981';
-                if (val < 70) color = '#f59e0b';
-                else if (val < 80) color = '#4169e1';
-                return { y: val, color: color };
-            });
-            make('rp-section-index', {
-                chart: { type: 'bar', backgroundColor: 'transparent' },
-                xAxis: xCat(report.section_chart.index_labels, {
-                    labels: {
-                        style: { color: axisText, fontSize: '10px', fontWeight: '600' },
-                        useHTML: true,
-                        formatter: function() { return formatCatLabel(this.value, 44, 20, this); }
-                    }
-                }),
-                yAxis: yVal({
-                    max: 100,
-                    labels: { format: '{value}', style: { color: axisText, fontSize: '10px' } }
-                }),
-                legend: { enabled: false },
-                tooltip: {
-                    useHTML: true,
-                    headerFormat: '<div style="font-weight:750;font-size:12px;margin-bottom:5px;max-width:440px;white-space:normal;word-break:break-word;line-height:1.5;color:' + (dark ? '#ffffff' : '#000000') + '">{point.key}</div>',
-                    pointFormat: '<div style="font-size:11px;color:' + (dark ? '#f8fafc' : '#0f172a') + '">Indeks penilaian: <b style="color:' + (dark ? '#34d399' : '#059669') + '">{point.y:.1f}</b> / 100</div>'
-                },
-                plotOptions: {
-                    bar: {
-                        borderRadius: 6,
-                        maxPointWidth: 38,
-                        pointPadding: 0.1,
-                        groupPadding: 0.15,
-                        dataLabels: {
+            /* 2. Indeks Penilaian Tiap Bagian (Default: Pie / Donut dengan Toggle ke Bar) */
+            window.sectionIndexChartType = window.sectionIndexChartType || 'pie';
+            const sectionPiePalette = ['#10b981', '#3b82f6', '#8b5cf6', '#f59e0b', '#06b6d4', '#ec4899', '#84cc16'];
+
+            const renderSectionIndexChart = (chartType = 'pie') => {
+                window.sectionIndexChartType = chartType;
+                const labels = report.section_chart.index_labels || [];
+                const vals = report.section_chart.index_values || [];
+                if (!labels.length) return;
+
+                document.querySelectorAll('[data-section-index-type]').forEach(btn => {
+                    btn.classList.toggle('is-active', btn.dataset.sectionIndexType === chartType);
+                });
+
+                if (chartType === 'pie') {
+                    const pieData = vals.map((val, idx) => ({
+                        name: String(labels[idx] || `Bagian ${idx + 1}`),
+                        y: Number(val) || 0,
+                        color: sectionPiePalette[idx % sectionPiePalette.length]
+                    }));
+
+                    make('rp-section-index', {
+                        chart: { type: 'pie', backgroundColor: 'transparent' },
+                        legend: {
                             enabled: true,
-                            format: '{y:.1f}',
-                            style: { fontSize: '10px', fontWeight: '750', textOutline: 'none', color: dataLabelText }
-                        }
-                    }
-                },
-                series: [{ name: 'Indeks', data: sectionIndexData }]
+                            align: 'center',
+                            verticalAlign: 'bottom',
+                            layout: 'horizontal',
+                            itemStyle: { color: dark ? '#e2e8f0' : '#1e293b', fontSize: '10px', fontWeight: '600' }
+                        },
+                        tooltip: {
+                            useHTML: true,
+                            headerFormat: '',
+                            pointFormat: '<div style="font-weight:750;font-size:12px;margin-bottom:4px;max-width:320px;white-space:normal;color:' + (dark ? '#ffffff' : '#000000') + '">{point.name}</div>' +
+                                '<div style="font-size:11px;color:' + (dark ? '#f8fafc' : '#0f172a') + '">Indeks penilaian: <b style="color:#10b981">{point.y:.1f}</b> / 100 ({point.percentage:.1f}%)</div>'
+                        },
+                        plotOptions: {
+                            pie: {
+                                innerSize: '56%',
+                                borderWidth: 2,
+                                borderColor: dark ? '#0f172a' : '#ffffff',
+                                showInLegend: true,
+                                dataLabels: {
+                                    enabled: true,
+                                    distance: 14,
+                                    formatter: function() {
+                                        const shortName = String(this.point.name || '').length > 22
+                                            ? String(this.point.name).substring(0, 21) + '…'
+                                            : String(this.point.name || '');
+                                        return `<span style="font-weight:700">${escapeHtml(shortName)}</span>: <b>${Highcharts.numberFormat(this.point.y, 1, ',', '.')}</b>`;
+                                    },
+                                    style: { fontSize: '10px', textOutline: 'none', color: dataLabelText }
+                                }
+                            }
+                        },
+                        series: [{ name: 'Indeks', data: pieData }]
+                    });
+                } else {
+                    const barData = vals.map((val, idx) => {
+                        let color = '#10b981';
+                        if (val < 70) color = '#f59e0b';
+                        else if (val < 80) color = '#4169e1';
+                        return { name: String(labels[idx] || ''), y: val, color };
+                    });
+
+                    make('rp-section-index', {
+                        chart: { type: 'bar', backgroundColor: 'transparent' },
+                        xAxis: xCat(labels, {
+                            labels: {
+                                style: { color: axisText, fontSize: '10px', fontWeight: '600' },
+                                useHTML: true,
+                                formatter: function() { return formatCatLabel(this.value, 34, 18, this); }
+                            }
+                        }),
+                        yAxis: yVal({
+                            max: 100,
+                            labels: { format: '{value}', style: { color: axisText, fontSize: '10px' } }
+                        }),
+                        legend: { enabled: false },
+                        tooltip: {
+                            useHTML: true,
+                            headerFormat: '<div style="font-weight:750;font-size:12px;margin-bottom:5px;max-width:440px;white-space:normal;word-break:break-word;line-height:1.5;color:' + (dark ? '#ffffff' : '#000000') + '">{point.key}</div>',
+                            pointFormat: '<div style="font-size:11px;color:' + (dark ? '#f8fafc' : '#0f172a') + '">Indeks penilaian: <b style="color:' + (dark ? '#34d399' : '#059669') + '">{point.y:.1f}</b> / 100</div>'
+                        },
+                        plotOptions: {
+                            bar: {
+                                borderRadius: 6,
+                                maxPointWidth: 34,
+                                pointPadding: 0.1,
+                                groupPadding: 0.15,
+                                dataLabels: {
+                                    enabled: true,
+                                    format: '{y:.1f}',
+                                    style: { fontSize: '10px', fontWeight: '750', textOutline: 'none', color: dataLabelText }
+                                }
+                            }
+                        },
+                        series: [{ name: 'Indeks', data: barData }]
+                    });
+                }
+            };
+
+            renderSectionIndexChart(window.sectionIndexChartType);
+
+            document.querySelectorAll('[data-section-index-type]').forEach(btn => {
+                if (!btn._bound) {
+                    btn._bound = true;
+                    btn.addEventListener('click', () => {
+                        renderSectionIndexChart(btn.dataset.sectionIndexType || 'pie');
+                    });
+                }
             });
 
             /* 3. Butir dengan Indeks Terendah */

@@ -113,7 +113,7 @@ class Dashboard extends BaseDashboard
             ->where('is_active', true)
             ->orderBy('name')
             ->get(['id', 'name'])
-            ->map(fn (QuestionnaireType $t): array => ['id' => (string) $t->id, 'name' => $t->name])
+            ->map(fn(QuestionnaireType $t): array => ['id' => (string) $t->id, 'name' => $t->name])
             ->values()
             ->all();
 
@@ -122,17 +122,17 @@ class Dashboard extends BaseDashboard
             ->orderBy('sort_order')
             ->orderBy('id')
             ->get(['id', 'name'])
-            ->map(fn (QuestionnaireLevel $l): array => ['id' => (string) $l->id, 'name' => $l->name])
+            ->map(fn(QuestionnaireLevel $l): array => ['id' => (string) $l->id, 'name' => $l->name])
             ->values()
             ->all();
 
         $calendarSessions = AssessmentSession::query()
             ->with(['questionnaireLevel:id,name', 'questionnaireType:id,name'])
             ->withCount([
-                'submissions as peserta_submissions_count' => fn (Builder $q) => $q->where('respondent_type', 'peserta'),
-                'submissions as pengawas_submissions_count' => fn (Builder $q) => $q->where('respondent_type', 'pengawas'),
-                'submissions as pelaksana_submissions_count' => fn (Builder $q) => $q->where('respondent_type', 'pelaksana'),
-                'issues as issues_count' => fn (Builder $q) => $q->where('has_issue', true),
+                'submissions as peserta_submissions_count' => fn(Builder $q) => $q->where('respondent_type', 'peserta'),
+                'submissions as pengawas_submissions_count' => fn(Builder $q) => $q->where('respondent_type', 'pengawas'),
+                'submissions as pelaksana_submissions_count' => fn(Builder $q) => $q->where('respondent_type', 'pelaksana'),
+                'issues as issues_count' => fn(Builder $q) => $q->where('has_issue', true),
             ])
             ->orderByRaw('COALESCE(starts_at, created_at) DESC')
             ->limit(500)
@@ -189,11 +189,11 @@ class Dashboard extends BaseDashboard
 
             $dateRangeFormatted = $hasExplicitTime
                 ? ($start->isSameDay($end)
-                    ? $start->translatedFormat('d F Y').' · '.$start->format('H:i').' – '.$end->format('H:i').' WIB'
-                    : $start->translatedFormat('d M Y, H:i').' – '.$end->translatedFormat('d M Y, H:i').' WIB')
+                    ? $start->translatedFormat('d F Y') . ' · ' . $start->format('H:i') . ' – ' . $end->format('H:i') . ' WIB'
+                    : $start->translatedFormat('d M Y, H:i') . ' – ' . $end->translatedFormat('d M Y, H:i') . ' WIB')
                 : ($start->isSameDay($end)
-                    ? $start->translatedFormat('d F Y').' · Tanggal Pelaksanaan (Waktu mulai/selesai belum diatur)'
-                    : $start->translatedFormat('d M Y').' – '.$end->translatedFormat('d M Y').' · Tanggal Pelaksanaan');
+                    ? $start->translatedFormat('d F Y') . ' · Tanggal Pelaksanaan (Waktu mulai/selesai belum diatur)'
+                    : $start->translatedFormat('d M Y') . ' – ' . $end->translatedFormat('d M Y') . ' · Tanggal Pelaksanaan');
 
             return [
                 'id' => $session->id,
@@ -239,7 +239,7 @@ class Dashboard extends BaseDashboard
 
         $currentMonthPrefix = $nowJakarta->format('Y-m');
         $hasEventInCurrentMonth = collect($calendarEvents)->contains(
-            fn (array $ev): bool => str_starts_with($ev['startDate'], $currentMonthPrefix) || str_starts_with($ev['endDate'], $currentMonthPrefix)
+            fn(array $ev): bool => str_starts_with($ev['startDate'], $currentMonthPrefix) || str_starts_with($ev['endDate'], $currentMonthPrefix)
         );
         $initialCalendarDate = (! $hasEventInCurrentMonth && isset($calendarEvents[0]['startDate']))
             ? $calendarEvents[0]['startDate']

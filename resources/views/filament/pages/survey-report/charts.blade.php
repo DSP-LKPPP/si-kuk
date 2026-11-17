@@ -1,35 +1,43 @@
-<section class="report-chart-grid">
-    <article class="report-panel report-trend-panel">
+{{-- BARIS 1: HIERARKI UTAMA (8 KOLOM TREN LEBAR : 4 KOLOM PIE INDEKS BAGIAN) --}}
+<section class="report-bento-grid">
+    <article class="report-panel report-trend-panel bento-span-8 panel-accent-primary">
         <div class="panel-heading">
             <div>
-                <span class="panel-overline">TREN RESPONS</span>
+                <span class="panel-overline"><span class="overline-dot blue"></span> FOKUS UTAMA · TREN WAKTU (LEBAR)</span>
                 <h2>Perkembangan pengisian</h2>
-                <p>{{ $this->getPeriodLabel() }} · jumlah kuesioner yang dikirim</p>
+                <p>{{ $this->getPeriodLabel() }} · dinamika jumlah kuesioner yang dikirim dari waktu ke waktu</p>
             </div>
             <div class="panel-header-actions">
-                <span class="panel-badge"><x-filament::icon icon="heroicon-o-arrow-trending-up" class="h-4 w-4" /> Tren</span>
+                <span class="panel-badge"><x-filament::icon icon="heroicon-o-arrow-trending-up" class="h-4 w-4" /> Tren Utama</span>
                 <button type="button" class="chart-header-menu-btn" data-chart-menu="rp-trend" aria-label="Opsi grafik Perkembangan pengisian" title="Opsi grafik">
                     <x-filament::icon icon="heroicon-o-bars-3" class="h-4 w-4" />
                 </button>
             </div>
         </div>
-        <div id="rp-trend" class="chart-area chart-trend"></div>
+        <div id="rp-trend" class="chart-area chart-trend-hero"></div>
     </article>
-    <article class="report-panel">
+
+    <article class="report-panel bento-span-4 panel-accent-emerald">
         <div class="panel-heading">
             <div>
-                <span class="panel-overline">INDEKS PER ASPEK</span>
+                <span class="panel-overline"><span class="overline-dot green"></span> KOMPOSISI INDEKS · PIE / DONUT</span>
                 <h2>Indeks penilaian tiap bagian</h2>
-                <p>Skala 0–100 dari butir skala/rating pada setiap bagian</p>
+                <p>Proporsi & capaian indeks (0–100) antar bagian evaluasi</p>
             </div>
             <div class="panel-header-actions">
+                @if(count($report['section_chart']['index_values']))
+                    <div class="drilldown-limit-toggle" id="rp-section-index-type-toggle" title="Ubah tampilan grafik">
+                        <button type="button" class="drilldown-pill is-active" data-section-index-type="pie">Pie</button>
+                        <button type="button" class="drilldown-pill" data-section-index-type="bar">Batang</button>
+                    </div>
+                @endif
                 <button type="button" class="chart-header-menu-btn" data-chart-menu="rp-section-index" aria-label="Opsi grafik Indeks penilaian tiap bagian" title="Opsi grafik">
                     <x-filament::icon icon="heroicon-o-bars-3" class="h-4 w-4" />
                 </button>
             </div>
         </div>
         @if(count($report['section_chart']['index_values']))
-            <div id="rp-section-index" class="chart-area chart-bars" style="height:{{ max(260, 48 * count($report['section_chart']['index_labels']) + 80) }}px"></div>
+            <div id="rp-section-index" class="chart-area chart-pie-featured" style="height:330px"></div>
         @else
             <div class="chart-note">
                 <x-filament::icon icon="heroicon-o-information-circle" class="h-5 w-5" />
@@ -39,14 +47,15 @@
     </article>
 </section>
 
+{{-- BARIS 2: PRIORITAS PERBAIKAN (7 KOLOM) VS DISTRIBUSI JAWABAN PER ASPEK (5 KOLOM) --}}
 @if(count($report['lowest_questions']['values']))
-    <section class="report-chart-grid">
-        <article class="report-panel">
+    <section class="report-bento-grid">
+        <article class="report-panel bento-span-7 panel-accent-amber">
             <div class="panel-heading">
                 <div>
-                    <span class="panel-overline">PRIORITAS PERBAIKAN</span>
+                    <span class="panel-overline"><span class="overline-dot red"></span> PRIORITAS EVALUASI (LEBAR & TINGGI)</span>
                     <h2>Butir dengan indeks terendah</h2>
-                    <p>Sepuluh pertanyaan skala dengan indeks terendah (0–100)</p>
+                    <p>Sepuluh pertanyaan skala dengan indeks terendah (0–100) yang memerlukan perhatian utama</p>
                 </div>
                 <div class="panel-header-actions">
                     <span class="panel-badge neutral">Bukan nilai kelulusan</span>
@@ -55,14 +64,14 @@
                     </button>
                 </div>
             </div>
-            <div id="rp-lowest" class="chart-area chart-wide" style="height:{{ max(320, 42 * count($report['lowest_questions']['values']) + 80) }}px"></div>
+            <div id="rp-lowest" class="chart-area chart-wide" style="height:{{ max(340, 44 * count($report['lowest_questions']['values']) + 80) }}px"></div>
         </article>
-        <article class="report-panel">
+        <article class="report-panel bento-span-5">
             <div class="panel-heading">
                 <div>
-                    <span class="panel-overline">DISTRIBUSI JAWABAN</span>
+                    <span class="panel-overline">VOLUME SAMPEL PER BAGIAN</span>
                     <h2>Respons per aspek</h2>
-                    <p>Jumlah jawaban yang terekam di setiap bagian</p>
+                    <p>Jumlah jawaban yang terekam di setiap bagian kuesioner</p>
                 </div>
                 <div class="panel-header-actions">
                     <button type="button" class="chart-header-menu-btn" data-chart-menu="rp-section-counts" aria-label="Opsi grafik Respons per aspek" title="Opsi grafik">
@@ -70,7 +79,7 @@
                     </button>
                 </div>
             </div>
-            <div id="rp-section-counts" class="chart-area chart-wide" style="height:{{ max(280, 42 * count($report['section_chart']['count_labels']) + 80) }}px"></div>
+            <div id="rp-section-counts" class="chart-area chart-wide" style="height:{{ max(340, 44 * count($report['section_chart']['count_labels']) + 80) }}px"></div>
         </article>
     </section>
 @else
@@ -91,42 +100,46 @@
     </section>
 @endif
 
+{{-- BARIS 3: GRAFIK MATRIKS PENUH (12 KOLOM LEBAR & TINGGI DINAMIS UNTUK RINCIAN BUTIR) --}}
 @if(count($report['scale_stack']['series']))
-    <section class="report-panel">
+    <section class="report-panel panel-full-matrix">
         <div class="panel-heading">
             <div>
-                <span class="panel-overline">SEBARAN SKOR</span>
+                <span class="panel-overline"><span class="overline-dot violet"></span> MATRIKS DETAIL SKOR (LEBAR PENUH & TINGGI)</span>
                 <h2>Distribusi skor per butir pertanyaan</h2>
                 <p>Persentase pilihan skor pada tiap butir skala/rating (maks. 20 butir pertama)</p>
             </div>
             <div class="panel-header-actions">
+                <span class="panel-badge neutral">{{ count($report['scale_stack']['categories']) }} butir skala</span>
                 <button type="button" class="chart-header-menu-btn" data-chart-menu="rp-scale-stack" aria-label="Opsi grafik Distribusi skor per butir pertanyaan" title="Opsi grafik">
                     <x-filament::icon icon="heroicon-o-bars-3" class="h-4 w-4" />
                 </button>
             </div>
         </div>
-        <div id="rp-scale-stack" class="chart-area chart-stack" style="height:{{ max(320, 36 * count($report['scale_stack']['categories']) + 90) }}px"></div>
+        <div id="rp-scale-stack" class="chart-area chart-stack" style="height:{{ max(340, 38 * count($report['scale_stack']['categories']) + 95) }}px"></div>
     </section>
 @endif
 
 @if(count($report['choice_stack']['series']))
-    <section class="report-panel">
+    <section class="report-panel panel-full-matrix">
         <div class="panel-heading">
             <div>
-                <span class="panel-overline">PILIHAN JAWABAN</span>
+                <span class="panel-overline"><span class="overline-dot blue"></span> MATRIKS PERTANYAAN PILIHAN (LEBAR PENUH)</span>
                 <h2>Sebaran jawaban pertanyaan pilihan</h2>
                 <p>Persentase setiap pilihan (Ya/Tidak, dropdown, dll.) pada tiap butir</p>
             </div>
             <div class="panel-header-actions">
+                <span class="panel-badge neutral">{{ count($report['choice_stack']['categories']) }} butir pilihan</span>
                 <button type="button" class="chart-header-menu-btn" data-chart-menu="rp-choice-stack" aria-label="Opsi grafik Sebaran jawaban pertanyaan pilihan" title="Opsi grafik">
                     <x-filament::icon icon="heroicon-o-bars-3" class="h-4 w-4" />
                 </button>
             </div>
         </div>
-        <div id="rp-choice-stack" class="chart-area chart-stack" style="height:{{ max(320, 36 * count($report['choice_stack']['categories']) + 90) }}px"></div>
+        <div id="rp-choice-stack" class="chart-area chart-stack" style="height:{{ max(320, 38 * count($report['choice_stack']['categories']) + 95) }}px"></div>
     </section>
 @endif
 
+{{-- BARIS 4: PROFIL & ASAL DATA (HIERARKI ASIMETRIS DRILLDOWN PELAKSANA LEBAR 8 KOLOM : PROFIL 4 KOLOM) --}}
 @php
     $hasExecutionData = count($report['breakdowns']['execution_label']['labels'] ?? []) > 0;
     $totalPelaksana = count($report['breakdowns']['execution_label']['labels'] ?? []);
@@ -136,24 +149,36 @@
         }
         return count($report['breakdowns'][$key]['labels'] ?? []) > 0;
     });
+    $bdCount = $visibleBreakdowns->count();
 @endphp
 @if($visibleBreakdowns->isNotEmpty())
     <section class="report-detail-section">
         <div class="detail-heading">
             <div>
-                <span class="panel-overline">PROFIL & ASAL DATA</span>
+                <span class="panel-overline">PROFIL & SEBARAN PENYELENGGARAAN</span>
                 <h2>Siapa yang mengisi dan di mana</h2>
-                <p>Dihitung dari data profil yang diimport atau terkunci saat pengisian.</p>
+                <p>Ukuran panel disesuaikan dengan tingkat kedalaman data: grafik Pelaksana & Drilldown TUK ditampilkan lebih lebar.</p>
             </div>
         </div>
-        <div class="report-bd-grid">
+        <div class="report-bento-grid">
             @foreach($visibleBreakdowns as $key => $meta)
+                @php
+                    $isPieBd = ($meta[2] ?? 'bar') === 'pie';
+                    $spanClass = match (true) {
+                        $bdCount === 1 => 'bento-span-12',
+                        $key === 'execution_label' && $bdCount === 2 => 'bento-span-8',
+                        $key !== 'execution_label' && $bdCount === 2 && $hasExecutionData => 'bento-span-4',
+                        $key === 'execution_label' => 'bento-span-8',
+                        $isPieBd => 'bento-span-4',
+                        default => 'bento-span-6',
+                    };
+                @endphp
                 @if($key === 'execution_label')
-                    <article class="report-panel report-drilldown-panel{{ $visibleBreakdowns->count() === 1 ? ' col-span-full' : '' }}">
+                    <article class="report-panel report-drilldown-panel panel-accent-primary {{ $spanClass }}">
                         <div class="panel-heading">
                             <div class="drilldown-heading-wrap">
                                 <div class="drilldown-trail">
-                                    <span class="panel-overline" id="rp-bd-exec-overline">{{ strtoupper($meta[1]) }}</span>
+                                    <span class="panel-overline" id="rp-bd-exec-overline"><span class="overline-dot blue"></span> {{ strtoupper($meta[1]) }} · DRILLDOWN UTAMA</span>
                                     <span class="drilldown-crumb" id="rp-bd-exec-crumb" style="display:none;">
                                         <x-filament::icon icon="heroicon-m-chevron-right" class="h-3 w-3 inline text-slate-400" />
                                         <span class="drilldown-crumb-text" id="rp-bd-exec-crumb-text"></span>
@@ -190,10 +215,10 @@
                                 <span id="rp-bd-exec-progress-label">Menyiapkan data (Eager Loading)...</span>
                             </div>
                         </div>
-                        <div id="rp-bd-{{ $key }}" class="chart-area chart-bd chart-drilldown-area" style="height:{{ max(290, 42 * min(10, max($totalPelaksana, 1)) + 80) }}px"></div>
+                        <div id="rp-bd-{{ $key }}" class="chart-area chart-bd chart-drilldown-area" style="height:{{ max(310, 42 * min(10, max($totalPelaksana, 1)) + 80) }}px"></div>
                     </article>
                 @else
-                    <article class="report-panel">
+                    <article class="report-panel {{ $spanClass }}">
                         <div class="panel-heading">
                             <div>
                                 <span class="panel-overline">{{ strtoupper($meta[1]) }}</span>
@@ -205,7 +230,7 @@
                                 </button>
                             </div>
                         </div>
-                        <div id="rp-bd-{{ $key }}" class="chart-area chart-bd"></div>
+                        <div id="rp-bd-{{ $key }}" class="chart-area chart-bd" style="height:310px"></div>
                     </article>
                 @endif
             @endforeach
@@ -214,7 +239,7 @@
 @endif
 
 @if(count($att['rows']))
-    <section class="report-panel">
+    <section class="report-panel panel-full-matrix">
         <div class="panel-heading">
             <div>
                 <span class="panel-overline">KEHADIRAN & PARTISIPASI</span>
@@ -237,14 +262,15 @@
     </section>
 @endif
 
+{{-- BARIS 5: KENDALA (5 KOLOM PIE RINGKAS) VS PETUGAS PENANGANAN (7 KOLOM BAR LEBAR) --}}
 @if($kpi['issues'] > 0 || count($report['issue_handlers']['labels']))
-    <section class="report-chart-grid">
-        <article class="report-panel">
+    <section class="report-bento-grid">
+        <article class="report-panel bento-span-5">
             <div class="panel-heading">
                 <div>
-                    <span class="panel-overline">KENDALA</span>
+                    <span class="panel-overline"><span class="overline-dot red"></span> PROPORSI KENDALA · PIE</span>
                     <h2>Proporsi kendala pelaksanaan</h2>
-                    <p>Responden yang melaporkan kendala vs tanpa kendala</p>
+                    <p>Perbandingan responden dengan kendala vs tanpa kendala</p>
                 </div>
                 <div class="panel-header-actions">
                     <button type="button" class="chart-header-menu-btn" data-chart-menu="rp-issue-ratio" aria-label="Opsi grafik Proporsi kendala pelaksanaan" title="Opsi grafik">
@@ -254,12 +280,12 @@
             </div>
             <div id="rp-issue-ratio" class="chart-area chart-bd"></div>
         </article>
-        <article class="report-panel">
+        <article class="report-panel bento-span-7">
             <div class="panel-heading">
                 <div>
-                    <span class="panel-overline">PENANGANAN</span>
+                    <span class="panel-overline"><span class="overline-dot blue"></span> DISTRIBUSI PENANGANAN (LEBAR)</span>
                     <h2>Petugas penanganan kendala</h2>
-                    <p>Jumlah kendala per petugas / tim yang menangani</p>
+                    <p>Jumlah laporan kendala yang ditangani per pengawas / tim teknis</p>
                 </div>
                 <div class="panel-header-actions">
                     <button type="button" class="chart-header-menu-btn" data-chart-menu="rp-issue-handlers" aria-label="Opsi grafik Petugas penanganan kendala" title="Opsi grafik">
