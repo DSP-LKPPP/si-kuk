@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Filament\Pages;
 
 use App\Models\AssessmentSession;
+use App\Models\QuestionnaireLevel;
+use App\Models\QuestionnaireType;
 use App\Models\SurveyImportBatch;
 use App\Models\SurveySubmission;
 use App\Models\User;
@@ -107,6 +109,23 @@ class Dashboard extends BaseDashboard
         $totalUsers = User::query()->count();
         $approvedUsers = User::query()->where('account_status', 'approved')->count();
 
+        $questionnaireTypes = QuestionnaireType::query()
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->get(['id', 'name'])
+            ->map(fn (QuestionnaireType $t): array => ['id' => (string) $t->id, 'name' => $t->name])
+            ->values()
+            ->all();
+
+        $questionnaireLevels = QuestionnaireLevel::query()
+            ->where('is_active', true)
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get(['id', 'name'])
+            ->map(fn (QuestionnaireLevel $l): array => ['id' => (string) $l->id, 'name' => $l->name])
+            ->values()
+            ->all();
+
         $calendarSessions = AssessmentSession::query()
             ->with(['questionnaireLevel:id,name', 'questionnaireType:id,name'])
             ->withCount([
@@ -196,6 +215,8 @@ class Dashboard extends BaseDashboard
                 'deliveryMode' => $deliveryMode,
                 'deliveryModeLabel' => $deliveryMode === 'online' ? 'Online · Daring' : 'Ujian Daerah · Onsite',
                 'location' => $session->location ?: ($deliveryMode === 'online' ? 'Daring (Online)' : 'Lokasi TUK Daerah'),
+                'typeId' => $session->questionnaire_type_id ? (string) $session->questionnaire_type_id : '',
+                'levelId' => $session->questionnaire_level_id ? (string) $session->questionnaire_level_id : '',
                 'level' => $session->questionnaireLevel?->name ?? 'Semua Level',
                 'type' => $session->questionnaireType?->name ?? 'Uji Kompetensi',
                 'registered' => $session->registered_participants,
@@ -245,6 +266,8 @@ class Dashboard extends BaseDashboard
             'totalUsers' => $totalUsers,
             'approvedUsers' => $approvedUsers,
             'calendarEvents' => $calendarEvents,
+            'questionnaireTypes' => $questionnaireTypes,
+            'questionnaireLevels' => $questionnaireLevels,
             'initialCalendarDate' => $initialCalendarDate,
             'todayDate' => $nowJakarta->format('Y-m-d'),
         ];

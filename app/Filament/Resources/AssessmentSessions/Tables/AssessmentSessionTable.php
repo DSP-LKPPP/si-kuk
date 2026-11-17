@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Filament\Resources\AssessmentSessions\Tables;
 
 use App\Models\AssessmentSession;
+use App\Models\QuestionnaireLevel;
+use App\Models\QuestionnaireType;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
@@ -164,8 +166,23 @@ class AssessmentSessionTable
                 SelectFilter::make('delivery_mode')
                     ->label('Mode Pelaksanaan')
                     ->options([
-                        'ujian_daerah' => 'Ujian Daerah · Onsite (Pelaksana Uji Kompetensi)',
-                        'online' => 'Online · Daring (Data Pelaksanaan Ujian)',
+                        'ujian_daerah' => 'Ujian Daerah · Luring / Onsite',
+                        'online' => 'Online · Daring',
+                    ]),
+                SelectFilter::make('questionnaire_type_id')
+                    ->label('Jenis Kuesioner')
+                    ->options(fn (): array => QuestionnaireType::query()->where('is_active', true)->orderBy('name')->pluck('name', 'id')->all()),
+                SelectFilter::make('questionnaire_level_id')
+                    ->label('Level Kuesioner')
+                    ->options(fn (): array => QuestionnaireLevel::query()->where('is_active', true)->orderBy('sort_order')->pluck('name', 'id')->all()),
+                SelectFilter::make('status')
+                    ->label('Status Agenda')
+                    ->options([
+                        'open' => 'Dibuka',
+                        'scheduled' => 'Terjadwal',
+                        'closed' => 'Ditutup',
+                        'draft' => 'Draft',
+                        'cancelled' => 'Dibatalkan',
                     ]),
                 SelectFilter::make('is_attendance_matched')
                     ->label('Verifikasi Kehadiran Pengawas')

@@ -7,6 +7,8 @@
 <div
     x-data="kukAssessmentCalendar({
         events: @js($calendarEvents ?? []),
+        questionnaireTypes: @js($questionnaireTypes ?? []),
+        questionnaireLevels: @js($questionnaireLevels ?? []),
         initialDate: @js($initialCalendarDate ?? now('Asia/Jakarta')->format('Y-m-d')),
         todayDate: @js($todayDate ?? now('Asia/Jakarta')->format('Y-m-d')),
     })"
@@ -14,91 +16,157 @@
     class="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900"
 >
     {{-- TOP GOOGLE CALENDAR STYLE TOOLBAR --}}
-    <div class="flex flex-col gap-3 border-b border-slate-200/80 bg-slate-50/70 px-4 py-3.5 dark:border-slate-800 dark:bg-slate-900/80 lg:flex-row lg:items-center lg:justify-between">
-        {{-- Left: Title + Today + Prev/Next + Current Period Label --}}
-        <div class="flex flex-wrap items-center gap-2.5">
-            <div class="flex items-center gap-2 pr-2">
-                <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-sm shadow-indigo-500/30">
-                    <x-filament::icon icon="heroicon-o-calendar-days" class="h-5 w-5" />
-                </div>
-                <div>
-                    <div class="flex items-center gap-1.5">
-                        <h2 class="text-sm font-bold text-slate-900 dark:text-white">Kalender Pelaksanaan Ujian</h2>
-                        <span class="rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-bold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300" x-text="filteredEvents.length + ' jadwal'"></span>
+    <div class="border-b border-slate-200/80 bg-slate-50/70 px-4 py-3.5 dark:border-slate-800 dark:bg-slate-900/80">
+        <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            {{-- Left: Title + Today + Prev/Next + Current Period Label --}}
+            <div class="flex flex-wrap items-center gap-2.5">
+                <div class="flex items-center gap-2 pr-2">
+                    <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-sm shadow-indigo-500/30">
+                        <x-filament::icon icon="heroicon-o-calendar-days" class="h-5 w-5" />
                     </div>
-                    <p class="text-[11px] text-slate-500 dark:text-slate-400">Rentang waktu mulai s/d selesai pelaksanaan uji kompetensi</p>
+                    <div>
+                        <div class="flex items-center gap-1.5">
+                            <h2 class="text-sm font-bold text-slate-900 dark:text-white">Kalender Pelaksanaan Ujian</h2>
+                            <span class="rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-bold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300" x-text="filteredEvents.length + ' jadwal'"></span>
+                        </div>
+                        <p class="text-[11px] text-slate-500 dark:text-slate-400">Jadwal pelaksanaan berdasarkan Tanggal Pelaksanaan & Waktu Mulai–Selesai</p>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-1.5">
+                    <button
+                        type="button"
+                        @click="goToToday()"
+                        class="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                    >
+                        Hari Ini
+                    </button>
+
+                    <button
+                        type="button"
+                        x-show="events.length > 0"
+                        @click="jumpToLatestEvent()"
+                        title="Lompat ke jadwal pelaksanaan terbaru"
+                        class="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50/80 px-2.5 py-1.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100 dark:border-indigo-900/60 dark:bg-indigo-950/60 dark:text-indigo-300 dark:hover:bg-indigo-900/60"
+                    >
+                        <x-filament::icon icon="heroicon-m-sparkles" class="h-3.5 w-3.5" />
+                        <span>Jadwal Terbaru</span>
+                    </button>
+
+                    <div class="inline-flex items-center rounded-lg border border-slate-200 bg-white p-0.5 dark:border-slate-700 dark:bg-slate-800">
+                        <button
+                            type="button"
+                            @click="navigate(-1)"
+                            class="rounded-md p-1 text-slate-600 transition hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700"
+                            title="Sebelumnya"
+                        >
+                            <x-filament::icon icon="heroicon-m-chevron-left" class="h-4 w-4" />
+                        </button>
+                        <button
+                            type="button"
+                            @click="navigate(1)"
+                            class="rounded-md p-1 text-slate-600 transition hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700"
+                            title="Berikutnya"
+                        >
+                            <x-filament::icon icon="heroicon-m-chevron-right" class="h-4 w-4" />
+                        </button>
+                    </div>
+
+                    <h3 class="min-w-[150px] pl-1 text-sm font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-base" x-text="headerPeriodLabel"></h3>
                 </div>
             </div>
 
-            <div class="flex items-center gap-1.5">
-                <button
-                    type="button"
-                    @click="goToToday()"
-                    class="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
-                >
-                    Hari Ini
-                </button>
-
-                <button
-                    type="button"
-                    x-show="events.length > 0"
-                    @click="jumpToLatestEvent()"
-                    title="Lompat ke jadwal pelaksanaan terbaru"
-                    class="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50/80 px-2.5 py-1.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100 dark:border-indigo-900/60 dark:bg-indigo-950/60 dark:text-indigo-300 dark:hover:bg-indigo-900/60"
-                >
-                    <x-filament::icon icon="heroicon-m-sparkles" class="h-3.5 w-3.5" />
-                    <span>Jadwal Terbaru</span>
-                </button>
-
-                <div class="inline-flex items-center rounded-lg border border-slate-200 bg-white p-0.5 dark:border-slate-700 dark:bg-slate-800">
+            {{-- Right: View Mode Switcher (Bulan / Minggu / Hari / Agenda) --}}
+            <div class="flex flex-wrap items-center gap-2">
+                <div class="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-0.5 dark:border-slate-700 dark:bg-slate-800">
                     <button
                         type="button"
-                        @click="navigate(-1)"
-                        class="rounded-md p-1 text-slate-600 transition hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700"
-                        title="Sebelumnya"
+                        @click="viewMode = 'month'"
+                        :class="viewMode === 'month' ? 'bg-white text-indigo-600 shadow-2xs dark:bg-slate-900 dark:text-indigo-400' : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'"
+                        class="rounded-lg px-2.5 py-1 text-xs font-bold transition"
                     >
-                        <x-filament::icon icon="heroicon-m-chevron-left" class="h-4 w-4" />
+                        Bulan
                     </button>
                     <button
                         type="button"
-                        @click="navigate(1)"
-                        class="rounded-md p-1 text-slate-600 transition hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700"
-                        title="Berikutnya"
+                        @click="viewMode = 'week'"
+                        :class="viewMode === 'week' ? 'bg-white text-indigo-600 shadow-2xs dark:bg-slate-900 dark:text-indigo-400' : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'"
+                        class="rounded-lg px-2.5 py-1 text-xs font-bold transition"
                     >
-                        <x-filament::icon icon="heroicon-m-chevron-right" class="h-4 w-4" />
+                        Minggu
+                    </button>
+                    <button
+                        type="button"
+                        @click="viewMode = 'day'"
+                        :class="viewMode === 'day' ? 'bg-white text-indigo-600 shadow-2xs dark:bg-slate-900 dark:text-indigo-400' : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'"
+                        class="rounded-lg px-2.5 py-1 text-xs font-bold transition"
+                    >
+                        Hari
+                    </button>
+                    <button
+                        type="button"
+                        @click="viewMode = 'agenda'"
+                        :class="viewMode === 'agenda' ? 'bg-white text-indigo-600 shadow-2xs dark:bg-slate-900 dark:text-indigo-400' : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'"
+                        class="rounded-lg px-2.5 py-1 text-xs font-bold transition"
+                    >
+                        Agenda
                     </button>
                 </div>
-
-                <h3 class="min-w-[150px] pl-1 text-sm font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-base" x-text="headerPeriodLabel"></h3>
             </div>
         </div>
 
-        {{-- Right: Search, Mode/Status Filters & View Switcher (Bulan / Minggu / Hari / Agenda) --}}
-        <div class="flex flex-wrap items-center gap-2">
+        {{-- FILTER BAR: PENCARIAN, MODE (DARING/LURING), JENIS KUESIONER, LEVEL KUESIONER, STATUS --}}
+        <div class="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-200/70 pt-3 dark:border-slate-800">
             {{-- Search input --}}
-            <div class="relative min-w-[180px] flex-1 sm:flex-initial">
+            <div class="relative min-w-[200px] flex-1">
                 <x-filament::icon icon="heroicon-m-magnifying-glass" class="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-400" />
                 <input
                     type="search"
                     x-model.debounce.150ms="searchQuery"
-                    placeholder="Cari pelaksana / lokasi / pengawas..."
+                    placeholder="Cari pelaksana / lokasi TUK / pengawas..."
                     class="w-full rounded-lg border border-slate-200 bg-white py-1.5 pl-8 pr-3 text-xs text-slate-800 placeholder-slate-400 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                 />
             </div>
 
-            {{-- Filter Mode --}}
+            {{-- Filter Mode Pelaksanaan --}}
             <select
                 x-model="modeFilter"
+                aria-label="Filter Mode Pelaksanaan"
                 class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
             >
-                <option value="all">Semua Mode</option>
-                <option value="ujian_daerah">Daerah · Onsite</option>
+                <option value="all">Semua Mode (Daring & Luring)</option>
+                <option value="ujian_daerah">Daerah · Luring / Onsite</option>
                 <option value="online">Online · Daring</option>
             </select>
 
-            {{-- Filter Status --}}
+            {{-- Filter Jenis Kuesioner --}}
+            <select
+                x-model="typeFilter"
+                aria-label="Filter Jenis Kuesioner"
+                class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+            >
+                <option value="all">Semua Jenis Kuesioner</option>
+                <template x-for="qt in questionnaireTypes" :key="'qt-' + qt.id">
+                    <option :value="String(qt.id)" x-text="qt.name"></option>
+                </template>
+            </select>
+
+            {{-- Filter Level Kuesioner --}}
+            <select
+                x-model="levelFilter"
+                aria-label="Filter Level Kuesioner"
+                class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+            >
+                <option value="all">Semua Level Kuesioner</option>
+                <template x-for="ql in questionnaireLevels" :key="'ql-' + ql.id">
+                    <option :value="String(ql.id)" x-text="ql.name"></option>
+                </template>
+            </select>
+
+            {{-- Filter Status & Kendala --}}
             <select
                 x-model="statusFilter"
+                aria-label="Filter Status Agenda"
                 class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
             >
                 <option value="all">Semua Status</option>
@@ -108,41 +176,16 @@
                 <option value="has_issue">Ada Kendala</option>
             </select>
 
-            {{-- View Mode Switcher --}}
-            <div class="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-0.5 dark:border-slate-700 dark:bg-slate-800">
-                <button
-                    type="button"
-                    @click="viewMode = 'month'"
-                    :class="viewMode === 'month' ? 'bg-white text-indigo-600 shadow-2xs dark:bg-slate-900 dark:text-indigo-400' : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'"
-                    class="rounded-lg px-2.5 py-1 text-xs font-bold transition"
-                >
-                    Bulan
-                </button>
-                <button
-                    type="button"
-                    @click="viewMode = 'week'"
-                    :class="viewMode === 'week' ? 'bg-white text-indigo-600 shadow-2xs dark:bg-slate-900 dark:text-indigo-400' : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'"
-                    class="rounded-lg px-2.5 py-1 text-xs font-bold transition"
-                >
-                    Minggu
-                </button>
-                <button
-                    type="button"
-                    @click="viewMode = 'day'"
-                    :class="viewMode === 'day' ? 'bg-white text-indigo-600 shadow-2xs dark:bg-slate-900 dark:text-indigo-400' : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'"
-                    class="rounded-lg px-2.5 py-1 text-xs font-bold transition"
-                >
-                    Hari
-                </button>
-                <button
-                    type="button"
-                    @click="viewMode = 'agenda'"
-                    :class="viewMode === 'agenda' ? 'bg-white text-indigo-600 shadow-2xs dark:bg-slate-900 dark:text-indigo-400' : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'"
-                    class="rounded-lg px-2.5 py-1 text-xs font-bold transition"
-                >
-                    Agenda
-                </button>
-            </div>
+            {{-- Reset Filter Button --}}
+            <button
+                type="button"
+                x-show="hasActiveFilters"
+                @click="resetFilters()"
+                class="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-bold text-rose-700 transition hover:bg-rose-100 dark:border-rose-900/60 dark:bg-rose-950/50 dark:text-rose-300"
+            >
+                <x-filament::icon icon="heroicon-m-x-mark" class="h-3.5 w-3.5" />
+                <span>Reset Filter</span>
+            </button>
         </div>
     </div>
 
@@ -661,6 +704,8 @@
         document.addEventListener('alpine:init', () => {
             Alpine.data('kukAssessmentCalendar', (config) => ({
                 events: Array.isArray(config.events) ? config.events : [],
+                questionnaireTypes: Array.isArray(config.questionnaireTypes) ? config.questionnaireTypes : [],
+                questionnaireLevels: Array.isArray(config.questionnaireLevels) ? config.questionnaireLevels : [],
                 todayDate: config.todayDate,
                 selectedDate: config.initialDate || config.todayDate,
                 currentYear: 2026,
@@ -668,6 +713,8 @@
                 viewMode: 'month',
                 searchQuery: '',
                 modeFilter: 'all',
+                typeFilter: 'all',
+                levelFilter: 'all',
                 statusFilter: 'all',
                 activeEvent: null,
                 scheduleHours: [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20],
@@ -702,10 +749,32 @@
                     }
                 },
 
+                get hasActiveFilters() {
+                    return this.searchQuery.trim() !== ''
+                        || this.modeFilter !== 'all'
+                        || this.typeFilter !== 'all'
+                        || this.levelFilter !== 'all'
+                        || this.statusFilter !== 'all';
+                },
+
+                resetFilters() {
+                    this.searchQuery = '';
+                    this.modeFilter = 'all';
+                    this.typeFilter = 'all';
+                    this.levelFilter = 'all';
+                    this.statusFilter = 'all';
+                },
+
                 get filteredEvents() {
                     const q = this.searchQuery.trim().toLowerCase();
                     return this.events.filter((ev) => {
                         if (this.modeFilter !== 'all' && ev.deliveryMode !== this.modeFilter) {
+                            return false;
+                        }
+                        if (this.typeFilter !== 'all' && String(ev.typeId || '') !== String(this.typeFilter)) {
+                            return false;
+                        }
+                        if (this.levelFilter !== 'all' && String(ev.levelId || '') !== String(this.levelFilter)) {
                             return false;
                         }
                         if (this.statusFilter === 'has_issue') {
@@ -714,7 +783,7 @@
                             return false;
                         }
                         if (q !== '') {
-                            const hay = `${ev.title} ${ev.code} ${ev.location} ${(ev.proctors || []).join(' ')}`.toLowerCase();
+                            const hay = `${ev.title} ${ev.code} ${ev.location} ${ev.type || ''} ${ev.level || ''} ${(ev.proctors || []).join(' ')}`.toLowerCase();
                             if (!hay.includes(q)) return false;
                         }
                         return true;
