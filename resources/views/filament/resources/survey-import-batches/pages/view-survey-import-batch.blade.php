@@ -91,7 +91,7 @@
             </div>
 
             {{-- 4 KPI Stat Cards --}}
-            <div class="grid grid-cols-2 gap-3 p-5 sm:grid-cols-4">
+            <div class="grid grid-cols-2 gap-3 p-5 {{ $counts['rolled_back'] > 0 ? 'sm:grid-cols-4' : 'sm:grid-cols-3' }}">
                 <div class="rounded-xl border border-slate-200/80 bg-slate-50/50 p-3.5 dark:border-slate-800 dark:bg-slate-800/40">
                     <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Total Baris Excel</span>
                     <div class="mt-1 text-2xl font-extrabold text-slate-900 dark:text-white">
@@ -124,44 +124,42 @@
                     <span class="text-[11px] text-slate-500">Klik untuk inspeksi error →</span>
                 </button>
 
-                <button
-                    type="button"
-                    wire:click="setStatusTab('rolled_back')"
-                    class="rounded-xl border p-3.5 text-left transition {{ $statusTab === 'rolled_back' ? 'border-purple-500 bg-purple-50/60 dark:bg-purple-950/40' : 'border-slate-200/80 bg-slate-50/50 hover:border-purple-300 dark:border-slate-800 dark:bg-slate-800/40' }}"
-                >
-                    <span class="text-[11px] font-bold uppercase tracking-wider text-purple-600 dark:text-purple-400">↩ Ditarik (Undo)</span>
-                    <div class="mt-1 text-2xl font-extrabold text-purple-700 dark:text-purple-300">
-                        {{ number_format($counts['rolled_back'], 0, ',', '.') }}
-                    </div>
-                    <span class="text-[11px] text-slate-500">Baris yang telah di-undo</span>
-                </button>
+                @if($counts['rolled_back'] > 0)
+                    <button
+                        type="button"
+                        wire:click="setStatusTab('rolled_back')"
+                        class="rounded-xl border p-3.5 text-left transition {{ $statusTab === 'rolled_back' ? 'border-purple-500 bg-purple-50/60 dark:bg-purple-950/40' : 'border-slate-200/80 bg-slate-50/50 hover:border-purple-300 dark:border-slate-800 dark:bg-slate-800/40' }}"
+                    >
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-purple-600 dark:text-purple-400">↩ Ditarik (Undo)</span>
+                        <div class="mt-1 text-2xl font-extrabold text-purple-700 dark:text-purple-300">
+                            {{ number_format($counts['rolled_back'], 0, ',', '.') }}
+                        </div>
+                        <span class="text-[11px] text-slate-500">Baris yang telah di-undo</span>
+                    </button>
+                @endif
             </div>
         </div>
 
         {{-- 2. PENGELOMPOKAN PENYEBAB ERROR OTOMATIS (KLIK UNTUK FILTER) --}}
         @if($groupedErrors->isNotEmpty())
-            <div class="overflow-hidden rounded-2xl border border-rose-200/90 bg-white shadow-sm dark:border-rose-900/60 dark:bg-slate-900">
-                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-rose-100 bg-rose-50/60 px-5 py-3.5 dark:border-rose-900/50 dark:bg-rose-950/30">
+            <details class="overflow-hidden rounded-2xl border border-rose-200/90 bg-white shadow-sm dark:border-rose-900/60 dark:bg-slate-900" @if($errorFilter !== '') open @endif>
+                <summary class="flex cursor-pointer flex-wrap items-center justify-between gap-3 bg-rose-50/70 px-5 py-4 transition hover:bg-rose-50 dark:bg-rose-950/30 dark:hover:bg-rose-950/50">
                     <div>
-                        <h3 class="text-sm font-extrabold text-rose-900 dark:text-rose-200">
-                            🔍 Pengelompokan Penyebab Kegagalan Import ({{ $groupedErrors->count() }} Kategori Error)
-                        </h3>
-                        <p class="text-xs text-rose-700/80 dark:text-rose-300/80">
-                            Klik salah satu alasan error di bawah ini untuk memfilter baris Excel yang terdampak.
-                        </p>
+                        <h3 class="text-sm font-extrabold text-rose-900 dark:text-rose-200">Penyebab kegagalan import</h3>
+                        <p class="mt-0.5 text-xs text-rose-700/80 dark:text-rose-300/80">Pilih alasan untuk memfilter baris yang terdampak.</p>
                     </div>
-                    @if($errorFilter !== '')
-                        <button
-                            type="button"
-                            wire:click="filterByErrorReason('')"
-                            class="rounded-lg bg-rose-600 px-3 py-1 text-xs font-bold text-white hover:bg-rose-500"
-                        >
-                            ✕ Reset Filter Error
+                    <span class="rounded-full border border-rose-200 bg-white px-3 py-1 text-xs font-bold text-rose-800 dark:border-rose-900 dark:bg-slate-900 dark:text-rose-300">
+                        {{ $groupedErrors->count() }} kategori · {{ number_format($counts['failed'], 0, ',', '.') }} baris
+                    </span>
+                </summary>
+                @if($errorFilter !== '')
+                    <div class="flex justify-end border-t border-rose-100 px-4 py-2 dark:border-rose-900/50">
+                        <button type="button" wire:click="filterByErrorReason('')" class="rounded-lg px-3 py-1.5 text-xs font-bold text-rose-700 transition hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-950/50">
+                            Hapus filter error
                         </button>
-                    @endif
-                </div>
-
-                <div class="divide-y divide-slate-100 dark:divide-slate-800">
+                    </div>
+                @endif
+                <div class="divide-y divide-slate-100 border-t border-rose-100 dark:divide-slate-800 dark:border-rose-900/50">
                     @foreach($groupedErrors as $errItem)
                         @php
                             $isSelectedErr = $errorFilter === (string) $errItem->error_message;
@@ -171,26 +169,19 @@
                             wire:click="filterByErrorReason(@js((string) $errItem->error_message))"
                             class="flex w-full items-center justify-between gap-4 px-5 py-3 text-left text-xs transition {{ $isSelectedErr ? 'bg-rose-50 dark:bg-rose-950/50' : 'hover:bg-slate-50 dark:hover:bg-slate-800/50' }}"
                         >
-                            <div class="min-w-0 flex-1">
-                                <div class="font-bold text-rose-700 dark:text-rose-300">
-                                    {{ $errItem->error_message }}
-                                </div>
-                                <div class="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-                                    Terjadi pada Baris Excel #{{ $errItem->first_row }}{{ $errItem->last_row != $errItem->first_row ? ' s/d #'.$errItem->last_row : '' }}
-                                </div>
-                            </div>
-                            <div class="flex flex-shrink-0 items-center gap-2">
-                                <span class="rounded-full bg-rose-100 px-2.5 py-1 text-xs font-extrabold text-rose-800 dark:bg-rose-950 dark:text-rose-300">
-                                    {{ number_format((int) $errItem->total, 0, ',', '.') }} baris
+                            <span class="min-w-0 flex-1">
+                                <span class="block truncate font-bold text-rose-700 dark:text-rose-300">{{ $errItem->error_message }}</span>
+                                <span class="mt-0.5 block text-[11px] text-slate-500 dark:text-slate-400">
+                                    Baris #{{ $errItem->first_row }}{{ $errItem->last_row != $errItem->first_row ? ' s/d #'.$errItem->last_row : '' }}
                                 </span>
-                                <span class="text-[11px] font-bold text-indigo-600 dark:text-indigo-400">
-                                    {{ $isSelectedErr ? '✓ Sedang Difilter' : 'Filter →' }}
-                                </span>
-                            </div>
+                            </span>
+                            <span class="shrink-0 rounded-full bg-rose-100 px-2.5 py-1 text-xs font-extrabold text-rose-800 dark:bg-rose-950 dark:text-rose-300">
+                                {{ number_format((int) $errItem->total, 0, ',', '.') }} baris
+                            </span>
                         </button>
                     @endforeach
                 </div>
-            </div>
+            </details>
         @endif
 
         {{-- 3. TABEL DATA BARIS EXCEL BERPAGINASI CEPAT (BERHASIL / GAGAL / UNDO / SEMUA) --}}
@@ -238,13 +229,20 @@
 
                 <div class="flex flex-wrap items-center gap-2">
                     <label class="sr-only" for="import-history-search">Cari baris spreadsheet</label>
-                    <input
-                        id="import-history-search"
-                        type="search"
-                        wire:model.live.debounce.300ms="search"
-                        placeholder="⌕ Cari isi sel, nomor baris, atau error..."
-                        class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-800 placeholder-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 sm:w-72"
-                    />
+                    <div class="relative w-full sm:w-72">
+                        <input
+                            id="import-history-search"
+                            type="search"
+                            wire:model.live.debounce.300ms="search"
+                            placeholder="Cari isi sel, nomor baris, atau error..."
+                            class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 pr-9 text-xs text-slate-800 placeholder-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                        />
+                        @if($search !== '')
+                            <button type="button" wire:click="$set('search', '')" wire:loading.attr="disabled" wire:target="search" class="absolute inset-y-0 right-0 grid w-9 place-items-center text-slate-400 transition hover:text-slate-700 disabled:opacity-50 dark:hover:text-slate-200" aria-label="Hapus pencarian">
+                                ×
+                            </button>
+                        @endif
+                    </div>
                     <label class="sr-only" for="import-history-per-page">Baris per halaman</label>
                     <select id="import-history-per-page" wire:model.live="perPage" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
                         <option value="10">10 baris</option>
@@ -255,7 +253,32 @@
                 </div>
             </div>
 
-            <div x-data="{ selectedAddress: '', selectedValue: '', selectCell(cell) { this.selectedAddress = cell.dataset.cellAddress; this.selectedValue = cell.dataset.cellValue; } }">
+            <div x-data="{
+                selectedAddress: '',
+                selectedValue: '',
+                selectCell(cell) {
+                    this.selectedAddress = cell.dataset.cellAddress;
+                    this.selectedValue = cell.dataset.cellValue;
+                },
+                moveCell(cell, offset) {
+                    const cells = Array.from(this.$root.querySelectorAll('[data-cell-address]'));
+                    const cellsPerRow = cell.parentElement.querySelectorAll('[data-cell-address]').length;
+                    const currentIndex = cells.indexOf(cell);
+                    const nextIndex = currentIndex + offset;
+                    const nextCell = cells[nextIndex];
+
+                    if (!nextCell || cellsPerRow === 0) {
+                        return;
+                    }
+
+                    if (Math.abs(offset) === 1 && Math.floor(currentIndex / cellsPerRow) !== Math.floor(nextIndex / cellsPerRow)) {
+                        return;
+                    }
+
+                    nextCell.focus();
+                    this.selectCell(nextCell);
+                }
+            }">
                 <div class="flex flex-col gap-2 border-b border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900 sm:flex-row sm:items-center">
                     <div class="flex h-9 w-20 shrink-0 items-center justify-center rounded border border-slate-300 bg-slate-50 px-2 font-mono text-xs font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200" x-text="selectedAddress || '—'" aria-label="Alamat sel terpilih"></div>
                     <div class="flex min-w-0 flex-1 items-center gap-2">
@@ -264,7 +287,8 @@
                     </div>
                 </div>
 
-                <div class="max-h-[70vh] overflow-auto overscroll-contain bg-white dark:bg-slate-900" role="region" aria-label="Spreadsheet data riwayat import" tabindex="0">
+                <div class="relative">
+                    <div class="max-h-[70vh] overflow-auto overscroll-contain bg-white transition-opacity dark:bg-slate-900" role="region" aria-label="Spreadsheet data riwayat import" tabindex="0" wire:loading.class="opacity-40" wire:target="search,perPage,setStatusTab,filterByErrorReason,gotoRowPage">
                     <table class="w-max min-w-full border-separate border-spacing-0 text-left font-sans text-xs text-slate-700 dark:text-slate-200">
                         <thead class="sticky top-0 z-20">
                             <tr class="text-center text-[10px] font-bold text-slate-500 dark:text-slate-400">
@@ -311,6 +335,10 @@
                                             tabindex="0"
                                             x-on:click="selectCell($el)"
                                             x-on:keydown.enter.prevent="selectCell($el)"
+                                                x-on:keydown.arrow-right.prevent="moveCell($el, 1)"
+                                                x-on:keydown.arrow-left.prevent="moveCell($el, -1)"
+                                                x-on:keydown.arrow-down.prevent="moveCell($el, $el.parentElement.querySelectorAll('[data-cell-address]').length)"
+                                                x-on:keydown.arrow-up.prevent="moveCell($el, -$el.parentElement.querySelectorAll('[data-cell-address]').length)"
                                             x-bind:class="selectedAddress === $el.dataset.cellAddress ? 'bg-green-50 ring-2 ring-inset ring-green-600 dark:bg-green-950/40' : ''"
                                             class="h-9 min-w-36 max-w-80 cursor-cell overflow-hidden border-b border-r border-slate-200 px-3 py-2 align-middle dark:border-slate-800 {{ $rowStripe }} group-hover:bg-blue-50 dark:group-hover:bg-blue-950/40 {{ $columnIndex === 0 ? 'sticky left-12 z-10' : '' }}"
                                         >
@@ -353,13 +381,41 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="{{ $sourceColumns->count() + 2 }}" class="px-6 py-12 text-center text-sm text-slate-400">
-                                        Tidak ada baris Excel yang cocok dengan filter pencarian ini.
+                                    <td colspan="{{ $sourceColumns->count() + 2 }}" class="px-6 py-14 text-center">
+                                        <div class="mx-auto flex max-w-md flex-col items-center gap-2">
+                                            <span class="grid h-11 w-11 place-items-center rounded-full bg-slate-100 text-lg text-slate-400 dark:bg-slate-800">⌕</span>
+                                            <strong class="text-sm text-slate-800 dark:text-slate-100">
+                                                @if($paginator->total() === 0 && $search === '' && $statusTab === 'all' && $errorFilter === '')
+                                                    Belum ada baris pada batch ini
+                                                @else
+                                                    Tidak ada baris yang cocok
+                                                @endif
+                                            </strong>
+                                            <span class="text-xs text-slate-500 dark:text-slate-400">Coba ubah kata kunci atau hapus filter untuk melihat baris lainnya.</span>
+                                            <div class="mt-1 flex flex-wrap justify-center gap-2">
+                                                @if($search !== '')
+                                                    <button type="button" wire:click="$set('search', '')" class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-bold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800">Hapus pencarian</button>
+                                                @endif
+                                                @if($errorFilter !== '')
+                                                    <button type="button" wire:click="filterByErrorReason('')" class="rounded-lg border border-rose-200 px-3 py-1.5 text-xs font-bold text-rose-700 transition hover:bg-rose-50 dark:border-rose-900 dark:text-rose-300 dark:hover:bg-rose-950/50">Hapus filter error</button>
+                                                @endif
+                                                @if($statusTab !== 'all')
+                                                    <button type="button" wire:click="setStatusTab('all')" class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-bold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800">Tampilkan semua status</button>
+                                                @endif
+                                            </div>
+                                        </div>
                                     </td>
                                 </tr>
                             @endforelse
                         </tbody>
                     </table>
+                    </div>
+                    <div wire:loading.flex wire:target="search,perPage,setStatusTab,filterByErrorReason,gotoRowPage" role="status" class="absolute inset-0 z-40 items-center justify-center bg-white/70 backdrop-blur-[1px] dark:bg-slate-950/60">
+                        <span class="flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 shadow-lg dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
+                            <span class="h-4 w-4 animate-spin rounded-full border-2 border-emerald-200 border-t-emerald-700 dark:border-emerald-900 dark:border-t-emerald-400"></span>
+                            Memuat spreadsheet…
+                        </span>
+                    </div>
                 </div>
 
                 <div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-slate-50 px-3 py-2 text-[10px] text-slate-500 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-400">
@@ -367,7 +423,7 @@
                         <span class="rounded-t-md border border-b-0 border-slate-300 bg-white px-3 py-2 font-bold text-emerald-800 dark:border-slate-700 dark:bg-slate-900 dark:text-emerald-300">▦ Data Import</span>
                         <span>{{ $sourceColumns->count() }} kolom sumber</span>
                     </div>
-                    <span x-text="selectedAddress ? selectedAddress + ' · sel dipilih' : 'Klik sel untuk melihat nilai lengkap'"></span>
+                    <span x-text="selectedAddress ? selectedAddress + ' · tombol panah untuk pindah sel' : 'Klik sel atau gunakan tombol panah untuk membaca nilai penuh'"></span>
                 </div>
             </div>
 
