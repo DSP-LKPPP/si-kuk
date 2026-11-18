@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Resources\SurveyImportBatches;
 
 use App\Filament\Resources\SurveyImportBatches\Pages\ListSurveyImportBatches;
+use App\Filament\Resources\SurveyImportBatches\Pages\ViewSurveyImportBatch;
 use App\Filament\Resources\SurveyImportBatches\Schemas\SurveyImportBatchForm;
 use App\Filament\Resources\SurveyImportBatches\Tables\SurveyImportBatchTable;
 use App\Models\SurveyImportBatch;
@@ -42,6 +43,7 @@ class SurveyImportBatchResource extends Resource
     {
         return [
             'index' => ListSurveyImportBatches::route('/'),
+            'view' => ViewSurveyImportBatch::route('/{record}'),
         ];
 
     }

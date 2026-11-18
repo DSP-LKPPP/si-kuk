@@ -518,9 +518,12 @@ class SurveyResultImportService
     {
         $resolvedAudience = $audience ?? $version?->form?->audience;
         $questions = $version?->sections()->with('questions')->get()->flatMap->questions->where('is_active', true)->values() ?? collect();
+        $usedQuestionIds = [];
 
-        return array_map(function (string $header) use ($questions, $resolvedAudience): array {
+        return array_map(function (string $header) use ($questions, $resolvedAudience, &$usedQuestionIds): array {
             $normalized = self::normalize($header);
+            $baseHeader = (string) preg_replace('/\s*\(\d+\)$/', '', $header);
+            $normalizedBase = self::normalize($baseHeader);
             $target = 'ignore';
             if (self::isTimestampHeader($normalized)) {
                 $target = 'timestamp';
@@ -531,14 +534,185 @@ class SurveyResultImportService
             } elseif (self::isEmailHeader($normalized)) {
                 $target = 'respondent_email';
             } else {
-                $best = $questions->first(fn (SurveyQuestion $q) => self::normalize($q->label) === $normalized);
+                $best = $questions->first(fn (SurveyQuestion $q): bool => ! isset($usedQuestionIds[$q->id]) && self::normalize($q->label) === $normalized)
+                    ?? $questions->first(fn (SurveyQuestion $q): bool => ! isset($usedQuestionIds[$q->id]) && self::normalize($q->label) === $normalizedBase)
+                    ?? $questions->first(fn (SurveyQuestion $q): bool => self::normalize($q->label) === $normalized);
                 if ($best) {
+                    $usedQuestionIds[$best->id] = true;
                     $target = 'question:'.$best->id;
                 }
             }
 
             return ['source' => $header, 'target' => $target];
         }, $headers);
+    }
+
+    /**
+     * Deteksi apakah nama file merupakan nama acak bawaan upload (ULID / UUID / Hash).
+     */
+    public static function isRandomHashFilename(string $filename): bool
+    {
+        $base = pathinfo(basename($filename), PATHINFO_FILENAME);
+        if ($base === '' || $base === 'hasil') {
+            return true;
+        }
+
+        // ULID 26 karakter (misal: 01JKY89Z3Q7X9R2M4N6P8Q1234) atau hash heksadesimal/alfanumerik panjang tanpa spasi/kata bermakna
+        if (preg_match('/^[0-9A-HJKMNP-TV-Z]{26}$/i', $base) === 1) {
+            return true;
+        }
+        if (preg_match('/^[a-f0-9]{24,64}$/i', $base) === 1) {
+            return true;
+        }
+        if (preg_match('/^[a-zA-Z0-9]{28,}$/', $base) === 1) {
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
+     * Organisasikan file Excel/CSV hasil import ke dalam struktur folder khusus riwayat import:
+     *   riwayat-import-excel/{YYYY-MM}/{YYYY-MM-DD}/{audience}/{YYYYMMDD}_{HHmmss}_{audience}_{slug}.{ext}
+     *
+     * @return array{
+     *     path: string,
+     *     original_filename: string,
+     *     archived_filename: string,
+     *     archive_directory: string
+     * }
+     */
+    public static function organizeImportFileStorage(
+        string $path,
+        string $disk = 'local',
+        string $audience = 'peserta',
+        ?string $originalFilename = null,
+        ?string $contextName = null,
+    ): array {
+        $audience = in_array($audience, ['peserta', 'pengawas', 'pelaksana'], true) ? $audience : 'peserta';
+        $ext = strtolower(pathinfo($originalFilename ?: $path, PATHINFO_EXTENSION)) ?: 'xlsx';
+        if (! in_array($ext, ['xlsx', 'csv'], true)) {
+            $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION)) ?: 'xlsx';
+        }
+
+        $candidateOriginal = trim((string) ($originalFilename ?: basename($path)));
+        $candidateBase = pathinfo($candidateOriginal, PATHINFO_FILENAME);
+
+        $audienceLabel = match ($audience) {
+            'pengawas' => 'Pengawas',
+            'pelaksana' => 'Penyelenggara',
+            default => 'Peserta',
+        };
+
+        if ($candidateBase === '' || self::isRandomHashFilename($candidateOriginal)) {
+            $contextClean = trim((string) $contextName);
+            $readableBase = $contextClean !== '' && ! str_starts_with(Str::lower($contextClean), 'instrumen evaluasi')
+                ? "Kuesioner {$audienceLabel} - {$contextClean}"
+                : "Kuesioner {$audienceLabel} (".now()->format('d-m-Y H.i').')';
+            $cleanOriginalFilename = $readableBase.'.'.$ext;
+        } else {
+            // Jika sudah diawali timestamp YYYYMMDD_HHmmss_audience_, ambil bagian nama aslinya agar tidak berulang
+            $strippedBase = (string) preg_replace('/^\d{8}_\d{6}_(?:peserta|pengawas|pelaksana)_/i', '', $candidateBase);
+            $cleanOriginalFilename = ($strippedBase !== '' ? $strippedBase : $candidateBase).'.'.$ext;
+        }
+
+        $slugSource = (string) preg_replace('/^\d{8}_\d{6}_(?:peserta|pengawas|pelaksana)_/i', '', pathinfo($cleanOriginalFilename, PATHINFO_FILENAME));
+        $slug = Str::limit(Str::slug($slugSource) ?: ('kuesioner-'.$audience), 70, '');
+
+        $dateFolder = now()->format('Y-m').'/'.now()->format('Y-m-d');
+        $archiveDirectory = "riwayat-import-excel/{$dateFolder}/{$audience}";
+        $archivedFilename = now()->format('Ymd_His')."_{$audience}_{$slug}.{$ext}";
+        $targetPath = "{$archiveDirectory}/{$archivedFilename}";
+
+        $normalizedCurrentPath = str_replace('\\', '/', $path);
+        $alreadyOrganizedForAudience = str_starts_with($normalizedCurrentPath, "riwayat-import-excel/")
+            && str_contains($normalizedCurrentPath, "/{$audience}/")
+            && ! self::isRandomHashFilename(basename($normalizedCurrentPath));
+
+        if ($alreadyOrganizedForAudience) {
+            return [
+                'path' => $normalizedCurrentPath,
+                'original_filename' => $cleanOriginalFilename,
+                'archived_filename' => basename($normalizedCurrentPath),
+                'archive_directory' => dirname($normalizedCurrentPath),
+            ];
+        }
+
+        try {
+            if (Storage::disk($disk)->exists($path)) {
+                $isTempUploadDir = str_starts_with($normalizedCurrentPath, 'survey-result-imports/')
+                    || str_starts_with($normalizedCurrentPath, 'riwayat-import-excel/');
+
+                if ($isTempUploadDir) {
+                    Storage::disk($disk)->move($path, $targetPath);
+                } else {
+                    Storage::disk($disk)->copy($path, $targetPath);
+                }
+                $path = $targetPath;
+            }
+        } catch (Throwable) {
+            // Jika gagal memindahkan file karena lock OS, tetap gunakan path yang ada
+        }
+
+        return [
+            'path' => str_replace('\\', '/', $path),
+            'original_filename' => $cleanOriginalFilename,
+            'archived_filename' => basename($path),
+            'archive_directory' => str_replace('\\', '/', dirname($path)),
+        ];
+    }
+
+    /**
+     * Ringkasan informasi file & arsip untuk ditampilkan pada tabel maupun detail Riwayat Import.
+     *
+     * @return array{
+     *     display_name: string,
+     *     raw_filename: string,
+     *     archived_filename: string,
+     *     archive_directory: string,
+     *     full_path: string,
+     *     exists_on_disk: bool
+     * }
+     */
+    public static function formatBatchFileSummary(SurveyImportBatch $batch): array
+    {
+        $options = is_array($batch->options) ? $batch->options : [];
+        $rawFilename = trim((string) ($batch->original_filename ?? ''));
+        $fullPath = str_replace('\\', '/', trim((string) ($batch->path ?? '')));
+        $archivedFilename = trim((string) ($options['archived_filename'] ?? basename($fullPath)));
+        $archiveDirectory = trim((string) ($options['archive_directory'] ?? dirname($fullPath)));
+        if ($archiveDirectory === '.' || $archiveDirectory === '') {
+            $archiveDirectory = 'riwayat-import-excel';
+        }
+
+        $audience = (string) ($options['audience'] ?? 'peserta');
+        $audienceLabel = match ($audience) {
+            'pengawas' => 'Pengawas',
+            'pelaksana' => 'Penyelenggara',
+            default => 'Peserta',
+        };
+        $ext = strtolower(pathinfo($rawFilename ?: $fullPath, PATHINFO_EXTENSION)) ?: 'xlsx';
+        $dateStr = $batch->created_at?->format('d M Y, H:i') ?? now()->format('d M Y');
+
+        if (! empty($options['original_client_filename']) && ! self::isRandomHashFilename((string) $options['original_client_filename'])) {
+            $displayName = (string) $options['original_client_filename'];
+        } elseif ($rawFilename !== '' && ! self::isRandomHashFilename($rawFilename)) {
+            $displayName = $rawFilename;
+        } else {
+            $displayName = "Data Import {$audienceLabel} · {$dateStr}.{$ext}";
+        }
+
+        $disk = (string) ($batch->disk ?: 'local');
+        $existsOnDisk = $fullPath !== '' && Storage::disk($disk)->exists($fullPath);
+
+        return [
+            'display_name' => $displayName,
+            'raw_filename' => $rawFilename,
+            'archived_filename' => $archivedFilename !== '' ? $archivedFilename : $displayName,
+            'archive_directory' => $archiveDirectory,
+            'full_path' => $fullPath,
+            'exists_on_disk' => $existsOnDisk,
+        ];
     }
 
     public static function createFormFromResultImport(array $data, ?int $userId = null): SurveyForm
@@ -626,14 +800,24 @@ class SurveyResultImportService
                 }
                 throw new RuntimeException('File ini masih sedang diproses pada Batch Import #'.$priorBatch->id.'. Tunggu sampai statusnya selesai sebelum mencoba lagi.');
             }
-            if ((int) $priorBatch->success_rows > 0) {
-                throw new RuntimeException('File identik sudah pernah menghasilkan '.number_format((int) $priorBatch->success_rows, 0, ',', '.').' baris berhasil pada Batch #'.$priorBatch->id.'. Import ulang diblokir untuk mencegah data ganda. Buka Riwayat Import untuk memeriksa hasil atau baris yang gagal.');
+            if ((int) $priorBatch->success_rows > 0 && $priorBatch->status !== 'rolled_back') {
+                throw new RuntimeException('File identik sudah pernah menghasilkan '.number_format((int) $priorBatch->success_rows, 0, ',', '.').' baris berhasil pada Batch #'.$priorBatch->id.'. Import ulang diblokir untuk mencegah data ganda. Buka Riwayat Import untuk memeriksa hasil atau lakukan Undo Import terlebih dahulu.');
             }
         }
 
+        $resolvedAudience = (string) ($data['audience'] ?? $form->audience ?? 'peserta');
+        $organized = self::organizeImportFileStorage(
+            $path,
+            $disk,
+            $resolvedAudience,
+            isset($data['filename']) ? (string) $data['filename'] : null,
+            $form->name,
+        );
+        $path = $organized['path'];
+
         $totalRows = (int) ($data['total_rows'] ?? 0);
         $batch = SurveyImportBatch::create(['uploaded_by' => $userId,
-            'original_filename' => basename((string) ($data['filename'] ?? $path)),
+            'original_filename' => $organized['original_filename'],
             'disk' => $disk,
             'path' => $path,
             'status' => 'queued',
@@ -645,13 +829,16 @@ class SurveyResultImportService
                 'form_id' => $form->id,
                 'form_name' => $form->name,
                 'fingerprint' => $fingerprint,
+                'original_client_filename' => $organized['original_filename'],
+                'archived_filename' => $organized['archived_filename'],
+                'archive_directory' => $organized['archive_directory'],
                 'assessment_session_id' => $sessionId,
                 'session_mode' => $data['session_mode'] ?? 'existing',
                 'session_prefix' => $data['session_prefix'] ?? null,
                 'delivery_mode' => $data['delivery_mode'] ?? 'online',
                 'questionnaire_type_id' => $data['questionnaire_type_id'] ?? null,
                 'questionnaire_level_id' => $data['questionnaire_level_id'] ?? null,
-                'audience' => $data['audience'] ?? $form->audience,
+                'audience' => $resolvedAudience,
                 'mapping' => $data['mapping'] ?? [],
                 'cleaning_rules' => $data['cleaning_rules'] ?? [],
             ],
@@ -667,6 +854,141 @@ class SurveyResultImportService
         );
 
         return $batch;
+    }
+
+    /**
+     * Batalkan / Tarik Kembali (Undo) seluruh data hasil import pada satu SurveyImportBatch:
+     * - Menghapus seluruh SurveySubmission (beserta jawaban & kendala via ON DELETE CASCADE) secara chunked bulk query.
+     * - Menghapus AssessmentSession kosong yang dibuat otomatis dari import, atau menyinkronkan ulang sesi yang masih memiliki data.
+     * - Mengubah status baris berhasil menjadi 'rolled_back' agar riwayat baris Excel tetap bisa diinspeksi.
+     *
+     * @return array{deleted_submissions: int, deleted_sessions: int, resynced_sessions: int}
+     */
+    public static function rollbackBatch(SurveyImportBatch $batch, ?int $actorId = null): array
+    {
+        return DB::transaction(function () use ($batch, $actorId): array {
+            // Tandai status batch terlebih dahulu agar jika ada worker aktif, worker berhenti pada iterasi berikutnya
+            $batch->update(['status' => 'rolled_back']);
+
+            $rowSubmissionIds = $batch->rows()
+                ->whereNotNull('survey_submission_id')
+                ->pluck('survey_submission_id')
+                ->map(static fn ($id): int => (int) $id)
+                ->all();
+
+            $metaSubmissionIds = SurveySubmission::query()
+                ->where('metadata->import_batch_id', $batch->id)
+                ->pluck('id')
+                ->map(static fn ($id): int => (int) $id)
+                ->all();
+
+            $allSubmissionIds = array_values(array_unique(array_filter(array_merge($rowSubmissionIds, $metaSubmissionIds))));
+
+            $affectedSessionIds = [];
+            if ($allSubmissionIds !== []) {
+                foreach (array_chunk($allSubmissionIds, 500) as $idChunk) {
+                    $sessionIds = SurveySubmission::query()
+                        ->whereIn('id', $idChunk)
+                        ->whereNotNull('assessment_session_id')
+                        ->distinct()
+                        ->pluck('assessment_session_id')
+                        ->all();
+                    foreach ($sessionIds as $sid) {
+                        $affectedSessionIds[(int) $sid] = true;
+                    }
+                }
+            }
+
+            $options = is_array($batch->options) ? $batch->options : [];
+            if (! empty($options['assessment_session_id'])) {
+                $affectedSessionIds[(int) $options['assessment_session_id']] = true;
+            }
+
+            // Bulk delete submissions (survey_answers, survey_answer_options, survey_submission_issues cascade otomatis)
+            $deletedSubmissionsCount = 0;
+            if ($allSubmissionIds !== []) {
+                foreach (array_chunk($allSubmissionIds, 500) as $idChunk) {
+                    $deletedSubmissionsCount += SurveySubmission::query()->whereIn('id', $idChunk)->delete();
+                }
+            }
+
+            // Update status baris import secara bulk tanpa meload ke memori PHP
+            $batch->rows()
+                ->where('status', 'success')
+                ->update([
+                    'status' => 'rolled_back',
+                    'survey_submission_id' => null,
+                    'error_message' => 'Data ditarik kembali (Undo Import)',
+                ]);
+
+            $batch->rows()
+                ->whereIn('status', ['pending', 'processing'])
+                ->update([
+                    'status' => 'rolled_back',
+                    'error_message' => 'Proses import dibatalkan oleh pengguna',
+                ]);
+
+            // Bersihkan atau sinkronkan ulang AssessmentSession yang terdampak (termasuk Kalender Dashboard & Laporan)
+            $deletedSessionsCount = 0;
+            $resyncedSessionsCount = 0;
+
+            foreach (array_keys($affectedSessionIds) as $sessionId) {
+                $session = AssessmentSession::find((int) $sessionId);
+                if (! $session) {
+                    continue;
+                }
+
+                $remainingSubmissions = SurveySubmission::query()
+                    ->where('assessment_session_id', $session->id)
+                    ->count();
+
+                if ($remainingSubmissions === 0) {
+                    $sessionMeta = is_array($session->metadata) ? $session->metadata : [];
+                    $isCreatedViaImport = ($sessionMeta['created_via'] ?? '') === 'survey_result_import';
+                    $hasBoundForms = $session->forms()->exists();
+
+                    if ($isCreatedViaImport && ! $hasBoundForms) {
+                        $session->delete();
+                        $deletedSessionsCount++;
+
+                        continue;
+                    }
+
+                    // Jika sesi dibuat manual oleh admin, bersihkan counter import-nya
+                    $sessionMeta['total_submissions'] = 0;
+                    $sessionMeta['peserta_count'] = 0;
+                    $sessionMeta['pengawas_count'] = 0;
+                    $sessionMeta['pelaksana_count'] = 0;
+                    $sessionMeta['issues_count'] = 0;
+                    $sessionMeta['exam_relations'] = [];
+                    $session->update(['metadata' => $sessionMeta]);
+                    $resyncedSessionsCount++;
+                } else {
+                    self::syncAssessmentSessionFromSubmissions($session->id);
+                    $resyncedSessionsCount++;
+                }
+            }
+
+            $options['rolled_back_at'] = now()->toIso8601String();
+            $options['rolled_back_by'] = $actorId;
+            $options['rolled_back_submissions'] = $deletedSubmissionsCount;
+            $options['rolled_back_sessions'] = $deletedSessionsCount;
+
+            $batch->update([
+                'status' => 'rolled_back',
+                'success_rows' => 0,
+                'finished_at' => now(),
+                'error_summary' => "Undo Import selesai: {$deletedSubmissionsCount} data kuesioner ditarik kembali"
+                    .($deletedSessionsCount > 0 ? " dan {$deletedSessionsCount} sesi ujian otomatis dihapus." : '.'),
+                'options' => $options,
+            ]);
+
+            return [
+                'deleted_submissions' => $deletedSubmissionsCount,
+                'deleted_sessions' => $deletedSessionsCount,
+                'resynced_sessions' => $resyncedSessionsCount,
+            ];
+        });
     }
 
     public static function advanceBatchIfStalled(SurveyImportBatch $batch, int $chunkSize = 60): SurveyImportBatch
@@ -750,6 +1072,11 @@ class SurveyResultImportService
             $touchedSessionIds[(int) $assessmentSessionId] = true;
         }
 
+        $batch->refresh();
+        if ($batch->status === 'rolled_back') {
+            return;
+        }
+
         $batch->update(['status' => 'processing', 'started_at' => $batch->started_at ?? now()]);
         $success = (int) $batch->rows()->where('status', 'success')->count();
         $failed = (int) $batch->rows()->where('status', 'failed')->count();
@@ -757,7 +1084,7 @@ class SurveyResultImportService
         $completedAllRows = true;
 
         $existingRowsByNumber = $batch->rows()
-            ->whereIn('status', ['success', 'failed'])
+            ->whereIn('status', ['success', 'failed', 'rolled_back'])
             ->pluck('status', 'row_number')
             ->all();
 
@@ -767,6 +1094,13 @@ class SurveyResultImportService
                 unset($source['rows'][$index], $row);
 
                 continue;
+            }
+
+            if ($processedInThisCall > 0 && ($processedInThisCall % 20) === 0) {
+                $currentStatus = SurveyImportBatch::query()->whereKey($batch->id)->value('status');
+                if ($currentStatus === 'rolled_back') {
+                    return;
+                }
             }
 
             if ($maxRowsToProcess !== null && $processedInThisCall >= $maxRowsToProcess) {
@@ -957,14 +1291,35 @@ class SurveyResultImportService
 
         $source = SurveyFormImportService::readData($path, $disk);
         $mapping = collect($data['mapping'] ?? [])->keyBy('source');
+        $resolvedBatchAudience = (string) ($data['audience'] ?? $form->audience ?? 'peserta');
+        $organized = self::organizeImportFileStorage(
+            $path,
+            $disk,
+            $resolvedBatchAudience,
+            isset($data['filename']) ? (string) $data['filename'] : null,
+            $form->name,
+        );
+        $path = $organized['path'];
+
         $batch = SurveyImportBatch::create([
             'uploaded_by' => $userId,
-            'original_filename' => basename((string) ($data['filename'] ?? $path)),
+            'original_filename' => $organized['original_filename'],
             'disk' => $disk,
             'path' => $path,
             'status' => 'processing',
             'total_rows' => count($source['rows']),
             'started_at' => now(),
+            'options' => [
+                'form_id' => $form->id,
+                'form_name' => $form->name,
+                'original_client_filename' => $organized['original_filename'],
+                'archived_filename' => $organized['archived_filename'],
+                'archive_directory' => $organized['archive_directory'],
+                'assessment_session_id' => $data['assessment_session_id'] ?? $version->form->assessment_session_id,
+                'session_mode' => $data['session_mode'] ?? 'existing',
+                'delivery_mode' => $data['delivery_mode'] ?? 'online',
+                'audience' => $resolvedBatchAudience,
+            ],
         ]);
 
         $batch->update(['status' => 'processing']);

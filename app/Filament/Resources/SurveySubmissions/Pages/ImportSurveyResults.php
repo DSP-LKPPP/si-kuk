@@ -146,17 +146,36 @@ class ImportSurveyResults extends Page implements HasForms
             Section::make('1. Sumber hasil & Data Pelaksana Ujian')
                 ->description('Unggah file hasil kuesioner. Sistem otomatis mengelompokkan dan menghubungkan file Peserta, Pengawas, dan Penyelenggara berdasarkan kombinasi Pelaksana Uji Kompetensi + Tanggal Pelaksanaan + Nama Pengawas + Lokasi.')
                 ->schema([
-                    FileUpload::make('file')->label('File hasil Excel / CSV')->disk('local')->directory('survey-result-imports')->live()->afterStateUpdated(function (): void {
-                        $this->hasPreview = false;
-                        $this->preview = [];
-                        $this->data['cleaning_actions'] = [];
-                        $this->data['cleaning_replacements'] = [];
-                        $this->data['cleaning_keep_original'] = [];
-                        $this->previewDialogOpen = false;
-                        $this->cleaningReviewDialogOpen = false;
-                    })->acceptedFileTypes([
-                        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'text/csv', 'application/csv',
-                    ])->maxSize(20480)->required()->helperText('Maksimal 20 MB.'),
+                    FileUpload::make('file')
+                        ->label('File hasil Excel / CSV')
+                        ->disk('local')
+                        ->directory(fn (Get $get): string => 'riwayat-import-excel/'.now()->format('Y-m').'/'.now()->format('Y-m-d').'/'.(in_array($get('audience'), ['peserta', 'pengawas', 'pelaksana'], true) ? (string) $get('audience') : 'peserta'))
+                        ->storeFileNamesIn('original_client_filename')
+                        ->getUploadedFileNameForStorageUsing(function (TemporaryUploadedFile $file, Get $get): string {
+                            $audience = in_array($get('audience'), ['peserta', 'pengawas', 'pelaksana'], true) ? (string) $get('audience') : 'peserta';
+                            $originalName = $file->getClientOriginalName();
+                            $ext = strtolower($file->getClientOriginalExtension() ?: pathinfo($originalName, PATHINFO_EXTENSION) ?: 'xlsx');
+                            $baseName = pathinfo($originalName, PATHINFO_FILENAME);
+                            $slug = Str::limit(Str::slug($baseName) ?: ('kuesioner-'.$audience), 70, '');
+
+                            return now()->format('Ymd_His').'_'.$audience.'_'.$slug.'.'.$ext;
+                        })
+                        ->live()
+                        ->afterStateUpdated(function (): void {
+                            $this->hasPreview = false;
+                            $this->preview = [];
+                            $this->data['cleaning_actions'] = [];
+                            $this->data['cleaning_replacements'] = [];
+                            $this->data['cleaning_keep_original'] = [];
+                            $this->previewDialogOpen = false;
+                            $this->cleaningReviewDialogOpen = false;
+                        })
+                        ->acceptedFileTypes([
+                            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'text/csv', 'application/csv',
+                        ])
+                        ->maxSize(20480)
+                        ->required()
+                        ->helperText('Maksimal 20 MB. File otomatis diarsipkan ke folder riwayat-import-excel/{Bulan}/{Tanggal}/{Responden}/ dengan penamaan terstandarisasi.'),
                     Select::make('audience')->label('Template responden')->live()->options(['peserta' => 'Peserta', 'pengawas' => 'Pengawas (Khusus Onsite/Daerah)', 'pelaksana' => 'Penyelenggara / Pelaksana (Khusus Onsite/Daerah)'])->native(false)->required(),
                     Select::make('session_mode')
                         ->label('Penempatan Sesi Ujian')
@@ -509,7 +528,7 @@ class ImportSurveyResults extends Page implements HasForms
                     'description' => $state['description'] ?? null,
                     'audience' => $state['audience'] ?? 'peserta',
                     'questions' => $questions,
-                    'filename' => self::fileNameFromState($state['file'] ?? null),
+                    'filename' => self::fileNameFromState($state['file'] ?? null, $state['original_client_filename'] ?? null),
                 ], auth()->id());
 
                 $version = $form->versions()->orderByDesc('version')->first();
@@ -522,7 +541,7 @@ class ImportSurveyResults extends Page implements HasForms
             $batch = SurveyResultImportService::queueImport([
                 'path' => self::pathFromState($state['file'] ?? null),
                 'disk' => 'local',
-                'filename' => self::fileNameFromState($state['file'] ?? null),
+                'filename' => self::fileNameFromState($state['file'] ?? null, $state['original_client_filename'] ?? null),
                 'form' => $form,
                 'mapping' => $mapping,
                 'assessment_session_id' => $resolvedSessionId ?? (in_array($sessionMode, ['split_by_execution', 'split_by_exam_event'], true) ? null : $form->assessment_session_id),
@@ -535,6 +554,11 @@ class ImportSurveyResults extends Page implements HasForms
                 'total_rows' => (int) ($this->preview['total_rows'] ?? 0),
                 'cleaning_rules' => $cleaningRules,
             ], auth()->id());
+
+            if (! empty($batch->path)) {
+                $this->preview['path'] = $batch->path;
+                $this->data['file'] = [$batch->path];
+            }
 
             $this->importBatchId = $batch->id;
             $this->importProgress = $this->progressFromBatch($batch);
@@ -562,6 +586,33 @@ class ImportSurveyResults extends Page implements HasForms
         } catch (Throwable $e) {
             Notification::make()
                 ->title('Gagal merekonsiliasi data ujian')
+                ->body($e->getMessage())
+                ->danger()
+                ->send();
+        }
+    }
+
+    public function undoActiveImportBatch(): void
+    {
+        if (! $this->importBatchId) {
+            return;
+        }
+
+        try {
+            $batch = SurveyImportBatch::findOrFail($this->importBatchId);
+            $stats = SurveyResultImportService::rollbackBatch($batch, auth()->id());
+            $batch->refresh();
+            $this->importProgress = $this->progressFromBatch($batch);
+            $this->importFinished = true;
+
+            Notification::make()
+                ->title('Undo Import Batch #'.$batch->id.' Berhasil')
+                ->body("{$stats['deleted_submissions']} kuesioner ditarik kembali · {$stats['deleted_sessions']} sesi ujian kosong dihapus · {$stats['resynced_sessions']} sesi ujian diperbarui.")
+                ->success()
+                ->send();
+        } catch (Throwable $e) {
+            Notification::make()
+                ->title('Gagal melakukan Undo Import')
                 ->body($e->getMessage())
                 ->danger()
                 ->send();
@@ -1945,6 +1996,11 @@ class ImportSurveyResults extends Page implements HasForms
 
     public function uploadedFileName(): string
     {
+        $clientName = self::pathFromState($this->data['original_client_filename'] ?? null);
+        if ($clientName !== '') {
+            return basename($clientName);
+        }
+
         $fromState = self::pathFromState($this->data['file'] ?? null);
         if ($fromState !== '') {
             return basename($fromState);
@@ -1953,8 +2009,13 @@ class ImportSurveyResults extends Page implements HasForms
         return (string) ($this->importProgress['filename'] ?? 'hasil.xlsx');
     }
 
-    private static function fileNameFromState(mixed $file): string
+    private static function fileNameFromState(mixed $file, mixed $originalClientFilename = null): string
     {
+        $clientName = self::pathFromState($originalClientFilename);
+        if ($clientName !== '') {
+            return basename($clientName);
+        }
+
         return basename(self::pathFromState($file) ?: 'hasil.xlsx');
     }
 

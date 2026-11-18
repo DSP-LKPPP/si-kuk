@@ -30,6 +30,8 @@
         $isFinished = in_array($activeBatch->status, ['completed', 'completed_with_errors', 'failed'], true);
         $percent = $isFinished ? 100 : (int) round(($processed / $total) * 100);
         $importPageUrl = \App\Filament\Resources\SurveySubmissions\SurveySubmissionResource::getUrl('import');
+        $batchDetailUrl = \App\Filament\Resources\SurveyImportBatches\SurveyImportBatchResource::getUrl('view', ['record' => $activeBatch->id]);
+        $fileSummary = \App\Services\SurveyResultImportService::formatBatchFileSummary($activeBatch);
         $progressUrl = route('admin.import-batches.progress', ['batch' => $activeBatch->id]);
         $dismissUrl = route('admin.import-batches.dismiss', ['batch' => $activeBatch->id]);
     @endphp
@@ -39,7 +41,7 @@
             visible: true,
             collapsed: false,
             batchId: @js($activeBatch->id),
-            filename: @js($activeBatch->original_filename ?: 'hasil.xlsx'),
+            filename: @js($fileSummary['display_name'] ?: 'hasil.xlsx'),
             status: @js($activeBatch->status),
             total: @js((int) $activeBatch->total_rows),
             processed: @js($processed),
@@ -50,6 +52,7 @@
             progressUrl: @js($progressUrl),
             dismissUrl: @js($dismissUrl),
             importPageUrl: @js($importPageUrl),
+            batchDetailUrl: @js($batchDetailUrl),
             timer: null,
 
             init() {
@@ -195,7 +198,7 @@
             </span>
 
             <a
-                :href="importPageUrl"
+                :href="isFinished ? batchDetailUrl : importPageUrl"
                 class="flex-shrink-0 rounded-lg bg-indigo-600 px-3 py-1.5 text-[11px] font-bold text-white transition hover:bg-indigo-500"
             >
                 Lihat Detail →

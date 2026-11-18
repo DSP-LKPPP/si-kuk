@@ -301,3 +301,122 @@ CSV;
         ->and($secondSession->metadata['exam_relations'][0]['proctor_name'] ?? null)->toBe('Bambang')
         ->and($secondSession->metadata['exam_relations'][0]['is_fully_linked'] ?? false)->toBeTrue();
 });
+
+test('rolls back an import batch and cleans up submissions, answers, issues, and auto-created sessions', function () {
+    Storage::fake('local');
+
+    $csv = <<<'CSV'
+Timestamp,Pelaksana Uji Kompetensi,Tanggal Pelaksanaan,Pengawas Ujian,Pengajar/Fasilitator Pelatihan,Lokasi Pelaksanaan,Kemudahan prosedur pengajuan uji kompetensi,Tuliskan kendala yang terjadi pada saat pelaksanaan uji kompetensi (bila ada)
+2025-03-10 14:05:27,LPKN Pusat,2025-03-10,Eva Nurdinna,Dr. Budi,Jakarta,Setuju,AC ruang ujian kurang dingin
+CSV;
+
+    Storage::disk('local')->put('rollback-test.csv', $csv);
+    $inspection = SurveyResultImportService::inspect('rollback-test.csv');
+    $questions = array_values(array_filter(
+        $inspection['questions'],
+        fn (array $q): bool => ! SurveyResultImportService::isNonQuestionHeader((string) $q['label']),
+    ));
+    $form = SurveyResultImportService::createFormFromResultImport([
+        'name' => 'Form Rollback Test',
+        'audience' => 'pelaksana',
+        'questions' => $questions,
+        'filename' => 'rollback-test.csv',
+    ]);
+    $version = $form->versions()->orderByDesc('version')->first();
+    $mapping = SurveyResultImportService::buildMapping($inspection['headers'], $version, 'pelaksana');
+
+    $batch = SurveyResultImportService::import([
+        'path' => 'rollback-test.csv',
+        'disk' => 'local',
+        'form' => $form,
+        'mapping' => $mapping,
+        'session_mode' => 'split_by_execution',
+        'delivery_mode' => 'ujian_daerah',
+        'audience' => 'pelaksana',
+    ], null);
+
+    expect($batch->status)->toBe('completed')
+        ->and($batch->success_rows)->toBe(1)
+        ->and(AssessmentSession::query()->count())->toBe(1);
+
+    $rollbackStats = SurveyResultImportService::rollbackBatch($batch);
+
+    expect($rollbackStats['deleted_submissions'])->toBe(1)
+        ->and($rollbackStats['deleted_sessions'])->toBe(1)
+        ->and(AssessmentSession::query()->count())->toBe(0)
+        ->and($batch->fresh()->status)->toBe('rolled_back')
+        ->and($batch->fresh()->success_rows)->toBe(0)
+        ->and($batch->rows()->where('status', 'rolled_back')->count())->toBe(1);
+});
+
+test('keeps empty self-closing xlsx cells blank at their exact column index without shifting subsequent columns', function () {
+    Storage::fake('local');
+
+    $xlsxPath = Storage::disk('local')->path('nullable-columns-test.xlsx');
+    $zip = new ZipArchive;
+    expect($zip->open($xlsxPath, ZipArchive::CREATE | ZipArchive::OVERWRITE))->toBeTrue();
+
+    $sharedStringsXml = <<<'XML'
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="7" uniqueCount="7">
+    <si><t>Timestamp</t></si>
+    <si><t>Nama Lengkap</t></si>
+    <si><t>Catatan Opsional</t></si>
+    <si><t>Pertanyaan 1</t></si>
+    <si><t>2026-01-24 09:00:00</t></si>
+    <si><t>Budi Santoso</t></si>
+    <si><t>Sangat Baik</t></si>
+</sst>
+XML;
+
+    // Row 2 has self-closing empty cell <c r="C2" s="1"/> followed by <c r="D2" t="s"><v>6</v></c>
+    $sheet1Xml = <<<'XML'
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+    <sheetData>
+        <row r="1">
+            <c r="A1" t="s"><v>0</v></c>
+            <c r="B1" t="s"><v>1</v></c>
+            <c r="C1" t="s"><v>2</v></c>
+            <c r="D1" t="s"><v>3</v></c>
+        </row>
+        <row r="2">
+            <c r="A2" t="s"><v>4</v></c>
+            <c r="B2" t="s"><v>5</v></c>
+            <c r="C2" s="1"/>
+            <c r="D2" t="s"><v>6</v></c>
+        </row>
+    </sheetData>
+</worksheet>
+XML;
+
+    $zip->addFromString('xl/sharedStrings.xml', $sharedStringsXml);
+    $zip->addFromString('xl/worksheets/sheet1.xml', $sheet1Xml);
+    $zip->close();
+
+    $data = SurveyFormImportService::readData('nullable-columns-test.xlsx', 'local');
+
+    expect($data['headers'])->toBe(['Timestamp', 'Nama Lengkap', 'Catatan Opsional', 'Pertanyaan 1'])
+        ->and($data['rows'])->toHaveCount(1)
+        ->and($data['rows'][0][0])->toBe('2026-01-24 09:00:00')
+        ->and($data['rows'][0][1])->toBe('Budi Santoso')
+        ->and($data['rows'][0][2])->toBe('')
+        ->and($data['rows'][0][3])->toBe('Sangat Baik');
+});
+
+test('organizes imported excel files into structured date and audience folders with readable filenames', function () {
+    Storage::fake('local');
+    Storage::disk('local')->put('survey-result-imports/01JKY89Z3Q7X9R2M4N6P8Q1234.csv', "Timestamp,Pengawas Ujian\n2026-01-24 09:00:00,Eva Nurdinna\n");
+
+    $organized = SurveyResultImportService::organizeImportFileStorage(
+        'survey-result-imports/01JKY89Z3Q7X9R2M4N6P8Q1234.csv',
+        'local',
+        'pengawas',
+        'Kuesioner Pengawas LPKN Jakarta.csv',
+    );
+
+    expect($organized['original_filename'])->toBe('Kuesioner Pengawas LPKN Jakarta.csv')
+        ->and($organized['archive_directory'])->toStartWith('riwayat-import-excel/'.now()->format('Y-m').'/'.now()->format('Y-m-d').'/pengawas')
+        ->and($organized['archived_filename'])->toContain('_pengawas_kuesioner-pengawas-lpkn-jakarta.csv')
+        ->and(Storage::disk('local')->exists($organized['path']))->toBeTrue();
+});

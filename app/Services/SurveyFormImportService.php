@@ -568,8 +568,23 @@ class SurveyFormImportService
         if ($handle === false) {
             throw new RuntimeException('CSV tidak dapat dibaca.');
         }
+
+        $firstLine = fgets($handle);
+        rewind($handle);
+        $delimiter = ',';
+        if (is_string($firstLine)) {
+            $commaCount = substr_count($firstLine, ',');
+            $semicolonCount = substr_count($firstLine, ';');
+            if ($semicolonCount > $commaCount && $semicolonCount >= 2) {
+                $delimiter = ';';
+            }
+        }
+
         $rows = [];
-        while (($row = fgetcsv($handle)) !== false) {
+        while (($row = fgetcsv($handle, 0, $delimiter)) !== false) {
+            if ($rows === [] && isset($row[0]) && is_string($row[0])) {
+                $row[0] = (string) preg_replace('/^\xEF\xBB\xBF/', '', $row[0]);
+            }
             $rows[] = $row;
         }
         fclose($handle);
@@ -587,41 +602,68 @@ class SurveyFormImportService
         $sharedXml = self::readZipEntry($path, 'xl/sharedStrings.xml');
         $shared = [];
         if ($sharedXml !== null) {
-            preg_match_all('/<si\b[^>]*>(.*?)<\/si>/s', $sharedXml, $items);
-            foreach ($items[1] ?? [] as $item) {
-                preg_match_all('/<t\b[^>]*>(.*?)<\/t>/s', $item, $texts);
+            preg_match_all('/<si\b[^>]*?(?:\/>|>(.*?)<\/si>)/s', $sharedXml, $items, PREG_SET_ORDER);
+            foreach ($items as $itemMatch) {
+                $item = $itemMatch[1] ?? '';
+                if ($item === '') {
+                    $shared[] = '';
+
+                    continue;
+                }
+                preg_match_all('/<t\b[^>]*?(?:\/>|>(.*?)<\/t>)/s', $item, $texts);
                 $shared[] = html_entity_decode(strip_tags(implode('', $texts[1] ?? [])), ENT_QUOTES | ENT_XML1, 'UTF-8');
             }
         }
 
         $rows = [];
-        preg_match_all('/<row\b[^>]*>(.*?)<\/row>/s', $sheetXml, $rowMatches);
-        foreach ($rowMatches[1] ?? [] as $rowXml) {
+        preg_match_all('/<row\b[^>]*?(?:\/>|>(.*?)<\/row>)/s', $sheetXml, $rowMatches, PREG_SET_ORDER);
+        foreach ($rowMatches as $rowMatch) {
+            $rowXml = $rowMatch[1] ?? '';
+            if ($rowXml === '') {
+                continue;
+            }
+
             $values = [];
-            preg_match_all('/<c\b([^>]*)>(.*?)<\/c>/s', $rowXml, $cellMatches, PREG_SET_ORDER);
+            $nextColumn = 0;
+            preg_match_all('/<c\b([^>]*?)(?:\/>|>(.*?)<\/c>)/s', $rowXml, $cellMatches, PREG_SET_ORDER);
             foreach ($cellMatches as $cell) {
                 $attributes = $cell[1] ?? '';
                 $body = $cell[2] ?? '';
-                preg_match('/\br="([A-Z]+\d+)"/', $attributes, $refMatch);
+
+                if (preg_match('/\br="([A-Z]+)\d+"/i', $attributes, $refMatch) === 1) {
+                    $column = self::columnNumber(strtoupper($refMatch[1]));
+                    $nextColumn = $column + 1;
+                } else {
+                    $column = $nextColumn;
+                    $nextColumn++;
+                }
+
+                // Sel kosong (self-closing <c r="C2" s="1"/> atau tanpa isi) tetap dipertahankan kosong pada indeks kolom aslinya
+                if ($body === '') {
+                    $values[$column] = '';
+
+                    continue;
+                }
+
                 preg_match('/\bt="([^"]+)"/', $attributes, $typeMatch);
-                preg_match('/<v\b[^>]*>(.*?)<\/v>/s', $body, $valueMatch);
-                $ref = $refMatch[1] ?? '';
-                preg_match('/([A-Z]+)/', $ref, $columnMatch);
-                $column = self::columnNumber($columnMatch[1] ?? 'A');
+                preg_match('/<v\b[^>]*?(?:\/>|>(.*?)<\/v>)/s', $body, $valueMatch);
                 $type = $typeMatch[1] ?? '';
                 $value = html_entity_decode((string) ($valueMatch[1] ?? ''), ENT_QUOTES | ENT_XML1, 'UTF-8');
 
                 if ($type === 's') {
-                    $value = $shared[(int) $value] ?? $value;
+                    $sharedIdx = is_numeric($value) ? (int) $value : -1;
+                    $value = $sharedIdx >= 0 ? ($shared[$sharedIdx] ?? '') : $value;
                 } elseif ($type === 'inlineStr') {
-                    preg_match_all('/<t\b[^>]*>(.*?)<\/t>/s', $body, $texts);
+                    preg_match_all('/<t\b[^>]*?(?:\/>|>(.*?)<\/t>)/s', $body, $texts);
                     $value = html_entity_decode(strip_tags(implode('', $texts[1] ?? [])), ENT_QUOTES | ENT_XML1, 'UTF-8');
                 }
                 $values[$column] = $value;
             }
             if ($values !== []) {
                 $max = max(array_keys($values));
-                $out = array_fill(0, $max + 1, '');
+                $headerCount = isset($rows[0]) ? count($rows[0]) : 0;
+                $totalColumns = max($max + 1, $headerCount);
+                $out = array_fill(0, $totalColumns, '');
                 foreach ($values as $column => $value) {
                     $out[$column] = $value;
                 }
