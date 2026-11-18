@@ -235,6 +235,11 @@
                             @elseif($previewTab === 'cleaning')
                                 @php
                                     $cleaningStats = $this->cleaningStats();
+                                    $metaProfiles = $this->metadataCleaningProfiles();
+                                    $sheetSlice = $this->interactiveSpreadsheetSlice();
+                                    $activeMetaIndex = isset($metaProfiles[$selectedMetadataTab]) ? $selectedMetadataTab : 0;
+                                    $activeMetaProfile = $metaProfiles[$activeMetaIndex] ?? null;
+                                    $totalMetaVariations = array_sum(array_map(static fn (array $mp): int => (int) ($mp['variation_row_count'] ?? 0), $metaProfiles));
                                     $hasAutoFixable = false;
                                     foreach ($cleaningProfiles as $p) {
                                         if (!empty($p['can_autofix_date']) || !empty($p['can_automatch_choices']) || !empty($p['has_dash_values'])) {
@@ -244,21 +249,35 @@
                                     }
                                 @endphp
                                 <div class="import-cleaning-tab">
+                                    {{-- TOP BANNER & QUICK ACTIONS --}}
                                     <div class="import-cleaning-intro" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:14px;">
                                         <div style="flex:1;min-width:260px;">
-                                            <strong>Pembersihan Data</strong>
-                                            <p>Pilih <strong>Terapkan sesuai data asli</strong> jika Anda ingin langsung memakai jawaban apa adanya dari file Excel/CSV tanpa mengubah format.</p>
+                                            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+                                                <strong>Pembersihan Data & Spreadsheet Interaktif</strong>
+                                                <span style="padding:2px 8px;border-radius:999px;background:#e0e7ff;color:#3730a3;font-size:10px;font-weight:800;">
+                                                    Live Preview & Edit Langsung
+                                                </span>
+                                            </div>
+                                            <p>Seragamkan penulisan <strong>Metadata Utama</strong> (seperti <em>Pelaksana Uji Kompetensi</em>, <em>Nama Pengawas</em>, <em>Lokasi</em>, dan <em>Tanggal</em> — misal menyatukan <code>Diponegoro</code> & <code>DIPONEGORO</code> menjadi satu kesatuan) atau edit sel secara langsung pada tabel spreadsheet di bawah.</p>
                                             @if($this->cleaningIssueCount() > 0)
                                                 <div id="cleaning-continue-help" class="import-cleaning-issue-summary" role="status">
-                                                    <strong>⚠️ {{ number_format($this->cleaningIssueCount(), 0, ',', '.') }} nilai perlu ditinjau.</strong> Klik <em>Terapkan sesuai data asli</em> atau pilih tindakan pada kolom di bawah.
+                                                    <strong>⚠️ {{ number_format($this->cleaningIssueCount(), 0, ',', '.') }} nilai jawaban pertanyaan perlu ditinjau.</strong> Klik <em>✓ Terapkan sesuai data asli saja</em> di kanan atau periksa sel yang ditandai.
                                                 </div>
                                             @else
                                                 <div id="cleaning-continue-help" class="import-cleaning-ready" role="status">
-                                                    <strong>✓ Semua nilai sudah sesuai.</strong> Anda dapat langsung melanjutkan ke tahap Persiapan data.
+                                                    <strong>✓ Seluruh tipe jawaban siap diimpor</strong>
+                                                    @if($sheetSlice['edited_cells_count'] > 0)
+                                                        · <b>{{ number_format($sheetSlice['edited_cells_count'], 0, ',', '.') }} sel</b> telah diseragamkan/diedit pada spreadsheet.
+                                                    @endif
                                                 </div>
                                             @endif
                                         </div>
                                         <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+                                            @if(count($metaProfiles) > 0)
+                                                <button type="button" class="import-autofix-all-btn" style="background:linear-gradient(135deg,#2563eb,#1d4ed8)" wire:click="autoStandardizeAllMetadata">
+                                                    ✨ Seragamkan Otomatis Metadata ({{ $totalMetaVariations > 0 ? $totalMetaVariations.' baris' : 'Title Case & Tanggal' }})
+                                                </button>
+                                            @endif
                                             @if(count($cleaningProfiles) > 0)
                                                 <button type="button" class="import-autofix-all-btn" style="background:linear-gradient(135deg,#15803d,#166534)" wire:click="applyOriginalDataAll">
                                                     ✓ Terapkan sesuai data asli saja
@@ -269,201 +288,495 @@
                                                     ⚡ Perbaiki format otomatis
                                                 </button>
                                             @endif
+                                            @if($sheetSlice['edited_cells_count'] > 0)
+                                                <button type="button" class="import-inspect-btn" style="color:#be123c;border-color:#fecdd3;background:#fff1f2;" wire:click="resetSpreadsheetEdits">
+                                                    ↺ Reset Edit Manual
+                                                </button>
+                                            @endif
                                         </div>
                                     </div>
 
-                                    {{-- TAB FILTER PERTANYAAN (SESUAI, PERLU DITINJAU, DIPERBAIKI, SEMUA) --}}
-                                    <div class="import-cleaning-nav-bar">
-                                        <div class="import-cleaning-tabs-pill" role="tablist" aria-label="Filter status pertanyaan">
-                                            <button type="button" role="tab" aria-selected="{{ $cleaningFilterTab === 'review' ? 'true' : 'false' }}" class="import-pill-tab {{ $cleaningFilterTab === 'review' ? 'is-active is-review' : '' }}" wire:click="$set('cleaningFilterTab', 'review')">
-                                                <span>⚠️ Perlu Ditinjau</span>
-                                                <span class="import-pill-badge">{{ $cleaningStats['review'] }}</span>
+                                    {{-- MODE SWITCHER: SPREADSHEET INTERAKTIF VS DAFTAR ATURAN KOLOM --}}
+                                    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">
+                                        <div class="import-cleaning-tabs-pill" role="tablist">
+                                            <button type="button" class="import-pill-tab {{ $cleaningViewMode === 'spreadsheet' ? 'is-active' : '' }}" wire:click="setCleaningViewMode('spreadsheet')">
+                                                <span>📊 Mode Spreadsheet & Penyeragaman Metadata</span>
+                                                <span class="import-pill-badge">{{ number_format($sheetSlice['total_rows'], 0, ',', '.') }} baris</span>
                                             </button>
-                                            <button type="button" role="tab" aria-selected="{{ $cleaningFilterTab === 'fixed' ? 'true' : 'false' }}" class="import-pill-tab {{ $cleaningFilterTab === 'fixed' ? 'is-active is-fixed' : '' }}" wire:click="$set('cleaningFilterTab', 'fixed')">
-                                                <span>✏️ Diperbaiki / Data Asli</span>
-                                                <span class="import-pill-badge">{{ $cleaningStats['fixed'] }}</span>
-                                            </button>
-                                            <button type="button" role="tab" aria-selected="{{ $cleaningFilterTab === 'valid' ? 'true' : 'false' }}" class="import-pill-tab {{ $cleaningFilterTab === 'valid' ? 'is-active is-valid' : '' }}" wire:click="$set('cleaningFilterTab', 'valid')">
-                                                <span>✓ Sesuai</span>
-                                                <span class="import-pill-badge">{{ $cleaningStats['valid'] }}</span>
-                                            </button>
-                                            <button type="button" role="tab" aria-selected="{{ $cleaningFilterTab === 'all' ? 'true' : 'false' }}" class="import-pill-tab {{ $cleaningFilterTab === 'all' ? 'is-active' : '' }}" wire:click="$set('cleaningFilterTab', 'all')">
-                                                <span>📋 Semua Kolom</span>
-                                                <span class="import-pill-badge">{{ $cleaningStats['all'] }}</span>
+                                            <button type="button" class="import-pill-tab {{ $cleaningViewMode === 'columns' ? 'is-active' : '' }}" wire:click="setCleaningViewMode('columns')">
+                                                <span>🗂️ Mode Aturan Pilihan per Kolom</span>
+                                                <span class="import-pill-badge">{{ $cleaningStats['all'] }} kolom</span>
                                             </button>
                                         </div>
-                                        @if($cleaningStats['applied_fixes'] > 0)
-                                            <div class="import-cleaning-summary-chip">
-                                                <span>✓ {{ $cleaningStats['applied_fixes'] }} nilai disesuaikan</span>
-                                            </div>
-                                        @endif
+
+                                        <label style="display:inline-flex;align-items:center;gap:7px;font-size:11px;font-weight:700;color:#334155;background:#f8fafc;padding:6px 12px;border:1px solid #cbd5e1;border-radius:9px;cursor:pointer;">
+                                            <input type="checkbox" wire:model.live="spreadsheetSyncAllIdentical" style="width:14px;height:14px;accent-color:#2563eb;" />
+                                            <span>⇄ Saat edit 1 sel di spreadsheet, otomatis seragamkan semua nilai yang sama di kolom tersebut</span>
+                                        </label>
                                     </div>
 
-                                    {{-- DAFTAR KOLOM / PERTANYAAN --}}
-                                    @php $renderedCount = 0; @endphp
-                                    @forelse($cleaningProfiles as $profileIndex => $profile)
-                                        @php
-                                            $hasIssues = $this->profileHasIssues($profileIndex);
-                                            $isFixed = $this->profileIsFixed($profileIndex);
-                                            $isValid = $this->profileIsValid($profileIndex);
-                                            $isKeptOriginal = !empty($data['cleaning_keep_original'][$profile['source'] ?? '']);
-
-                                            if ($cleaningFilterTab === 'review' && ! $hasIssues) continue;
-                                            if ($cleaningFilterTab === 'fixed' && ! $isFixed) continue;
-                                            if ($cleaningFilterTab === 'valid' && ! $isValid) continue;
-
-                                            $renderedCount++;
-                                        @endphp
-
-                                        {{-- KOLOM YANG 100% VALID ATAU DITERAPKAN SESUAI DATA ASLI (RINGKAS) --}}
-                                        @if((($profile['is_all_valid'] ?? false) && empty($profile['values'])) || $isKeptOriginal)
-                                            <article class="import-cleaning-question is-compact-valid">
-                                                <div class="import-compact-valid-inner">
-                                                    <div class="import-compact-valid-left">
-                                                        <span class="import-valid-check-icon">✓</span>
-                                                        <div>
-                                                            <div class="import-compact-meta">
-                                                                <small>{{ strtoupper($this->cleaningTypeLabel($profile['type'])) }} · {{ $isKeptOriginal ? 'SESUAI DATA ASLI' : 'KOLOM VALID' }}</small>
-                                                                @if(!empty($profile['detected_format']))
-                                                                    <span class="import-format-tag">Format: {{ $profile['detected_format'] }}</span>
-                                                                @endif
-                                                            </div>
-                                                            <strong>{{ $profile['source'] }}</strong>
-                                                            <div class="import-compact-count">
-                                                                @if($isKeptOriginal)
-                                                                    Diterapkan sesuai data asli ({{ number_format((int) ($profile['total_answers'] ?? 0), 0, ',', '.') }} baris jawaban dipertahankan)
-                                                                @else
-                                                                    {{ number_format((int) ($profile['valid_answers'] ?? $profile['total_answers'] ?? 0), 0, ',', '.') }} baris jawaban (100%) valid & konsisten
-                                                                @endif
-                                                            </div>
-                                                        </div>
-                                                    </div>
-                                                    <div class="import-compact-valid-right">
-                                                        <button type="button" class="import-inspect-btn" wire:click="inspectRawRowsByProfile({{ $profileIndex }})">
-                                                            👁 Lihat Data Asli
-                                                        </button>
-                                                        <span class="import-cleaning-status is-resolved">✓ {{ $isKeptOriginal ? 'Sesuai data asli' : 'Sesuai' }}</span>
-                                                    </div>
-                                                </div>
-                                            </article>
-                                        @else
-                                            {{-- KOLOM DENGAN NILAI PERLU DITINJAU / DIPERBAIKI --}}
-                                            <section class="import-cleaning-question {{ $hasIssues ? 'has-issues' : 'is-resolved' }}">
-                                                <header>
+                                    @if($cleaningViewMode === 'spreadsheet')
+                                        {{-- 1. PANEL PENYERAGAMAN SATU KESATUAN METADATA UTAMA (PELAKSANA, PENGAWAS, LOKASI, TANGGAL, INSTANSI) --}}
+                                        @if(count($metaProfiles) > 0)
+                                            <section class="import-cleaning-question" style="border-color:#c7d2fe;background:#fcfdff;">
+                                                <header style="background:linear-gradient(135deg,#eef2ff,#f8fafc);border-bottom:1px solid #e0e7ff;flex-wrap:wrap;">
                                                     <div>
                                                         <div class="import-compact-meta">
-                                                            <small>{{ strtoupper($this->cleaningTypeLabel($profile['type'])) }} · KOLOM JAWABAN</small>
-                                                            @if(!empty($profile['detected_format']))
-                                                                <span class="import-format-tag">Format Terdeteksi: {{ $profile['detected_format'] }}</span>
-                                                            @endif
+                                                            <small style="color:#4338ca;">PENYERAGAMAN METADATA UTAMA PENGHUBUNG 3 FILE (PESERTA · PENGAWAS · PENYELENGGARA)</small>
                                                         </div>
-                                                        <strong>{{ $profile['source'] }}</strong>
+                                                        <strong style="font-size:13px;color:#1e1b4b;">Satukan Variasi Nama Pelaksana, Pengawas Ujian, Lokasi & Tanggal Pelaksanaan</strong>
                                                     </div>
-                                                    <div class="import-cleaning-header-actions">
-                                                        <button type="button" class="import-autofix-btn" style="background:#f0fdf4;color:#15803d;border-color:#bbf7d0" wire:click="applyOriginalDataForColumn({{ $profileIndex }})">
-                                                            ✓ Terapkan sesuai data asli
-                                                        </button>
-                                                        @if(!empty($profile['can_autofix_date']))
-                                                            <button type="button" class="import-autofix-btn" wire:click="autoFixDateColumn({{ $profileIndex }})">
-                                                                ⚡ Format ke YYYY-MM-DD
+                                                    <div style="display:flex;flex-wrap:wrap;gap:6px;">
+                                                        @foreach($metaProfiles as $mIdx => $mProf)
+                                                            <button
+                                                                type="button"
+                                                                wire:click="selectMetadataTab({{ $mIdx }})"
+                                                                style="padding:6px 11px;border-radius:8px;font-size:11px;font-weight:800;cursor:pointer;border:1px solid {{ $activeMetaIndex === $mIdx ? '#4f46e5' : '#cbd5e1' }};background:{{ $activeMetaIndex === $mIdx ? '#4f46e5' : '#fff' }};color:{{ $activeMetaIndex === $mIdx ? '#fff' : '#334155' }};"
+                                                            >
+                                                                {{ $mProf['icon'] }} {{ $mProf['label'] }}
+                                                                <span style="margin-left:4px;padding:1px 6px;border-radius:999px;font-size:9px;background:{{ $activeMetaIndex === $mIdx ? 'rgba(255,255,255,.22)' : '#f1f5f9' }};color:{{ $activeMetaIndex === $mIdx ? '#fff' : '#475569' }};">
+                                                                    {{ $mProf['distinct_count'] }} unik
+                                                                </span>
                                                             </button>
-                                                        @endif
-                                                        @if(!empty($profile['can_automatch_choices']))
-                                                            <button type="button" class="import-autofix-btn" wire:click="autoMatchChoices({{ $profileIndex }})">
-                                                                ⚡ Cocokkan Otomatis
-                                                            </button>
-                                                        @endif
-                                                        @if(!empty($profile['has_dash_values']))
-                                                            <button type="button" class="import-autofix-btn" style="background: #eef2ff; color: #4338ca; border-color: #c7d2fe" wire:click="autoSkipDashValues({{ $profileIndex }})">
-                                                                ⚡ Kosongkan Simbol (-)
-                                                            </button>
-                                                        @endif
-                                                        <button type="button" class="import-inspect-btn" wire:click="inspectRawRowsByProfile({{ $profileIndex }})">
-                                                            👁 Lihat Data Asli
-                                                        </button>
-                                                        @if(count($profile['options']))
-                                                            <span class="import-options-count-badge">{{ count($profile['options']) }} pilihan</span>
-                                                        @endif
+                                                        @endforeach
                                                     </div>
                                                 </header>
 
-                                                @if(count($profile['options']))
-                                                    <div class="import-cleaning-options">
-                                                        <span>Pilihan yang akan dipakai:</span>
-                                                        @foreach($profile['options'] as $option)
-                                                            <strong>{{ $option }}</strong>
-                                                        @endforeach
+                                                {{-- BAR PENYERAGAMAN KATA KUNCI ("SATU KESATUAN", MISAL: DIPONEGORO) --}}
+                                                <div style="padding:12px 15px;border-bottom:1px solid #e2e8f0;background:#f8fafc;display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px;">
+                                                    <div style="min-width:190px;flex:1;">
+                                                        <label style="display:block;font-size:10px;font-weight:800;color:#475569;margin-bottom:4px;">KOLOM TARGET</label>
+                                                        <select wire:model="bulkUnifyColumn" style="width:100%;padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:11px;background:#fff;">
+                                                            <option value="">Semua Kolom Metadata Utama</option>
+                                                            @foreach($metaProfiles as $mProf)
+                                                                <option value="{{ $mProf['source'] }}">{{ $mProf['icon'] }} {{ $mProf['label'] }} ({{ $mProf['source'] }})</option>
+                                                            @endforeach
+                                                        </select>
                                                     </div>
-                                                @endif
-
-                                                @if($profile['omitted_distinct_count'] > 0)
-                                                    <div class="import-warning">
-                                                        <strong>Perhatian:</strong> {{ number_format($profile['omitted_distinct_count'], 0, ',', '.') }} nilai unik lainnya tidak ditampilkan semua. Klik <strong>✓ Terapkan sesuai data asli</strong> di atas jika ingin mempertahankan seluruh jawaban asli pada kolom ini.
+                                                    <div style="min-width:200px;flex:1.2;">
+                                                        <label style="display:block;font-size:10px;font-weight:800;color:#475569;margin-bottom:4px;">CARI KATA / KALIMAT (CONTOH: Diponegoro)</label>
+                                                        <input type="text" wire:model="bulkUnifyKeyword" placeholder="Ketik kata kunci, misal: Diponegoro / LPKN / Eva" style="width:100%;padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:11px;background:#fff;" />
                                                     </div>
-                                                @endif
+                                                    <div style="min-width:200px;flex:1.2;">
+                                                        <label style="display:block;font-size:10px;font-weight:800;color:#475569;margin-bottom:4px;">SERAGAMKAN JADI SATU KESATUAN</label>
+                                                        <input type="text" wire:model="bulkUnifyTarget" placeholder="Nama standar tujuan, misal: Universitas Diponegoro" style="width:100%;padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:11px;background:#fff;" />
+                                                    </div>
+                                                    <button type="button" wire:click="applyBulkKeywordUnify" style="padding:8px 14px;border-radius:8px;border:0;background:#4f46e5;color:#fff;font-size:11px;font-weight:800;cursor:pointer;white-space:nowrap;">
+                                                        🔗 Satukan Semua yang Cocok
+                                                    </button>
+                                                </div>
 
-                                                <div class="import-cleaning-table-wrap">
-                                                    <table class="import-cleaning-table">
-                                                        <thead>
-                                                            <tr>
-                                                                <th>Nilai pada file sumber</th>
-                                                                <th>Jumlah baris</th>
-                                                                <th>Status</th>
-                                                                <th>Tindakan perbaikan</th>
-                                                            </tr>
-                                                        </thead>
-                                                        <tbody>
-                                                            @foreach($profile['values'] as $valueIndex => $value)
-                                                                <tr>
-                                                                    <td>
-                                                                        <div class="import-val-cell">
-                                                                            <code>{{ $value['value'] }}</code>
-                                                                            <button type="button" class="import-val-inspect-btn" title="Cari baris responden dengan nilai ini" wire:click="inspectRawRowsByProfileValue({{ $profileIndex }}, {{ $valueIndex }})">
-                                                                                👁 Responden
+                                                @if($activeMetaProfile)
+                                                    <div style="padding:13px 15px;display:grid;gap:12px;">
+                                                        {{-- REKOMENDASI OTOMATIS VARIASI HURUF / KATA KUNCI --}}
+                                                        @if(!empty($activeMetaProfile['smart_groups']))
+                                                            <div style="display:grid;gap:8px;">
+                                                                <div style="font-size:10px;font-weight:800;color:#b45309;letter-spacing:.05em;text-transform:uppercase;">
+                                                                    💡 Terdeteksi Variasi Penulisan pada Kolom "{{ $activeMetaProfile['source'] }}" — Klik untuk Menyeragamkan:
+                                                                </div>
+                                                                <div style="display:flex;flex-wrap:wrap;gap:8px;">
+                                                                    @foreach(array_slice($activeMetaProfile['smart_groups'], 0, 10) as $grp)
+                                                                        @php
+                                                                            $variantKeys = array_keys($grp['variants'] ?? []);
+                                                                            $variantSummary = implode(' · ', array_map(fn ($v, $c) => '"'.$v.'" ('.$c.')', array_slice($variantKeys, 0, 3), array_slice(array_values($grp['variants'] ?? []), 0, 3)));
+                                                                        @endphp
+                                                                        <div style="display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px;padding:7px 11px;border-radius:10px;border:1px solid #fde68a;background:#fffbeb;font-size:11px;">
+                                                                            <span style="color:#92400e;">
+                                                                                Variasi: <strong>{{ $variantSummary }}</strong>
+                                                                            </span>
+                                                                            <span style="color:#64748b;">→</span>
+                                                                            <button
+                                                                                type="button"
+                                                                                wire:click="applySmartMetadataCluster(@js($activeMetaProfile['source']), @js($grp['variants']), @js($grp['recommended']))"
+                                                                                style="padding:4px 9px;border-radius:6px;border:1px solid #16a34a;background:#16a34a;color:#fff;font-size:10px;font-weight:800;cursor:pointer;"
+                                                                            >
+                                                                                ✓ Seragamkan Jadi "{{ $grp['recommended'] }}" ({{ $grp['total_rows'] }} baris)
                                                                             </button>
                                                                         </div>
-                                                                    </td>
-                                                                    <td><strong>{{ number_format((int) $value['count'], 0, ',', '.') }}</strong> baris</td>
-                                                                    <td>
-                                                                        <span class="import-cleaning-status {{ $this->isCleaningValueResolved($profileIndex, $valueIndex) ? 'is-resolved' : 'is-review' }}">
-                                                                            {{ $this->cleaningValueStatusLabel($profileIndex, $valueIndex) }}
+                                                                    @endforeach
+                                                                </div>
+                                                            </div>
+                                                        @endif
+
+                                                        {{-- DAFTAR NILAI UNIK METADATA (INLINE EDITABLE) --}}
+                                                        <div>
+                                                            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:7px;">
+                                                                <span style="font-size:10px;font-weight:800;color:#475569;text-transform:uppercase;letter-spacing:.04em;">
+                                                                    Daftar Nilai Unik pada Kolom "{{ $activeMetaProfile['source'] }}" (Ubah teks di kanan untuk menyeragamkan semua baris terkait):
+                                                                </span>
+                                                                <span style="font-size:10px;color:#64748b;">
+                                                                    Terisi: <b>{{ number_format($activeMetaProfile['filled_rows'], 0, ',', '.') }}</b> baris · Kosong: <b>{{ number_format($activeMetaProfile['empty_rows'], 0, ',', '.') }}</b> baris
+                                                                </span>
+                                                            </div>
+                                                            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:8px;max-height:210px;overflow-y:auto;padding-right:4px;">
+                                                                @foreach($activeMetaProfile['values'] as $mVal)
+                                                                    <div style="display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:9px;border:1px solid {{ $mVal['is_modified'] ? '#86efac' : ($mVal['needs_standardization'] ? '#fde68a' : '#e2e8f0') }};background:{{ $mVal['is_modified'] ? '#f0fdf4' : ($mVal['needs_standardization'] ? '#fffdf5' : '#fff') }};">
+                                                                        <div style="min-width:0;flex:1;">
+                                                                            <div style="font-size:10px;color:#64748b;display:flex;align-items:center;justify-content:space-between;gap:4px;">
+                                                                                <span class="truncate" title="{{ $mVal['raw'] }}">Asli: <code>{{ \Illuminate\Support\Str::limit($mVal['raw'], 28) }}</code></span>
+                                                                                <strong style="color:#334155;flex-shrink:0;">{{ $mVal['count'] }} baris</strong>
+                                                                            </div>
+                                                                            <input
+                                                                                type="text"
+                                                                                value="{{ $mVal['current_target'] }}"
+                                                                                wire:change="updateMetadataDistinctValue(@js($activeMetaProfile['source']), @js($mVal['raw']), $event.target.value)"
+                                                                                style="margin-top:4px;width:100%;padding:5px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:11px;font-weight:700;color:#0f172a;background:#fff;"
+                                                                            />
+                                                                        </div>
+                                                                        @if($mVal['needs_standardization'] && !$mVal['is_modified'])
+                                                                            <button
+                                                                                type="button"
+                                                                                title="Standarisasi ke {{ $mVal['suggested'] }}"
+                                                                                wire:click="updateMetadataDistinctValue(@js($activeMetaProfile['source']), @js($mVal['raw']), @js($mVal['suggested']))"
+                                                                                style="padding:5px 7px;border-radius:6px;border:1px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;font-size:10px;font-weight:800;cursor:pointer;flex-shrink:0;"
+                                                                            >
+                                                                                ⚡ Standar
+                                                                            </button>
+                                                                        @endif
+                                                                    </div>
+                                                                @endforeach
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                @endif
+                                            </section>
+                                        @endif
+
+                                        {{-- 2. TABEL SPREADSHEET INTERAKTIF (LIVE PREVIEW & EDIT SEL LANGSUNG) --}}
+                                        <div class="import-sheet-tab" style="background:#fff;border:1px solid #dce4ef;border-radius:14px;padding:14px;">
+                                            <div class="import-sheet-toolbar" style="gap:10px;">
+                                                <div class="import-sheet-name">
+                                                    <span class="import-sheet-green">X</span>
+                                                    <div>
+                                                        <strong>Spreadsheet Pembersihan & Preview Interaktif · {{ $this->uploadedFileName() }}</strong>
+                                                        <small>Klik pada sel mana pun untuk mengedit nilainya secara langsung. Kolom kosong tetap terjaga pada posisinya tanpa bergeser.</small>
+                                                    </div>
+                                                </div>
+
+                                                {{-- FILTER KOLOM & BARIS SPREADSHEET --}}
+                                                <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+                                                    <div class="import-cleaning-tabs-pill">
+                                                        <button type="button" class="import-pill-tab {{ $sheetColumnScope === 'priority' ? 'is-active' : '' }}" wire:click="setSheetColumnScope('priority')">
+                                                            🎯 Kolom Metadata & Anomali
+                                                        </button>
+                                                        <button type="button" class="import-pill-tab {{ $sheetColumnScope === 'metadata' ? 'is-active' : '' }}" wire:click="setSheetColumnScope('metadata')">
+                                                            🏛️ Khusus Metadata
+                                                        </button>
+                                                        <button type="button" class="import-pill-tab {{ $sheetColumnScope === 'all' ? 'is-active' : '' }}" wire:click="setSheetColumnScope('all')">
+                                                            📊 Semua Kolom ({{ $sheetSlice['all_columns_count'] }})
+                                                        </button>
+                                                    </div>
+
+                                                    <div class="import-cleaning-tabs-pill">
+                                                        <button type="button" class="import-pill-tab {{ $sheetRowScope === 'all' ? 'is-active' : '' }}" wire:click="setSheetRowScope('all')">
+                                                            📋 Semua Baris ({{ $sheetSlice['total_rows'] }})
+                                                        </button>
+                                                        <button type="button" class="import-pill-tab {{ $sheetRowScope === 'variations' ? 'is-active' : '' }}" wire:click="setSheetRowScope('variations')">
+                                                            ⚠️ Perlu Standarisasi ({{ $sheetSlice['variation_rows_count'] }})
+                                                        </button>
+                                                        <button type="button" class="import-pill-tab {{ $sheetRowScope === 'edited' ? 'is-active' : '' }}" wire:click="setSheetRowScope('edited')">
+                                                            ✏️ Telah Diedit ({{ $sheetSlice['edited_rows_count'] }})
+                                                        </button>
+                                                    </div>
+
+                                                    <input
+                                                        type="search"
+                                                        wire:model.live.debounce.300ms="sheetSearch"
+                                                        placeholder="🔍 Cari Diponegoro, pengawas, #baris..."
+                                                        style="min-width:220px;padding:6px 11px;border:1px solid #cbd5e1;border-radius:8px;font-size:11px;background:#fff;"
+                                                    />
+                                                </div>
+                                            </div>
+
+                                            <div class="import-sheet-scroll" role="region" aria-label="Spreadsheet Pembersihan Data Interaktif" tabindex="0">
+                                                <table class="import-excel-table">
+                                                    <thead>
+                                                        <tr class="import-excel-letters">
+                                                            <th class="import-excel-corner">Baris</th>
+                                                            @foreach($sheetSlice['columns'] as $col)
+                                                                <th>
+                                                                    <div style="display:flex;align-items:center;justify-content:center;gap:5px;">
+                                                                        <span>Kolom {{ $col['letter'] }}</span>
+                                                                        <span style="padding:1px 6px;border-radius:4px;font-size:9px;background:{{ $col['is_metadata'] ? '#e0e7ff' : ($col['is_identity'] ? '#dcfce7' : '#f1f5f9') }};color:{{ $col['is_metadata'] ? '#3730a3' : ($col['is_identity'] ? '#166534' : '#475569') }};">
+                                                                            {{ $col['badge'] }}
                                                                         </span>
-                                                                    </td>
-                                                                    <td>
-                                                                        <div class="import-action-cell">
-                                                                            <select wire:model.live="data.cleaning_actions.{{ $profileIndex }}.{{ $valueIndex }}" aria-label="Tindakan untuk nilai {{ $value['value'] }}">
-                                                                                <option value="review">Pilih tindakan</option>
-                                                                                <option value="keep">Terapkan sesuai data asli</option>
-                                                                                <option value="skip">Jadikan jawaban kosong</option>
-                                                                                @foreach($profile['options'] as $optionIndex => $option)
-                                                                                    <option value="map:{{ $optionIndex }}">Samakan menjadi “{{ $option }}”</option>
-                                                                                @endforeach
-                                                                                <option value="replace">Koreksi dengan nilai lain</option>
-                                                                            </select>
-                                                                            @if(($data['cleaning_actions'][$profileIndex][$valueIndex] ?? '') === 'replace')
-                                                                                <input type="text" class="import-cleaning-replacement" wire:model.live.debounce.300ms="data.cleaning_replacements.{{ $profileIndex }}.{{ $valueIndex }}" placeholder="{{ $profile['type'] === 'date' ? 'Contoh: 2026-10-20' : ($profile['type'] === 'time' ? 'Contoh: 09:30' : (in_array($profile['type'], ['number', 'linear_scale', 'rating'], true) ? 'Masukkan angka yang valid' : (in_array($profile['type'], ['checkbox', 'checkbox_grid'], true) ? 'Pisahkan setiap pilihan dengan koma' : 'Masukkan nilai yang sesuai tipe jawaban'))) }}" aria-label="Nilai koreksi untuk {{ $value['value'] }}" />
+                                                                    </div>
+                                                                </th>
+                                                            @endforeach
+                                                        </tr>
+                                                        <tr class="import-excel-headers">
+                                                            <th class="import-excel-row-number">1</th>
+                                                            @foreach($sheetSlice['columns'] as $col)
+                                                                <th title="{{ $col['header'] }}" style="{{ $col['is_metadata'] ? 'background:#eef2ff;color:#1e1b4b;' : '' }}">
+                                                                    {{ $col['header'] !== '' ? $col['header'] : '(Kolom kosong)' }}
+                                                                </th>
+                                                            @endforeach
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody>
+                                                        @forelse($sheetSlice['rows'] as $rowItem)
+                                                            <tr>
+                                                                <th class="import-excel-row-number" style="font-weight:800;">
+                                                                    #{{ $rowItem['row_number'] }}
+                                                                </th>
+                                                                @foreach($sheetSlice['columns'] as $col)
+                                                                    @php
+                                                                        $cIdx = $col['index'];
+                                                                        $cell = $rowItem['cells'][$cIdx] ?? ['raw' => '', 'value' => '', 'suggested' => '', 'is_edited' => false, 'has_variation' => false];
+                                                                        $cellBg = $cell['is_edited']
+                                                                            ? 'background:#ecfdf5;'
+                                                                            : ($cell['has_variation'] ? 'background:#fffbeb;' : '');
+                                                                    @endphp
+                                                                    <td style="padding:3px 5px;vertical-align:middle;{{ $cellBg }}">
+                                                                        <div style="display:flex;align-items:center;gap:4px;">
+                                                                            <input
+                                                                                type="text"
+                                                                                value="{{ $cell['value'] }}"
+                                                                                placeholder="(kosong)"
+                                                                                title="{{ $cell['is_edited'] ? 'Nilai asli: '.$cell['raw'].' → Diseragamkan: '.$cell['value'] : ($cell['value'] !== '' ? $cell['value'] : 'Kolom kosong / nullable') }}"
+                                                                                wire:change="updateSpreadsheetCell({{ $rowItem['row_number'] }}, {{ $cIdx }}, @js($cell['raw']), $event.target.value)"
+                                                                                style="width:100%;min-width:130px;padding:4px 7px;border:1px solid {{ $cell['is_edited'] ? '#86efac' : ($cell['has_variation'] ? '#fcd34d' : 'transparent') }};border-radius:6px;background:{{ $cell['is_edited'] ? '#ffffff' : 'transparent' }};font-size:11.5px;font-weight:{{ $col['is_metadata'] ? '700' : '400' }};color:{{ $cell['value'] === '' ? '#94a3b8' : '#0f172a' }};"
+                                                                            />
+                                                                            @if($cell['is_edited'])
+                                                                                <span title="Telah diseragamkan dari: {{ $cell['raw'] }}" style="flex-shrink:0;padding:1px 5px;border-radius:4px;background:#16a34a;color:#fff;font-size:9px;font-weight:800;">
+                                                                                    ✓
+                                                                                </span>
+                                                                            @elseif($cell['has_variation'] && $cell['suggested'] !== '' && $cell['suggested'] !== $cell['value'])
+                                                                                <button
+                                                                                    type="button"
+                                                                                    title="Klik untuk menyeragamkan menjadi: {{ $cell['suggested'] }}"
+                                                                                    wire:click="updateSpreadsheetCell({{ $rowItem['row_number'] }}, {{ $cIdx }}, @js($cell['raw']), @js($cell['suggested']))"
+                                                                                    style="flex-shrink:0;padding:2px 6px;border-radius:5px;border:1px solid #f59e0b;background:#fef3c7;color:#92400e;font-size:9px;font-weight:800;cursor:pointer;white-space:nowrap;"
+                                                                                >
+                                                                                    ⚡ {{ \Illuminate\Support\Str::limit($cell['suggested'], 16) }}
+                                                                                </button>
                                                                             @endif
                                                                         </div>
                                                                     </td>
-                                                                </tr>
-                                                            @endforeach
-                                                        </tbody>
-                                                    </table>
-                                                </div>
-                                            </section>
-                                        @endif
-                                    @empty
-                                        <div class="import-empty-analysis">
-                                            <strong>Tidak ada kolom bertipe khusus yang perlu dibersihkan</strong>
-                                            <p>Jawaban teks bebas tetap dipertahankan. Anda dapat langsung melanjutkan ke tahap Persiapan data.</p>
-                                        </div>
-                                    @endforelse
+                                                                @endforeach
+                                                            </tr>
+                                                        @empty
+                                                            <tr>
+                                                                <th class="import-excel-row-number">—</th>
+                                                                <td colspan="{{ max(1, count($sheetSlice['columns'])) }}" style="padding:20px;text-align:center;color:#64748b;">
+                                                                    Tidak ada baris yang cocok dengan filter / pencarian saat ini.
+                                                                </td>
+                                                            </tr>
+                                                        @endforelse
+                                                    </tbody>
+                                                </table>
+                                            </div>
 
-                                    @if(count($cleaningProfiles) > 0 && $renderedCount === 0)
-                                        <div class="import-empty-analysis" style="padding: 30px; text-align: center;">
-                                            <strong>✓ Tidak ada lagi kolom yang perlu ditinjau pada tab ini.</strong>
-                                            <p>Semua kolom sudah sesuai atau telah diterapkan sesuai data asli.</p>
+                                            {{-- PAGINATION BAR SPREADSHEET --}}
+                                            <div class="import-sheet-footer" style="margin-top:8px;align-items:center;">
+                                                <span>
+                                                    <i></i> Menampilkan halaman <strong>{{ $sheetSlice['page'] }}</strong> dari <strong>{{ $sheetSlice['last_page'] }}</strong>
+                                                    ({{ number_format($sheetSlice['total_matches'], 0, ',', '.') }} baris cocok · {{ number_format($sheetSlice['edited_cells_count'], 0, ',', '.') }} sel diseragamkan)
+                                                </span>
+                                                <div style="display:flex;align-items:center;gap:6px;">
+                                                    <select wire:model.live="sheetPerPage" style="padding:4px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:10px;font-weight:700;">
+                                                        <option value="15">15 baris / hal</option>
+                                                        <option value="30">30 baris / hal</option>
+                                                        <option value="50">50 baris / hal</option>
+                                                    </select>
+                                                    <button type="button" class="import-page-btn" wire:click="gotoSheetPage(1)" @disabled($sheetSlice['page'] <= 1)>« Awal</button>
+                                                    <button type="button" class="import-page-btn" wire:click="gotoSheetPage({{ $sheetSlice['page'] - 1 }})" @disabled($sheetSlice['page'] <= 1)>← Sebelumnya</button>
+                                                    <button type="button" class="import-page-btn" wire:click="gotoSheetPage({{ $sheetSlice['page'] + 1 }})" @disabled($sheetSlice['page'] >= $sheetSlice['last_page'])>Berikutnya →</button>
+                                                    <button type="button" class="import-page-btn" wire:click="gotoSheetPage({{ $sheetSlice['last_page'] }})" @disabled($sheetSlice['page'] >= $sheetSlice['last_page'])>Akhir »</button>
+                                                </div>
+                                            </div>
                                         </div>
+                                    @else
+                                        {{-- MODE DAFTAR ATURAN KOLOM PERTANYAAN --}}
+                                        <div class="import-cleaning-nav-bar">
+                                            <div class="import-cleaning-tabs-pill" role="tablist" aria-label="Filter status pertanyaan">
+                                                <button type="button" role="tab" aria-selected="{{ $cleaningFilterTab === 'review' ? 'true' : 'false' }}" class="import-pill-tab {{ $cleaningFilterTab === 'review' ? 'is-active is-review' : '' }}" wire:click="$set('cleaningFilterTab', 'review')">
+                                                    <span>⚠️ Perlu Ditinjau</span>
+                                                    <span class="import-pill-badge">{{ $cleaningStats['review'] }}</span>
+                                                </button>
+                                                <button type="button" role="tab" aria-selected="{{ $cleaningFilterTab === 'fixed' ? 'true' : 'false' }}" class="import-pill-tab {{ $cleaningFilterTab === 'fixed' ? 'is-active is-fixed' : '' }}" wire:click="$set('cleaningFilterTab', 'fixed')">
+                                                    <span>✏️ Diperbaiki / Data Asli</span>
+                                                    <span class="import-pill-badge">{{ $cleaningStats['fixed'] }}</span>
+                                                </button>
+                                                <button type="button" role="tab" aria-selected="{{ $cleaningFilterTab === 'valid' ? 'true' : 'false' }}" class="import-pill-tab {{ $cleaningFilterTab === 'valid' ? 'is-active is-valid' : '' }}" wire:click="$set('cleaningFilterTab', 'valid')">
+                                                    <span>✓ Sesuai</span>
+                                                    <span class="import-pill-badge">{{ $cleaningStats['valid'] }}</span>
+                                                </button>
+                                                <button type="button" role="tab" aria-selected="{{ $cleaningFilterTab === 'all' ? 'true' : 'false' }}" class="import-pill-tab {{ $cleaningFilterTab === 'all' ? 'is-active' : '' }}" wire:click="$set('cleaningFilterTab', 'all')">
+                                                    <span>📋 Semua Kolom</span>
+                                                    <span class="import-pill-badge">{{ $cleaningStats['all'] }}</span>
+                                                </button>
+                                            </div>
+                                            @if($cleaningStats['applied_fixes'] > 0)
+                                                <div class="import-cleaning-summary-chip">
+                                                    <span>✓ {{ $cleaningStats['applied_fixes'] }} nilai disesuaikan</span>
+                                                </div>
+                                            @endif
+                                        </div>
+
+                                        @php $renderedCount = 0; @endphp
+                                        @forelse($cleaningProfiles as $profileIndex => $profile)
+                                            @php
+                                                $hasIssues = $this->profileHasIssues($profileIndex);
+                                                $isFixed = $this->profileIsFixed($profileIndex);
+                                                $isValid = $this->profileIsValid($profileIndex);
+                                                $isKeptOriginal = !empty($data['cleaning_keep_original'][$profile['source'] ?? '']);
+
+                                                if ($cleaningFilterTab === 'review' && ! $hasIssues) continue;
+                                                if ($cleaningFilterTab === 'fixed' && ! $isFixed) continue;
+                                                if ($cleaningFilterTab === 'valid' && ! $isValid) continue;
+
+                                                $renderedCount++;
+                                            @endphp
+
+                                            @if((($profile['is_all_valid'] ?? false) && empty($profile['values'])) || $isKeptOriginal)
+                                                <article class="import-cleaning-question is-compact-valid">
+                                                    <div class="import-compact-valid-inner">
+                                                        <div class="import-compact-valid-left">
+                                                            <span class="import-valid-check-icon">✓</span>
+                                                            <div>
+                                                                <div class="import-compact-meta">
+                                                                    <small>{{ strtoupper($this->cleaningTypeLabel($profile['type'])) }} · {{ $isKeptOriginal ? 'SESUAI DATA ASLI' : 'KOLOM VALID' }}</small>
+                                                                    @if(!empty($profile['detected_format']))
+                                                                        <span class="import-format-tag">Format: {{ $profile['detected_format'] }}</span>
+                                                                    @endif
+                                                                </div>
+                                                                <strong>{{ $profile['source'] }}</strong>
+                                                                <div class="import-compact-count">
+                                                                    @if($isKeptOriginal)
+                                                                        Diterapkan sesuai data asli ({{ number_format((int) ($profile['total_answers'] ?? 0), 0, ',', '.') }} baris jawaban dipertahankan)
+                                                                    @else
+                                                                        {{ number_format((int) ($profile['valid_answers'] ?? $profile['total_answers'] ?? 0), 0, ',', '.') }} baris jawaban (100%) valid & konsisten
+                                                                    @endif
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                        <div class="import-compact-valid-right">
+                                                            <button type="button" class="import-inspect-btn" wire:click="inspectRawRowsByProfile({{ $profileIndex }})">
+                                                                👁 Lihat Data Asli
+                                                            </button>
+                                                            <span class="import-cleaning-status is-resolved">✓ {{ $isKeptOriginal ? 'Sesuai data asli' : 'Sesuai' }}</span>
+                                                        </div>
+                                                    </div>
+                                                </article>
+                                            @else
+                                                <section class="import-cleaning-question {{ $hasIssues ? 'has-issues' : 'is-resolved' }}">
+                                                    <header>
+                                                        <div>
+                                                            <div class="import-compact-meta">
+                                                                <small>{{ strtoupper($this->cleaningTypeLabel($profile['type'])) }} · KOLOM JAWABAN</small>
+                                                                @if(!empty($profile['detected_format']))
+                                                                    <span class="import-format-tag">Format Terdeteksi: {{ $profile['detected_format'] }}</span>
+                                                                @endif
+                                                            </div>
+                                                            <strong>{{ $profile['source'] }}</strong>
+                                                        </div>
+                                                        <div class="import-cleaning-header-actions">
+                                                            <button type="button" class="import-autofix-btn" style="background:#f0fdf4;color:#15803d;border-color:#bbf7d0" wire:click="applyOriginalDataForColumn({{ $profileIndex }})">
+                                                                ✓ Terapkan sesuai data asli
+                                                            </button>
+                                                            @if(!empty($profile['can_autofix_date']))
+                                                                <button type="button" class="import-autofix-btn" wire:click="autoFixDateColumn({{ $profileIndex }})">
+                                                                    ⚡ Format ke YYYY-MM-DD
+                                                                </button>
+                                                            @endif
+                                                            @if(!empty($profile['can_automatch_choices']))
+                                                                <button type="button" class="import-autofix-btn" wire:click="autoMatchChoices({{ $profileIndex }})">
+                                                                    ⚡ Cocokkan Otomatis
+                                                                </button>
+                                                            @endif
+                                                            @if(!empty($profile['has_dash_values']))
+                                                                <button type="button" class="import-autofix-btn" style="background: #eef2ff; color: #4338ca; border-color: #c7d2fe" wire:click="autoSkipDashValues({{ $profileIndex }})">
+                                                                    ⚡ Kosongkan Simbol (-)
+                                                                </button>
+                                                            @endif
+                                                            <button type="button" class="import-inspect-btn" wire:click="inspectRawRowsByProfile({{ $profileIndex }})">
+                                                                👁 Lihat Data Asli
+                                                            </button>
+                                                            @if(count($profile['options']))
+                                                                <span class="import-options-count-badge">{{ count($profile['options']) }} pilihan</span>
+                                                            @endif
+                                                        </div>
+                                                    </header>
+
+                                                    @if(count($profile['options']))
+                                                        <div class="import-cleaning-options">
+                                                            <span>Pilihan yang akan dipakai:</span>
+                                                            @foreach($profile['options'] as $option)
+                                                                <strong>{{ $option }}</strong>
+                                                            @endforeach
+                                                        </div>
+                                                    @endif
+
+                                                    @if($profile['omitted_distinct_count'] > 0)
+                                                        <div class="import-warning">
+                                                            <strong>Perhatian:</strong> {{ number_format($profile['omitted_distinct_count'], 0, ',', '.') }} nilai unik lainnya tidak ditampilkan semua. Klik <strong>✓ Terapkan sesuai data asli</strong> di atas jika ingin mempertahankan seluruh jawaban asli pada kolom ini.
+                                                        </div>
+                                                    @endif
+
+                                                    <div class="import-cleaning-table-wrap">
+                                                        <table class="import-cleaning-table">
+                                                            <thead>
+                                                                <tr>
+                                                                    <th>Nilai pada file sumber</th>
+                                                                    <th>Jumlah baris</th>
+                                                                    <th>Status</th>
+                                                                    <th>Tindakan perbaikan</th>
+                                                                </tr>
+                                                            </thead>
+                                                            <tbody>
+                                                                @foreach($profile['values'] as $valueIndex => $value)
+                                                                    <tr>
+                                                                        <td>
+                                                                            <div class="import-val-cell">
+                                                                                <code>{{ $value['value'] }}</code>
+                                                                                <button type="button" class="import-val-inspect-btn" title="Cari baris responden dengan nilai ini" wire:click="inspectRawRowsByProfileValue({{ $profileIndex }}, {{ $valueIndex }})">
+                                                                                    👁 Responden
+                                                                                </button>
+                                                                            </div>
+                                                                        </td>
+                                                                        <td><strong>{{ number_format((int) $value['count'], 0, ',', '.') }}</strong> baris</td>
+                                                                        <td>
+                                                                            <span class="import-cleaning-status {{ $this->isCleaningValueResolved($profileIndex, $valueIndex) ? 'is-resolved' : 'is-review' }}">
+                                                                                {{ $this->cleaningValueStatusLabel($profileIndex, $valueIndex) }}
+                                                                            </span>
+                                                                        </td>
+                                                                        <td>
+                                                                            <div class="import-action-cell">
+                                                                                <select wire:model.live="data.cleaning_actions.{{ $profileIndex }}.{{ $valueIndex }}" aria-label="Tindakan untuk nilai {{ $value['value'] }}">
+                                                                                    <option value="review">Pilih tindakan</option>
+                                                                                    <option value="keep">Terapkan sesuai data asli</option>
+                                                                                    <option value="skip">Jadikan jawaban kosong</option>
+                                                                                    @foreach($profile['options'] as $optionIndex => $option)
+                                                                                        <option value="map:{{ $optionIndex }}">Samakan menjadi “{{ $option }}”</option>
+                                                                                    @endforeach
+                                                                                    <option value="replace">Koreksi dengan nilai lain</option>
+                                                                                </select>
+                                                                                @if(($data['cleaning_actions'][$profileIndex][$valueIndex] ?? '') === 'replace')
+                                                                                    <input type="text" class="import-cleaning-replacement" wire:model.live.debounce.300ms="data.cleaning_replacements.{{ $profileIndex }}.{{ $valueIndex }}" placeholder="{{ $profile['type'] === 'date' ? 'Contoh: 2026-10-20' : ($profile['type'] === 'time' ? 'Contoh: 09:30' : (in_array($profile['type'], ['number', 'linear_scale', 'rating'], true) ? 'Masukkan angka yang valid' : (in_array($profile['type'], ['checkbox', 'checkbox_grid'], true) ? 'Pisahkan setiap pilihan dengan koma' : 'Masukkan nilai yang sesuai tipe jawaban'))) }}" aria-label="Nilai koreksi untuk {{ $value['value'] }}" />
+                                                                                @endif
+                                                                            </div>
+                                                                        </td>
+                                                                    </tr>
+                                                                @endforeach
+                                                            </tbody>
+                                                        </table>
+                                                    </div>
+                                                </section>
+                                            @endif
+                                        @empty
+                                            <div class="import-empty-analysis">
+                                                <strong>Tidak ada kolom bertipe khusus yang perlu dibersihkan</strong>
+                                                <p>Jawaban teks bebas tetap dipertahankan. Anda dapat langsung melanjutkan ke tahap Persiapan data.</p>
+                                            </div>
+                                        @endforelse
+
+                                        @if(count($cleaningProfiles) > 0 && $renderedCount === 0)
+                                            <div class="import-empty-analysis" style="padding: 30px; text-align: center;">
+                                                <strong>✓ Tidak ada lagi kolom yang perlu ditinjau pada tab ini.</strong>
+                                                <p>Semua kolom sudah sesuai atau telah diterapkan sesuai data asli.</p>
+                                            </div>
+                                        @endif
                                     @endif
                                 </div>
                             @elseif($previewTab === 'configuration')
@@ -504,24 +817,93 @@
                                     @else<div class="import-empty-analysis"><strong>Import belum dimulai</strong><p>Setelah konfigurasi selesai, jalankan import untuk memantau progresnya di sini.</p></div>@endif
                                 </div>
                             @else
+                                @php
+                                    $finalSlice = \App\Services\SurveyResultImportService::getInteractiveSpreadsheetSlice(
+                                        $this->getImportFilePath(),
+                                        'local',
+                                        $sheetPage,
+                                        $sheetPerPage,
+                                        'all',
+                                        'all',
+                                        $sheetSearch,
+                                        (string) ($data['audience'] ?? 'peserta'),
+                                        $this->buildEffectivePreviewRules(),
+                                        $preview['cleaning_profiles'] ?? [],
+                                    );
+                                @endphp
                                 <div class="import-sheet-tab">
-                                    <div class="import-sheet-toolbar"><div class="import-sheet-name"><span class="import-sheet-green">X</span><div><strong>{{ $this->uploadedFileName() }}</strong><small>Mode hanya baca · belum disimpan ke database</small></div></div><div class="import-table-meta"><span>{{ count($preview['headers'] ?? []) }} kolom</span><span>{{ number_format((int) ($preview['total_rows'] ?? 0), 0, ',', '.') }} baris</span><span>Preview {{ min(12, count($preview['sample_rows'] ?? [])) }} baris pertama</span></div></div>
+                                    <div class="import-sheet-toolbar">
+                                        <div class="import-sheet-name">
+                                            <span class="import-sheet-green">X</span>
+                                            <div>
+                                                <strong>{{ $this->uploadedFileName() }} · Preview Hasil Akhir Siap Import</strong>
+                                                <small>Menampilkan data yang telah dibersihkan & diseragamkan · Anda masih dapat mengedit sel sebelum klik Mulai import</small>
+                                            </div>
+                                        </div>
+                                        <div class="import-table-meta" style="align-items:center;">
+                                            <span>{{ $finalSlice['all_columns_count'] }} kolom</span>
+                                            <span>{{ number_format((int) $finalSlice['total_rows'], 0, ',', '.') }} baris</span>
+                                            @if($finalSlice['edited_cells_count'] > 0)
+                                                <span style="background:#ecfdf5;border-color:#86efac;color:#15803d;font-weight:800;">
+                                                    ✓ {{ number_format((int) $finalSlice['edited_cells_count'], 0, ',', '.') }} sel diseragamkan
+                                                </span>
+                                            @endif
+                                            <input
+                                                type="search"
+                                                wire:model.live.debounce.300ms="sheetSearch"
+                                                placeholder="🔍 Cari data di preview..."
+                                                style="padding:5px 10px;border:1px solid #cbd5e1;border-radius:7px;font-size:11px;background:#fff;"
+                                            />
+                                        </div>
+                                    </div>
                                     <div class="import-sheet-scroll" role="region" aria-label="Tabel preview Excel" tabindex="0">
                                         <table class="import-excel-table">
                                             <thead>
-                                                <tr class="import-excel-letters"><th class="import-excel-corner">⌗</th>@foreach($preview['headers'] ?? [] as $index => $header)<th>{{ $excelColumnName($index + 1) }}</th>@endforeach</tr>
-                                                <tr class="import-excel-headers"><th class="import-excel-row-number">1</th>@foreach($preview['headers'] ?? [] as $header)<th title="{{ $header }}">{{ $header !== '' ? $header : '(Kolom kosong)' }}</th>@endforeach</tr>
+                                                <tr class="import-excel-letters">
+                                                    <th class="import-excel-corner">⌗</th>
+                                                    @foreach($finalSlice['columns'] as $col)
+                                                        <th>{{ $col['letter'] }} · {{ $col['badge'] }}</th>
+                                                    @endforeach
+                                                </tr>
+                                                <tr class="import-excel-headers">
+                                                    <th class="import-excel-row-number">1</th>
+                                                    @foreach($finalSlice['columns'] as $col)
+                                                        <th title="{{ $col['header'] }}">{{ $col['header'] !== '' ? $col['header'] : '(Kolom kosong)' }}</th>
+                                                    @endforeach
+                                                </tr>
                                             </thead>
                                             <tbody>
-                                                @forelse(array_slice($preview['sample_rows'] ?? [], 0, 12) as $rowIndex => $row)
-                                                    <tr><th class="import-excel-row-number">{{ $rowIndex + 2 }}</th>@foreach($preview['headers'] ?? [] as $index => $header)<td title="{{ (string) ($row[$index] ?? '') }}">{{ (string) ($row[$index] ?? '') }}</td>@endforeach</tr>
+                                                @forelse($finalSlice['rows'] as $rowItem)
+                                                    <tr>
+                                                        <th class="import-excel-row-number">#{{ $rowItem['row_number'] }}</th>
+                                                        @foreach($finalSlice['columns'] as $col)
+                                                            @php
+                                                                $cIdx = $col['index'];
+                                                                $cell = $rowItem['cells'][$cIdx] ?? ['raw' => '', 'value' => '', 'is_edited' => false];
+                                                            @endphp
+                                                            <td title="{{ $cell['is_edited'] ? 'Asli: '.$cell['raw'].' → '.$cell['value'] : $cell['value'] }}" style="{{ $cell['is_edited'] ? 'background:#ecfdf5;font-weight:700;color:#065f46;' : '' }}">
+                                                                {{ $cell['value'] }}
+                                                            </td>
+                                                        @endforeach
+                                                    </tr>
                                                 @empty
-                                                    <tr><th class="import-excel-row-number">2</th><td colspan="{{ max(1, count($preview['headers'] ?? [])) }}">Tidak ada baris yang bisa dipreview.</td></tr>
+                                                    <tr>
+                                                        <th class="import-excel-row-number">2</th>
+                                                        <td colspan="{{ max(1, count($finalSlice['columns'])) }}">Tidak ada baris yang bisa dipreview.</td>
+                                                    </tr>
                                                 @endforelse
                                             </tbody>
                                         </table>
                                     </div>
-                                    <div class="import-sheet-footer"><span><i></i> Preview tidak mengubah file asli</span><span>Gunakan scrollbar bawah untuk melihat kolom lainnya →</span></div>
+                                    <div class="import-sheet-footer" style="align-items:center;">
+                                        <span><i></i> Halaman <strong>{{ $finalSlice['page'] }}</strong> dari <strong>{{ $finalSlice['last_page'] }}</strong> ({{ number_format($finalSlice['total_matches'], 0, ',', '.') }} baris)</span>
+                                        <div style="display:flex;align-items:center;gap:6px;">
+                                            <button type="button" class="import-page-btn" wire:click="gotoSheetPage(1)" @disabled($finalSlice['page'] <= 1)>« Awal</button>
+                                            <button type="button" class="import-page-btn" wire:click="gotoSheetPage({{ $finalSlice['page'] - 1 }})" @disabled($finalSlice['page'] <= 1)>← Sebelumnya</button>
+                                            <button type="button" class="import-page-btn" wire:click="gotoSheetPage({{ $finalSlice['page'] + 1 }})" @disabled($finalSlice['page'] >= $finalSlice['last_page'])>Berikutnya →</button>
+                                            <button type="button" class="import-page-btn" wire:click="gotoSheetPage({{ $finalSlice['last_page'] }})" @disabled($finalSlice['page'] >= $finalSlice['last_page'])>Akhir »</button>
+                                        </div>
+                                    </div>
                                 </div>
                             @endif
                         </div>

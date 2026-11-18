@@ -14,15 +14,12 @@ class SurveyImportBatchPolicy
     
     public function viewAny(AuthUser $authUser): bool
     {
-        return $authUser->can('ViewAny:SurveyImportBatch')
-            || (method_exists($authUser, 'hasAdminPanelAccess') && $authUser->hasAdminPanelAccess());
+        return $authUser->can('ViewAny:SurveyImportBatch');
     }
 
     public function view(AuthUser $authUser, SurveyImportBatch $surveyImportBatch): bool
     {
-        return $authUser->can('View:SurveyImportBatch')
-            || $authUser->can('ViewAny:SurveyImportBatch')
-            || (method_exists($authUser, 'hasAdminPanelAccess') && $authUser->hasAdminPanelAccess());
+        return $authUser->can('View:SurveyImportBatch');
     }
 
     public function create(AuthUser $authUser): bool

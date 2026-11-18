@@ -1108,6 +1108,8 @@ class SurveyResultImportService
                 break;
             }
 
+            $row = self::applyCleaningAndOverridesToRow($source['headers'], $row, $rowNumber, $cleaningRules);
+
             $importRow = $batch->rows()->firstOrCreate(
                 ['row_number' => $rowNumber],
                 [
@@ -1332,8 +1334,11 @@ class SurveyResultImportService
             $touchedSessionIds[(int) $initialSessionId] = true;
         }
 
+        $importCleaningRules = is_array($data['cleaning_rules'] ?? null) ? $data['cleaning_rules'] : [];
+
         foreach ($source['rows'] as $index => $row) {
             $rowNumber = $index + 2;
+            $row = self::applyCleaningAndOverridesToRow($source['headers'], $row, $rowNumber, $importCleaningRules);
             $importRow = $batch->rows()->create([
                 'row_number' => $rowNumber,
                 'status' => 'processing',
@@ -2329,16 +2334,548 @@ class SurveyResultImportService
         }
 
         $sourceRules = $cleaningRules[$source] ?? [];
-        if (! is_array($sourceRules) || ! array_key_exists($value, $sourceRules)) {
-            return $value;
+        if (is_array($sourceRules) && array_key_exists($value, $sourceRules)) {
+            $cleanedValue = $sourceRules[$value];
+            if (! is_string($cleanedValue) || trim($cleanedValue) === '') {
+                return null;
+            }
+
+            return trim($cleanedValue);
         }
 
-        $cleanedValue = $sourceRules[$value];
-        if (! is_string($cleanedValue) || trim($cleanedValue) === '') {
-            return null;
+        $ciRules = $cleaningRules['__ci__'][$source] ?? [];
+        if (is_array($ciRules)) {
+            $lowerVal = mb_strtolower($value);
+            if (array_key_exists($lowerVal, $ciRules)) {
+                $cleanedValue = $ciRules[$lowerVal];
+                if (! is_string($cleanedValue) || trim($cleanedValue) === '') {
+                    return null;
+                }
+
+                return trim($cleanedValue);
+            }
         }
 
-        return trim($cleanedValue);
+        return $value;
+    }
+
+    /**
+     * Terapkan aturan penyeragaman metadata, pembersihan kolom, dan pengeditan sel langsung (spreadsheet cell overrides)
+     * pada satu baris data sebelum diproses ke database.
+     */
+    public static function applyCleaningAndOverridesToRow(
+        array $headers,
+        array $row,
+        int $rowNumber,
+        array $cleaningRules,
+    ): array {
+        if ($cleaningRules === []) {
+            return $row;
+        }
+
+        $rowCellOverrides = $cleaningRules['__cell_overrides__'][$rowNumber] ?? ($cleaningRules['__cell_overrides__'][(string) $rowNumber] ?? []);
+        $ciByHeader = is_array($cleaningRules['__ci__'] ?? null) ? $cleaningRules['__ci__'] : [];
+
+        foreach ($headers as $colIdx => $header) {
+            $headerStr = (string) $header;
+            if (is_array($rowCellOverrides) && array_key_exists($headerStr, $rowCellOverrides)) {
+                $row[$colIdx] = trim((string) $rowCellOverrides[$headerStr]);
+
+                continue;
+            }
+
+            $rawVal = isset($row[$colIdx]) ? trim((string) $row[$colIdx]) : '';
+            if ($rawVal === '') {
+                continue;
+            }
+
+            if (isset($cleaningRules[$headerStr]) && is_array($cleaningRules[$headerStr]) && array_key_exists($rawVal, $cleaningRules[$headerStr])) {
+                $row[$colIdx] = trim((string) $cleaningRules[$headerStr][$rawVal]);
+
+                continue;
+            }
+
+            if (isset($ciByHeader[$headerStr]) && is_array($ciByHeader[$headerStr])) {
+                $lowerVal = mb_strtolower($rawVal);
+                if (array_key_exists($lowerVal, $ciByHeader[$headerStr])) {
+                    $row[$colIdx] = trim((string) $ciByHeader[$headerStr][$lowerVal]);
+                }
+            }
+        }
+
+        return $row;
+    }
+
+    /**
+     * Analisis & kelompokkan variasi penulisan pada kolom Metadata Utama
+     * (Pelaksana Uji Kompetensi, Nama Pengawas Ujian, Lokasi Pelaksanaan, Tanggal Pelaksanaan, Asal Instansi, Fasilitator)
+     * termasuk variasi huruf besar/kecil (misal: "Diponegoro" vs "DIPONEGORO") maupun kata kunci yang beririsan.
+     */
+    public static function extractMetadataCleaningProfiles(
+        string $path,
+        string $disk = 'local',
+        ?string $audience = null,
+        array $metadataReplacements = [],
+        array $cellOverrides = [],
+    ): array {
+        $data = SurveyFormImportService::readData($path, $disk);
+        $headers = $data['headers'] ?? [];
+        $rows = $data['rows'] ?? [];
+        if ($headers === [] || $rows === []) {
+            return [];
+        }
+
+        $detectedAudience = $audience ?: self::detectAudienceFromHeaders($headers, basename($path)) ?: 'peserta';
+        $metaColumns = [];
+
+        $metaMetaDefinitions = [
+            'metadata:pelaksana' => ['label' => 'Pelaksana Uji Kompetensi', 'icon' => '🏛️', 'priority' => 1, 'key' => 'pelaksana'],
+            'metadata:execution_type' => ['label' => 'Data Pelaksanaan Ujian', 'icon' => '🏛️', 'priority' => 1, 'key' => 'execution_type'],
+            'metadata:main_proctor' => ['label' => 'Nama Pengawas Ujian', 'icon' => '👤', 'priority' => 2, 'key' => 'main_proctor'],
+            'metadata:assessment_date' => ['label' => 'Tanggal Pelaksanaan', 'icon' => '📅', 'priority' => 3, 'key' => 'assessment_date'],
+            'metadata:location' => ['label' => 'Lokasi Pelaksanaan (TUK)', 'icon' => '📍', 'priority' => 4, 'key' => 'location'],
+            'metadata:institution' => ['label' => 'Asal Instansi', 'icon' => '🏢', 'priority' => 5, 'key' => 'institution'],
+            'metadata:facilitator' => ['label' => 'Pengajar / Fasilitator', 'icon' => '🎓', 'priority' => 6, 'key' => 'facilitator'],
+        ];
+
+        foreach ($headers as $colIdx => $header) {
+            $headerStr = (string) $header;
+            $metaTarget = self::metadataTargetForHeader($headerStr, $detectedAudience);
+            $normHeader = self::normalize($headerStr);
+
+            if ($metaTarget === null && $detectedAudience === 'pengawas' && self::isNameHeader($normHeader, 'pengawas')) {
+                $metaTarget = 'metadata:main_proctor';
+            }
+
+            if ($metaTarget === null || ! isset($metaMetaDefinitions[$metaTarget])) {
+                continue;
+            }
+
+            $def = $metaMetaDefinitions[$metaTarget];
+            $metaColumns[] = [
+                'col_index' => $colIdx,
+                'source' => $headerStr,
+                'target' => $metaTarget,
+                'meta_key' => $def['key'],
+                'label' => $def['label'],
+                'icon' => $def['icon'],
+                'priority' => $def['priority'],
+            ];
+        }
+
+        usort($metaColumns, static fn (array $a, array $b): int => $a['priority'] <=> $b['priority']);
+
+        $stopwords = [
+            'universitas', 'institut', 'politeknik', 'sekolah', 'tinggi', 'dinas', 'badan', 'kementerian',
+            'balai', 'diklat', 'aparatur', 'pusdiklat', 'bpsdmd', 'bkpsdm', 'bpsdm', 'pemerintah', 'provinsi',
+            'kabupaten', 'kota', 'daerah', 'pusat', 'ujian', 'khusus', 'satu', 'instansi', 'sertifikasi',
+            'kompetensi', 'pengadaan', 'barang', 'jasa', 'tahun', 'ruang', 'gedung', 'kampus', 'kantor',
+        ];
+
+        $profiles = [];
+        foreach ($metaColumns as $col) {
+            $colIdx = $col['col_index'];
+            $source = $col['source'];
+            $metaKey = $col['meta_key'];
+
+            $rawCounts = [];
+            $filledRows = 0;
+            $emptyRows = 0;
+
+            foreach ($rows as $rIdx => $row) {
+                $rowNum = $rIdx + 2;
+                $rawVal = isset($row[$colIdx]) ? trim((string) $row[$colIdx]) : '';
+                if (isset($cellOverrides[$rowNum][$source])) {
+                    $rawVal = trim((string) $cellOverrides[$rowNum][$source]);
+                } elseif (isset($cellOverrides[(string) $rowNum][$source])) {
+                    $rawVal = trim((string) $cellOverrides[(string) $rowNum][$source]);
+                }
+
+                if ($rawVal === '' || in_array($rawVal, ['-', '—', '–'], true)) {
+                    $emptyRows++;
+
+                    continue;
+                }
+
+                $filledRows++;
+                if (! isset($rawCounts[$rawVal])) {
+                    $rawCounts[$rawVal] = 0;
+                }
+                $rawCounts[$rawVal]++;
+            }
+
+            arsort($rawCounts);
+
+            $distinctItems = [];
+            $caseClusters = [];
+            $tokenClusters = [];
+            $variationRowCount = 0;
+
+            foreach ($rawCounts as $rawVal => $count) {
+                $rawStr = (string) $rawVal;
+                $suggested = match ($metaKey) {
+                    'pelaksana', 'execution_type', 'institution' => self::normalizeOrganizerName($rawStr),
+                    'main_proctor', 'facilitator' => self::normalizeProctorName($rawStr),
+                    'assessment_date' => self::parseDate($rawStr)?->format('Y-m-d') ?? $rawStr,
+                    'location' => self::normalizeOrganizerName($rawStr),
+                    default => $rawStr,
+                };
+                if ($suggested === '') {
+                    $suggested = $rawStr;
+                }
+
+                $currentTarget = array_key_exists($rawStr, $metadataReplacements[$source] ?? [])
+                    ? trim((string) $metadataReplacements[$source][$rawStr])
+                    : $rawStr;
+
+                $effectiveStandard = $currentTarget !== $rawStr ? $currentTarget : $suggested;
+                $needsCaseFix = ($rawStr !== $suggested && $currentTarget === $rawStr);
+                if ($needsCaseFix) {
+                    $variationRowCount += $count;
+                }
+
+                $clusterKey = mb_strtolower(trim((string) preg_replace('/\s+/u', ' ', $suggested)));
+                $caseClusters[$clusterKey]['standard'] = $caseClusters[$clusterKey]['standard'] ?? $suggested;
+                $caseClusters[$clusterKey]['variants'][$rawStr] = $count;
+                $caseClusters[$clusterKey]['total'] = ($caseClusters[$clusterKey]['total'] ?? 0) + $count;
+
+                // Ekstrak kata kunci penting (>= 4 huruf, bukan stopword) untuk mendeteksi irisan kata seperti "Diponegoro" vs "Universitas Diponegoro"
+                if ($metaKey !== 'assessment_date') {
+                    $words = preg_split('/[^a-zA-Z0-9]+/u', mb_strtolower($rawStr), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+                    foreach ($words as $w) {
+                        if (mb_strlen($w) >= 4 && ! in_array($w, $stopwords, true) && ! ctype_digit($w)) {
+                            $tokenClusters[$w][$rawStr] = $count;
+                        }
+                    }
+                }
+
+                $distinctItems[] = [
+                    'raw' => $rawStr,
+                    'count' => $count,
+                    'suggested' => $suggested,
+                    'current_target' => $currentTarget,
+                    'is_modified' => $currentTarget !== $rawStr,
+                    'needs_standardization' => $needsCaseFix,
+                    'effective' => $effectiveStandard,
+                ];
+            }
+
+            // Kumpulkan grup variasi (baik karena kapitalisasi seperti "Diponegoro" vs "DIPONEGORO", maupun kata kunci sama)
+            $smartGroups = [];
+            foreach ($caseClusters as $cKey => $cData) {
+                if (count($cData['variants']) > 1) {
+                    $smartGroups['case:'.$cKey] = [
+                        'type' => 'case',
+                        'keyword' => $cData['standard'],
+                        'recommended' => $cData['standard'],
+                        'variants' => $cData['variants'],
+                        'total_rows' => $cData['total'],
+                    ];
+                } else {
+                    $onlyRaw = (string) array_key_first($cData['variants']);
+                    if ($onlyRaw !== $cData['standard']) {
+                        $smartGroups['format:'.$cKey] = [
+                            'type' => 'format',
+                            'keyword' => $cData['standard'],
+                            'recommended' => $cData['standard'],
+                            'variants' => $cData['variants'],
+                            'total_rows' => $cData['total'],
+                        ];
+                    }
+                }
+            }
+
+            foreach ($tokenClusters as $token => $variantsMap) {
+                if (count($variantsMap) > 1) {
+                    // Cek apakah sudah tercakup persis di caseClusters
+                    $normKeys = array_unique(array_map(static fn ($k): string => mb_strtolower(trim((string) $k)), array_keys($variantsMap)));
+                    if (count($normKeys) > 1) {
+                        // Pilih varian paling sering atau paling bersih sebagai rekomendasi
+                        $topVariant = (string) array_key_first($variantsMap);
+                        $recommended = match ($metaKey) {
+                            'pelaksana', 'execution_type', 'institution', 'location' => self::normalizeOrganizerName($topVariant),
+                            'main_proctor', 'facilitator' => self::normalizeProctorName($topVariant),
+                            default => Str::title($token),
+                        };
+                        $smartGroups['token:'.$token] = [
+                            'type' => 'keyword',
+                            'keyword' => Str::title($token),
+                            'recommended' => $recommended ?: Str::title($token),
+                            'variants' => $variantsMap,
+                            'total_rows' => array_sum($variantsMap),
+                        ];
+                    }
+                }
+            }
+
+            $profiles[] = [
+                'col_index' => $colIdx,
+                'source' => $source,
+                'target' => $col['target'],
+                'meta_key' => $metaKey,
+                'label' => $col['label'],
+                'icon' => $col['icon'],
+                'filled_rows' => $filledRows,
+                'empty_rows' => $emptyRows,
+                'distinct_count' => count($distinctItems),
+                'variation_row_count' => $variationRowCount,
+                'smart_groups' => array_values($smartGroups),
+                'values' => array_slice($distinctItems, 0, 60),
+            ];
+        }
+
+        return $profiles;
+    }
+
+    /**
+     * Ambil potongan baris spreadsheet interaktif (dengan paginasi, filter kolom metadata/semua, filter baris variasi/diedit,
+     * dan pencarian kata kunci) untuk diedit langsung di tab Pembersihan Data maupun Preview.
+     */
+    public static function getInteractiveSpreadsheetSlice(
+        string $path,
+        string $disk = 'local',
+        int $page = 1,
+        int $perPage = 15,
+        string $columnScope = 'all',
+        string $rowScope = 'all',
+        string $search = '',
+        ?string $audience = null,
+        array $compiledCleaningRules = [],
+        array $cleaningProfiles = [],
+    ): array {
+        $data = SurveyFormImportService::readData($path, $disk);
+        $headers = $data['headers'] ?? [];
+        $rows = $data['rows'] ?? [];
+        $detectedAudience = $audience ?: self::detectAudienceFromHeaders($headers, basename($path)) ?: 'peserta';
+
+        $profilesByHeader = [];
+        foreach ($cleaningProfiles as $prof) {
+            $src = (string) ($prof['source'] ?? '');
+            if ($src !== '') {
+                $profilesByHeader[$src] = $prof;
+            }
+        }
+
+        $columnMeta = [];
+        $visibleColIndices = [];
+
+        foreach ($headers as $colIdx => $header) {
+            $headerStr = (string) $header;
+            $norm = self::normalize($headerStr);
+            $metaTarget = self::metadataTargetForHeader($headerStr, $detectedAudience);
+            if ($metaTarget === null && $detectedAudience === 'pengawas' && self::isNameHeader($norm, 'pengawas')) {
+                $metaTarget = 'metadata:main_proctor';
+            }
+
+            $isIdentity = self::isTimestampHeader($norm) || self::isNameHeader($norm, $detectedAudience) || self::isEmailHeader($norm);
+            $isMetadata = $metaTarget !== null;
+            $metaKey = $isMetadata ? Str::after($metaTarget, 'metadata:') : null;
+
+            $badgeLabel = match ($metaKey) {
+                'pelaksana', 'execution_type' => '🏛️ Pelaksana',
+                'main_proctor' => '👤 Pengawas',
+                'assessment_date' => '📅 Tgl Ujian',
+                'location' => '📍 Lokasi',
+                'institution' => '🏢 Instansi',
+                'facilitator' => '🎓 Fasilitator',
+                'identity_number' => '🪪 NIK/NIP',
+                'issue_notes', 'issue_proctor' => '⚠️ Kendala',
+                default => $isIdentity ? '👤 Identitas' : '📋 Pertanyaan',
+            };
+
+            $hasQuestionIssue = isset($profilesByHeader[$headerStr]) && ! ($profilesByHeader[$headerStr]['is_all_valid'] ?? true);
+
+            $columnMeta[$colIdx] = [
+                'index' => $colIdx,
+                'letter' => self::columnLetterFromNumber($colIdx + 1),
+                'header' => $headerStr,
+                'is_metadata' => $isMetadata,
+                'is_identity' => $isIdentity,
+                'meta_key' => $metaKey,
+                'badge' => $badgeLabel,
+                'has_question_issue' => $hasQuestionIssue,
+            ];
+
+            if ($columnScope === 'metadata') {
+                if ($isMetadata || $isIdentity) {
+                    $visibleColIndices[] = $colIdx;
+                }
+            } elseif ($columnScope === 'priority') {
+                if ($isMetadata || $isIdentity || $hasQuestionIssue) {
+                    $visibleColIndices[] = $colIdx;
+                }
+            } else {
+                $visibleColIndices[] = $colIdx;
+            }
+        }
+
+        if ($visibleColIndices === []) {
+            $visibleColIndices = array_keys($headers);
+        }
+
+        $cellOverrides = is_array($compiledCleaningRules['__cell_overrides__'] ?? null) ? $compiledCleaningRules['__cell_overrides__'] : [];
+        $ciByHeader = is_array($compiledCleaningRules['__ci__'] ?? null) ? $compiledCleaningRules['__ci__'] : [];
+        $qLower = mb_strtolower(trim($search));
+
+        $filteredRows = [];
+        $totalEditedCells = 0;
+        $totalVariationRows = 0;
+        $totalEditedRows = 0;
+
+        foreach ($rows as $rIdx => $row) {
+            $rowNumber = $rIdx + 2;
+            $rowOverrides = $cellOverrides[$rowNumber] ?? ($cellOverrides[(string) $rowNumber] ?? []);
+            $rowCells = [];
+            $rowHasVariation = false;
+            $rowHasEdit = false;
+            $rowMatchesSearch = ($qLower === '' || ('#'.$rowNumber) === $qLower || (string) $rowNumber === $qLower);
+
+            foreach ($headers as $colIdx => $header) {
+                $headerStr = (string) $header;
+                $rawVal = isset($row[$colIdx]) ? trim((string) $row[$colIdx]) : '';
+                $effectiveVal = $rawVal;
+                $isCellOverride = false;
+
+                if (is_array($rowOverrides) && array_key_exists($headerStr, $rowOverrides)) {
+                    $effectiveVal = trim((string) $rowOverrides[$headerStr]);
+                    $isCellOverride = true;
+                } elseif ($rawVal !== '') {
+                    if (isset($compiledCleaningRules[$headerStr]) && is_array($compiledCleaningRules[$headerStr]) && array_key_exists($rawVal, $compiledCleaningRules[$headerStr])) {
+                        $effectiveVal = trim((string) $compiledCleaningRules[$headerStr][$rawVal]);
+                    } elseif (isset($ciByHeader[$headerStr]) && is_array($ciByHeader[$headerStr])) {
+                        $lowerVal = mb_strtolower($rawVal);
+                        if (array_key_exists($lowerVal, $ciByHeader[$headerStr])) {
+                            $effectiveVal = trim((string) $ciByHeader[$headerStr][$lowerVal]);
+                        }
+                    }
+                }
+
+                $isEdited = ($effectiveVal !== $rawVal);
+                if ($isEdited) {
+                    $rowHasEdit = true;
+                    $totalEditedCells++;
+                }
+
+                $metaKey = $columnMeta[$colIdx]['meta_key'] ?? null;
+                $suggested = $effectiveVal;
+                $hasVariation = false;
+
+                if ($effectiveVal !== '' && ! in_array($effectiveVal, ['-', '—', '–'], true)) {
+                    if (in_array($metaKey, ['pelaksana', 'execution_type', 'institution', 'location'], true)) {
+                        $suggested = self::normalizeOrganizerName($effectiveVal);
+                        if ($suggested !== '' && $suggested !== $effectiveVal) {
+                            $hasVariation = true;
+                        }
+                    } elseif (in_array($metaKey, ['main_proctor', 'facilitator'], true)) {
+                        $suggested = self::normalizeProctorName($effectiveVal);
+                        if ($suggested !== '' && $suggested !== $effectiveVal) {
+                            $hasVariation = true;
+                        }
+                    } elseif ($metaKey === 'assessment_date') {
+                        $parsed = self::parseDate($effectiveVal);
+                        if ($parsed) {
+                            $suggested = $parsed->format('Y-m-d');
+                            if ($suggested !== $effectiveVal) {
+                                $hasVariation = true;
+                            }
+                        } else {
+                            $hasVariation = true;
+                        }
+                    } elseif (isset($profilesByHeader[$headerStr])) {
+                        $qProf = $profilesByHeader[$headerStr];
+                        if (! self::isValidImportedAnswer((string) ($qProf['type'] ?? 'text'), $effectiveVal, $qProf['options'] ?? [], $qProf['config'] ?? [])) {
+                            $hasVariation = true;
+                        }
+                    }
+                }
+
+                if ($hasVariation) {
+                    $rowHasVariation = true;
+                }
+
+                if (! $rowMatchesSearch && $qLower !== '') {
+                    if (str_contains(mb_strtolower($rawVal), $qLower) || str_contains(mb_strtolower($effectiveVal), $qLower)) {
+                        $rowMatchesSearch = true;
+                    }
+                }
+
+                if (in_array($colIdx, $visibleColIndices, true)) {
+                    $rowCells[$colIdx] = [
+                        'raw' => $rawVal,
+                        'value' => $effectiveVal,
+                        'suggested' => $suggested,
+                        'is_edited' => $isEdited,
+                        'is_cell_override' => $isCellOverride,
+                        'has_variation' => $hasVariation,
+                    ];
+                }
+            }
+
+            if ($rowHasVariation) {
+                $totalVariationRows++;
+            }
+            if ($rowHasEdit) {
+                $totalEditedRows++;
+            }
+
+            if (! $rowMatchesSearch) {
+                continue;
+            }
+            if ($rowScope === 'variations' && ! $rowHasVariation) {
+                continue;
+            }
+            if ($rowScope === 'edited' && ! $rowHasEdit) {
+                continue;
+            }
+
+            $filteredRows[] = [
+                'row_number' => $rowNumber,
+                'has_variation' => $rowHasVariation,
+                'has_edit' => $rowHasEdit,
+                'cells' => $rowCells,
+            ];
+        }
+
+        $totalMatches = count($filteredRows);
+        $perPage = max(5, min(100, $perPage));
+        $lastPage = max(1, (int) ceil($totalMatches / $perPage));
+        $page = max(1, min($page, $lastPage));
+        $offset = ($page - 1) * $perPage;
+        $slicedRows = array_slice($filteredRows, $offset, $perPage);
+
+        $visibleColumns = [];
+        foreach ($visibleColIndices as $cIdx) {
+            if (isset($columnMeta[$cIdx])) {
+                $visibleColumns[] = $columnMeta[$cIdx];
+            }
+        }
+
+        return [
+            'columns' => $visibleColumns,
+            'all_columns_count' => count($headers),
+            'visible_columns_count' => count($visibleColumns),
+            'rows' => $slicedRows,
+            'total_rows' => count($rows),
+            'total_matches' => $totalMatches,
+            'variation_rows_count' => $totalVariationRows,
+            'edited_rows_count' => $totalEditedRows,
+            'edited_cells_count' => $totalEditedCells,
+            'page' => $page,
+            'per_page' => $perPage,
+            'last_page' => $lastPage,
+        ];
+    }
+
+    private static function columnLetterFromNumber(int $number): string
+    {
+        $letters = '';
+        while ($number > 0) {
+            $remainder = ($number - 1) % 26;
+            $letters = chr(65 + $remainder).$letters;
+            $number = intdiv($number - 1, 26);
+        }
+
+        return $letters ?: 'A';
     }
 
     private static function rowAsAssoc(array $headers, array $row): array

@@ -420,3 +420,58 @@ test('organizes imported excel files into structured date and audience folders w
         ->and($organized['archived_filename'])->toContain('_pengawas_kuesioner-pengawas-lpkn-jakarta.csv')
         ->and(Storage::disk('local')->exists($organized['path']))->toBeTrue();
 });
+
+test('detects metadata variations like Diponegoro vs DIPONEGORO and applies spreadsheet edits during import', function () {
+    Storage::fake('local');
+
+    $csv = <<<'CSV'
+Timestamp,Pelaksana Uji Kompetensi,Tanggal Pelaksanaan,Pengawas Ujian,Lokasi Pelaksanaan,Kemudahan prosedur pengajuan uji kompetensi
+2026-01-24 09:00:00,DIPONEGORO,2026-01-24,EVA NURDINNA,Semarang,Setuju
+2026-01-24 09:15:00,Diponegoro,2026-01-24,Eva Nurdinna,Semarang,Sangat Setuju
+2026-01-24 09:30:00,Universitas Diponegoro,2026-01-24,eva nurdinna,Semarang,Setuju
+CSV;
+
+    Storage::disk('local')->put('diponegoro-test.csv', $csv);
+
+    $metaProfiles = SurveyResultImportService::extractMetadataCleaningProfiles('diponegoro-test.csv', 'local', 'pelaksana');
+    expect($metaProfiles)->not->toBeEmpty()
+        ->and($metaProfiles[0]['source'])->toBe('Pelaksana Uji Kompetensi')
+        ->and($metaProfiles[0]['smart_groups'])->not->toBeEmpty();
+
+    $cleaningRules = [
+        'Pelaksana Uji Kompetensi' => [
+            'DIPONEGORO' => 'Universitas Diponegoro',
+            'Diponegoro' => 'Universitas Diponegoro',
+        ],
+        '__ci__' => [
+            'Pelaksana Uji Kompetensi' => [
+                'diponegoro' => 'Universitas Diponegoro',
+            ],
+            'Pengawas Ujian' => [
+                'eva nurdinna' => 'Eva Nurdinna',
+            ],
+        ],
+        '__cell_overrides__' => [
+            4 => [
+                'Lokasi Pelaksanaan' => 'Kampus Tembalang Semarang',
+            ],
+        ],
+    ];
+
+    $slice = SurveyResultImportService::getInteractiveSpreadsheetSlice(
+        'diponegoro-test.csv',
+        'local',
+        1,
+        15,
+        'all',
+        'all',
+        '',
+        'pelaksana',
+        $cleaningRules,
+    );
+
+    expect($slice['edited_cells_count'])->toBeGreaterThanOrEqual(4)
+        ->and($slice['rows'][0]['cells'][1]['value'])->toBe('Universitas Diponegoro')
+        ->and($slice['rows'][1]['cells'][1]['value'])->toBe('Universitas Diponegoro')
+        ->and($slice['rows'][2]['cells'][4]['value'])->toBe('Kampus Tembalang Semarang');
+});

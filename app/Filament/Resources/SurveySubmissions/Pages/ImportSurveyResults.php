@@ -87,6 +87,28 @@ class ImportSurveyResults extends Page implements HasForms
 
     public string $standardSpecTab = 'peserta_online';
 
+    public string $cleaningViewMode = 'spreadsheet';
+
+    public int $sheetPage = 1;
+
+    public int $sheetPerPage = 15;
+
+    public string $sheetColumnScope = 'priority';
+
+    public string $sheetRowScope = 'all';
+
+    public string $sheetSearch = '';
+
+    public bool $spreadsheetSyncAllIdentical = true;
+
+    public int $selectedMetadataTab = 0;
+
+    public string $bulkUnifyColumn = '';
+
+    public string $bulkUnifyKeyword = '';
+
+    public string $bulkUnifyTarget = '';
+
     public function mount(): void
     {
         $sessionId = request()->integer('assessment_session_id') ?: null;
@@ -167,6 +189,9 @@ class ImportSurveyResults extends Page implements HasForms
                             $this->data['cleaning_actions'] = [];
                             $this->data['cleaning_replacements'] = [];
                             $this->data['cleaning_keep_original'] = [];
+                            $this->data['metadata_replacements'] = [];
+                            $this->data['cell_overrides'] = [];
+                            $this->sheetPage = 1;
                             $this->previewDialogOpen = false;
                             $this->cleaningReviewDialogOpen = false;
                         })
@@ -352,6 +377,10 @@ class ImportSurveyResults extends Page implements HasForms
             $this->data['cleaning_actions'] = $this->defaultCleaningActions($this->preview['cleaning_profiles']);
             $this->data['cleaning_replacements'] = [];
             $this->data['cleaning_keep_original'] = [];
+            $this->data['metadata_replacements'] = [];
+            $this->data['cell_overrides'] = [];
+            $this->sheetPage = 1;
+            $this->selectedMetadataTab = 0;
             $this->cleaningFilterTab = $this->cleaningIssueCount() > 0 ? 'review' : 'all';
             $this->form->fill($this->data);
             Notification::make()->title('Preview hasil siap')->body(number_format((int) $this->preview['total_rows'], 0, ',', '.').' baris terdeteksi. Periksa pemetaan sebelum import.')->success()->send();
@@ -1911,7 +1940,394 @@ class ImportSurveyResults extends Page implements HasForms
             }
         }
 
+        // Gabungkan penyeragaman metadata utama (Pelaksana, Pengawas, Lokasi, Tanggal, Instansi) & edit sel spreadsheet
+        $metaReplacements = is_array($this->data['metadata_replacements'] ?? null) ? $this->data['metadata_replacements'] : [];
+        foreach ($metaReplacements as $header => $valueMap) {
+            if (! is_array($valueMap)) {
+                continue;
+            }
+            foreach ($valueMap as $rawVal => $targetVal) {
+                $targetStr = trim((string) $targetVal);
+                $rules[(string) $header][(string) $rawVal] = $targetStr;
+                $rules['__ci__'][(string) $header][mb_strtolower((string) $rawVal)] = $targetStr;
+            }
+        }
+
+        $cellOverrides = is_array($this->data['cell_overrides'] ?? null) ? $this->data['cell_overrides'] : [];
+        if ($cellOverrides !== []) {
+            $rules['__cell_overrides__'] = $cellOverrides;
+        }
+
         return $rules;
+    }
+
+    /**
+     * Kompilasi aturan pembersihan & penyeragaman tanpa melempar exception untuk ditampilkan secara real-time pada Spreadsheet Preview.
+     */
+    public function buildEffectivePreviewRules(): array
+    {
+        $profiles = $this->preview['cleaning_profiles'] ?? [];
+        $actions = $this->data['cleaning_actions'] ?? [];
+        $replacements = $this->data['cleaning_replacements'] ?? [];
+        $keepOriginal = $this->data['cleaning_keep_original'] ?? [];
+        $rules = [];
+
+        foreach ($profiles as $profileIndex => $profile) {
+            $source = (string) ($profile['source'] ?? '');
+            $isKeepOriginalColumn = ! empty($keepOriginal[$source]);
+
+            foreach ($profile['values'] ?? [] as $valueIndex => $value) {
+                $sourceValue = (string) ($value['value'] ?? '');
+                $action = $isKeepOriginalColumn
+                    ? 'keep'
+                    : (string) ($actions[$profileIndex][$valueIndex] ?? 'review');
+
+                if ($action === 'review' || $action === 'keep') {
+                    continue;
+                }
+
+                $cleanedValue = $this->cleaningValueForAction(
+                    $profile,
+                    $value,
+                    $action,
+                    (string) ($replacements[$profileIndex][$valueIndex] ?? ''),
+                );
+                if ($cleanedValue !== null || $action === 'skip') {
+                    $rules[$source][$sourceValue] = $cleanedValue ?? '';
+                }
+            }
+        }
+
+        $metaReplacements = is_array($this->data['metadata_replacements'] ?? null) ? $this->data['metadata_replacements'] : [];
+        foreach ($metaReplacements as $header => $valueMap) {
+            if (! is_array($valueMap)) {
+                continue;
+            }
+            foreach ($valueMap as $rawVal => $targetVal) {
+                $targetStr = trim((string) $targetVal);
+                $rules[(string) $header][(string) $rawVal] = $targetStr;
+                $rules['__ci__'][(string) $header][mb_strtolower((string) $rawVal)] = $targetStr;
+            }
+        }
+
+        $cellOverrides = is_array($this->data['cell_overrides'] ?? null) ? $this->data['cell_overrides'] : [];
+        if ($cellOverrides !== []) {
+            $rules['__cell_overrides__'] = $cellOverrides;
+        }
+
+        return $rules;
+    }
+
+    public function metadataCleaningProfiles(): array
+    {
+        $filePath = $this->getImportFilePath();
+        if ($filePath === '' || ! Storage::disk('local')->exists($filePath)) {
+            return [];
+        }
+
+        try {
+            return SurveyResultImportService::extractMetadataCleaningProfiles(
+                $filePath,
+                'local',
+                (string) ($this->data['audience'] ?? 'peserta'),
+                is_array($this->data['metadata_replacements'] ?? null) ? $this->data['metadata_replacements'] : [],
+                is_array($this->data['cell_overrides'] ?? null) ? $this->data['cell_overrides'] : [],
+            );
+        } catch (Throwable) {
+            return [];
+        }
+    }
+
+    public function interactiveSpreadsheetSlice(): array
+    {
+        $filePath = $this->getImportFilePath();
+        if ($filePath === '' || ! Storage::disk('local')->exists($filePath)) {
+            return [
+                'columns' => [],
+                'all_columns_count' => 0,
+                'visible_columns_count' => 0,
+                'rows' => [],
+                'total_rows' => 0,
+                'total_matches' => 0,
+                'variation_rows_count' => 0,
+                'edited_rows_count' => 0,
+                'edited_cells_count' => 0,
+                'page' => 1,
+                'per_page' => $this->sheetPerPage,
+                'last_page' => 1,
+            ];
+        }
+
+        try {
+            return SurveyResultImportService::getInteractiveSpreadsheetSlice(
+                $filePath,
+                'local',
+                $this->sheetPage,
+                $this->sheetPerPage,
+                $this->sheetColumnScope,
+                $this->sheetRowScope,
+                $this->sheetSearch,
+                (string) ($this->data['audience'] ?? 'peserta'),
+                $this->buildEffectivePreviewRules(),
+                $this->preview['cleaning_profiles'] ?? [],
+            );
+        } catch (Throwable) {
+            return [
+                'columns' => [],
+                'all_columns_count' => 0,
+                'visible_columns_count' => 0,
+                'rows' => [],
+                'total_rows' => 0,
+                'total_matches' => 0,
+                'variation_rows_count' => 0,
+                'edited_rows_count' => 0,
+                'edited_cells_count' => 0,
+                'page' => 1,
+                'per_page' => $this->sheetPerPage,
+                'last_page' => 1,
+            ];
+        }
+    }
+
+    public function setCleaningViewMode(string $mode): void
+    {
+        if (in_array($mode, ['spreadsheet', 'columns'], true)) {
+            $this->cleaningViewMode = $mode;
+        }
+    }
+
+    public function setSheetColumnScope(string $scope): void
+    {
+        if (in_array($scope, ['priority', 'metadata', 'all'], true)) {
+            $this->sheetColumnScope = $scope;
+        }
+    }
+
+    public function setSheetRowScope(string $scope): void
+    {
+        if (in_array($scope, ['all', 'variations', 'edited'], true)) {
+            $this->sheetRowScope = $scope;
+            $this->sheetPage = 1;
+        }
+    }
+
+    public function updatedSheetSearch(): void
+    {
+        $this->sheetPage = 1;
+    }
+
+    public function updatedSheetPerPage(): void
+    {
+        if (! in_array($this->sheetPerPage, [15, 30, 50], true)) {
+            $this->sheetPerPage = 15;
+        }
+        $this->sheetPage = 1;
+    }
+
+    public function gotoSheetPage(int $page): void
+    {
+        $this->sheetPage = max(1, $page);
+    }
+
+    public function selectMetadataTab(int $index): void
+    {
+        $this->selectedMetadataTab = max(0, $index);
+    }
+
+    /**
+     * Edit nilai sel secara langsung dari tampilan Spreadsheet Interaktif.
+     * Jika $this->spreadsheetSyncAllIdentical aktif dan nilai sumber tidak kosong,
+     * maka seluruh nilai serupa pada kolom tersebut (termasuk variasi kapitalisasi) ikut diseragamkan!
+     */
+    public function updateSpreadsheetCell(int $rowNumber, int $colIndex, string $rawCellValue, string $newValue): void
+    {
+        $header = (string) ($this->preview['headers'][$colIndex] ?? '');
+        if ($header === '') {
+            return;
+        }
+
+        $trimmedNew = trim($newValue);
+        $trimmedRaw = trim($rawCellValue);
+
+        $this->data['cell_overrides'][$rowNumber][$header] = $trimmedNew;
+
+        if ($this->spreadsheetSyncAllIdentical && $trimmedRaw !== '') {
+            $this->data['metadata_replacements'][$header][$trimmedRaw] = $trimmedNew;
+
+            // Sinkronkan juga ke cleaning_actions bila kolom ini termasuk dalam cleaning_profiles pertanyaan
+            foreach ($this->preview['cleaning_profiles'] ?? [] as $pIdx => $prof) {
+                if (($prof['source'] ?? '') !== $header) {
+                    continue;
+                }
+                foreach ($prof['values'] ?? [] as $vIdx => $valItem) {
+                    if (mb_strtolower(trim((string) ($valItem['value'] ?? ''))) === mb_strtolower($trimmedRaw)) {
+                        if ($trimmedNew === '') {
+                            $this->data['cleaning_actions'][$pIdx][$vIdx] = 'skip';
+                        } else {
+                            $optIdx = SurveyResultImportService::suggestedChoiceIndex($trimmedNew, $prof['options'] ?? []);
+                            if ($optIdx !== null) {
+                                $this->data['cleaning_actions'][$pIdx][$vIdx] = 'map:'.$optIdx;
+                            } else {
+                                $this->data['cleaning_actions'][$pIdx][$vIdx] = 'replace';
+                                $this->data['cleaning_replacements'][$pIdx][$vIdx] = $trimmedNew;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Seragamkan sekelompok variasi penulisan metadata (misal: "Diponegoro", "DIPONEGORO", "UNDIP Diponegoro")
+     * menjadi satu kesatuan nama standar.
+     */
+    public function applySmartMetadataCluster(string $header, array $variants, string $recommendedTarget): void
+    {
+        $header = trim($header);
+        $target = trim($recommendedTarget);
+        if ($header === '' || $target === '') {
+            return;
+        }
+
+        $countRows = 0;
+        foreach ($variants as $rawVariant => $cnt) {
+            $variantStr = is_int($rawVariant) ? (string) $cnt : (string) $rawVariant;
+            $this->data['metadata_replacements'][$header][$variantStr] = $target;
+            if (is_numeric($cnt)) {
+                $countRows += (int) $cnt;
+            }
+        }
+
+        Notification::make()
+            ->title('Variasi Metadata Diseragamkan')
+            ->body('Seluruh variasi pada kolom "'.$header.'" telah disatukan menjadi "'.$target.'".')
+            ->success()
+            ->send();
+    }
+
+    /**
+     * Ubah satu nilai unik metadata pada panel penyeragaman menjadi nilai target baru di seluruh baris.
+     */
+    public function updateMetadataDistinctValue(string $header, string $rawValue, string $targetValue): void
+    {
+        $header = trim($header);
+        if ($header === '' || $rawValue === '') {
+            return;
+        }
+
+        $this->data['metadata_replacements'][$header][$rawValue] = trim($targetValue);
+    }
+
+    /**
+     * Seragamkan otomatis seluruh kolom Metadata Utama (Pelaksana, Pengawas, Lokasi, Tanggal, Instansi, Fasilitator)
+     * mengikuti standar kapitalisasi Title Case / Akronim Resmi / ISO Date.
+     */
+    public function autoStandardizeAllMetadata(): void
+    {
+        $metaProfiles = $this->metadataCleaningProfiles();
+        $updatedValues = 0;
+        $updatedRows = 0;
+
+        foreach ($metaProfiles as $mProf) {
+            $header = (string) ($mProf['source'] ?? '');
+            if ($header === '') {
+                continue;
+            }
+            foreach ($mProf['values'] ?? [] as $item) {
+                $raw = (string) ($item['raw'] ?? '');
+                $suggested = (string) ($item['suggested'] ?? '');
+                if ($raw !== '' && $suggested !== '' && $raw !== $suggested) {
+                    $this->data['metadata_replacements'][$header][$raw] = $suggested;
+                    $updatedValues++;
+                    $updatedRows += (int) ($item['count'] ?? 1);
+                }
+            }
+        }
+
+        Notification::make()
+            ->title('Metadata Utama Berhasil Diseragamkan')
+            ->body($updatedValues > 0
+                ? "{$updatedValues} variasi penulisan ({$updatedRows} baris) pada Pelaksana, Pengawas, Lokasi, Tanggal & Instansi telah diseragamkan otomatis."
+                : 'Seluruh metadata utama sudah memiliki format penulisan yang seragam.')
+            ->success()
+            ->send();
+    }
+
+    /**
+     * Seragamkan semua nilai yang mengandung kata kunci tertentu (misal kata "Diponegoro" / "DIPONEGORO")
+     * menjadi satu kesatuan nilai standar pada kolom metadata yang dipilih.
+     */
+    public function applyBulkKeywordUnify(): void
+    {
+        $keyword = trim($this->bulkUnifyKeyword);
+        $target = trim($this->bulkUnifyTarget);
+
+        if ($keyword === '' || $target === '') {
+            Notification::make()
+                ->title('Lengkapi kata kunci & nama standar tujuan')
+                ->body('Masukkan kata kunci yang ingin dicari (misal: Diponegoro) dan nama hasil penyeragamannya.')
+                ->warning()
+                ->send();
+
+            return;
+        }
+
+        $metaProfiles = $this->metadataCleaningProfiles();
+        $keywordLower = mb_strtolower($keyword);
+        $matchedVariants = 0;
+        $matchedRows = 0;
+
+        foreach ($metaProfiles as $mProf) {
+            $header = (string) ($mProf['source'] ?? '');
+            if ($header === '') {
+                continue;
+            }
+            if ($this->bulkUnifyColumn !== '' && $this->bulkUnifyColumn !== $header) {
+                continue;
+            }
+
+            foreach ($mProf['values'] ?? [] as $item) {
+                $raw = (string) ($item['raw'] ?? '');
+                $effective = (string) ($item['current_target'] ?? $raw);
+                if (str_contains(mb_strtolower($raw), $keywordLower) || str_contains(mb_strtolower($effective), $keywordLower)) {
+                    $this->data['metadata_replacements'][$header][$raw] = $target;
+                    $matchedVariants++;
+                    $matchedRows += (int) ($item['count'] ?? 1);
+                }
+            }
+        }
+
+        if ($matchedVariants === 0) {
+            Notification::make()
+                ->title('Kata kunci tidak ditemukan')
+                ->body("Tidak ditemukan nilai metadata yang mengandung kata \"{$keyword}\".")
+                ->warning()
+                ->send();
+
+            return;
+        }
+
+        $this->bulkUnifyKeyword = '';
+        $this->bulkUnifyTarget = '';
+
+        Notification::make()
+            ->title('Penyeragaman Satu Kesatuan Berhasil')
+            ->body("{$matchedVariants} variasi nilai ({$matchedRows} baris) yang mengandung \"{$keyword}\" telah diseragamkan menjadi \"{$target}\".")
+            ->success()
+            ->send();
+    }
+
+    public function resetSpreadsheetEdits(): void
+    {
+        $this->data['metadata_replacements'] = [];
+        $this->data['cell_overrides'] = [];
+
+        Notification::make()
+            ->title('Edit manual direset')
+            ->body('Seluruh perubahan pada spreadsheet dan metadata dikembalikan ke nilai awal file Excel.')
+            ->info()
+            ->send();
     }
 
     public function refreshImportProgress(): void
