@@ -69,6 +69,33 @@ class PelaksanaRelationManager extends RelationManager
                 TextColumn::make('facilitator_name')->label('Fasilitator Pelatihan')->searchable()->sortable()->placeholder('—')->toggleable(),
                 TextColumn::make('location')->label('Lokasi TUK')->searchable()->sortable()->placeholder('—')->toggleable(),
                 TextColumn::make('assessment_date')->label('Tgl. Pelaksanaan')->date('d M Y')->sortable()->placeholder('—')->toggleable(),
+                TextColumn::make('linked_exam_summary')
+                    ->label('Relasi Pengawas & Peserta')
+                    ->badge()
+                    ->color('info')
+                    ->state(function (SurveySubmission $record): string {
+                        if (! $record->assessment_session_id) {
+                            return '—';
+                        }
+                        $proctorName = trim((string) $record->main_proctor_name);
+                        $pesertaQuery = SurveySubmission::query()
+                            ->where('assessment_session_id', $record->assessment_session_id)
+                            ->where('respondent_type', 'peserta');
+                        $pengawasQuery = SurveySubmission::query()
+                            ->where('assessment_session_id', $record->assessment_session_id)
+                            ->where('respondent_type', 'pengawas');
+
+                        if ($proctorName !== '') {
+                            $pesertaQuery->whereRaw('LOWER(TRIM(main_proctor_name)) = ?', [mb_strtolower($proctorName)]);
+                            $pengawasQuery->where(function ($q) use ($proctorName): void {
+                                $q->whereRaw('LOWER(TRIM(respondent_name)) = ?', [mb_strtolower($proctorName)])
+                                    ->orWhereRaw('LOWER(TRIM(main_proctor_name)) = ?', [mb_strtolower($proctorName)]);
+                            });
+                        }
+
+                        return $pengawasQuery->count().' Pengawas · '.$pesertaQuery->count().' Peserta';
+                    })
+                    ->toggleable(),
                 TextColumn::make('has_issue')
                     ->label('Kendala')
                     ->badge()

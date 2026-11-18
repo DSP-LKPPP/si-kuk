@@ -7,6 +7,9 @@ use App\Http\Controllers\PortalAuthController;
 use App\Http\Controllers\PortalHomeController;
 use App\Http\Controllers\SurveyAccessController;
 use App\Http\Middleware\EnsureAdminPanelAccess;
+use App\Models\SurveyImportBatch;
+use App\Services\SurveyResultImportService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [PortalHomeController::class, 'index'])->name('home');
@@ -31,6 +34,32 @@ Route::middleware('auth')->group(function (): void {
 Route::middleware(['auth', EnsureAdminPanelAccess::class])->prefix('admin')->group(function (): void {
     Route::post('/survey-forms/custom-store', [AdminSurveyFormController::class, 'store'])->name('admin.survey-forms.store');
     Route::put('/survey-forms/{surveyForm}/custom-update', [AdminSurveyFormController::class, 'update'])->name('admin.survey-forms.update');
+
+    Route::get('/import-batches/{batch}/progress', function (SurveyImportBatch $batch): JsonResponse {
+        $batch = SurveyResultImportService::advanceBatchIfStalled($batch, 60);
+        $total = max(1, (int) $batch->total_rows);
+        $processed = min($total, (int) $batch->processed_rows);
+        $isFinished = in_array($batch->status, ['completed', 'completed_with_errors', 'failed'], true);
+
+        return response()->json([
+            'id' => $batch->id,
+            'status' => $batch->status,
+            'filename' => $batch->original_filename,
+            'total' => (int) $batch->total_rows,
+            'processed' => $processed,
+            'success' => (int) $batch->success_rows,
+            'failed' => (int) $batch->failed_rows,
+            'percent' => $isFinished ? 100 : (int) round(($processed / $total) * 100),
+            'is_finished' => $isFinished,
+            'error_summary' => $batch->error_summary,
+        ]);
+    })->name('admin.import-batches.progress');
+
+    Route::post('/import-batches/{batch}/dismiss', function (SurveyImportBatch $batch): JsonResponse {
+        session(['dismissed_import_batch_id' => $batch->id]);
+
+        return response()->json(['ok' => true]);
+    })->name('admin.import-batches.dismiss');
 });
 
 Route::get('/k/{token}', SurveyAccessController::class)->name('survey.access');

@@ -226,3 +226,78 @@ test('generates standard google form specification and csv template from databas
     expect($csv)->toContain('Tanggal Pelaksanaan Ujian')
         ->and($csv)->toContain('Ujian Khusus satu Instansi');
 });
+
+test('merges 3 separate files per exam event using pelaksana, assessment date, proctor, and location', function () {
+    Storage::fake('local');
+
+    $pesertaCsv = <<<'CSV'
+Timestamp,Email Address,NIK/NIP,Tanggal Pelaksanaan,Lokasi Pelaksanaan,Nama Lengkap (Tanpa Gelar),Usia,Pekerjaan,Pendidikan Terakhir,Asal Instansi,Nama Pengawas Ujian,Pelaksana Uji Kompetensi,Apakah Anda lulus dalam uji kompetensi sertifikasi PBJP Level-1?
+2025-01-23 13:50:47,peserta1@example.com,198806202010121004,2025-01-23,TUK BDA Sukamandi,Adi Surya,36,ASN,D4/S1/Sederajat,KKP,Laksamana,Balai Diklat Aparatur KKP,Iya
+2025-02-14 14:10:00,peserta2@example.com,199001012015011001,2025-02-14,TUK BDA Jakarta,Budi Hartono,34,ASN,D4/S1/Sederajat,KKP,Bambang,Balai Diklat Aparatur KKP,Iya
+CSV;
+
+    $pengawasCsv = <<<'CSV'
+Timestamp,Tanggal Pelaksanaan,Pengawas Ujian,Pelaksana Uji Kompetensi,Lokasi Pelaksanaan,Peserta Sertifikasi membawa Identitas Diri Asli
+2025-01-23 15:00:00,2025-01-23,laksamana,Balai Diklat Aparatur KKP,TUK BDA Sukamandi,Iya
+2025-02-14 15:00:00,2025-02-14,bambang,Balai Diklat Aparatur KKP,TUK BDA Jakarta,Iya
+CSV;
+
+    $pelaksanaCsv = <<<'CSV'
+Timestamp,Pelaksana Uji Kompetensi,Tanggal Pelaksanaan,Pengawas Ujian,Pengajar/Fasilitator Pelatihan,Lokasi Pelaksanaan,Kemudahan prosedur pengajuan uji kompetensi
+2025-01-23 16:00:00,BALAI DIKLAT APARATUR KKP,2025-01-23,Laksamana,Dr. Budi,TUK BDA Sukamandi,Setuju
+2025-02-14 16:00:00,BALAI DIKLAT APARATUR KKP,2025-02-14,Bambang,Dr. Siti,TUK BDA Jakarta,Setuju
+CSV;
+
+    Storage::disk('local')->put('multi-peserta.csv', $pesertaCsv);
+    Storage::disk('local')->put('multi-pengawas.csv', $pengawasCsv);
+    Storage::disk('local')->put('multi-pelaksana.csv', $pelaksanaCsv);
+
+    foreach ([
+        ['file' => 'multi-peserta.csv', 'audience' => 'peserta'],
+        ['file' => 'multi-pengawas.csv', 'audience' => 'pengawas'],
+        ['file' => 'multi-pelaksana.csv', 'audience' => 'pelaksana'],
+    ] as $item) {
+        $inspection = SurveyResultImportService::inspect($item['file']);
+        $questions = array_values(array_filter(
+            $inspection['questions'],
+            fn (array $q): bool => ! SurveyResultImportService::isNonQuestionHeader((string) $q['label']),
+        ));
+        $form = SurveyResultImportService::createFormFromResultImport([
+            'name' => 'Form Multi '.ucfirst($item['audience']),
+            'audience' => $item['audience'],
+            'questions' => $questions,
+            'filename' => $item['file'],
+        ]);
+        $version = $form->versions()->orderByDesc('version')->first();
+        $mapping = SurveyResultImportService::buildMapping($inspection['headers'], $version, $item['audience']);
+
+        SurveyResultImportService::import([
+            'path' => $item['file'],
+            'disk' => 'local',
+            'form' => $form,
+            'mapping' => $mapping,
+            'session_mode' => 'split_by_exam_event',
+            'delivery_mode' => 'ujian_daerah',
+            'audience' => $item['audience'],
+        ], null);
+    }
+
+    $sessions = AssessmentSession::query()->orderBy('id')->get();
+    expect($sessions)->toHaveCount(2);
+
+    $firstSession = $sessions[0];
+    $secondSession = $sessions[1];
+
+    expect($firstSession->metadata['assessment_date'] ?? null)->toBe('2025-01-23')
+        ->and($firstSession->submissions()->where('respondent_type', 'peserta')->count())->toBe(1)
+        ->and($firstSession->submissions()->where('respondent_type', 'pengawas')->count())->toBe(1)
+        ->and($firstSession->submissions()->where('respondent_type', 'pelaksana')->count())->toBe(1)
+        ->and($firstSession->metadata['exam_relations'][0]['proctor_name'] ?? null)->toBe('Laksamana')
+        ->and($firstSession->metadata['exam_relations'][0]['is_fully_linked'] ?? false)->toBeTrue()
+        ->and($secondSession->metadata['assessment_date'] ?? null)->toBe('2025-02-14')
+        ->and($secondSession->submissions()->where('respondent_type', 'peserta')->count())->toBe(1)
+        ->and($secondSession->submissions()->where('respondent_type', 'pengawas')->count())->toBe(1)
+        ->and($secondSession->submissions()->where('respondent_type', 'pelaksana')->count())->toBe(1)
+        ->and($secondSession->metadata['exam_relations'][0]['proctor_name'] ?? null)->toBe('Bambang')
+        ->and($secondSession->metadata['exam_relations'][0]['is_fully_linked'] ?? false)->toBeTrue();
+});

@@ -98,11 +98,14 @@ class SurveyResultImportService
         $executionTypes = [];
         $organizers = [];
         $institutions = [];
+        $proctors = [];
+        $locations = [];
         $parsedDates = [];
+        $headerTargets = [];
 
         foreach ($data['headers'] as $index => $header) {
             $metaTarget = self::metadataTargetForHeader($header, $audienceHint);
-            $normHeader = self::normalize($header);
+            $headerTargets[$index] = $metaTarget;
             $colValues = array_values(array_filter(array_map(fn ($row) => trim((string) ($row[$index] ?? '')), $data['rows']), fn ($v) => $v !== '' && ! in_array($v, ['-', '—', '–'], true)));
 
             if ($metaTarget === 'metadata:execution_type') {
@@ -111,11 +114,16 @@ class SurveyResultImportService
                 $organizers = array_values(array_unique(array_map(fn (string $v): string => self::normalizeOrganizerName($v), $colValues)));
             } elseif ($metaTarget === 'metadata:institution') {
                 $institutions = array_values(array_unique(array_map(fn (string $v): string => self::normalizeOrganizerName($v), $colValues)));
-            } elseif ($metaTarget === 'metadata:location' && $deliveryModeHint === null) {
-                foreach (array_slice($colValues, 0, 20) as $locVal) {
-                    if (str_contains(Str::lower($locVal), 'daring') || str_contains(Str::lower($locVal), 'online')) {
-                        $deliveryModeHint = 'online';
-                        break;
+            } elseif ($metaTarget === 'metadata:main_proctor') {
+                $proctors = array_values(array_unique(array_filter(array_map(fn (string $v): string => self::normalizeProctorName($v), $colValues))));
+            } elseif ($metaTarget === 'metadata:location') {
+                $locations = array_values(array_unique(array_filter(array_map(fn (string $v): string => trim((string) preg_replace('/\s+/u', ' ', $v)), $colValues))));
+                if ($deliveryModeHint === null) {
+                    foreach (array_slice($colValues, 0, 20) as $locVal) {
+                        if (str_contains(Str::lower($locVal), 'daring') || str_contains(Str::lower($locVal), 'online')) {
+                            $deliveryModeHint = 'online';
+                            break;
+                        }
                     }
                 }
             } elseif ($metaTarget === 'metadata:assessment_date') {
@@ -129,6 +137,61 @@ class SurveyResultImportService
         }
 
         $primaryGroupValues = $executionTypes !== [] ? $executionTypes : $organizers;
+
+        // Bangun ringkasan keterkaitan ujian (Pelaksana + Tanggal + Pengawas + Lokasi) dari baris file
+        $examEventsMap = [];
+        foreach (array_slice($data['rows'], 0, 500) as $row) {
+            $rowExec = '';
+            $rowDate = '';
+            $rowProctor = '';
+            $rowLoc = '';
+            foreach ($headerTargets as $colIdx => $mTarget) {
+                $cellVal = trim((string) ($row[$colIdx] ?? ''));
+                if ($cellVal === '' || in_array($cellVal, ['-', '—', '–', '.'], true)) {
+                    continue;
+                }
+                if ($mTarget === 'metadata:pelaksana' || $mTarget === 'metadata:execution_type') {
+                    $rowExec = self::normalizeOrganizerName($cellVal);
+                } elseif ($mTarget === 'metadata:assessment_date') {
+                    $rowDate = self::parseDate($cellVal)?->format('Y-m-d') ?? '';
+                } elseif ($mTarget === 'metadata:main_proctor') {
+                    $rowProctor = self::normalizeProctorName($cellVal);
+                } elseif ($mTarget === 'metadata:location') {
+                    $rowLoc = trim((string) preg_replace('/\s+/u', ' ', $cellVal));
+                }
+            }
+            if ($rowExec === '') {
+                continue;
+            }
+            $evtKey = Str::lower($rowExec).'|'.($rowDate ?: 'no-date');
+            if (! isset($examEventsMap[$evtKey])) {
+                $examEventsMap[$evtKey] = [
+                    'organizer' => $rowExec,
+                    'date' => $rowDate ?: null,
+                    'proctors' => [],
+                    'locations' => [],
+                    'row_count' => 0,
+                ];
+            }
+            $examEventsMap[$evtKey]['row_count']++;
+            if ($rowProctor !== '') {
+                $examEventsMap[$evtKey]['proctors'][$rowProctor] = true;
+            }
+            if ($rowLoc !== '') {
+                $examEventsMap[$evtKey]['locations'][$rowLoc] = true;
+            }
+        }
+
+        $examEventsPreview = [];
+        foreach (array_slice(array_values($examEventsMap), 0, 20) as $evt) {
+            $examEventsPreview[] = [
+                'organizer' => $evt['organizer'],
+                'date' => $evt['date'],
+                'proctors' => array_keys($evt['proctors']),
+                'locations' => array_keys($evt['locations']),
+                'row_count' => $evt['row_count'],
+            ];
+        }
 
         sort($parsedDates);
         $minDate = $parsedDates !== [] ? $parsedDates[0] : null;
@@ -154,6 +217,10 @@ class SurveyResultImportService
                 'delivery_mode_hint' => $deliveryModeHint,
                 'execution_types' => $primaryGroupValues,
                 'organizers' => $organizers,
+                'proctors' => $proctors,
+                'locations' => $locations,
+                'exam_events_count' => count($examEventsMap),
+                'exam_events_preview' => $examEventsPreview,
                 'institutions_count' => count($institutions),
                 'date_range' => [
                     'min' => $minDate,
@@ -602,6 +669,49 @@ class SurveyResultImportService
         return $batch;
     }
 
+    public static function advanceBatchIfStalled(SurveyImportBatch $batch, int $chunkSize = 60): SurveyImportBatch
+    {
+        if (! in_array($batch->status, ['queued', 'processing'], true)) {
+            return $batch;
+        }
+
+        $isQueuedStalled = $batch->status === 'queued'
+            && (! $batch->created_at || $batch->created_at->diffInSeconds(now()) >= 2);
+        $isProcessingStalled = $batch->status === 'processing'
+            && (! $batch->updated_at || $batch->updated_at->diffInSeconds(now()) >= 4);
+
+        if (! $isQueuedStalled && ! $isProcessingStalled) {
+            return $batch;
+        }
+
+        $options = is_array($batch->options) ? $batch->options : [];
+        $formId = (int) ($options['form_id'] ?? 0);
+        $form = $formId > 0 ? SurveyForm::find($formId) : null;
+        if (! $form) {
+            return $batch;
+        }
+
+        try {
+            self::processBatch(
+                $batch,
+                $form,
+                is_array($options['mapping'] ?? null) ? $options['mapping'] : [],
+                $options['assessment_session_id'] ?? null,
+                (string) ($options['audience'] ?? $form->audience ?? 'peserta'),
+                is_array($options['cleaning_rules'] ?? null) ? $options['cleaning_rules'] : [],
+                $chunkSize,
+            );
+        } catch (Throwable $e) {
+            $batch->update([
+                'status' => 'failed',
+                'finished_at' => now(),
+                'error_summary' => Str::limit('Import terhenti: '.$e->getMessage(), 2000),
+            ]);
+        }
+
+        return $batch->fresh() ?? $batch;
+    }
+
     public static function processBatch(
         SurveyImportBatch $batch,
         SurveyForm $form,
@@ -609,6 +719,7 @@ class SurveyResultImportService
         mixed $assessmentSessionId,
         string $audience,
         array $cleaningRules = [],
+        ?int $maxRowsToProcess = null,
     ): void {
         $path = $batch->path;
         $disk = $batch->disk;
@@ -639,12 +750,30 @@ class SurveyResultImportService
             $touchedSessionIds[(int) $assessmentSessionId] = true;
         }
 
-        $batch->update(['status' => 'processing', 'started_at' => now()]);
-        $success = (int) $batch->success_rows;
-        $failed = (int) $batch->failed_rows;
+        $batch->update(['status' => 'processing', 'started_at' => $batch->started_at ?? now()]);
+        $success = (int) $batch->rows()->where('status', 'success')->count();
+        $failed = (int) $batch->rows()->where('status', 'failed')->count();
+        $processedInThisCall = 0;
+        $completedAllRows = true;
+
+        $existingRowsByNumber = $batch->rows()
+            ->whereIn('status', ['success', 'failed'])
+            ->pluck('status', 'row_number')
+            ->all();
 
         foreach ($source['rows'] as $index => $row) {
             $rowNumber = $index + 2;
+            if (isset($existingRowsByNumber[$rowNumber])) {
+                unset($source['rows'][$index], $row);
+
+                continue;
+            }
+
+            if ($maxRowsToProcess !== null && $processedInThisCall >= $maxRowsToProcess) {
+                $completedAllRows = false;
+                break;
+            }
+
             $importRow = $batch->rows()->firstOrCreate(
                 ['row_number' => $rowNumber],
                 [
@@ -652,15 +781,6 @@ class SurveyResultImportService
                     'source_data' => self::rowAsAssoc($source['headers'], $row),
                 ],
             );
-
-            if ($importRow->status === 'success') {
-                unset($source['rows'][$index], $row, $importRow);
-                if ((($index + 1) % 25) === 0) {
-                    $batch->update(['processed_rows' => $index + 1, 'success_rows' => $success, 'failed_rows' => $failed]);
-                }
-
-                continue;
-            }
 
             $importRow->update([
                 'status' => 'processing',
@@ -710,7 +830,7 @@ class SurveyResultImportService
 
                     $resolvedSessionId = $assessmentSessionId;
                     $primaryGroupKey = $legacyMetadata['pelaksana'] ?? $legacyMetadata['execution_type'] ?? null;
-                    if ($sessionMode === 'split_by_execution' && ! empty($primaryGroupKey)) {
+                    if (in_array($sessionMode, ['split_by_execution', 'split_by_exam_event'], true) && ! empty($primaryGroupKey)) {
                         $rowOptions = $batchOptions;
                         if (! empty($legacyMetadata['pelaksana'])) {
                             $rowOptions['delivery_mode'] = 'ujian_daerah';
@@ -720,8 +840,9 @@ class SurveyResultImportService
                         if (! empty($legacyMetadata['location'])) {
                             $rowOptions['location'] = (string) $legacyMetadata['location'];
                         }
-                        $resolvedSessionId = self::resolveOrCreateSessionForExecutionType(
+                        $resolvedSessionId = self::resolveOrCreateSessionForExamEvent(
                             (string) $primaryGroupKey,
+                            $legacyMetadata,
                             $rowOptions,
                             (int) ($batch->uploaded_by ?: 0) ?: null,
                         );
@@ -780,9 +901,11 @@ class SurveyResultImportService
                 $failed++;
             }
 
-            if ((($index + 1) % 25) === 0 || ($index + 1) === count($source['rows'])) {
+            $processedInThisCall++;
+
+            if (($processedInThisCall % 20) === 0 || ($index + 1) === $totalRows) {
                 $batch->update([
-                    'processed_rows' => $index + 1,
+                    'processed_rows' => min($totalRows, $success + $failed),
                     'success_rows' => $success,
                     'failed_rows' => $failed,
                 ]);
@@ -791,6 +914,17 @@ class SurveyResultImportService
 
         foreach (array_keys($touchedSessionIds) as $syncedSessionId) {
             self::syncAssessmentSessionFromSubmissions((int) $syncedSessionId, $batch->id);
+        }
+
+        if (! $completedAllRows) {
+            $batch->update([
+                'status' => 'processing',
+                'processed_rows' => min($totalRows, $success + $failed),
+                'success_rows' => $success,
+                'failed_rows' => $failed,
+            ]);
+
+            return;
         }
 
         $batch->update([
@@ -900,7 +1034,7 @@ class SurveyResultImportService
 
                     $sessionId = $data['assessment_session_id'] ?? $version->form->assessment_session_id;
                     $primaryGroupKey = $legacyMetadata['pelaksana'] ?? $legacyMetadata['execution_type'] ?? null;
-                    if ($sessionMode === 'split_by_execution' && ! empty($primaryGroupKey)) {
+                    if (in_array($sessionMode, ['split_by_execution', 'split_by_exam_event'], true) && ! empty($primaryGroupKey)) {
                         $rowOptions = $data;
                         if (! empty($legacyMetadata['pelaksana'])) {
                             $rowOptions['delivery_mode'] = 'ujian_daerah';
@@ -910,8 +1044,9 @@ class SurveyResultImportService
                         if (! empty($legacyMetadata['location'])) {
                             $rowOptions['location'] = (string) $legacyMetadata['location'];
                         }
-                        $sessionId = self::resolveOrCreateSessionForExecutionType(
+                        $sessionId = self::resolveOrCreateSessionForExamEvent(
                             (string) $primaryGroupKey,
+                            $legacyMetadata,
                             $rowOptions,
                             $userId,
                         );
@@ -1011,11 +1146,21 @@ class SurveyResultImportService
         $metadata = [
             'created_via' => 'survey_result_import',
         ];
+        if (! empty($config['organizer_name'])) {
+            $metadata['organizer_name'] = (string) $config['organizer_name'];
+        }
         if (! empty($config['assessment_date'])) {
             $metadata['assessment_date'] = (string) $config['assessment_date'];
+            $metadata['assessment_dates'] = [(string) $config['assessment_date']];
         }
         if (! empty($config['assessment_date_end'])) {
             $metadata['assessment_date_end'] = (string) $config['assessment_date_end'];
+        }
+        if (! empty($config['proctors']) && is_array($config['proctors'])) {
+            $metadata['proctors'] = array_values(array_unique(array_filter($config['proctors'])));
+        }
+        if (! empty($config['locations']) && is_array($config['locations'])) {
+            $metadata['locations'] = array_values(array_unique(array_filter($config['locations'])));
         }
 
         return AssessmentSession::query()->create([
@@ -1030,6 +1175,203 @@ class SurveyResultImportService
             'created_by' => $userId,
             'metadata' => $metadata,
         ]);
+    }
+
+    /**
+     * Cari atau buat Sesi Ujian (AssessmentSession) berdasarkan kombinasi multi-kunci:
+     * 1. Pelaksana Uji Kompetensi / Data Pelaksanaan Ujian (kunci utama organisasi)
+     * 2. Tanggal Pelaksanaan Ujian (membedakan kejadian ujian antar tanggal)
+     * 3. Nama Pengawas Ujian & Lokasi Pelaksanaan (fallback toleransi ±2 hari bila tanggal selisih/kosong)
+     *
+     * Memastikan 3 file Excel terpisah (Peserta, Pengawas, Penyelenggara) otomatis terhubung ke sesi ujian yang sama.
+     */
+    public static function resolveOrCreateSessionForExamEvent(
+        string $executionType,
+        array $rowMetadata = [],
+        array $options = [],
+        ?int $userId = null,
+    ): int {
+        $executionType = self::normalizeOrganizerName($executionType);
+        $prefix = trim((string) ($options['session_prefix'] ?? ''));
+        $baseOrganizerName = $prefix !== '' && ! str_contains(Str::lower($executionType), Str::lower($prefix))
+            ? $prefix.' · '.$executionType
+            : $executionType;
+
+        $parsedDate = ! empty($rowMetadata['assessment_date'])
+            ? self::parseDate((string) $rowMetadata['assessment_date'])?->format('Y-m-d')
+            : null;
+        $proctorName = ! empty($rowMetadata['main_proctor'])
+            ? self::normalizeProctorName((string) $rowMetadata['main_proctor'])
+            : '';
+        $locationName = ! empty($rowMetadata['location'])
+            ? trim((string) preg_replace('/\s+/u', ' ', (string) $rowMetadata['location']))
+            : '';
+
+        $baseLower = Str::lower($baseOrganizerName);
+        $execLower = Str::lower($executionType);
+        $baseSlug = Str::limit(Str::slug($baseOrganizerName) ?: 'program-ujian', 80, '');
+        $rawSlug = Str::limit(Str::slug($executionType) ?: 'program-ujian', 80, '');
+
+        // Ambil seluruh kandidat AssessmentSession milik Pelaksana Uji Kompetensi ini
+        $candidates = AssessmentSession::query()
+            ->where(function ($query) use ($baseLower, $execLower, $baseSlug, $rawSlug, $executionType): void {
+                $query->whereRaw('LOWER(TRIM(name)) = ?', [$baseLower])
+                    ->orWhereRaw('LOWER(TRIM(name)) = ?', [$execLower])
+                    ->orWhereRaw('LOWER(TRIM(name)) LIKE ?', [$baseLower.' · %'])
+                    ->orWhereRaw('LOWER(TRIM(name)) LIKE ?', [$execLower.' · %'])
+                    ->orWhere('code', $baseSlug)
+                    ->orWhere('code', $rawSlug)
+                    ->orWhere('metadata->organizer_name', $executionType);
+            })
+            ->orderBy('id')
+            ->get();
+
+        $enrichMatchedSession = static function (AssessmentSession $matched) use ($executionType, $parsedDate, $proctorName, $locationName): int {
+            $meta = is_array($matched->metadata) ? $matched->metadata : [];
+            $changed = false;
+            if (empty($meta['organizer_name']) && $executionType !== '') {
+                $meta['organizer_name'] = $executionType;
+                $changed = true;
+            }
+            if ($parsedDate !== null) {
+                if (empty($meta['assessment_date'])) {
+                    $meta['assessment_date'] = $parsedDate;
+                    $meta['assessment_date_end'] = $parsedDate;
+                    $changed = true;
+                }
+                $dates = is_array($meta['assessment_dates'] ?? null) ? $meta['assessment_dates'] : [];
+                if (! in_array($parsedDate, $dates, true)) {
+                    $dates[] = $parsedDate;
+                    sort($dates);
+                    $meta['assessment_dates'] = array_values(array_unique($dates));
+                    $changed = true;
+                }
+            }
+            if ($proctorName !== '') {
+                $proctors = is_array($meta['proctors'] ?? null) ? $meta['proctors'] : [];
+                $proctorLowerList = array_map(static fn ($p): string => Str::lower(trim((string) $p)), $proctors);
+                if (! in_array(Str::lower($proctorName), $proctorLowerList, true)) {
+                    $proctors[] = $proctorName;
+                    $meta['proctors'] = array_values(array_unique(array_filter($proctors)));
+                    $changed = true;
+                }
+            }
+            if ($locationName !== '') {
+                $locs = is_array($meta['locations'] ?? null) ? $meta['locations'] : [];
+                if (! in_array($locationName, $locs, true)) {
+                    $locs[] = $locationName;
+                    $meta['locations'] = array_values(array_unique(array_filter($locs)));
+                    $changed = true;
+                }
+            }
+            if ($changed) {
+                $matched->update(['metadata' => $meta]);
+            }
+
+            return (int) $matched->id;
+        };
+
+        // TIER 1: Cocokkan Pelaksana + Tanggal Pelaksanaan (+ Prioritaskan kecocokan Nama Pengawas Ujian)
+        if ($parsedDate !== null) {
+            $dateMatches = [];
+            foreach ($candidates as $candidate) {
+                $meta = is_array($candidate->metadata) ? $candidate->metadata : [];
+                $sessionDate = $meta['assessment_date'] ?? null;
+                $sessionDates = is_array($meta['assessment_dates'] ?? null) ? $meta['assessment_dates'] : [];
+                if ($sessionDate === $parsedDate || in_array($parsedDate, $sessionDates, true)) {
+                    $dateMatches[] = $candidate;
+                }
+            }
+
+            if ($dateMatches !== []) {
+                if ($proctorName !== '') {
+                    $proctorLower = Str::lower($proctorName);
+                    foreach ($dateMatches as $dm) {
+                        $dmMeta = is_array($dm->metadata) ? $dm->metadata : [];
+                        $dmProctors = array_map(
+                            static fn ($p): string => Str::lower(trim((string) $p)),
+                            is_array($dmMeta['proctors'] ?? null) ? $dmMeta['proctors'] : [],
+                        );
+                        if (in_array($proctorLower, $dmProctors, true)) {
+                            return $enrichMatchedSession($dm);
+                        }
+                    }
+                }
+
+                return $enrichMatchedSession($dateMatches[0]);
+            }
+
+            // Jika ada kandidat sesi Pelaksana ini yang belum memiliki tanggal sama sekali, klaim sesi tersebut
+            foreach ($candidates as $candidate) {
+                $meta = is_array($candidate->metadata) ? $candidate->metadata : [];
+                if (empty($meta['assessment_date']) && empty($meta['assessment_dates'])) {
+                    return $enrichMatchedSession($candidate);
+                }
+            }
+        }
+
+        // TIER 2: Fallback Cerdas via Nama Pengawas Ujian + Toleransi Tanggal (±2 hari atau tanggal kosong)
+        if ($proctorName !== '') {
+            $proctorLower = Str::lower($proctorName);
+            foreach ($candidates as $candidate) {
+                $meta = is_array($candidate->metadata) ? $candidate->metadata : [];
+                $sessionProctors = array_map(
+                    static fn ($p): string => Str::lower(trim((string) $p)),
+                    is_array($meta['proctors'] ?? null) ? $meta['proctors'] : [],
+                );
+
+                $proctorMatched = in_array($proctorLower, $sessionProctors, true);
+                if (! $proctorMatched) {
+                    $proctorMatched = SurveySubmission::query()
+                        ->where('assessment_session_id', $candidate->id)
+                        ->whereRaw('LOWER(TRIM(main_proctor_name)) = ?', [$proctorLower])
+                        ->exists();
+                }
+
+                if ($proctorMatched) {
+                    if ($parsedDate === null) {
+                        return $enrichMatchedSession($candidate);
+                    }
+                    $sessionDate = $meta['assessment_date'] ?? null;
+                    if ($sessionDate) {
+                        try {
+                            $diffDays = abs(Carbon::parse($parsedDate)->diffInDays(Carbon::parse((string) $sessionDate)));
+                            if ($diffDays <= 2) {
+                                return $enrichMatchedSession($candidate);
+                            }
+                        } catch (Throwable) {
+                        }
+                    }
+                }
+            }
+        }
+
+        // Jika baris tidak punya tanggal pelaksanaan dan sudah ada kandidat sesi Pelaksana, gunakan kandidat terakhir
+        if ($parsedDate === null && $candidates->isNotEmpty()) {
+            return $enrichMatchedSession($candidates->last());
+        }
+
+        // TIER 3: Buat Sesi Ujian Baru untuk (Pelaksana + Tanggal Pelaksanaan) ini
+        $sessionDisplayName = $baseOrganizerName;
+        if ($candidates->isNotEmpty() && $parsedDate !== null) {
+            $formattedDate = Carbon::parse($parsedDate)->translatedFormat('d M Y');
+            $sessionDisplayName = "{$baseOrganizerName} · {$formattedDate}";
+        }
+
+        $created = self::createAssessmentSessionForImport([
+            'name' => $sessionDisplayName,
+            'organizer_name' => $executionType,
+            'delivery_mode' => $options['delivery_mode'] ?? 'online',
+            'location' => $locationName !== '' ? $locationName : ($options['location'] ?? null),
+            'questionnaire_type_id' => $options['questionnaire_type_id'] ?? null,
+            'questionnaire_level_id' => $options['questionnaire_level_id'] ?? null,
+            'assessment_date' => $parsedDate,
+            'assessment_date_end' => $parsedDate,
+            'proctors' => $proctorName !== '' ? [$proctorName] : [],
+            'locations' => $locationName !== '' ? [$locationName] : [],
+        ], $userId);
+
+        return (int) $created->id;
     }
 
     /**
@@ -1065,6 +1407,7 @@ class SurveyResultImportService
 
         $created = self::createAssessmentSessionForImport([
             'name' => $targetName,
+            'organizer_name' => $executionType,
             'delivery_mode' => $options['delivery_mode'] ?? 'online',
             'location' => $options['location'] ?? null,
             'questionnaire_type_id' => $options['questionnaire_type_id'] ?? null,
@@ -1136,7 +1479,7 @@ class SurveyResultImportService
 
     /**
      * Sinkronkan jadwal (starts_at / ends_at), lokasi, dan ringkasan metadata terstandarisasi
-     * pada AssessmentSession berdasarkan submission hasil import.
+     * serta matriks keterkaitan 3 file (Peserta ↔ Pengawas ↔ Penyelenggara) pada AssessmentSession.
      */
     public static function syncAssessmentSessionFromSubmissions(int $sessionId, ?int $batchId = null): void
     {
@@ -1148,7 +1491,7 @@ class SurveyResultImportService
         $submissions = SurveySubmission::query()
             ->where('assessment_session_id', $session->id)
             ->get([
-                'id', 'respondent_type', 'submitted_at', 'assessment_date',
+                'id', 'respondent_type', 'respondent_name', 'submitted_at', 'assessment_date',
                 'location', 'institution', 'execution_label', 'main_proctor_name',
                 'facilitator_name', 'has_issue', 'metadata',
             ]);
@@ -1164,40 +1507,116 @@ class SurveyResultImportService
         $proctors = [];
         $facilitators = [];
         $dates = [];
+        $relationsByProctor = [];
 
         foreach ($submissions as $sub) {
+            $subDateStr = $sub->assessment_date?->format('Y-m-d');
             if ($sub->assessment_date) {
                 $dates[] = $sub->assessment_date->copy();
             }
             $meta = is_array($sub->metadata) ? $sub->metadata : [];
+            if (! $subDateStr && ! empty($meta['assessment_date'])) {
+                $parsed = self::parseDate((string) $meta['assessment_date']);
+                if ($parsed) {
+                    $dates[] = $parsed;
+                    $subDateStr = $parsed->format('Y-m-d');
+                }
+            }
+
             if (! empty($meta['pelaksana'])) {
                 $organizers[] = self::normalizeOrganizerName((string) $meta['pelaksana']);
+            } elseif ($sub->execution_label && $session->delivery_mode === 'ujian_daerah') {
+                $organizers[] = self::normalizeOrganizerName((string) $sub->execution_label);
             }
+
             if (! empty($meta['execution_type'])) {
                 $executionTypes[] = self::normalizeOrganizerName((string) $meta['execution_type']);
             }
+
             $loc = $sub->location ?: ($meta['location'] ?? null);
+            $normLoc = '';
             if (! empty($loc)) {
-                $locations[] = trim((string) preg_replace('/\s+/u', ' ', (string) $loc));
+                $normLoc = trim((string) preg_replace('/\s+/u', ' ', (string) $loc));
+                $locations[] = $normLoc;
             }
+
             $inst = $sub->institution ?: ($meta['institution'] ?? null);
             if (! empty($inst)) {
                 $institutions[] = self::normalizeOrganizerName((string) $inst);
             }
-            $proc = $sub->main_proctor_name ?: ($meta['main_proctor'] ?? null);
+
+            $proc = $sub->main_proctor_name ?: ($meta['main_proctor'] ?? ($sub->respondent_type === 'pengawas' ? $sub->respondent_name : null));
+            $normProc = '';
             if (! empty($proc)) {
-                $proctors[] = self::normalizeProctorName((string) $proc);
-            }
-            $fac = $sub->facilitator_name ?: ($meta['facilitator'] ?? null);
-            if (! empty($fac)) {
-                $facilitators[] = self::normalizeProctorName((string) $fac);
-            }
-            if (! $sub->assessment_date && ! empty($meta['assessment_date'])) {
-                $parsed = self::parseDate((string) $meta['assessment_date']);
-                if ($parsed) {
-                    $dates[] = $parsed;
+                $normProc = self::normalizeProctorName((string) $proc);
+                if ($normProc !== '') {
+                    $proctors[] = $normProc;
                 }
             }
+
+            $fac = $sub->facilitator_name ?: ($meta['facilitator'] ?? null);
+            $normFac = '';
+            if (! empty($fac)) {
+                $normFac = self::normalizeProctorName((string) $fac);
+                if ($normFac !== '') {
+                    $facilitators[] = $normFac;
+                }
+            }
+
+            // Bangun matriks keterkaitan Pengawas ↔ Peserta ↔ Penyelenggara ↔ Lokasi ↔ Tanggal
+            $relKey = $normProc !== '' ? Str::lower($normProc) : '__unassigned__';
+            if (! isset($relationsByProctor[$relKey])) {
+                $relationsByProctor[$relKey] = [
+                    'proctor_name' => $normProc !== '' ? $normProc : 'Belum Tercantum',
+                    'dates' => [],
+                    'locations' => [],
+                    'facilitators' => [],
+                    'peserta_count' => 0,
+                    'pengawas_count' => 0,
+                    'pelaksana_count' => 0,
+                    'issues_count' => 0,
+                ];
+            }
+            if ($subDateStr) {
+                $relationsByProctor[$relKey]['dates'][$subDateStr] = true;
+            }
+            if ($normLoc !== '') {
+                $relationsByProctor[$relKey]['locations'][$normLoc] = true;
+            }
+            if ($normFac !== '') {
+                $relationsByProctor[$relKey]['facilitators'][$normFac] = true;
+            }
+            $rType = (string) ($sub->respondent_type ?: 'peserta');
+            if ($rType === 'peserta') {
+                $relationsByProctor[$relKey]['peserta_count']++;
+            } elseif ($rType === 'pengawas') {
+                $relationsByProctor[$relKey]['pengawas_count']++;
+            } elseif ($rType === 'pelaksana') {
+                $relationsByProctor[$relKey]['pelaksana_count']++;
+            }
+            if ($sub->has_issue) {
+                $relationsByProctor[$relKey]['issues_count']++;
+            }
+        }
+
+        $examRelations = [];
+        foreach ($relationsByProctor as $relKey => $rel) {
+            if ($relKey === '__unassigned__' && count($relationsByProctor) > 1 && $rel['peserta_count'] === 0 && $rel['pengawas_count'] === 0 && $rel['pelaksana_count'] === 0) {
+                continue;
+            }
+            $relDates = array_keys($rel['dates']);
+            sort($relDates);
+            $examRelations[] = [
+                'proctor_name' => $rel['proctor_name'],
+                'dates' => $relDates,
+                'locations' => array_keys($rel['locations']),
+                'facilitators' => array_keys($rel['facilitators']),
+                'peserta_count' => $rel['peserta_count'],
+                'pengawas_count' => $rel['pengawas_count'],
+                'pelaksana_count' => $rel['pelaksana_count'],
+                'issues_count' => $rel['issues_count'],
+                'is_fully_linked' => $rel['peserta_count'] > 0 && ($rel['pengawas_count'] > 0 || $rel['pelaksana_count'] > 0),
+            ];
         }
 
         $uniqueLocations = array_values(array_unique(array_filter($locations)));
@@ -1215,6 +1634,7 @@ class SurveyResultImportService
         $sessionMeta['institutions_count'] = count(array_unique(array_filter($institutions)));
         $sessionMeta['proctors'] = array_values(array_unique(array_filter(array_merge($existingProctors, $proctors))));
         $sessionMeta['facilitators'] = array_values(array_unique(array_filter(array_merge($existingFacilitators, $facilitators))));
+        $sessionMeta['exam_relations'] = $examRelations;
         if ($session->delivery_mode === 'online') {
             $sessionMeta['issue_handlers'] = array_values(array_unique(array_filter(array_merge($existingIssueHandlers, $importedIssueHandlers))));
         }
@@ -1256,6 +1676,87 @@ class SurveyResultImportService
         }
 
         $session->update($updates);
+    }
+
+    /**
+     * Rekonsiliasi & hubungkan ulang seluruh SurveySubmission (Peserta, Pengawas, Penyelenggara)
+     * yang sudah diimport agar menyatu ke AssessmentSession berdasarkan ujian yang mereka lalui:
+     * - Kunci Utama: Pelaksana Uji Kompetensi + Tanggal Pelaksanaan (bila $splitByExamDate = true)
+     * - Jembatan Relasi: Nama Pengawas Ujian (main_proctor_name) & Lokasi Pelaksanaan (location)
+     *
+     * @return array{relinked_submissions: int, synced_sessions: int, fully_linked_relations: int}
+     */
+    public static function reconcileExamSessions(bool $splitByExamDate = false, ?int $userId = null): array
+    {
+        $submissions = SurveySubmission::query()
+            ->whereNotNull('execution_label')
+            ->where('execution_label', '!=', '')
+            ->orderByRaw("CASE respondent_type WHEN 'pengawas' THEN 0 WHEN 'pelaksana' THEN 1 ELSE 2 END")
+            ->orderBy('id')
+            ->get();
+
+        $relinkedCount = 0;
+        $touchedSessionIds = [];
+
+        foreach ($submissions as $sub) {
+            $meta = is_array($sub->metadata) ? $sub->metadata : [];
+            $execLabel = self::normalizeOrganizerName((string) ($sub->execution_label ?: ($meta['pelaksana'] ?? $meta['execution_type'] ?? '')));
+            if ($execLabel === '') {
+                continue;
+            }
+
+            $deliveryMode = ! empty($meta['pelaksana']) || in_array($sub->respondent_type, ['pengawas', 'pelaksana'], true)
+                ? 'ujian_daerah'
+                : ($sub->assessmentSession?->delivery_mode ?: 'online');
+
+            $rowMeta = [
+                'pelaksana' => $deliveryMode === 'ujian_daerah' ? $execLabel : null,
+                'execution_type' => $deliveryMode === 'online' ? $execLabel : null,
+                'assessment_date' => $sub->assessment_date?->format('Y-m-d') ?: ($meta['assessment_date'] ?? null),
+                'main_proctor' => $sub->main_proctor_name ?: ($meta['main_proctor'] ?? ($sub->respondent_type === 'pengawas' ? $sub->respondent_name : null)),
+                'location' => $sub->location ?: ($meta['location'] ?? null),
+            ];
+
+            $targetSessionId = $splitByExamDate
+                ? self::resolveOrCreateSessionForExamEvent($execLabel, $rowMeta, ['delivery_mode' => $deliveryMode, 'location' => $rowMeta['location']], $userId)
+                : self::resolveOrCreateSessionForExecutionType($execLabel, ['delivery_mode' => $deliveryMode, 'location' => $rowMeta['location']], $userId);
+
+            if ((int) $sub->assessment_session_id !== $targetSessionId) {
+                $oldSessionId = $sub->assessment_session_id;
+                $sub->update(['assessment_session_id' => $targetSessionId]);
+                if ($sub->issue) {
+                    $sub->issue->update(['assessment_session_id' => $targetSessionId]);
+                }
+                if ($oldSessionId) {
+                    $touchedSessionIds[(int) $oldSessionId] = true;
+                }
+                $relinkedCount++;
+            }
+
+            $touchedSessionIds[$targetSessionId] = true;
+        }
+
+        // Pastikan seluruh sesi yang ada di database juga tersinkronisasi matriks relasinya
+        foreach (AssessmentSession::query()->pluck('id') as $existingSessionId) {
+            $touchedSessionIds[(int) $existingSessionId] = true;
+        }
+
+        $fullyLinkedRelations = 0;
+        foreach (array_keys($touchedSessionIds) as $sessionId) {
+            self::syncAssessmentSessionFromSubmissions((int) $sessionId);
+            $freshSession = AssessmentSession::find((int) $sessionId);
+            foreach ((array) ($freshSession?->metadata['exam_relations'] ?? []) as $rel) {
+                if (! empty($rel['is_fully_linked'])) {
+                    $fullyLinkedRelations++;
+                }
+            }
+        }
+
+        return [
+            'relinked_submissions' => $relinkedCount,
+            'synced_sessions' => count($touchedSessionIds),
+            'fully_linked_relations' => $fullyLinkedRelations,
+        ];
     }
 
     /**

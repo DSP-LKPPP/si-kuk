@@ -90,6 +90,40 @@
             </div>
         </div>
     </div>
+
+    {{-- Strip Skema Penghubung 3 File Excel (Peserta ↔ Pengawas ↔ Penyelenggara) --}}
+    <div class="border-t border-slate-200/80 bg-white px-5 py-4 dark:border-slate-800 dark:bg-slate-900">
+        <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <div class="space-y-1">
+                <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-bold text-slate-800 dark:text-slate-200">
+                    <span class="rounded bg-indigo-100 px-2 py-0.5 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">🔗 Cara Menggabungkan 3 File Terpisah</span>
+                    <span>1. Pelaksana Uji Kompetensi</span>
+                    <span class="text-slate-400">+</span>
+                    <span>2. Tanggal Pelaksanaan Ujian</span>
+                    <span class="text-slate-400">+</span>
+                    <span>3. Nama Pengawas Ujian</span>
+                    <span class="text-slate-400">+</span>
+                    <span>4. Lokasi Pelaksanaan (TUK)</span>
+                </div>
+                <p class="text-xs text-slate-500 dark:text-slate-400">
+                    Unggah file <strong>Peserta</strong>, <strong>Pengawas</strong>, dan <strong>Penyelenggara</strong> secara terpisah (urutan bebas). Sistem otomatis menyatukan ketiganya ke Sesi Ujian yang sama berdasarkan kesamaan <em>Pelaksana + Tanggal Pelaksanaan</em> serta menautkan <em>Pengawas</em> dengan <em>Peserta yang memilih nama pengawas tersebut</em>.
+                </p>
+            </div>
+
+            <div class="flex flex-shrink-0 flex-wrap items-center gap-2">
+                <button
+                    type="button"
+                    wire:click="reconcileImportedExamSessions(true)"
+                    wire:loading.attr="disabled"
+                    class="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white shadow-2xs transition hover:bg-emerald-500 disabled:opacity-50"
+                    title="Kelompokkan & hubungkan otomatis data berdasarkan Pelaksana + Tanggal Pelaksanaan + Pengawas"
+                >
+                    <x-filament::icon icon="heroicon-o-arrows-right-left" class="h-4 w-4" />
+                    <span>Sinkronkan & Hubungkan Relasi Ujian</span>
+                </button>
+            </div>
+        </div>
+    </div>
 </div>
 
 {{-- INTERACTIVE MODAL: STANDAR GOOGLE FORM BERDASARKAN DATABASE --}}

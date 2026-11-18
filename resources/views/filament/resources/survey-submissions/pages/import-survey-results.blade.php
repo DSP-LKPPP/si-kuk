@@ -29,16 +29,42 @@
 
         @include('filament.resources.survey-submissions.partials.google-form-standard')
 
+        @if($importBatchId && ! $importFinished)
+            <div wire:poll.2s="refreshImportProgress" aria-hidden="true" style="display:none"></div>
+        @endif
+
         {{ $this->form }}
 
-        @if($hasPreview && ! $previewDialogOpen)
-            <div class="import-reopen-preview">
-                <div><strong>Preview file sudah tersedia</strong><p>Buka kembali dialog untuk melihat analisis atau isi file seperti spreadsheet.</p></div>
-                <button type="button" wire:click="openPreviewDialog">Buka preview</button>
+        @if(($hasPreview || $importBatchId) && ! $previewDialogOpen)
+            <div class="import-reopen-preview {{ $importBatchId && $importFinished ? 'is-finished-banner' : ($importBatchId ? 'is-running-banner' : '') }}">
+                @if($importBatchId && ! $importFinished)
+                    <div>
+                        <strong>⏳ Import Batch #{{ $importBatchId }} sedang berjalan di latar belakang ({{ (int) ($importProgress['percent'] ?? 0) }}%)</strong>
+                        <p>{{ number_format((int) ($importProgress['processed'] ?? 0), 0, ',', '.') }} dari {{ number_format((int) ($importProgress['total'] ?? 0), 0, ',', '.') }} baris telah diproses ({{ number_format((int) ($importProgress['success'] ?? 0), 0, ',', '.') }} berhasil, {{ number_format((int) ($importProgress['failed'] ?? 0), 0, ',', '.') }} gagal).</p>
+                    </div>
+                    <button type="button" wire:click="openImportProgressDetail">Lihat progres</button>
+                @elseif($importBatchId && $importFinished)
+                    <div>
+                        <strong>
+                            @if(($importProgress['status'] ?? '') === 'failed')
+                                ✕ Import Batch #{{ $importBatchId }} Gagal Diproses
+                            @elseif((int) ($importProgress['failed'] ?? 0) > 0)
+                                ⚠️ Import Batch #{{ $importBatchId }} Selesai dengan Catatan
+                            @else
+                                ✓ Import Batch #{{ $importBatchId }} Selesai 100%!
+                            @endif
+                        </strong>
+                        <p>{{ number_format((int) ($importProgress['success'] ?? 0), 0, ',', '.') }} baris berhasil masuk ke database, {{ number_format((int) ($importProgress['failed'] ?? 0), 0, ',', '.') }} baris gagal.</p>
+                    </div>
+                    <button type="button" wire:click="openImportProgressDetail">Buka hasil import</button>
+                @else
+                    <div><strong>Preview file sudah tersedia</strong><p>Buka kembali dialog untuk melihat analisis atau isi file seperti spreadsheet.</p></div>
+                    <button type="button" wire:click="openPreviewDialog">Buka preview</button>
+                @endif
             </div>
         @endif
 
-        @if($hasPreview && $previewDialogOpen)
+        @if(($hasPreview || $importBatchId) && $previewDialogOpen)
             @php
                 $analysis = $preview['analysis'] ?? [];
                 $scoreColumns = $analysis['score_columns'] ?? [];
@@ -53,13 +79,53 @@
                     }
                     return $name;
                 };
+                $isBatchRunning = (bool) ($importBatchId && ! $importFinished);
+                $isBatchDone = (bool) ($importBatchId && $importFinished);
+                $batchStatus = (string) ($importProgress['status'] ?? '');
+                $batchFailedCount = (int) ($importProgress['failed'] ?? 0);
+                $batchSuccessCount = (int) ($importProgress['success'] ?? 0);
+                $batchPercent = (int) ($importProgress['percent'] ?? 0);
             @endphp
             <div class="import-preview-backdrop">
-                <section class="import-preview-dialog {{ $previewDialogMaximized ? 'is-maximized' : '' }} {{ $previewDialogMinimized ? 'is-minimized' : '' }}" role="dialog" aria-modal="true" aria-label="Preview file import">
+                <section class="import-preview-dialog {{ $previewDialogMaximized ? 'is-maximized' : '' }} {{ $previewDialogMinimized ? 'is-minimized' : '' }} {{ $isBatchDone ? ($batchStatus === 'failed' ? 'is-batch-failed' : ($batchFailedCount > 0 ? 'is-batch-warning' : 'is-batch-completed')) : ($isBatchRunning ? 'is-batch-running' : '') }}" role="dialog" aria-modal="true" aria-label="Preview file import">
                     <header class="import-preview-dialog-header">
-                        <div class="import-preview-dialog-title"><span class="import-preview-file-icon">▦</span><div><strong>Preview file import</strong><small>{{ $this->uploadedFileName() }} · {{ number_format((int) ($preview['total_rows'] ?? 0), 0, ',', '.') }} baris data</small></div></div>
+                        <div class="import-preview-dialog-title">
+                            @if($isBatchDone)
+                                @if($batchStatus === 'failed')
+                                    <span class="import-preview-file-icon" style="background:#fee2e2;color:#dc2626;">✕</span>
+                                @elseif($batchFailedCount > 0)
+                                    <span class="import-preview-file-icon" style="background:#fef3c7;color:#d97706;">!</span>
+                                @else
+                                    <span class="import-preview-file-icon" style="background:#dcfce7;color:#15803d;">✓</span>
+                                @endif
+                                <div>
+                                    <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
+                                        <strong>{{ $batchStatus === 'failed' ? 'Import Gagal' : ($batchFailedCount > 0 ? 'Import Selesai dengan Catatan' : 'Import Selesai!') }}</strong>
+                                        <span class="import-header-status-pill {{ $batchStatus === 'failed' ? 'is-danger' : ($batchFailedCount > 0 ? 'is-warning' : 'is-success') }}">
+                                            {{ $batchStatus === 'failed' ? '✕ Gagal' : ($batchFailedCount > 0 ? "⚠️ {$batchSuccessCount} Berhasil · {$batchFailedCount} Gagal" : "✓ {$batchSuccessCount} Baris Berhasil") }}
+                                        </span>
+                                    </div>
+                                    <small>{{ $this->uploadedFileName() }} · Batch #{{ $importBatchId }}</small>
+                                </div>
+                            @elseif($isBatchRunning)
+                                <span class="import-preview-file-icon is-pulsing-icon" style="background:#dbeafe;color:#2563eb;">↻</span>
+                                <div>
+                                    <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
+                                        <strong>Memproses Import Batch #{{ $importBatchId }}</strong>
+                                        <span class="import-header-status-pill is-running">{{ $batchPercent }}% berjalan</span>
+                                    </div>
+                                    <small>{{ $this->uploadedFileName() }} · {{ number_format((int) ($importProgress['processed'] ?? 0), 0, ',', '.') }} / {{ number_format((int) ($importProgress['total'] ?? 0), 0, ',', '.') }} baris</small>
+                                </div>
+                            @else
+                                <span class="import-preview-file-icon">▦</span>
+                                <div>
+                                    <strong>Preview file import</strong>
+                                    <small>{{ $this->uploadedFileName() }} · {{ number_format((int) ($preview['total_rows'] ?? 0), 0, ',', '.') }} baris data</small>
+                                </div>
+                            @endif
+                        </div>
                         <div class="import-window-controls">
-                            <button type="button" wire:click="minimizePreviewDialog" title="Minimalkan" aria-label="Minimalkan dialog">−</button>
+                            <button type="button" wire:click="minimizePreviewDialog" title="{{ $previewDialogMinimized ? 'Pulihkan dialog' : 'Minimalkan ke pojok layar' }}" aria-label="Minimalkan dialog">{{ $previewDialogMinimized ? '▲' : '−' }}</button>
                             <button type="button" wire:click="maximizePreviewDialog" title="Maksimalkan / pulihkan" aria-label="Maksimalkan dialog">{{ $previewDialogMaximized ? '❐' : '□' }}</button>
                             <button type="button" wire:click="closePreviewDialog" title="Tutup" aria-label="Tutup dialog">×</button>
                         </div>
@@ -67,11 +133,24 @@
 
                     @if(! $previewDialogMinimized)
                         <nav class="import-preview-tabs" aria-label="Tab preview">
-                            <button type="button" wire:click="setPreviewTab('analysis')" class="{{ $previewTab === 'analysis' ? 'is-active' : '' }}"><span>◔</span> Analisis awal</button>
-                            <button type="button" wire:click="setPreviewTab('cleaning')" class="{{ $previewTab === 'cleaning' ? 'is-active' : '' }}"><span>✎</span> Pembersihan data <small>{{ $this->cleaningIssueCount() > 0 ? $this->cleaningIssueCount().' perlu ditinjau' : count($cleaningProfiles).' kolom' }}</small></button>
-                            <button type="button" wire:click="setPreviewTab('configuration')" class="{{ $previewTab === 'configuration' ? 'is-active' : '' }}"><span>⚙</span> Persiapan data</button>
-                            <button type="button" wire:click="setPreviewTab('preview')" class="{{ $previewTab === 'preview' ? 'is-active' : '' }}"><span>▦</span> Preview file <small>{{ count($preview['headers'] ?? []) }} kolom</small></button>
-                            @if($importBatchId)<button type="button" wire:click="setPreviewTab('progress')" class="{{ $previewTab === 'progress' ? 'is-active' : '' }}"><span>↗</span> Progres import</button>@endif
+                            @if($hasPreview)
+                                <button type="button" wire:click="setPreviewTab('analysis')" class="{{ $previewTab === 'analysis' ? 'is-active' : '' }}"><span>◔</span> Analisis awal</button>
+                                <button type="button" wire:click="setPreviewTab('cleaning')" class="{{ $previewTab === 'cleaning' ? 'is-active' : '' }}"><span>✎</span> Pembersihan data <small>{{ $this->cleaningIssueCount() > 0 ? $this->cleaningIssueCount().' perlu ditinjau' : count($cleaningProfiles).' kolom' }}</small></button>
+                                <button type="button" wire:click="setPreviewTab('configuration')" class="{{ $previewTab === 'configuration' ? 'is-active' : '' }}"><span>⚙</span> Persiapan data</button>
+                                <button type="button" wire:click="setPreviewTab('preview')" class="{{ $previewTab === 'preview' ? 'is-active' : '' }}"><span>▦</span> Preview file <small>{{ count($preview['headers'] ?? []) }} kolom</small></button>
+                            @endif
+                            @if($importBatchId)
+                                <button type="button" wire:click="setPreviewTab('progress')" class="{{ $previewTab === 'progress' ? 'is-active' : '' }}">
+                                    <span>↗</span> Progres import
+                                    @if($isBatchRunning)
+                                        <small style="background:#dbeafe;color:#1d4ed8;font-weight:800;">⏳ {{ $batchPercent }}%</small>
+                                    @elseif($isBatchDone)
+                                        <small style="background:{{ $batchStatus === 'failed' ? '#fee2e2' : ($batchFailedCount > 0 ? '#fef3c7' : '#dcfce7') }};color:{{ $batchStatus === 'failed' ? '#b91c1c' : ($batchFailedCount > 0 ? '#b45309' : '#15803d') }};font-weight:800;">
+                                            {{ $batchStatus === 'failed' ? '✕ Gagal' : ($batchFailedCount > 0 ? '⚠️ Catatan' : '✓ Selesai') }}
+                                        </small>
+                                    @endif
+                                </button>
+                            @endif
                         </nav>
                         <div class="import-preview-dialog-body">
                             @if($cleaningReviewDialogOpen)
@@ -96,7 +175,42 @@
                                         <article><span>Kolom metadata</span><strong>{{ number_format((int) ($analysis['metadata_count'] ?? 0), 0, ',', '.') }}</strong><small>Tanggal, lokasi, nama, dll.</small></article>
                                     </div>
                                     @if(!empty($analysis['audience_hint']))
-                                        <div class="import-warning"><strong>Petunjuk jenis responden:</strong> sistem mendeteksi banyak kolom terkait {{ $analysis['audience_hint'] === 'pengawas' ? 'Pengawas Ujian' : 'Pelaksana Uji Kompetensi' }}. Pastikan pilihan <em>Template responden</em> sesuai sebelum import.</div>
+                                        <div class="import-warning"><strong>Petunjuk jenis responden:</strong> sistem mendeteksi banyak kolom terkait {{ $analysis['audience_hint'] === 'pengawas' ? 'Pengawas Ujian' : ($analysis['audience_hint'] === 'pelaksana' ? 'Penyelenggara / Pelaksana Uji Kompetensi' : 'Peserta Ujian') }}. Pastikan pilihan <em>Template responden</em> sesuai sebelum import.</div>
+                                    @endif
+
+                                    @if(!empty($analysis['exam_events_preview']))
+                                        <div class="import-detected-columns" style="margin-bottom:14px;">
+                                            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+                                                <h3 style="margin:0;">🔗 Kunci Penghubung Sesi Ujian Terdeteksi ({{ number_format((int) ($analysis['exam_events_count'] ?? count($analysis['exam_events_preview'])), 0, ',', '.') }} kombinasi Pelaksana + Tanggal)</h3>
+                                                <span style="font-size:11px;font-weight:700;color:#059669;background:#ecfdf5;padding:3px 9px;border-radius:999px;border:1px solid #a7f3d0;">
+                                                    ✓ Siap digabungkan otomatis lintas file Peserta · Pengawas · Penyelenggara
+                                                </span>
+                                            </div>
+                                            <div style="overflow-x:auto;border:1px solid #e2e8f0;border-radius:10px;">
+                                                <table style="width:100%;border-collapse:collapse;font-size:12px;">
+                                                    <thead>
+                                                        <tr style="background:#f8fafc;text-align:left;border-bottom:1px solid #e2e8f0;color:#475569;">
+                                                            <th style="padding:8px 12px;">Pelaksana Uji Kompetensi</th>
+                                                            <th style="padding:8px 12px;">Tanggal Pelaksanaan</th>
+                                                            <th style="padding:8px 12px;">Pengawas Ujian Terdeteksi</th>
+                                                            <th style="padding:8px 12px;">Lokasi Pelaksanaan (TUK)</th>
+                                                            <th style="padding:8px 12px;text-align:right;">Baris</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody>
+                                                        @foreach(array_slice($analysis['exam_events_preview'], 0, 8) as $evt)
+                                                            <tr style="border-bottom:1px solid #f1f5f9;">
+                                                                <td style="padding:7px 12px;font-weight:700;color:#0f172a;">{{ $evt['organizer'] }}</td>
+                                                                <td style="padding:7px 12px;font-family:monospace;color:#2563eb;font-weight:700;">{{ $evt['date'] ?: '—' }}</td>
+                                                                <td style="padding:7px 12px;color:#334155;">{{ !empty($evt['proctors']) ? implode(', ', array_slice($evt['proctors'], 0, 3)) : '—' }}</td>
+                                                                <td style="padding:7px 12px;color:#475569;">{{ !empty($evt['locations']) ? implode(' · ', array_slice($evt['locations'], 0, 2)) : '—' }}</td>
+                                                                <td style="padding:7px 12px;text-align:right;font-weight:700;">{{ $evt['row_count'] }}</td>
+                                                            </tr>
+                                                        @endforeach
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                        </div>
                                     @endif
                                     @if(count($scoreColumns))
                                         <div class="import-chart-panel">
@@ -418,11 +532,46 @@
                                 @elseif($previewTab === 'cleaning')<button type="button" class="import-secondary-btn" wire:click="setPreviewTab('analysis')">← Analisis awal</button><button type="button" class="import-primary-btn" wire:click="setPreviewTab('configuration')" aria-disabled="{{ $this->hasCleaningIssues() ? 'true' : 'false' }}" aria-describedby="cleaning-continue-help">Lanjut Persiapan data →</button>
                                 @elseif($previewTab === 'configuration')<button type="button" class="import-secondary-btn" wire:click="setPreviewTab('cleaning')">← Pembersihan data</button><button type="button" class="import-primary-btn" wire:click="setPreviewTab('preview')">Periksa preview →</button>
                                 @elseif($previewTab === 'preview')<button type="button" class="import-secondary-btn" wire:click="setPreviewTab('configuration')">← Persiapan data</button><button type="button" class="import-primary-btn" wire:click="importResults">Mulai import</button>
-                                @else<button type="button" class="import-secondary-btn" wire:click="closePreviewDialog">Tutup dialog</button><button type="button" class="import-primary-btn" wire:click="setPreviewTab('preview')">Kembali ke preview</button>@endif
+                                @else
+                                    <button type="button" class="import-secondary-btn" wire:click="minimizePreviewDialog">Minimalkan ke pojok</button>
+                                    @if($hasPreview)
+                                        <button type="button" class="import-primary-btn" wire:click="setPreviewTab('preview')">Kembali ke preview</button>
+                                    @else
+                                        <button type="button" class="import-primary-btn" wire:click="closePreviewDialog">Selesai & Tutup</button>
+                                    @endif
+                                @endif
                             </div>
                         </footer>
                     @else
-                        <div class="import-minimized-bar"><span>Preview siap — {{ number_format((int) ($preview['total_rows'] ?? 0), 0, ',', '.') }} baris, {{ count($preview['headers'] ?? []) }} kolom</span><button type="button" wire:click="minimizePreviewDialog">Pulihkan</button><button type="button" wire:click="closePreviewDialog">Tutup</button></div>
+                        @if($importBatchId)
+                            <div class="import-minimized-dock">
+                                <div class="import-minimized-progress-track">
+                                    <span
+                                        class="{{ $isBatchDone ? ($batchStatus === 'failed' ? 'is-danger' : ($batchFailedCount > 0 ? 'is-warning' : 'is-success')) : 'is-running' }}"
+                                        style="width: {{ $isBatchDone ? 100 : max(4, $batchPercent) }}%"
+                                    ></span>
+                                </div>
+                                <div class="import-minimized-bar">
+                                    <span>
+                                        @if($isBatchDone)
+                                            @if($batchStatus === 'failed')
+                                                <strong style="color:#dc2626;">✕ Import gagal diproses</strong> — klik <em>Lihat Detail</em> untuk memeriksa pesan error.
+                                            @elseif($batchFailedCount > 0)
+                                                <strong style="color:#d97706;">⚠️ Selesai dengan catatan</strong> — <b>{{ number_format($batchSuccessCount, 0, ',', '.') }}</b> berhasil, <b style="color:#dc2626;">{{ number_format($batchFailedCount, 0, ',', '.') }}</b> gagal.
+                                            @else
+                                                <strong style="color:#15803d;">✓ Import Selesai 100%!</strong> — seluruh <b>{{ number_format($batchSuccessCount, 0, ',', '.') }}</b> baris berhasil masuk.
+                                            @endif
+                                        @else
+                                            <strong style="color:#2563eb;">⏳ Sedang mengimport ({{ $batchPercent }}%)</strong> — {{ number_format((int) ($importProgress['processed'] ?? 0), 0, ',', '.') }} dari {{ number_format((int) ($importProgress['total'] ?? 0), 0, ',', '.') }} baris.
+                                        @endif
+                                    </span>
+                                    <button type="button" class="import-min-primary-btn" wire:click="openImportProgressDetail">Lihat Detail</button>
+                                    <button type="button" wire:click="closePreviewDialog">Tutup</button>
+                                </div>
+                            </div>
+                        @else
+                            <div class="import-minimized-bar"><span>Preview siap — {{ number_format((int) ($preview['total_rows'] ?? 0), 0, ',', '.') }} baris, {{ count($preview['headers'] ?? []) }} kolom</span><button type="button" wire:click="minimizePreviewDialog">Pulihkan</button><button type="button" wire:click="closePreviewDialog">Tutup</button></div>
+                        @endif
                     @endif
                 </section>
             </div>
@@ -786,7 +935,27 @@
 
         .import-config-tab{display:grid;gap:14px}.import-config-intro{padding:14px 16px;border:1px solid #dce7fa;border-radius:12px;background:#f5f8ff}.import-config-intro strong{font-size:13px}.import-config-intro p{margin:5px 0 0;font-size:11px;line-height:1.65;color:#6f8098}.import-config-list{display:grid;gap:10px}.import-config-row,.import-question-config{display:grid;gap:12px;padding:14px;border:1px solid #e2e8f1;border-radius:12px;background:#fff}.import-config-row{grid-template-columns:minmax(0,1fr) minmax(230px,.9fr);align-items:center}.import-config-row>div{display:grid;gap:5px;min-width:0}.import-config-row small,.import-question-config-head small{font-size:9px;letter-spacing:.07em;color:#8090a5;font-weight:800}.import-config-row strong,.import-question-config-head strong{font-size:11px;line-height:1.6;overflow-wrap:anywhere}.import-config-row label,.import-question-config label{display:grid;gap:6px;font-size:10px;font-weight:750;color:#526680}.import-config-row select,.import-question-config select,.import-question-config input,.import-question-config textarea{width:100%;min-width:0;border:1px solid #d7e0ec;border-radius:8px;padding:9px 10px;background:#fff;color:#273b57;font-size:11px;font-weight:500}.import-question-config-head{display:flex;align-items:center;gap:10px}.import-question-config-head>span{display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:9px;background:#edf3ff;color:#315fe8;font-size:10px;font-weight:850}.import-config-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.import-progress-tab{display:grid;gap:15px}.import-progress-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.import-progress-heading span{font-size:9px;letter-spacing:.1em;font-weight:850;color:#4169e1}.import-progress-heading h3{margin:5px 0;font-size:16px;font-weight:800}.import-progress-heading p,.import-progress-caption{font-size:11px;color:#71819a}.import-progress-heading>strong{font-size:26px;font-weight:850;color:#315fe8}.import-progress-track{height:11px;border-radius:20px;overflow:hidden;background:#e9eef6}.import-progress-track span{display:block;height:100%;border-radius:20px;background:linear-gradient(90deg,#4169e1,#19a58b);transition:width .4s}.import-progress-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.import-progress-kpis article{display:grid;gap:7px;padding:15px;border:1px solid #e2e8f1;border-radius:12px;background:#fbfcff}.import-progress-kpis small{font-size:10px;color:#71819a}.import-progress-kpis strong{font-size:24px;font-weight:850;color:#203653}.import-progress-kpis article:nth-child(1) strong{color:#139365}.import-progress-kpis article:nth-child(2) strong{color:#d94856}.import-progress-finished{padding:14px;border:1px solid #ccebdc;border-radius:12px;background:#f0fbf5}.import-progress-finished strong{font-size:12px;color:#087443}.import-progress-finished p{font-size:11px;color:#5d7c6e;margin:5px 0}.import-progress-finished a{font-size:11px;color:#087443;font-weight:800}.dark .import-config-intro,.dark .import-config-row,.dark .import-question-config,.dark .import-progress-kpis article{background:#172235;border-color:#344258}.dark .import-config-intro strong,.dark .import-config-row strong,.dark .import-question-config-head strong,.dark .import-question-config label,.dark .import-progress-heading h3,.dark .import-progress-kpis strong{color:#e6edf8}.dark .import-config-intro p,.dark .import-config-row label,.dark .import-question-config-head small,.dark .import-progress-kpis small{color:#a1b0c4}.dark .import-config-row select,.dark .import-question-config select,.dark .import-question-config input,.dark .import-question-config textarea{background:#111b2b;border-color:#344258;color:#e6edf8}.dark .import-progress-track{background:#29374c}.dark .import-progress-finished{background:#122c25;border-color:#285a48}.dark .import-progress-finished strong,.dark .import-progress-finished a{color:#8fe0bd}.dark .import-progress-finished p{color:#aacabb}
         @media(max-width:700px){.import-config-row{grid-template-columns:1fr}.import-config-two{grid-template-columns:1fr}.import-progress-kpis{gap:7px}.import-progress-kpis article{padding:10px}.import-progress-kpis strong{font-size:20px}}
-
+        .import-header-status-pill{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;font-size:10px;font-weight:800;letter-spacing:.01em}
+        .import-header-status-pill.is-running{background:#dbeafe;color:#1d4ed8}
+        .import-header-status-pill.is-success{background:#dcfce7;color:#15803d;border:1px solid #86efac}
+        .import-header-status-pill.is-warning{background:#fef3c7;color:#b45309;border:1px solid #fcd34d}
+        .import-header-status-pill.is-danger{background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5}
+        .import-preview-dialog.is-minimized.is-batch-completed{border:2px solid #22c55e;box-shadow:0 20px 50px rgba(22,163,74,.25)}
+        .import-preview-dialog.is-minimized.is-batch-warning{border:2px solid #f59e0b;box-shadow:0 20px 50px rgba(245,158,11,.22)}
+        .import-preview-dialog.is-minimized.is-batch-failed{border:2px solid #ef4444;box-shadow:0 20px 50px rgba(239,68,68,.22)}
+        .import-preview-dialog.is-minimized.is-batch-running{border:2px solid #3b82f6;box-shadow:0 20px 50px rgba(59,130,246,.22)}
+        .import-minimized-dock{display:flex;flex-direction:column}
+        .import-minimized-progress-track{height:5px;width:100%;background:#e2e8f0;overflow:hidden}
+        .import-minimized-progress-track>span{display:block;height:100%;transition:width .35s ease}
+        .import-minimized-progress-track>span.is-running{background:linear-gradient(90deg,#2563eb,#06b6d4)}
+        .import-minimized-progress-track>span.is-success{background:linear-gradient(90deg,#16a34a,#10b981)}
+        .import-minimized-progress-track>span.is-warning{background:linear-gradient(90deg,#f59e0b,#eab308)}
+        .import-minimized-progress-track>span.is-danger{background:linear-gradient(90deg,#dc2626,#ef4444)}
+        .import-min-primary-btn{background:#2563eb !important;color:#fff !important;border-color:#2563eb !important}
+        .import-reopen-preview.is-finished-banner{background:#f0fdf4;border-color:#86efac}
+        .import-reopen-preview.is-running-banner{background:#eff6ff;border-color:#93c5fd}
+        @keyframes importSpinPulse{0%{transform:rotate(0deg)}100%{transform:rotate(360deg)}}
+        .is-pulsing-icon{animation:importSpinPulse 2.2s linear infinite}
     </style>
 
     <script src="https://code.highcharts.com/highcharts.js"></script>

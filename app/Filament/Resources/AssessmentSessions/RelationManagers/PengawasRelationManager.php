@@ -67,6 +67,29 @@ class PengawasRelationManager extends RelationManager
                     ->toggleable(),
                 TextColumn::make('location')->label('Lokasi TUK')->searchable()->sortable()->placeholder('—')->toggleable(),
                 TextColumn::make('assessment_date')->label('Tgl. Pelaksanaan')->date('d M Y')->sortable()->placeholder('—')->toggleable(),
+                TextColumn::make('supervised_participants_summary')
+                    ->label('Relasi Peserta & Penyelenggara')
+                    ->badge()
+                    ->color('info')
+                    ->state(function (SurveySubmission $record): string {
+                        $proctorName = trim((string) ($record->respondent_name ?: $record->main_proctor_name));
+                        if ($proctorName === '' || ! $record->assessment_session_id) {
+                            return '—';
+                        }
+                        $pesertaCount = SurveySubmission::query()
+                            ->where('assessment_session_id', $record->assessment_session_id)
+                            ->where('respondent_type', 'peserta')
+                            ->whereRaw('LOWER(TRIM(main_proctor_name)) = ?', [mb_strtolower($proctorName)])
+                            ->count();
+                        $pelaksanaCount = SurveySubmission::query()
+                            ->where('assessment_session_id', $record->assessment_session_id)
+                            ->where('respondent_type', 'pelaksana')
+                            ->whereRaw('LOWER(TRIM(main_proctor_name)) = ?', [mb_strtolower($proctorName)])
+                            ->count();
+
+                        return "{$pesertaCount} Peserta · {$pelaksanaCount} Penyelenggara";
+                    })
+                    ->toggleable(),
                 TextColumn::make('has_issue')
                     ->label('Kendala')
                     ->badge()

@@ -283,7 +283,65 @@
         </template>
     </div>
 
-    {{-- CARD 2: OTHER SCHEDULES ON SELECTED DATE RANGE (CONFLICT / SIBLING INSPECTOR) --}}
+    {{-- CARD 2: MATRIKS KETERKAITAN 3 FILE (PENGAWAS ↔ PESERTA ↔ PENYELENGGARA) --}}
+    @php
+        $examRelations = is_array($record?->metadata['exam_relations'] ?? null) ? $record->metadata['exam_relations'] : [];
+    @endphp
+    @if($record && count($examRelations) > 0)
+        <div class="overflow-hidden rounded-2xl border border-indigo-200/80 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-2.5 dark:border-slate-800">
+                <div>
+                    <h4 class="text-xs font-bold text-slate-900 dark:text-white">🔗 Relasi Pengawas · Peserta · Penyelenggara</h4>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400">Terhubung dari Pelaksana + Tgl. Ujian + Nama Pengawas</p>
+                </div>
+                <span class="rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-bold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
+                    {{ count($examRelations) }} grup pengawas
+                </span>
+            </div>
+
+            <div class="mt-3 max-h-64 space-y-2 overflow-y-auto pr-1">
+                @foreach($examRelations as $rel)
+                    <div class="rounded-xl border border-slate-200/80 bg-slate-50/60 p-2.5 text-xs dark:border-slate-800 dark:bg-slate-800/40">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="font-bold text-slate-900 dark:text-white">
+                                👤 {{ $rel['proctor_name'] ?? 'Pengawas' }}
+                            </span>
+                            @if(!empty($rel['is_fully_linked']))
+                                <span class="rounded bg-emerald-100 px-1.5 py-0.5 text-[9px] font-bold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+                                    ✓ Terhubung
+                                </span>
+                            @endif
+                        </div>
+
+                        <div class="mt-1.5 flex flex-wrap items-center gap-1.5 text-[10px]">
+                            <span class="rounded bg-sky-100 px-1.5 py-0.5 font-bold text-sky-800 dark:bg-sky-950 dark:text-sky-300">
+                                {{ (int) ($rel['peserta_count'] ?? 0) }} Peserta
+                            </span>
+                            <span class="rounded bg-amber-100 px-1.5 py-0.5 font-bold text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+                                {{ (int) ($rel['pengawas_count'] ?? 0) }} Pengawas
+                            </span>
+                            <span class="rounded bg-purple-100 px-1.5 py-0.5 font-bold text-purple-800 dark:bg-purple-950 dark:text-purple-300">
+                                {{ (int) ($rel['pelaksana_count'] ?? 0) }} Penyelenggara
+                            </span>
+                        </div>
+
+                        @if(!empty($rel['dates']) || !empty($rel['locations']))
+                            <div class="mt-1.5 text-[10px] text-slate-500 dark:text-slate-400">
+                                @if(!empty($rel['dates']))
+                                    <span>📅 {{ implode(', ', array_slice($rel['dates'], 0, 2)) }}</span>
+                                @endif
+                                @if(!empty($rel['locations']))
+                                    <span> · 📍 {{ implode(' · ', array_slice($rel['locations'], 0, 2)) }}</span>
+                                @endif
+                            </div>
+                        @endif
+                    </div>
+                @endforeach
+            </div>
+        </div>
+    @endif
+
+    {{-- CARD 3: OTHER SCHEDULES ON SELECTED DATE RANGE (CONFLICT / SIBLING INSPECTOR) --}}
     <div class="overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <div class="flex items-center justify-between border-b border-slate-100 pb-2.5 dark:border-slate-800">
             <div>

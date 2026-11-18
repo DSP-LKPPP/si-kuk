@@ -106,13 +106,45 @@ class ImportSurveyResults extends Page implements HasForms
             'questionnaire_type_id' => $defaultTypeId,
             'questionnaire_level_id' => $defaultLevelId,
         ]);
+
+        // Pulihkan otomatis progres import yang sedang berjalan (atau baru selesai) saat pengguna kembali dari menu lain
+        $dismissedBatchId = (int) session('dismissed_import_batch_id', 0);
+        $recentBatch = SurveyImportBatch::query()
+            ->when(auth()->id(), fn ($q, $uid) => $q->where('uploaded_by', $uid))
+            ->where(function ($q): void {
+                $q->whereIn('status', ['queued', 'processing'])
+                    ->orWhere('finished_at', '>=', now()->subMinutes(5));
+            })
+            ->latest('id')
+            ->first();
+
+        if ($recentBatch && ($recentBatch->id !== $dismissedBatchId || in_array($recentBatch->status, ['queued', 'processing'], true))) {
+            $this->importBatchId = $recentBatch->id;
+            $this->importProgress = $this->progressFromBatch($recentBatch);
+            $this->importFinished = in_array($recentBatch->status, ['completed', 'completed_with_errors', 'failed'], true);
+            $this->previewTab = 'progress';
+            $this->previewDialogOpen = true;
+            $this->previewDialogMinimized = true;
+            if ($this->importFinished && $recentBatch->failed_rows > 0) {
+                $this->importFailedRows = $recentBatch->rows()
+                    ->where('status', 'failed')
+                    ->orderBy('row_number')
+                    ->limit(12)
+                    ->get(['row_number', 'error_message', 'source_data'])
+                    ->map(fn ($row): array => [
+                        'row_number' => $row->row_number,
+                        'error_message' => $row->error_message,
+                        'source_data' => $row->source_data,
+                    ])->all();
+            }
+        }
     }
 
     public function form(Schema $schema): Schema
     {
         return $schema->statePath('data')->components([
             Section::make('1. Sumber hasil & Data Pelaksana Ujian')
-                ->description('Unggah file hasil kuesioner. Sistem dapat mengelompokkan data otomatis berdasarkan kolom "Pelaksana Uji Kompetensi" (Ujian Daerah / Onsite) atau "Data pelaksanaan Ujian" (Ujian Online) sehingga semua file Peserta, Pengawas, dan Penyelenggara menyatu ke Pelaksana yang sama tanpa redundansi.')
+                ->description('Unggah file hasil kuesioner. Sistem otomatis mengelompokkan dan menghubungkan file Peserta, Pengawas, dan Penyelenggara berdasarkan kombinasi Pelaksana Uji Kompetensi + Tanggal Pelaksanaan + Nama Pengawas + Lokasi.')
                 ->schema([
                     FileUpload::make('file')->label('File hasil Excel / CSV')->disk('local')->directory('survey-result-imports')->live()->afterStateUpdated(function (): void {
                         $this->hasPreview = false;
@@ -127,17 +159,17 @@ class ImportSurveyResults extends Page implements HasForms
                     ])->maxSize(20480)->required()->helperText('Maksimal 20 MB.'),
                     Select::make('audience')->label('Template responden')->live()->options(['peserta' => 'Peserta', 'pengawas' => 'Pengawas (Khusus Onsite/Daerah)', 'pelaksana' => 'Penyelenggara / Pelaksana (Khusus Onsite/Daerah)'])->native(false)->required(),
                     Select::make('session_mode')
-                        ->label('Penempatan Data Pelaksana Ujian')
+                        ->label('Penempatan Sesi Ujian')
                         ->options([
-                            'split_by_execution' => 'Kelompokkan otomatis per Pelaksana Uji Kompetensi (Onsite) / Data Pelaksanaan Ujian (Online)',
-                            'existing' => 'Masukkan semua baris ke satu Data Pelaksana yang sudah ada',
-                            'create' => 'Buat satu Data Pelaksana baru untuk seluruh isi file ini',
+                            'split_by_execution' => 'Otomatis per Ujian (Pelaksana + Tanggal Pelaksanaan + Pengawas & Lokasi)',
+                            'existing' => 'Masukkan ke satu Sesi Ujian yang sudah ada',
+                            'create' => 'Buat satu Sesi Ujian baru secara manual',
                         ])
                         ->default('split_by_execution')
                         ->live()
                         ->native(false)
                         ->required()
-                        ->helperText('Direkomendasikan memilih pengelompokan otomatis untuk file gabungan. Nama Pelaksana dan Pengawas akan distandarisasi otomatis agar tidak terduplikasi.'),
+                        ->helperText('Otomatis menyatukan 3 file Excel (Peserta, Pengawas, Penyelenggara) yang memiliki Pelaksana, Tanggal Pelaksanaan, dan Nama Pengawas yang sama.'),
                     Select::make('assessment_session_id')
                         ->label('Data Pelaksana Ujian Tujuan')
                         ->options(fn (): array => AssessmentSession::query()->orderByDesc('id')->pluck('name', 'id')->all())
@@ -151,11 +183,6 @@ class ImportSurveyResults extends Page implements HasForms
                         ->placeholder('Contoh: Balai Diklat Aparatur KKP / Ujian Khusus satu Instansi')
                         ->visible(fn (Get $get): bool => $get('session_mode') === 'create')
                         ->required(fn (Get $get): bool => $get('session_mode') === 'create'),
-                    TextInput::make('session_prefix')
-                        ->label('Awalan Nama Pelaksana (Opsional)')
-                        ->placeholder('Kosongkan agar memakai nama asli Pelaksana Uji Kompetensi / Data pelaksanaan Ujian')
-                        ->visible(fn (Get $get): bool => $get('session_mode') === 'split_by_execution')
-                        ->helperText('Biarkan kosong agar data Peserta, Pengawas, dan Penyelenggara Daerah otomatis bergabung ke nama Pelaksana Uji Kompetensi yang sama.'),
                     Select::make('delivery_mode')
                         ->label('Mode Pelaksanaan')
                         ->options([
@@ -164,18 +191,18 @@ class ImportSurveyResults extends Page implements HasForms
                         ])
                         ->default('online')
                         ->native(false)
-                        ->visible(fn (Get $get): bool => in_array($get('session_mode'), ['create', 'split_by_execution'], true))
-                        ->required(fn (Get $get): bool => in_array($get('session_mode'), ['create', 'split_by_execution'], true)),
+                        ->visible(fn (Get $get): bool => in_array($get('session_mode'), ['create', 'split_by_execution', 'split_by_exam_event'], true))
+                        ->required(fn (Get $get): bool => in_array($get('session_mode'), ['create', 'split_by_execution', 'split_by_exam_event'], true)),
                     Select::make('questionnaire_type_id')
                         ->label('Jenis Kuesioner')
                         ->options(fn (): array => QuestionnaireType::query()->where('is_active', true)->orderBy('name')->pluck('name', 'id')->all())
                         ->native(false)
-                        ->visible(fn (Get $get): bool => in_array($get('session_mode'), ['create', 'split_by_execution'], true)),
+                        ->visible(fn (Get $get): bool => in_array($get('session_mode'), ['create', 'split_by_execution', 'split_by_exam_event'], true)),
                     Select::make('questionnaire_level_id')
                         ->label('Level Kuesioner')
                         ->options(fn (): array => QuestionnaireLevel::query()->where('is_active', true)->orderBy('sort_order')->pluck('name', 'id')->all())
                         ->native(false)
-                        ->visible(fn (Get $get): bool => in_array($get('session_mode'), ['create', 'split_by_execution'], true)),
+                        ->visible(fn (Get $get): bool => in_array($get('session_mode'), ['create', 'split_by_execution', 'split_by_exam_event'], true)),
                 ])->columns(1),
 
             Section::make('2. Form tujuan')
@@ -446,7 +473,7 @@ class ImportSurveyResults extends Page implements HasForms
                 ], auth()->id());
                 $resolvedSessionId = $createdSession->id;
                 $this->data['assessment_session_id'] = $resolvedSessionId;
-            } elseif ($sessionMode === 'split_by_execution') {
+            } elseif (in_array($sessionMode, ['split_by_execution', 'split_by_exam_event'], true)) {
                 $resolvedSessionId = null;
             }
 
@@ -498,7 +525,7 @@ class ImportSurveyResults extends Page implements HasForms
                 'filename' => self::fileNameFromState($state['file'] ?? null),
                 'form' => $form,
                 'mapping' => $mapping,
-                'assessment_session_id' => $resolvedSessionId ?? ($sessionMode === 'split_by_execution' ? null : $form->assessment_session_id),
+                'assessment_session_id' => $resolvedSessionId ?? (in_array($sessionMode, ['split_by_execution', 'split_by_exam_event'], true) ? null : $form->assessment_session_id),
                 'session_mode' => $sessionMode,
                 'session_prefix' => $state['session_prefix'] ?? null,
                 'delivery_mode' => $state['delivery_mode'] ?? ($verifiedInspection['analysis']['delivery_mode_hint'] ?? 'online'),
@@ -522,6 +549,25 @@ class ImportSurveyResults extends Page implements HasForms
         }
     }
 
+    public function reconcileImportedExamSessions(bool $splitByExamDate = false): void
+    {
+        try {
+            $stats = SurveyResultImportService::reconcileExamSessions($splitByExamDate, auth()->id());
+
+            Notification::make()
+                ->title('Rekonsiliasi & Penggabungan 3 File Selesai')
+                ->body("{$stats['synced_sessions']} Sesi Ujian disinkronkan · {$stats['relinked_submissions']} respons dipindahkan ke sesi yang tepat · {$stats['fully_linked_relations']} relasi Pengawas–Peserta–Penyelenggara terhubung.")
+                ->success()
+                ->send();
+        } catch (Throwable $e) {
+            Notification::make()
+                ->title('Gagal merekonsiliasi data ujian')
+                ->body($e->getMessage())
+                ->danger()
+                ->send();
+        }
+    }
+
     public function minimizePreviewDialog(): void
     {
         $this->previewDialogMinimized = ! $this->previewDialogMinimized;
@@ -538,6 +584,9 @@ class ImportSurveyResults extends Page implements HasForms
 
     public function closePreviewDialog(): void
     {
+        if ($this->importBatchId && $this->importFinished) {
+            session(['dismissed_import_batch_id' => $this->importBatchId]);
+        }
         $this->previewDialogOpen = false;
         $this->previewDialogMinimized = false;
         $this->previewDialogMaximized = false;
@@ -546,9 +595,19 @@ class ImportSurveyResults extends Page implements HasForms
 
     public function openPreviewDialog(): void
     {
-        if (! $this->hasPreview) {
+        if (! $this->hasPreview && ! $this->importBatchId) {
             return;
         }
+        $this->previewDialogOpen = true;
+        $this->previewDialogMinimized = false;
+    }
+
+    public function openImportProgressDetail(): void
+    {
+        if (! $this->importBatchId && ! $this->hasPreview) {
+            return;
+        }
+        $this->previewTab = 'progress';
         $this->previewDialogOpen = true;
         $this->previewDialogMinimized = false;
     }
@@ -1815,6 +1874,8 @@ class ImportSurveyResults extends Page implements HasForms
             return;
         }
 
+        $batch = SurveyResultImportService::advanceBatchIfStalled($batch, 60);
+
         $this->importProgress = $this->progressFromBatch($batch);
         $this->dispatch(
             'import-progress-updated',
@@ -1855,11 +1916,13 @@ class ImportSurveyResults extends Page implements HasForms
 
         return [
             'status' => $batch->status,
+            'filename' => $batch->original_filename,
             'total' => (int) $batch->total_rows,
             'processed' => $processed,
             'success' => (int) $batch->success_rows,
             'failed' => (int) $batch->failed_rows,
             'percent' => (int) round(($processed / $total) * 100),
+            'error_summary' => $batch->error_summary,
         ];
     }
 
@@ -1882,7 +1945,12 @@ class ImportSurveyResults extends Page implements HasForms
 
     public function uploadedFileName(): string
     {
-        return self::fileNameFromState($this->data['file'] ?? null);
+        $fromState = self::pathFromState($this->data['file'] ?? null);
+        if ($fromState !== '') {
+            return basename($fromState);
+        }
+
+        return (string) ($this->importProgress['filename'] ?? 'hasil.xlsx');
     }
 
     private static function fileNameFromState(mixed $file): string
