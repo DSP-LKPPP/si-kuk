@@ -2120,8 +2120,9 @@ class SurveyResultImportService
     }
 
     /**
-     * Standarisasi nama Pelaksana Uji Kompetensi / Data Pelaksanaan Ujian / Instansi
-     * agar tidak terjadi duplikasi akibat spasi berlebih atau perbedaan huruf besar-kecil.
+     * Standarisasi nama Pelaksana Uji Kompetensi / Data Pelaksanaan Ujian / Instansi / Lokasi
+     * dengan kamus lengkap singkatan resmi (IAPI, LKPP, LPKN, TNI AU, TNI AD, TNI AL, POLRI, BUMN, Universitas, dll.)
+     * serta memastikan huruf pertama setiap kata utama selalu kapital (Title Case).
      */
     public static function normalizeOrganizerName(string $value): string
     {
@@ -2131,30 +2132,110 @@ class SurveyResultImportService
         }
 
         $acronyms = [
-            'lpkn' => 'LPKN', 'lkpp' => 'LKPP', 'kkp' => 'KKP', 'dpd' => 'DPD', 'dpp' => 'DPP',
-            'dpc' => 'DPC', 'iapi' => 'IAPI', 'jatim' => 'JATIM', 'jabar' => 'JABAR', 'jateng' => 'JATENG',
-            'dki' => 'DKI', 'diy' => 'DIY', 'bpsdmd' => 'BPSDMD', 'bkpsdm' => 'BKPSDM', 'bpsdm' => 'BPSDM',
-            'pusdiklat' => 'Pusdiklat', 'rsud' => 'RSUD', 'rsd' => 'RSD', 'asn' => 'ASN', 'pns' => 'PNS',
-            'tni' => 'TNI', 'polri' => 'POLRI', 'pbj' => 'PBJ', 'pbjp' => 'PBJP', 'tuk' => 'TUK',
-            'bawaslu' => 'Bawaslu', 'kpu' => 'KPU', 'bpkp' => 'BPKP', 'bpk' => 'BPK', 'kpk' => 'KPK',
-            'upt' => 'UPT', 'uptd' => 'UPTD', 'pt' => 'PT', 'cv' => 'CV', 'sdm' => 'SDM', 'it' => 'IT',
-            'ii' => 'II', 'iii' => 'III', 'iv' => 'IV',
+            // LKPP, Pengadaan & Asosiasi Profesi
+            'lkpp' => 'LKPP', 'lpkn' => 'LPKN', 'iapi' => 'IAPI', 'iai' => 'IAI', 'ifpi' => 'IFPI',
+            'appi' => 'APPI', 'ippi' => 'IPPI', 'p3i' => 'P3I', 'fklpbj' => 'FKLPBJ', 'ukpbj' => 'UKPBJ',
+            'lpse' => 'LPSE', 'ulp' => 'ULP', 'pbj' => 'PBJ', 'pbjp' => 'PBJP', 'pokja' => 'POKJA',
+            'ppk' => 'PPK', 'kpa' => 'KPA', 'pptk' => 'PPTK', 'tuk' => 'TUK', 'lsp' => 'LSP',
+            'bnsp' => 'BNSP', 'ppsdm' => 'PPSDM', 'pusdiklat' => 'Pusdiklat', 'pusdiklatwas' => 'Pusdiklatwas',
+
+            // TNI, POLRI & Pertahanan Keamanan (misal: TNI AU, TNI AD, TNI AL, POLDA, KODAM)
+            'tni' => 'TNI', 'au' => 'AU', 'ad' => 'AD', 'al' => 'AL', 'polri' => 'POLRI',
+            'mabes' => 'MABES', 'mabesau' => 'MABESAU', 'mabesad' => 'MABESAD', 'mabesal' => 'MABESAL',
+            'polda' => 'POLDA', 'polres' => 'POLRES', 'polresta' => 'POLRESTA', 'polrestabes' => 'POLRESTABES',
+            'polsek' => 'POLSEK', 'kodam' => 'KODAM', 'korem' => 'KOREM', 'kodim' => 'KODIM', 'koramil' => 'KORAMIL',
+            'kostrad' => 'KOSTRAD', 'kopassus' => 'KOPASSUS', 'kopaska' => 'KOPASKA', 'kormar' => 'KORMAR',
+            'koarmada' => 'KOARMADA', 'kodiklat' => 'KODIKLAT', 'sesko' => 'SESKO', 'seskoad' => 'SESKOAD',
+            'seskoal' => 'SESKOAL', 'seskoau' => 'SESKOAU', 'aau' => 'AAU', 'aal' => 'AAL', 'akmil' => 'AKMIL',
+            'akpol' => 'AKPOL', 'sespim' => 'SESPIM', 'lemdiklat' => 'LEMDIKLAT', 'lanud' => 'LANUD',
+            'lanal' => 'LANAL', 'brimob' => 'BRIMOB', 'bareskrim' => 'BARESKRIM', 'korlantas' => 'KORLANTAS',
+            'disadaan' => 'DISADAAN', 'disaero' => 'DISAERO', 'dismatal' => 'DISMATAL', 'dislitbang' => 'DISLITBANG',
+            'kemhan' => 'KEMHAN', 'lemhannas' => 'LEMHANNAS', 'bakamla' => 'BAKAMLA', 'basarnas' => 'BASARNAS',
+            'bnpt' => 'BNPT', 'bnn' => 'BNN', 'bin' => 'BIN', 'bssn' => 'BSSN',
+
+            // Kementerian, Lembaga & BadanPemerintah
+            'kkp' => 'KKP', 'kpk' => 'KPK', 'bpk' => 'BPK', 'bpkp' => 'BPKP', 'ma' => 'MA', 'mk' => 'MK',
+            'ky' => 'KY', 'dpr' => 'DPR', 'mpr' => 'MPR', 'dpd' => 'DPD', 'dprd' => 'DPRD', 'dpp' => 'DPP',
+            'dpc' => 'DPC', 'dpw' => 'DPW', 'kpu' => 'KPU', 'kpud' => 'KPUD', 'bawaslu' => 'Bawaslu',
+            'dkpp' => 'DKPP', 'ham' => 'HAM', 'bappenas' => 'Bappenas', 'bappeda' => 'Bappeda',
+            'bapenda' => 'Bapenda', 'bpkad' => 'BPKAD', 'bkad' => 'BKAD', 'bkd' => 'BKD',
+            'bpsdmd' => 'BPSDMD', 'bkpsdm' => 'BKPSDM', 'bpsdm' => 'BPSDM', 'bkpp' => 'BKPP', 'bkppd' => 'BKPPD',
+            'lan' => 'LAN', 'bkn' => 'BKN', 'anri' => 'ANRI', 'bps' => 'BPS', 'bmkg' => 'BMKG',
+            'big' => 'BIG', 'brin' => 'BRIN', 'bpom' => 'BPOM', 'bkkbn' => 'BKKBN', 'bkpm' => 'BKPM',
+            'bp2mi' => 'BP2MI', 'bnpb' => 'BNPB', 'bpbd' => 'BPBD', 'bpjs' => 'BPJS', 'ojk' => 'OJK',
+            'bi' => 'BI', 'lps' => 'LPS', 'ppatk' => 'PPATK', 'rri' => 'RRI', 'tvri' => 'TVRI',
+            'bsn' => 'BSN', 'bapeten' => 'BAPETEN', 'lapan' => 'LAPAN', 'lipi' => 'LIPI', 'bppt' => 'BPPT',
+            'pupr' => 'PUPR', 'klhk' => 'KLHK', 'atr' => 'ATR', 'bpn' => 'BPN', 'esdm' => 'ESDM',
+            'panrb' => 'PANRB', 'kominfo' => 'Kominfo', 'komdigi' => 'Komdigi', 'kemenkeu' => 'Kemenkeu',
+            'kemendagri' => 'Kemendagri', 'kemenlu' => 'Kemenlu', 'kemenkumham' => 'Kemenkumham',
+            'kemenhub' => 'Kemenhub', 'kemenkes' => 'Kemenkes', 'kemendikbud' => 'Kemendikbud',
+            'kemendikbudristek' => 'Kemendikbudristek', 'kemenag' => 'Kemenag', 'kemenaker' => 'Kemenaker',
+            'kemenperin' => 'Kemenperin', 'kemendag' => 'Kemendag', 'kementan' => 'Kementan',
+            'kemensos' => 'Kemensos', 'kemenpora' => 'Kemenpora', 'kemenkop' => 'Kemenkop',
+
+            // BUMN, BUMD, Korporasi, Rumah Sakit & UPT
+            'bumn' => 'BUMN', 'bumd' => 'BUMD', 'blud' => 'BLUD', 'blu' => 'BLU',
+            'pt' => 'PT', 'cv' => 'CV', 'ud' => 'UD', 'pln' => 'PLN', 'bri' => 'BRI', 'bni' => 'BNI',
+            'btn' => 'BTN', 'bsi' => 'BSI', 'bjb' => 'BJB', 'bpd' => 'BPD', 'pdam' => 'PDAM',
+            'bulog' => 'BULOG', 'kai' => 'KAI', 'asdp' => 'ASDP', 'pelni' => 'PELNI', 'pelindo' => 'PELINDO',
+            'damri' => 'DAMRI', 'antam' => 'ANTAM', 'inalum' => 'INALUM', 'pgn' => 'PGN', 'wika' => 'WIKA',
+            'rsud' => 'RSUD', 'rsup' => 'RSUP', 'rsupn' => 'RSUPN', 'rsj' => 'RSJ', 'rsjd' => 'RSJD',
+            'rsd' => 'RSD', 'rsau' => 'RSAU', 'rsad' => 'RSAD', 'rsal' => 'RSAL', 'rspad' => 'RSPAD',
+            'rs' => 'RS', 'rsu' => 'RSU', 'rsia' => 'RSIA', 'upt' => 'UPT', 'uptd' => 'UPTD', 'uptb' => 'UPTB',
+            'bda' => 'BDA', 'lppl' => 'LPPL', 'lpmp' => 'LPMP', 'bgp' => 'BGP', 'bbgp' => 'BBGP',
+
+            // Perguruan Tinggi & Akademik
+            'ui' => 'UI', 'ugm' => 'UGM', 'itb' => 'ITB', 'ipb' => 'IPB', 'its' => 'ITS',
+            'unair' => 'UNAIR', 'undip' => 'UNDIP', 'unpad' => 'UNPAD', 'ub' => 'UB', 'unhas' => 'UNHAS',
+            'uns' => 'UNS', 'uny' => 'UNY', 'um' => 'UM', 'upi' => 'UPI', 'unnes' => 'UNNES',
+            'unesa' => 'UNESA', 'unej' => 'UNEJ', 'unsoed' => 'UNSOED', 'unand' => 'UNAND', 'usu' => 'USU',
+            'unsri' => 'UNSRI', 'unila' => 'UNILA', 'untan' => 'UNTAN', 'ulm' => 'ULM', 'unmul' => 'UNMUL',
+            'unsrat' => 'UNSRAT', 'unpatti' => 'UNPATTI', 'uncen' => 'UNCEN', 'unud' => 'UNUD',
+            'unram' => 'UNRAM', 'uin' => 'UIN', 'iain' => 'IAIN', 'stain' => 'STAIN', 'ut' => 'UT',
+            'upn' => 'UPN', 'ipdn' => 'IPDN', 'pkn' => 'PKN', 'stan' => 'STAN', 'stis' => 'STIS',
+
+            // Wilayah, Kepegawaian & Angka Romawi
+            'ri' => 'RI', 'nkri' => 'NKRI', 'dki' => 'DKI', 'diy' => 'DIY', 'jabar' => 'JABAR',
+            'jateng' => 'JATENG', 'jatim' => 'JATIM', 'ntb' => 'NTB', 'ntt' => 'NTT', 'sumut' => 'SUMUT',
+            'sumbar' => 'SUMBAR', 'sumsel' => 'SUMSEL', 'kepri' => 'KEPRI', 'babel' => 'BABEL',
+            'kalbar' => 'KALBAR', 'kalteng' => 'KALTENG', 'kalsel' => 'KALSEL', 'kaltim' => 'KALTIM',
+            'kaltara' => 'KALTARA', 'sulut' => 'SULUT', 'sulteng' => 'SULSEL', 'sulsel' => 'SULSEL',
+            'sultra' => 'SULTRA', 'sulbar' => 'SULBAR', 'malut' => 'MALUT', 'pabar' => 'PABAR',
+            'asn' => 'ASN', 'pns' => 'PNS', 'pppk' => 'PPPK', 'p3k' => 'P3K', 'cpns' => 'CPNS',
+            'sdm' => 'SDM', 'it' => 'IT', 'tik' => 'TIK',
+            'i' => 'I', 'ii' => 'II', 'iii' => 'III', 'iv' => 'IV', 'v' => 'V',
+            'vi' => 'VI', 'vii' => 'VII', 'viii' => 'VIII', 'ix' => 'IX', 'x' => 'X',
         ];
-        $lowercaseWords = ['di', 'ke', 'dari', 'dan', 'atau', 'untuk', 'pada', 'satu', 'dalam'];
+
+        $lowercaseWords = ['di', 'ke', 'dari', 'dan', 'atau', 'untuk', 'pada', 'satu', 'dalam', 'oleh', 'bagi', 'se'];
 
         $words = explode(' ', $value);
         $normalizedWords = [];
-        foreach ($words as $index => $word) {
-            $cleanLower = Str::lower(trim($word, '(),.-/'));
-            if (isset($acronyms[$cleanLower])) {
-                $normalizedWords[] = preg_replace('/'.preg_quote($word, '/').'/iu', $acronyms[$cleanLower], $word, 1) ?: $acronyms[$cleanLower];
-            } elseif ($index > 0 && in_array($cleanLower, $lowercaseWords, true)) {
-                $normalizedWords[] = Str::lower($word);
-            } elseif ($word === Str::lower($word) || $word === Str::upper($word)) {
-                $normalizedWords[] = Str::title(Str::lower($word));
-            } else {
-                $normalizedWords[] = $word;
+
+        foreach ($words as $wordIndex => $word) {
+            // Pisahkan sub-token berdasarkan tanda baca /, -, (, ), . namun tetap pertahankan separatornya
+            $parts = preg_split('/([\/\-\(\),\.]+)/u', $word, -1, PREG_SPLIT_DELIM_CAPTURE) ?: [$word];
+            $rebuiltParts = [];
+
+            foreach ($parts as $partIdx => $part) {
+                if ($part === '' || preg_match('/^[\/\-\(\),\.]+$/u', $part) === 1) {
+                    $rebuiltParts[] = $part;
+
+                    continue;
+                }
+
+                $lowerPart = mb_strtolower($part);
+                if (isset($acronyms[$lowerPart])) {
+                    $rebuiltParts[] = $acronyms[$lowerPart];
+                } elseif ($wordIndex > 0 && $partIdx === 0 && in_array($lowerPart, $lowercaseWords, true)) {
+                    $rebuiltParts[] = $lowerPart;
+                } else {
+                    // Pastikan huruf pertama selalu kapital dan sisanya kecil (Title Case)
+                    $rebuiltParts[] = mb_strtoupper(mb_substr($lowerPart, 0, 1)).mb_substr($lowerPart, 1);
+                }
             }
+
+            $normalizedWords[] = implode('', $rebuiltParts);
         }
 
         return implode(' ', $normalizedWords);
@@ -2411,6 +2492,42 @@ class SurveyResultImportService
      * (Pelaksana Uji Kompetensi, Nama Pengawas Ujian, Lokasi Pelaksanaan, Tanggal Pelaksanaan, Asal Instansi, Fasilitator)
      * termasuk variasi huruf besar/kecil (misal: "Diponegoro" vs "DIPONEGORO") maupun kata kunci yang beririsan.
      */
+    /**
+     * Deteksi tahun dominan dari kolom Tanggal Pelaksanaan atau Timestamp pada baris file
+     * untuk melengkapi tanggal singkat tanpa tahun (misal: "22Jan" -> "2026-01-22").
+     *
+     * @param  array<int, string>  $headers
+     * @param  array<int, array<int, mixed>>  $rows
+     */
+    private static function inferFallbackYearFromRows(array $headers, array $rows, string $detectedAudience = 'peserta'): ?int
+    {
+        $dateColIndices = [];
+        foreach ($headers as $colIdx => $header) {
+            $headerStr = (string) $header;
+            $norm = self::normalize($headerStr);
+            $metaTarget = self::metadataTargetForHeader($headerStr, $detectedAudience);
+            if ($metaTarget === 'metadata:assessment_date' || self::isTimestampHeader($norm)) {
+                $dateColIndices[] = $colIdx;
+            }
+        }
+
+        foreach (array_slice($rows, 0, 50) as $rSample) {
+            foreach ($dateColIndices as $cIdx) {
+                $cellVal = (string) ($rSample[$cIdx] ?? '');
+                if (preg_match('/\b(20[2-3]\d)\b/', $cellVal, $ym) === 1) {
+                    return (int) $ym[1];
+                }
+            }
+            foreach ($rSample as $cellSample) {
+                if (preg_match('/\b(20[2-3]\d)\b/', (string) $cellSample, $ym) === 1) {
+                    return (int) $ym[1];
+                }
+            }
+        }
+
+        return (int) now()->format('Y');
+    }
+
     public static function extractMetadataCleaningProfiles(
         string $path,
         string $disk = 'local',
@@ -2436,7 +2553,10 @@ class SurveyResultImportService
             'metadata:location' => ['label' => 'Lokasi Pelaksanaan (TUK)', 'icon' => '📍', 'priority' => 4, 'key' => 'location'],
             'metadata:institution' => ['label' => 'Asal Instansi', 'icon' => '🏢', 'priority' => 5, 'key' => 'institution'],
             'metadata:facilitator' => ['label' => 'Pengajar / Fasilitator', 'icon' => '🎓', 'priority' => 6, 'key' => 'facilitator'],
+            'respondent_name' => ['label' => 'Nama Responden & Gelar', 'icon' => '🪪', 'priority' => 7, 'key' => 'respondent_name'],
         ];
+
+        $fallbackYear = self::inferFallbackYearFromRows($headers, $rows, $detectedAudience);
 
         foreach ($headers as $colIdx => $header) {
             $headerStr = (string) $header;
@@ -2445,6 +2565,8 @@ class SurveyResultImportService
 
             if ($metaTarget === null && $detectedAudience === 'pengawas' && self::isNameHeader($normHeader, 'pengawas')) {
                 $metaTarget = 'metadata:main_proctor';
+            } elseif ($metaTarget === null && self::isNameHeader($normHeader, $detectedAudience)) {
+                $metaTarget = 'respondent_name';
             }
 
             if ($metaTarget === null || ! isset($metaMetaDefinitions[$metaTarget])) {
@@ -2470,6 +2592,7 @@ class SurveyResultImportService
             'balai', 'diklat', 'aparatur', 'pusdiklat', 'bpsdmd', 'bkpsdm', 'bpsdm', 'pemerintah', 'provinsi',
             'kabupaten', 'kota', 'daerah', 'pusat', 'ujian', 'khusus', 'satu', 'instansi', 'sertifikasi',
             'kompetensi', 'pengadaan', 'barang', 'jasa', 'tahun', 'ruang', 'gedung', 'kampus', 'kantor',
+            'lembaga', 'nasional', 'indonesia', 'yayasan', 'perkumpulan', 'asosiasi', 'profesi',
         ];
 
         $profiles = [];
@@ -2507,17 +2630,18 @@ class SurveyResultImportService
             arsort($rawCounts);
 
             $distinctItems = [];
+            $modifiedItems = [];
             $caseClusters = [];
             $tokenClusters = [];
             $variationRowCount = 0;
+            $modifiedRowCount = 0;
 
             foreach ($rawCounts as $rawVal => $count) {
                 $rawStr = (string) $rawVal;
                 $suggested = match ($metaKey) {
-                    'pelaksana', 'execution_type', 'institution' => self::normalizeOrganizerName($rawStr),
-                    'main_proctor', 'facilitator' => self::normalizeProctorName($rawStr),
-                    'assessment_date' => self::parseDate($rawStr)?->format('Y-m-d') ?? $rawStr,
-                    'location' => self::normalizeOrganizerName($rawStr),
+                    'pelaksana', 'execution_type', 'institution', 'location' => self::normalizeOrganizerName($rawStr),
+                    'main_proctor', 'facilitator', 'respondent_name' => self::normalizeRespondentName($rawStr),
+                    'assessment_date' => self::parseDate($rawStr, $fallbackYear)?->format('Y-m-d') ?? $rawStr,
                     default => $rawStr,
                 };
                 if ($suggested === '') {
@@ -2528,8 +2652,13 @@ class SurveyResultImportService
                     ? trim((string) $metadataReplacements[$source][$rawStr])
                     : $rawStr;
 
-                $effectiveStandard = $currentTarget !== $rawStr ? $currentTarget : $suggested;
-                $needsCaseFix = ($rawStr !== $suggested && $currentTarget === $rawStr);
+                $isModified = ($currentTarget !== $rawStr);
+                if ($isModified) {
+                    $modifiedRowCount += $count;
+                }
+
+                $effectiveStandard = $isModified ? $currentTarget : $suggested;
+                $needsCaseFix = ($rawStr !== $suggested && ! $isModified);
                 if ($needsCaseFix) {
                     $variationRowCount += $count;
                 }
@@ -2539,8 +2668,8 @@ class SurveyResultImportService
                 $caseClusters[$clusterKey]['variants'][$rawStr] = $count;
                 $caseClusters[$clusterKey]['total'] = ($caseClusters[$clusterKey]['total'] ?? 0) + $count;
 
-                // Ekstrak kata kunci penting (>= 4 huruf, bukan stopword) untuk mendeteksi irisan kata seperti "Diponegoro" vs "Universitas Diponegoro"
-                if ($metaKey !== 'assessment_date') {
+                // Ekstrak kata kunci penting (>= 4 huruf, bukan stopword) untuk mendeteksi irisan nama pelaksana/pengawas (misal: "Diponegoro" vs "Universitas Diponegoro")
+                if (! in_array($metaKey, ['assessment_date', 'respondent_name'], true)) {
                     $words = preg_split('/[^a-zA-Z0-9]+/u', mb_strtolower($rawStr), -1, PREG_SPLIT_NO_EMPTY) ?: [];
                     foreach ($words as $w) {
                         if (mb_strlen($w) >= 4 && ! in_array($w, $stopwords, true) && ! ctype_digit($w)) {
@@ -2549,58 +2678,87 @@ class SurveyResultImportService
                     }
                 }
 
-                $distinctItems[] = [
+                $itemData = [
                     'raw' => $rawStr,
                     'count' => $count,
                     'suggested' => $suggested,
                     'current_target' => $currentTarget,
-                    'is_modified' => $currentTarget !== $rawStr,
+                    'is_modified' => $isModified,
                     'needs_standardization' => $needsCaseFix,
                     'effective' => $effectiveStandard,
                 ];
+                $distinctItems[] = $itemData;
+                if ($isModified) {
+                    $modifiedItems[] = $itemData;
+                }
             }
 
-            // Kumpulkan grup variasi (baik karena kapitalisasi seperti "Diponegoro" vs "DIPONEGORO", maupun kata kunci sama)
+            // Kumpulkan grup variasi & pilihan kandidat nama kesatuan
             $smartGroups = [];
             foreach ($caseClusters as $cKey => $cData) {
-                if (count($cData['variants']) > 1) {
+                $variants = $cData['variants'];
+                $standard = (string) $cData['standard'];
+                if (count($variants) > 1 || (string) array_key_first($variants) !== $standard) {
+                    $currentTargetsForGroup = [];
+                    foreach (array_keys($variants) as $vRaw) {
+                        $vRawStr = (string) $vRaw;
+                        $currentTargetsForGroup[] = array_key_exists($vRawStr, $metadataReplacements[$source] ?? [])
+                            ? trim((string) $metadataReplacements[$source][$vRawStr])
+                            : $vRawStr;
+                    }
+                    $uniqueCurrent = array_values(array_unique($currentTargetsForGroup));
+                    $currentUnified = count($uniqueCurrent) === 1 ? $uniqueCurrent[0] : null;
+                    $candidates = array_values(array_unique(array_filter(array_merge([$standard], array_keys($variants)))));
+
                     $smartGroups['case:'.$cKey] = [
-                        'type' => 'case',
-                        'keyword' => $cData['standard'],
-                        'recommended' => $cData['standard'],
-                        'variants' => $cData['variants'],
+                        'type' => count($variants) > 1 ? 'case' : 'format',
+                        'keyword' => $standard,
+                        'recommended' => $standard,
+                        'candidates' => array_slice($candidates, 0, 5),
+                        'current_unified' => $currentUnified,
+                        'variants' => $variants,
                         'total_rows' => $cData['total'],
                     ];
-                } else {
-                    $onlyRaw = (string) array_key_first($cData['variants']);
-                    if ($onlyRaw !== $cData['standard']) {
-                        $smartGroups['format:'.$cKey] = [
-                            'type' => 'format',
-                            'keyword' => $cData['standard'],
-                            'recommended' => $cData['standard'],
-                            'variants' => $cData['variants'],
-                            'total_rows' => $cData['total'],
-                        ];
-                    }
                 }
             }
 
             foreach ($tokenClusters as $token => $variantsMap) {
                 if (count($variantsMap) > 1) {
-                    // Cek apakah sudah tercakup persis di caseClusters
                     $normKeys = array_unique(array_map(static fn ($k): string => mb_strtolower(trim((string) $k)), array_keys($variantsMap)));
                     if (count($normKeys) > 1) {
-                        // Pilih varian paling sering atau paling bersih sebagai rekomendasi
-                        $topVariant = (string) array_key_first($variantsMap);
-                        $recommended = match ($metaKey) {
-                            'pelaksana', 'execution_type', 'institution', 'location' => self::normalizeOrganizerName($topVariant),
-                            'main_proctor', 'facilitator' => self::normalizeProctorName($topVariant),
-                            default => Str::title($token),
-                        };
+                        $normalizedCandidates = [];
+                        foreach (array_keys($variantsMap) as $vRaw) {
+                            $vRawStr = (string) $vRaw;
+                            $normCand = match ($metaKey) {
+                                'pelaksana', 'execution_type', 'institution', 'location' => self::normalizeOrganizerName($vRawStr),
+                                'main_proctor', 'facilitator' => self::normalizeRespondentName($vRawStr),
+                                default => $vRawStr,
+                            };
+                            if ($normCand !== '') {
+                                $normalizedCandidates[] = $normCand;
+                            }
+                        }
+                        // Urutkan kandidat sehingga nama yang lebih lengkap/deskriptif (misal "Universitas Diponegoro") juga tersedia berdampingan dengan yang populer
+                        $candidates = array_values(array_unique($normalizedCandidates));
+                        usort($candidates, static fn (string $a, string $b): int => mb_strlen($b) <=> mb_strlen($a));
+                        $recommended = $candidates[0] ?? Str::title($token);
+
+                        $currentTargetsForGroup = [];
+                        foreach (array_keys($variantsMap) as $vRaw) {
+                            $vRawStr = (string) $vRaw;
+                            $currentTargetsForGroup[] = array_key_exists($vRawStr, $metadataReplacements[$source] ?? [])
+                                ? trim((string) $metadataReplacements[$source][$vRawStr])
+                                : $vRawStr;
+                        }
+                        $uniqueCurrent = array_values(array_unique($currentTargetsForGroup));
+                        $currentUnified = count($uniqueCurrent) === 1 ? $uniqueCurrent[0] : null;
+
                         $smartGroups['token:'.$token] = [
                             'type' => 'keyword',
-                            'keyword' => Str::title($token),
-                            'recommended' => $recommended ?: Str::title($token),
+                            'keyword' => self::normalizeOrganizerName($token) ?: Str::title($token),
+                            'recommended' => $recommended,
+                            'candidates' => array_slice($candidates, 0, 6),
+                            'current_unified' => $currentUnified,
                             'variants' => $variantsMap,
                             'total_rows' => array_sum($variantsMap),
                         ];
@@ -2618,13 +2776,68 @@ class SurveyResultImportService
                 'filled_rows' => $filledRows,
                 'empty_rows' => $emptyRows,
                 'distinct_count' => count($distinctItems),
+                'modified_count' => count($modifiedItems),
+                'modified_row_count' => $modifiedRowCount,
                 'variation_row_count' => $variationRowCount,
                 'smart_groups' => array_values($smartGroups),
-                'values' => array_slice($distinctItems, 0, 60),
+                'values' => array_slice($distinctItems, 0, 80),
+                'modified_values' => array_slice($modifiedItems, 0, 80),
             ];
         }
 
         return $profiles;
+    }
+
+    /**
+     * Generate otomatis seluruh peta perbaikan metadata & nama responden (Auto-Correct):
+     * - Menyeragamkan singkatan resmi (IAPI, LKPP, LPKN, TNI AU, TNI AD, TNI AL, dll.) & Title Case
+     * - Menyeragamkan singkatan gelar akademik/profesi (S.E., S.Kom., M.M., M.T., Dr., Ir., dll.)
+     * - Menyeragamkan seluruh format tanggal (termasuk 22Jan, 22-Jan-26, dll.) ke YYYY-MM-DD
+     * - Menyatukan kelompok nama pelaksana/pengawas yang memiliki kata kunci sama ke kandidat utama
+     */
+    public static function generateAutoMetadataReplacements(
+        string $path,
+        string $disk = 'local',
+        ?string $audience = null,
+        array $existingReplacements = [],
+    ): array {
+        $profiles = self::extractMetadataCleaningProfiles($path, $disk, $audience, $existingReplacements);
+        $replacements = $existingReplacements;
+
+        foreach ($profiles as $prof) {
+            $header = (string) ($prof['source'] ?? '');
+            $metaKey = (string) ($prof['meta_key'] ?? '');
+            if ($header === '') {
+                continue;
+            }
+
+            // 1. Terapkan standarisasi format / ejaan / singkatan / gelar / tanggal pada setiap nilai unik
+            foreach ($prof['values'] ?? [] as $item) {
+                $raw = (string) ($item['raw'] ?? '');
+                $suggested = (string) ($item['suggested'] ?? '');
+                if ($raw !== '' && $suggested !== '' && $raw !== $suggested) {
+                    $replacements[$header][$raw] = $suggested;
+                }
+            }
+
+            // 2. Untuk kolom Pelaksana, Pengawas, Instansi, dan Lokasi: satukan kelompok nama yang sama (case/keyword cluster)
+            if (in_array($metaKey, ['pelaksana', 'execution_type', 'main_proctor', 'institution', 'location'], true)) {
+                foreach ($prof['smart_groups'] ?? [] as $grp) {
+                    $recommended = trim((string) ($grp['recommended'] ?? ''));
+                    if ($recommended === '') {
+                        continue;
+                    }
+                    foreach (array_keys($grp['variants'] ?? []) as $rawVariant) {
+                        $rawVarStr = (string) $rawVariant;
+                        if ($rawVarStr !== '' && $rawVarStr !== $recommended) {
+                            $replacements[$header][$rawVarStr] = $recommended;
+                        }
+                    }
+                }
+            }
+        }
+
+        return $replacements;
     }
 
     /**
@@ -2658,6 +2871,7 @@ class SurveyResultImportService
 
         $columnMeta = [];
         $visibleColIndices = [];
+        $fallbackYear = self::inferFallbackYearFromRows($headers, $rows, $detectedAudience);
 
         foreach ($headers as $colIdx => $header) {
             $headerStr = (string) $header;
@@ -2665,6 +2879,8 @@ class SurveyResultImportService
             $metaTarget = self::metadataTargetForHeader($headerStr, $detectedAudience);
             if ($metaTarget === null && $detectedAudience === 'pengawas' && self::isNameHeader($norm, 'pengawas')) {
                 $metaTarget = 'metadata:main_proctor';
+            } elseif ($metaTarget === null && self::isNameHeader($norm, $detectedAudience)) {
+                $metaTarget = 'metadata:respondent_name';
             }
 
             $isIdentity = self::isTimestampHeader($norm) || self::isNameHeader($norm, $detectedAudience) || self::isEmailHeader($norm);
@@ -2674,6 +2890,7 @@ class SurveyResultImportService
             $badgeLabel = match ($metaKey) {
                 'pelaksana', 'execution_type' => '🏛️ Pelaksana',
                 'main_proctor' => '👤 Pengawas',
+                'respondent_name' => '👤 Nama & Gelar',
                 'assessment_date' => '📅 Tgl Ujian',
                 'location' => '📍 Lokasi',
                 'institution' => '🏢 Instansi',
@@ -2771,8 +2988,13 @@ class SurveyResultImportService
                         if ($suggested !== '' && $suggested !== $effectiveVal) {
                             $hasVariation = true;
                         }
+                    } elseif ($metaKey === 'respondent_name') {
+                        $suggested = self::normalizeRespondentName($effectiveVal);
+                        if ($suggested !== '' && $suggested !== $effectiveVal) {
+                            $hasVariation = true;
+                        }
                     } elseif ($metaKey === 'assessment_date') {
-                        $parsed = self::parseDate($effectiveVal);
+                        $parsed = self::parseDate($effectiveVal, $fallbackYear);
                         if ($parsed) {
                             $suggested = $parsed->format('Y-m-d');
                             if ($suggested !== $effectiveVal) {
@@ -2924,10 +3146,10 @@ class SurveyResultImportService
         }
     }
 
-    public static function parseDate(string $value): ?Carbon
+    public static function parseDate(string $value, ?int $fallbackYear = null): ?Carbon
     {
         $value = trim($value);
-        if ($value === '') {
+        if ($value === '' || in_array($value, ['-', '—', '–', '.'], true)) {
             return null;
         }
 
@@ -2936,62 +3158,109 @@ class SurveyResultImportService
             return Carbon::create(1899, 12, 30)->addDays((int) floor((float) $value));
         }
 
-        // Standard DD/MM/YYYY or DD-MM-YYYY
-        if (preg_match('/^(\d{1,2})[\/\-\.](\d{1,2})[\/\-\.](\d{4})$/', $value, $matches)) {
-            $day = (int) $matches[1];
-            $month = (int) $matches[2];
-            $year = (int) $matches[3];
-            if (checkdate($month, $day, $year)) {
-                return Carbon::create($year, $month, $day)->startOfDay();
+        // Bersihkan awalan nama hari / kata "tanggal" / "tgl" (misal: "Senin, 22Jan2026" atau "Tgl 22 Jan")
+        $cleaned = (string) preg_replace(
+            '/^(?:hari\s+)?(?:senin|selasa|rabu|kamis|jum\'?at|sabtu|minggu|ahad)?[\s,\-\.]*(?:tanggal|tgl\.?)?\s*/iu',
+            '',
+            $value,
+        );
+        $cleaned = trim($cleaned);
+        if ($cleaned === '') {
+            $cleaned = $value;
+        }
+
+        $normalizeYear = static function (?string $rawYr) use ($fallbackYear): int {
+            if ($rawYr === null || trim($rawYr) === '') {
+                return $fallbackYear ?? (int) date('Y');
+            }
+            $rawYr = ltrim(trim($rawYr), "'’");
+            $yr = (int) $rawYr;
+            if (strlen($rawYr) <= 2 || $yr < 100) {
+                return ($yr < 70) ? (2000 + $yr) : (1900 + $yr);
+            }
+            if ($yr < 1970 || $yr > 2099) {
+                if (preg_match('/^(?:00?|02|29)(\d{2})$/', $rawYr, $yrM) === 1) {
+                    return 2000 + (int) $yrM[1];
+                }
+            }
+
+            return $yr;
+        };
+
+        // Standard DD/MM/YYYY, DD-MM-YYYY, DD.MM.YYYY, DD/MM/YY, atau MM/DD/YYYY (US fallback)
+        if (preg_match('/^(\d{1,2})[\/\-\.](\d{1,2})[\/\-\.](\d{2,4})$/', $cleaned, $matches) === 1) {
+            $first = (int) $matches[1];
+            $second = (int) $matches[2];
+            $year = $normalizeYear($matches[3]);
+            if (checkdate($second, $first, $year)) {
+                return Carbon::create($year, $second, $first)->startOfDay();
+            }
+            // Fallback bila format AS MM/DD/YYYY (contoh: 01/26/2026)
+            if (checkdate($first, $second, $year)) {
+                return Carbon::create($year, $first, $second)->startOfDay();
             }
         }
 
         // Standard YYYY-MM-DD or YYYY/MM/DD
-        if (preg_match('/^(\d{4})[\/\-\.](\d{1,2})[\/\-\.](\d{1,2})$/', $value, $matches)) {
-            $year = (int) $matches[1];
+        if (preg_match('/^(\d{4})[\/\-\.](\d{1,2})[\/\-\.](\d{1,2})$/', $cleaned, $matches) === 1) {
+            $year = $normalizeYear($matches[1]);
             $month = (int) $matches[2];
             $day = (int) $matches[3];
-
-            // Koreksi kesalahan input tahun 2 digit atau salah ketik (misal 0025 -> 2025, 0202 -> 2024/2025)
-            if ($year < 100) {
-                $year += ($year < 70) ? 2000 : 1900;
-            } elseif ($year < 1970 || $year > 2099) {
-                // Jika tahun di luar rentang wajar (misal 0025, 0202, 2924, 0226)
-                if (preg_match('/^00?(\d{2})$/', (string) $matches[1], $yrM)) {
-                    $year = 2000 + (int) $yrM[1];
-                } elseif (preg_match('/^02(\d{2})$/', (string) $matches[1], $yrM)) {
-                    $year = 2000 + (int) $yrM[1];
-                } elseif (preg_match('/^29(\d{2})$/', (string) $matches[1], $yrM)) {
-                    $year = 2000 + (int) $yrM[1];
-                }
-            }
 
             if (checkdate($month, $day, $year)) {
                 return Carbon::create($year, $month, $day)->startOfDay();
             }
         }
 
-        // Indonesian / English month name e.g. "17 Mei 2025", "17-Mei-2025"
+        // Kamus nama & singkatan bulan Indonesia / Inggris (termasuk singkatan umum seperti agt, agst, peb, nop)
         $monthMap = [
             'januari' => 1, 'jan' => 1, 'january' => 1,
-            'februari' => 2, 'feb' => 2, 'february' => 2,
-            'maret' => 3, 'mar' => 3, 'march' => 3,
+            'februari' => 2, 'pebruari' => 2, 'feb' => 2, 'peb' => 2, 'february' => 2,
+            'maret' => 3, 'mar' => 3, 'mrt' => 3, 'march' => 3,
             'april' => 4, 'apr' => 4,
             'mei' => 5, 'may' => 5,
             'juni' => 6, 'jun' => 6, 'june' => 6,
             'juli' => 7, 'jul' => 7, 'july' => 7,
-            'agustus' => 8, 'ags' => 8, 'aug' => 8, 'august' => 8,
-            'september' => 9, 'sep' => 9,
+            'agustus' => 8, 'ags' => 8, 'agst' => 8, 'agt' => 8, 'agu' => 8, 'aug' => 8, 'august' => 8,
+            'september' => 9, 'sep' => 9, 'sept' => 9,
             'oktober' => 10, 'okt' => 10, 'oct' => 10, 'october' => 10,
-            'november' => 11, 'nov' => 11,
+            'november' => 11, 'nopember' => 11, 'nov' => 11, 'nop' => 11,
             'desember' => 12, 'des' => 12, 'dec' => 12, 'december' => 12,
         ];
-        if (preg_match('/^(\d{1,2})[\s\/\-\.]([a-zA-Z]+)[\s\/\-\.](\d{4})$/u', $value, $m)) {
+
+        // Pola 1: Tanggal + Nama/Singkatan Bulan (dengan atau TANPA spasi, misal: "22Jan", "22Jan2026", "22-Jan-26", "17 Mei 2025")
+        if (preg_match('/^(\d{1,2})(?:st|nd|rd|th)?[\s\/\-\.,]*([a-zA-Z]{3,10})\.?[\s\/\-\.,\']*(\d{2,4})?$/u', $cleaned, $m) === 1) {
             $mLower = strtolower($m[2]);
             if (isset($monthMap[$mLower])) {
                 $day = (int) $m[1];
                 $month = $monthMap[$mLower];
-                $year = (int) $m[3];
+                $year = $normalizeYear($m[3] ?? null);
+                if (checkdate($month, $day, $year)) {
+                    return Carbon::create($year, $month, $day)->startOfDay();
+                }
+            }
+        }
+
+        // Pola 2: Nama/Singkatan Bulan + Tanggal + Tahun (misal: "Jan 22, 2026", "Jan22 2026", "Jan22")
+        if (preg_match('/^([a-zA-Z]{3,10})\.?[\s\/\-\.,]*(\d{1,2})(?:st|nd|rd|th)?[\s\/\-\.,\']*(\d{2,4})?$/u', $cleaned, $m) === 1) {
+            $mLower = strtolower($m[1]);
+            if (isset($monthMap[$mLower])) {
+                $day = (int) $m[2];
+                $month = $monthMap[$mLower];
+                $year = $normalizeYear($m[3] ?? null);
+                if (checkdate($month, $day, $year)) {
+                    return Carbon::create($year, $month, $day)->startOfDay();
+                }
+            }
+        }
+
+        // Pola 3: Tahun + Nama/Singkatan Bulan + Tanggal (misal: "2026Jan22", "2026-Jan-22")
+        if (preg_match('/^(\d{4})[\s\/\-\.,]*([a-zA-Z]{3,10})\.?[\s\/\-\.,]*(\d{1,2})$/u', $cleaned, $m) === 1) {
+            $mLower = strtolower($m[2]);
+            if (isset($monthMap[$mLower])) {
+                $year = $normalizeYear($m[1]);
+                $month = $monthMap[$mLower];
+                $day = (int) $m[3];
                 if (checkdate($month, $day, $year)) {
                     return Carbon::create($year, $month, $day)->startOfDay();
                 }
@@ -2999,7 +3268,7 @@ class SurveyResultImportService
         }
 
         try {
-            return Carbon::parse($value);
+            return Carbon::parse($cleaned);
         } catch (Throwable) {
             return null;
         }
@@ -3020,11 +3289,11 @@ class SurveyResultImportService
             return 'YYYY-MM-DD (ISO)';
         }
 
-        if (preg_match('/^\d{1,2}\/\d{1,2}\/\d{4}$/', $value)) {
+        if (preg_match('/^\d{1,2}\/\d{1,2}\/\d{2,4}$/', $value)) {
             return 'DD/MM/YYYY';
         }
 
-        if (preg_match('/^\d{1,2}-\d{1,2}-\d{4}$/', $value)) {
+        if (preg_match('/^\d{1,2}-\d{1,2}-\d{2,4}$/', $value)) {
             return 'DD-MM-YYYY';
         }
 
@@ -3032,21 +3301,180 @@ class SurveyResultImportService
             return 'YYYY/MM/DD';
         }
 
-        if (preg_match('/^\d{1,2}[\s\/\-\.][a-zA-Z]+[\s\/\-\.]\d{4}$/u', $value)) {
+        if (preg_match('/^\d{1,2}[a-zA-Z]{3,10}\d{0,4}$/u', $value)) {
+            return 'Tanggal Singkat Tanpa Spasi (misal: 22Jan)';
+        }
+
+        if (preg_match('/^\d{1,2}[\s\/\-\.][a-zA-Z]+[\s\/\-\.]*\d{0,4}$/u', $value)) {
             return 'DD Bulan YYYY';
         }
 
         return null;
     }
 
+    /**
+     * Standarisasi Nama Lengkap Responden / Pengawas / Fasilitator:
+     * - Setiap kata nama diawali huruf kapital (Title Case, misal: "eva nurdinna" -> "Eva Nurdinna").
+     * - Singkatan gelar depan (Prof., Dr., dr., drg., Ir., Drs., Dra., H., Hj., Ns., Apt., dll.) dan
+     *   gelar akademik/profesi belakang (S.E., S.H., S.T., S.Kom., S.Si., S.Sos., S.Pd., S.Psi., M.M., M.T., M.Si., Ph.D., A.Md., IPM, dll.)
+     *   diformat dengan huruf besar-kecil dan tanda titik sesuai kaidah EYD/PUEBI.
+     */
     public static function normalizeRespondentName(string $name): string
     {
-        $name = trim((string) preg_replace('/\s+/', ' ', $name));
+        $name = trim((string) preg_replace('/\s+/u', ' ', $name));
         if ($name === '' || in_array($name, ['-', '—', '–', '.'], true)) {
             return '';
         }
 
-        return Str::title(Str::lower($name));
+        $prefixTitles = [
+            'prof' => 'Prof.', 'prof.' => 'Prof.',
+            'dr' => 'Dr.', 'dr.' => 'Dr.', 'drg' => 'drg.', 'drg.' => 'drg.', 'drh' => 'drh.', 'drh.' => 'drh.',
+            'ir' => 'Ir.', 'ir.' => 'Ir.',
+            'drs' => 'Drs.', 'drs.' => 'Drs.', 'dra' => 'Dra.', 'dra.' => 'Dra.',
+            'h' => 'H.', 'h.' => 'H.', 'hj' => 'Hj.', 'hj.' => 'Hj.',
+            'kh' => 'K.H.', 'kh.' => 'K.H.', 'k.h' => 'K.H.', 'k.h.' => 'K.H.',
+            'ns' => 'Ns.', 'ns.' => 'Ns.', 'apt' => 'Apt.', 'apt.' => 'Apt.',
+            'r.' => 'R.', 'r.a.' => 'R.A.', 'r.a' => 'R.A.', 'tb.' => 'Tb.', 'tb' => 'Tb.',
+            'akbp' => 'AKBP', 'kombes' => 'Kombes', 'kompol' => 'Kompol', 'akp' => 'AKP',
+            'iptu' => 'Iptu', 'ipda' => 'Ipda', 'aipda' => 'Aipda', 'aiptu' => 'Aiptu',
+            'bripka' => 'Bripka', 'brigadir' => 'Brigadir', 'briptu' => 'Briptu', 'bripda' => 'Bripda',
+            'brigjen' => 'Brigjen', 'mayjen' => 'Mayjen', 'letjen' => 'Letjen', 'jenderal' => 'Jenderal',
+            'kolonel' => 'Kolonel', 'letkol' => 'Letkol', 'mayor' => 'Mayor', 'kapten' => 'Kapten',
+            'lettu' => 'Lettu', 'letda' => 'Letda',
+        ];
+
+        $suffixTitles = [
+            'se' => 'S.E.', 'sh' => 'S.H.', 'st' => 'S.T.', 'sp' => 'S.P.', 'ss' => 'S.S.',
+            'mm' => 'M.M.', 'mh' => 'M.H.', 'mt' => 'M.T.', 'mp' => 'M.P.', 'ms' => 'M.S.', 'ma' => 'M.A.',
+            'skom' => 'S.Kom.', 'mkom' => 'M.Kom.',
+            'ssi' => 'S.Si.', 'msi' => 'M.Si.',
+            'ssos' => 'S.Sos.', 'msos' => 'M.Sos.',
+            'spd' => 'S.Pd.', 'mpd' => 'M.Pd.', 'spdi' => 'S.Pd.I.', 'mpdi' => 'M.Pd.I.',
+            'sap' => 'S.A.P.', 'map' => 'M.A.P.', 'sip' => 'S.I.P.', 'mip' => 'M.I.P.',
+            'spsi' => 'S.Psi.', 'mpsi' => 'M.Psi.',
+            'sked' => 'S.Ked.', 'mkes' => 'M.Kes.', 'skm' => 'S.K.M.', 'skep' => 'S.Kep.', 'mkep' => 'M.Kep.',
+            'sfarm' => 'S.Farm.', 'mfarm' => 'M.Farm.',
+            'sak' => 'S.Ak.', 'mak' => 'M.Ak.', 'akt' => 'Akt.', 'ak' => 'Ak.', 'ca' => 'CA', 'cpa' => 'CPA', 'bkp' => 'BKP',
+            'sikom' => 'S.I.Kom.', 'mikom' => 'M.I.Kom.',
+            'str' => 'S.Tr.', 'strt' => 'S.Tr.T.', 'strkom' => 'S.Tr.Kom.', 'strkes' => 'S.Tr.Kes.', 'strkeb' => 'S.Tr.Keb.', 'strap' => 'S.Tr.A.P.', 'mtr' => 'M.Tr.',
+            'spt' => 'S.Pt.', 'spi' => 'S.Pi.', 'shut' => 'S.Hut.', 'mhut' => 'M.Hut.', 'stp' => 'S.T.P.', 'mtp' => 'M.T.P.',
+            'sag' => 'S.Ag.', 'mag' => 'M.Ag.', 'shi' => 'S.H.I.', 'mhi' => 'M.H.I.', 'sthi' => 'S.Th.I.',
+            'sds' => 'S.Ds.', 'ssn' => 'S.Sn.', 'msn' => 'M.Sn.', 'sars' => 'S.Ars.', 'mars' => 'M.Ars.',
+            'sstat' => 'S.Stat.', 'mstat' => 'M.Stat.',
+            'mba' => 'M.B.A.', 'mpa' => 'M.P.A.', 'mph' => 'M.P.H.', 'msc' => 'M.Sc.', 'bsc' => 'B.Sc.',
+            'meng' => 'M.Eng.', 'beng' => 'B.Eng.', 'mtech' => 'M.Tech.', 'med' => 'M.Ed.',
+            'llm' => 'LL.M.', 'llb' => 'LL.B.', 'phd' => 'Ph.D.',
+            'amd' => 'A.Md.', 'amdkom' => 'A.Md.Kom.', 'amdkeb' => 'A.Md.Keb.', 'amdkep' => 'A.Md.Kep.', 'amdak' => 'A.Md.Ak.', 'amdt' => 'A.Md.T.', 'ama' => 'A.Ma.',
+            'ipm' => 'IPM', 'ipp' => 'IPP', 'ipu' => 'IPU', 'qrmp' => 'QRMP', 'crmp' => 'CRMP', 'crgp' => 'CRGP', 'ccms' => 'CCMS', 'cpsp' => 'CPSp', 'cpst' => 'CPSt',
+        ];
+
+        $formatSuffixTitleToken = static function (string $token) use ($suffixTitles, $prefixTitles): string {
+            $trimmed = trim($token, " ,;");
+            if ($trimmed === '') {
+                return '';
+            }
+            $alphaNumKey = (string) preg_replace('/[^a-zA-Z0-9]+/u', '', mb_strtolower($trimmed));
+            if (isset($suffixTitles[$alphaNumKey])) {
+                return $suffixTitles[$alphaNumKey];
+            }
+            $lowerWithDots = mb_strtolower($trimmed);
+            if (isset($prefixTitles[$lowerWithDots])) {
+                return $prefixTitles[$lowerWithDots];
+            }
+
+            // Jika mengandung titik (contoh: S.Sos.I atau M.Kom), format setiap segmen titik secara cerdas
+            if (str_contains($trimmed, '.')) {
+                $dotParts = array_values(array_filter(explode('.', $trimmed), static fn (string $p): bool => trim($p) !== ''));
+                $formattedDotParts = [];
+                $upperSegments = ['ti', 'tk', 'mi', 'ak', 'ip', 'ap', 'km', 'hi', 'sd', 'ab', 'kp'];
+                foreach ($dotParts as $dp) {
+                    $dpLower = mb_strtolower(trim($dp));
+                    if (mb_strlen($dpLower) === 1 || in_array($dpLower, $upperSegments, true)) {
+                        $formattedDotParts[] = mb_strtoupper($dpLower);
+                    } else {
+                        $formattedDotParts[] = mb_strtoupper(mb_substr($dpLower, 0, 1)).mb_substr($dpLower, 1);
+                    }
+                }
+
+                return implode('.', $formattedDotParts).'.';
+            }
+
+            return mb_strtoupper(mb_substr($lowerWithDots, 0, 1)).mb_substr($lowerWithDots, 1);
+        };
+
+        $commaSegments = array_map('trim', explode(',', $name));
+        $mainSegment = array_shift($commaSegments) ?? '';
+        $rawSuffixTokens = [];
+
+        foreach ($commaSegments as $cSeg) {
+            if ($cSeg === '') {
+                continue;
+            }
+            // Di belakang koma bisa ada lebih dari 1 gelar yang dipisahkan spasi (misal: "S.E. M.M.")
+            $subTokens = preg_split('/\s+/u', $cSeg, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+            foreach ($subTokens as $st) {
+                $rawSuffixTokens[] = $st;
+            }
+        }
+
+        $mainWords = preg_split('/\s+/u', $mainSegment, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+
+        // Cek apakah kata paling belakang pada segmen utama sebenarnya adalah gelar belakang yang ditulis tanpa koma (misal: "Budi Santoso S.Kom")
+        while (count($mainWords) > 1) {
+            $lastWord = end($mainWords);
+            $lastKey = (string) preg_replace('/[^a-zA-Z0-9]+/u', '', mb_strtolower((string) $lastWord));
+            $isExplicitDottedDegree = preg_match('/^[sSmMaA]\.[a-zA-Z]{1,4}\./u', (string) $lastWord) === 1;
+            if (isset($suffixTitles[$lastKey]) || $isExplicitDottedDegree) {
+                array_unshift($rawSuffixTokens, (string) array_pop($mainWords));
+            } else {
+                break;
+            }
+        }
+
+        $formattedMainWords = [];
+        foreach ($mainWords as $wIdx => $word) {
+            $lowerWord = mb_strtolower($word);
+            $lowerNoTrailingDot = rtrim($lowerWord, '.');
+
+            // Cek apakah merupakan gelar depan (di awal nama)
+            if ($wIdx <= 2 && (isset($prefixTitles[$lowerWord]) || (str_ends_with($word, '.') && isset($prefixTitles[$lowerNoTrailingDot])))) {
+                // Pertahankan "dr." huruf kecil bila pengguna menulis "dr." (dokter medis) dan bukan "Dr." / "DR."
+                if ($word === 'dr.' || ($word === 'dr' && $wIdx === 0)) {
+                    $formattedMainWords[] = $word === 'dr.' ? 'dr.' : 'Dr.';
+                } else {
+                    $formattedMainWords[] = $prefixTitles[$lowerWord] ?? $prefixTitles[$lowerNoTrailingDot];
+                }
+
+                continue;
+            }
+
+            // Format kata nama utama: huruf pertama setiap bagian selalu kapital (termasuk setelah tanda hubung '-')
+            $hyphenParts = explode('-', $lowerWord);
+            $formattedHyphen = array_map(static function (string $hp): string {
+                if ($hp === '') {
+                    return '';
+                }
+                if (in_array($hp, ['ii', 'iii', 'iv', 'vi', 'vii', 'viii'], true)) {
+                    return mb_strtoupper($hp);
+                }
+
+                return mb_strtoupper(mb_substr($hp, 0, 1)).mb_substr($hp, 1);
+            }, $hyphenParts);
+
+            $formattedMainWords[] = implode('-', $formattedHyphen);
+        }
+
+        $formattedMain = implode(' ', $formattedMainWords);
+        if ($rawSuffixTokens === []) {
+            return $formattedMain;
+        }
+
+        $formattedSuffixes = array_values(array_filter(array_map($formatSuffixTitleToken, $rawSuffixTokens)));
+        if ($formattedSuffixes === []) {
+            return $formattedMain;
+        }
+
+        return $formattedMain.', '.implode(', ', $formattedSuffixes);
     }
 
     public static function detectEmailTypo(string $email): ?string

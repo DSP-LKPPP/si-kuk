@@ -5,6 +5,10 @@
         $counts = $this->statusCounts();
         $groupedErrors = $this->groupedErrors();
         $paginator = $this->paginatedRows();
+        $sourceColumns = collect($paginator->items())
+            ->flatMap(fn ($row) => array_keys(is_array($row->source_data) ? $row->source_data : []))
+            ->unique()
+            ->values();
         $options = is_array($record->options) ? $record->options : [];
         $audienceLabel = match ($options['audience'] ?? '') {
             'peserta' => 'Peserta',
@@ -191,185 +195,180 @@
 
         {{-- 3. TABEL DATA BARIS EXCEL BERPAGINASI CEPAT (BERHASIL / GAGAL / UNDO / SEMUA) --}}
         <div class="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-            {{-- Filter Toolbar --}}
-            <div class="flex flex-col gap-3 border-b border-slate-100 p-4 dark:border-slate-800 lg:flex-row lg:items-center lg:justify-between">
-                {{-- Status Tabs --}}
-                <div class="flex flex-wrap items-center gap-1.5 rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
-                    <button
-                        type="button"
-                        wire:click="setStatusTab('all')"
-                        class="rounded-lg px-3 py-1.5 text-xs font-bold transition {{ $statusTab === 'all' ? 'bg-white text-slate-900 shadow-2xs dark:bg-slate-900 dark:text-white' : 'text-slate-600 dark:text-slate-400' }}"
-                    >
-                        📋 Semua ({{ number_format($counts['all'], 0, ',', '.') }})
+            <div class="flex flex-col gap-3 border-b border-slate-200 bg-slate-50/80 p-4 dark:border-slate-800 dark:bg-slate-800/40 sm:flex-row sm:items-center sm:justify-between">
+                <div class="flex items-center gap-3">
+                    <span class="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-emerald-700 text-lg font-black text-white shadow-sm">X</span>
+                    <div>
+                        <h3 class="text-sm font-extrabold text-slate-900 dark:text-white">Preview spreadsheet import</h3>
+                        <p class="text-[11px] text-slate-500 dark:text-slate-400">Data sumber asli · {{ number_format($paginator->total(), 0, ',', '.') }} baris · {{ $sourceColumns->count() }} kolom</p>
+                    </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 text-[11px]">
+                    <span class="rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 font-bold text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300">
+                        {{ number_format($counts['success'], 0, ',', '.') }} berhasil
+                    </span>
+                    <span class="rounded-md border border-rose-200 bg-rose-50 px-2.5 py-1 font-bold text-rose-800 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-300">
+                        {{ number_format($counts['failed'], 0, ',', '.') }} gagal
+                    </span>
+                    @if($counts['rolled_back'] > 0)
+                        <span class="rounded-md border border-purple-200 bg-purple-50 px-2.5 py-1 font-bold text-purple-800 dark:border-purple-900 dark:bg-purple-950/50 dark:text-purple-300">
+                            {{ number_format($counts['rolled_back'], 0, ',', '.') }} di-undo
+                        </span>
+                    @endif
+                </div>
+            </div>
+
+            <div class="flex flex-col gap-3 border-b border-slate-200 p-4 dark:border-slate-800 xl:flex-row xl:items-center xl:justify-between">
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <button type="button" wire:click="setStatusTab('all')" class="rounded-lg px-3 py-2 text-xs font-bold transition {{ $statusTab === 'all' ? 'bg-emerald-700 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800' }}">
+                        Semua ({{ number_format($counts['all'], 0, ',', '.') }})
                     </button>
-                    <button
-                        type="button"
-                        wire:click="setStatusTab('failed')"
-                        class="rounded-lg px-3 py-1.5 text-xs font-bold transition {{ $statusTab === 'failed' ? 'bg-rose-600 text-white shadow-2xs' : 'text-rose-600 dark:text-rose-400' }}"
-                    >
-                        ⚠️ Gagal / Error ({{ number_format($counts['failed'], 0, ',', '.') }})
+                    <button type="button" wire:click="setStatusTab('success')" class="rounded-lg px-3 py-2 text-xs font-bold transition {{ $statusTab === 'success' ? 'bg-emerald-700 text-white shadow-sm' : 'text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950/40' }}">
+                        ✓ Berhasil ({{ number_format($counts['success'], 0, ',', '.') }})
                     </button>
-                    <button
-                        type="button"
-                        wire:click="setStatusTab('success')"
-                        class="rounded-lg px-3 py-1.5 text-xs font-bold transition {{ $statusTab === 'success' ? 'bg-emerald-600 text-white shadow-2xs' : 'text-emerald-700 dark:text-emerald-400' }}"
-                    >
-                        ✓ Berhasil Masuk ({{ number_format($counts['success'], 0, ',', '.') }})
+                    <button type="button" wire:click="setStatusTab('failed')" class="rounded-lg px-3 py-2 text-xs font-bold transition {{ $statusTab === 'failed' ? 'bg-rose-600 text-white shadow-sm' : 'text-rose-700 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/40' }}">
+                        ⚠ Gagal ({{ number_format($counts['failed'], 0, ',', '.') }})
                     </button>
                     @if($counts['rolled_back'] > 0)
-                        <button
-                            type="button"
-                            wire:click="setStatusTab('rolled_back')"
-                            class="rounded-lg px-3 py-1.5 text-xs font-bold transition {{ $statusTab === 'rolled_back' ? 'bg-purple-600 text-white shadow-2xs' : 'text-purple-700 dark:text-purple-400' }}"
-                        >
-                            ↩ Di-Undo ({{ number_format($counts['rolled_back'], 0, ',', '.') }})
+                        <button type="button" wire:click="setStatusTab('rolled_back')" class="rounded-lg px-3 py-2 text-xs font-bold transition {{ $statusTab === 'rolled_back' ? 'bg-purple-600 text-white shadow-sm' : 'text-purple-700 hover:bg-purple-50 dark:text-purple-400 dark:hover:bg-purple-950/40' }}">
+                            ↩ Di-undo ({{ number_format($counts['rolled_back'], 0, ',', '.') }})
                         </button>
                     @endif
                 </div>
 
-                {{-- Search & PerPage Controls --}}
                 <div class="flex flex-wrap items-center gap-2">
-                    <div class="relative min-w-[240px] flex-1 sm:w-72">
-                        <input
-                            type="search"
-                            wire:model.live.debounce.300ms="search"
-                            placeholder="Cari #baris, nama, pelaksana, atau error..."
-                            class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-                        />
-                    </div>
-
-                    <select
-                        wire:model.live="perPage"
-                        class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                        aria-label="Baris per halaman"
-                    >
-                        <option value="10">10 / hal</option>
-                        <option value="25">25 / hal</option>
-                        <option value="50">50 / hal</option>
-                        <option value="100">100 / hal</option>
+                    <label class="sr-only" for="import-history-search">Cari baris spreadsheet</label>
+                    <input
+                        id="import-history-search"
+                        type="search"
+                        wire:model.live.debounce.300ms="search"
+                        placeholder="⌕ Cari isi sel, nomor baris, atau error..."
+                        class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-800 placeholder-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 sm:w-72"
+                    />
+                    <label class="sr-only" for="import-history-per-page">Baris per halaman</label>
+                    <select id="import-history-per-page" wire:model.live="perPage" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
+                        <option value="10">10 baris</option>
+                        <option value="25">25 baris</option>
+                        <option value="50">50 baris</option>
+                        <option value="100">100 baris</option>
                     </select>
                 </div>
             </div>
 
-            {{-- Table Content --}}
-            <div class="overflow-x-auto">
-                <table class="w-full border-collapse text-left text-xs">
-                    <thead>
-                        <tr class="border-b border-slate-200 bg-slate-50/80 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-400">
-                            <th class="px-4 py-3">Baris Excel</th>
-                            <th class="px-4 py-3">Status</th>
-                            <th class="px-4 py-3">Responden & Email</th>
-                            <th class="px-4 py-3">Pelaksana · Tgl. Ujian · Pengawas · Lokasi</th>
-                            <th class="px-4 py-3">Keterangan / Sesi Ujian Tujuan / Pesan Error</th>
-                            <th class="px-4 py-3 text-right">Aksi</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
-                        @forelse($paginator as $row)
-                            @php
-                                $src = is_array($row->source_data) ? $row->source_data : [];
-                                $summary = $this->extractRowSummary($src);
-                                $sub = $row->submission;
-                            @endphp
-                            <tr class="align-top transition hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
-                                <td class="whitespace-nowrap px-4 py-3 font-mono font-extrabold text-slate-800 dark:text-slate-200">
-                                    #{{ $row->row_number }}
-                                </td>
-                                <td class="whitespace-nowrap px-4 py-3">
-                                    @if($row->status === 'success')
-                                        <span class="inline-flex items-center rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-extrabold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                                            ✓ Berhasil
-                                        </span>
-                                    @elseif($row->status === 'failed')
-                                        <span class="inline-flex items-center rounded-full bg-rose-100 px-2.5 py-0.5 text-[11px] font-extrabold text-rose-800 dark:bg-rose-950 dark:text-rose-300">
-                                            ✕ Gagal
-                                        </span>
-                                    @elseif($row->status === 'rolled_back')
-                                        <span class="inline-flex items-center rounded-full bg-purple-100 px-2.5 py-0.5 text-[11px] font-extrabold text-purple-800 dark:bg-purple-950 dark:text-purple-300">
-                                            ↩ Di-Undo
-                                        </span>
-                                    @else
-                                        <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                                            {{ ucfirst((string) $row->status) }}
-                                        </span>
-                                    @endif
-                                </td>
-                                <td class="px-4 py-3">
-                                    <div class="font-bold text-slate-900 dark:text-white">
-                                        {{ $sub?->respondent_name ?: $summary['respondent'] }}
-                                    </div>
-                                    <div class="text-[11px] text-slate-500 dark:text-slate-400">
-                                        {{ $sub?->respondent_email ?: $summary['email'] }}
-                                    </div>
-                                </td>
-                                <td class="px-4 py-3">
-                                    <div class="font-bold text-indigo-700 dark:text-indigo-300">
-                                        {{ $sub?->execution_label ?: $summary['organizer'] }}
-                                    </div>
-                                    <div class="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-                                        <span>📅 {{ $sub?->assessment_date?->format('Y-m-d') ?: $summary['date'] }}</span>
-                                        <span>· 👤 {{ $sub?->main_proctor_name ?: $summary['proctor'] }}</span>
-                                        @if(($sub?->location ?: $summary['location']) !== '—')
-                                            <span>· 📍 {{ $sub?->location ?: $summary['location'] }}</span>
-                                        @endif
-                                    </div>
-                                </td>
-                                <td class="max-w-md px-4 py-3">
-                                    @if($row->status === 'failed')
-                                        <div class="rounded-lg border border-rose-200 bg-rose-50/70 px-2.5 py-1.5 font-semibold text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300">
-                                            {{ $row->error_message ?: 'Gagal diproses tanpa pesan spesifik.' }}
-                                        </div>
-                                    @elseif($row->status === 'success' && $sub)
-                                        <div class="space-y-1">
-                                            <div class="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
-                                                ✓ Tersimpan sebagai Submission #{{ $sub->id }}
-                                            </div>
-                                            @if($sub->assessment_session_id && $sub->assessmentSession)
-                                                <a
-                                                    href="{{ \App\Filament\Resources\AssessmentSessions\AssessmentSessionResource::getUrl('view', ['record' => $sub->assessment_session_id]) }}"
-                                                    class="inline-flex items-center gap-1 rounded-md bg-indigo-50 px-2 py-0.5 text-[11px] font-bold text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-950 dark:text-indigo-300"
-                                                >
-                                                    <span>🔗 Sesi: {{ $sub->assessmentSession->name }}</span>
-                                                    <span>→</span>
-                                                </a>
-                                            @endif
-                                        </div>
-                                    @else
-                                        <span class="text-[11px] text-slate-500 dark:text-slate-400">
-                                            {{ $row->error_message ?: '—' }}
-                                        </span>
-                                    @endif
-                                </td>
-                                <td class="whitespace-nowrap px-4 py-3 text-right">
-                                    <div class="inline-flex flex-wrap items-center justify-end gap-1.5">
-                                        @if($row->status === 'success' && $sub)
-                                            <button
-                                                type="button"
-                                                wire:click="inspectRow({{ $row->id }}, 'answers')"
-                                                class="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-[11px] font-bold text-emerald-800 shadow-2xs transition hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
-                                            >
-                                                <span>📋 Lihat Jawaban</span>
-                                            </button>
-                                        @endif
-                                        <button
-                                            type="button"
-                                            wire:click="inspectRow({{ $row->id }}, 'excel')"
-                                            class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-slate-700 shadow-2xs transition hover:border-indigo-400 hover:text-indigo-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+            <div x-data="{ selectedAddress: '', selectedValue: '', selectCell(cell) { this.selectedAddress = cell.dataset.cellAddress; this.selectedValue = cell.dataset.cellValue; } }">
+                <div class="flex flex-col gap-2 border-b border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900 sm:flex-row sm:items-center">
+                    <div class="flex h-9 w-20 shrink-0 items-center justify-center rounded border border-slate-300 bg-slate-50 px-2 font-mono text-xs font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200" x-text="selectedAddress || '—'" aria-label="Alamat sel terpilih"></div>
+                    <div class="flex min-w-0 flex-1 items-center gap-2">
+                        <span class="font-serif text-sm font-bold italic text-slate-400" aria-hidden="true">fx</span>
+                        <input type="text" readonly x-bind:value="selectedValue" placeholder="Pilih sel untuk melihat isi lengkap" class="h-9 min-w-0 flex-1 rounded border border-slate-300 bg-white px-3 text-xs text-slate-700 placeholder-slate-400 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200" aria-label="Nilai lengkap sel terpilih" />
+                    </div>
+                </div>
+
+                <div class="max-h-[70vh] overflow-auto overscroll-contain bg-white dark:bg-slate-900" role="region" aria-label="Spreadsheet data riwayat import" tabindex="0">
+                    <table class="w-max min-w-full border-separate border-spacing-0 text-left font-sans text-xs text-slate-700 dark:text-slate-200">
+                        <thead class="sticky top-0 z-20">
+                            <tr class="text-center text-[10px] font-bold text-slate-500 dark:text-slate-400">
+                                <th class="sticky left-0 z-30 min-w-12 border-b border-r border-slate-300 bg-slate-200 px-2 py-1 dark:border-slate-700 dark:bg-slate-700">⌗</th>
+                                @foreach($sourceColumns as $columnIndex => $columnHeader)
+                                    <th class="min-w-36 border-b border-r border-slate-300 bg-slate-100 px-3 py-1 dark:border-slate-700 dark:bg-slate-800 {{ $columnIndex === 0 ? 'sticky left-12 z-30' : '' }}">
+                                        {{ $excelColLetters($columnIndex + 1) }}
+                                    </th>
+                                @endforeach
+                                <th class="min-w-72 border-b border-r border-indigo-200 bg-indigo-50 px-3 py-1 text-indigo-700 dark:border-indigo-900 dark:bg-indigo-950/70 dark:text-indigo-300">HASIL IMPORT</th>
+                            </tr>
+                            <tr class="text-[11px] font-bold text-emerald-950 dark:text-emerald-100">
+                                <th class="sticky left-0 z-30 min-w-12 border-b border-r border-slate-300 bg-slate-200 px-2 py-2 text-center font-mono dark:border-slate-700 dark:bg-slate-700">1</th>
+                                @foreach($sourceColumns as $columnIndex => $columnHeader)
+                                    <th title="{{ $columnHeader }}" class="min-w-36 max-w-80 border-b border-r border-emerald-200 bg-emerald-50 px-3 py-2 text-left dark:border-emerald-950 dark:bg-emerald-950/50 {{ $columnIndex === 0 ? 'sticky left-12 z-30' : '' }}">
+                                        {{ $columnHeader !== '' ? $columnHeader : '(Kolom kosong)' }}
+                                    </th>
+                                @endforeach
+                                <th class="min-w-72 border-b border-r border-indigo-200 bg-indigo-50 px-3 py-2 text-left text-indigo-800 dark:border-indigo-900 dark:bg-indigo-950/70 dark:text-indigo-200">Status & tindakan</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @forelse($paginator as $row)
+                                @php
+                                    $sourceData = is_array($row->source_data) ? $row->source_data : [];
+                                    $rowStripe = $loop->even ? 'bg-slate-50 dark:bg-slate-800/30' : 'bg-white dark:bg-slate-900';
+                                @endphp
+                                <tr class="group">
+                                    <th class="sticky left-0 z-10 min-w-12 border-b border-r border-slate-300 px-2 py-2 text-center font-mono text-[10px] font-bold text-slate-500 {{ $rowStripe }} group-hover:bg-blue-50 dark:border-slate-700 dark:text-slate-400 dark:group-hover:bg-blue-950/40">
+                                        {{ $row->row_number }}
+                                    </th>
+                                    @foreach($sourceColumns as $columnIndex => $columnHeader)
+                                        @php
+                                            $rawCellValue = $sourceData[$columnHeader] ?? null;
+                                            $cellValue = is_scalar($rawCellValue) || $rawCellValue === null
+                                                ? trim((string) ($rawCellValue ?? ''))
+                                                : (json_encode($rawCellValue, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '');
+                                            $cellAddress = $excelColLetters($columnIndex + 1).$row->row_number;
+                                        @endphp
+                                        <td
+                                            data-cell-address="{{ $cellAddress }}"
+                                            data-cell-value="{{ $cellValue }}"
+                                            title="{{ $cellValue !== '' ? $cellValue : '(kosong)' }}"
+                                            tabindex="0"
+                                            x-on:click="selectCell($el)"
+                                            x-on:keydown.enter.prevent="selectCell($el)"
+                                            x-bind:class="selectedAddress === $el.dataset.cellAddress ? 'bg-green-50 ring-2 ring-inset ring-green-600 dark:bg-green-950/40' : ''"
+                                            class="h-9 min-w-36 max-w-80 cursor-cell overflow-hidden border-b border-r border-slate-200 px-3 py-2 align-middle dark:border-slate-800 {{ $rowStripe }} group-hover:bg-blue-50 dark:group-hover:bg-blue-950/40 {{ $columnIndex === 0 ? 'sticky left-12 z-10' : '' }}"
                                         >
-                                            <span>👁 Kolom Excel</span>
-                                        </button>
-                                    </div>
-                                </td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="6" class="px-6 py-10 text-center text-sm text-slate-400">
-                                    Tidak ada baris Excel yang cocok dengan filter pencarian ini.
-                                </td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
+                                            @if($cellValue !== '')
+                                                <span class="block truncate">{{ \Illuminate\Support\Str::limit($cellValue, 180) }}</span>
+                                            @else
+                                                <span class="text-slate-300 dark:text-slate-600">—</span>
+                                            @endif
+                                        </td>
+                                    @endforeach
+                                    <td class="min-w-72 border-b border-r border-slate-200 px-3 py-2 align-middle dark:border-slate-800 {{ $rowStripe }} group-hover:bg-blue-50 dark:group-hover:bg-blue-950/40">
+                                        <div class="flex flex-wrap items-center gap-2">
+                                            @if($row->status === 'success')
+                                                <span class="rounded-md bg-emerald-100 px-2 py-1 text-[10px] font-extrabold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">✓ Berhasil</span>
+                                            @elseif($row->status === 'failed')
+                                                <span class="rounded-md bg-rose-100 px-2 py-1 text-[10px] font-extrabold text-rose-800 dark:bg-rose-950 dark:text-rose-300">✕ Gagal</span>
+                                            @elseif($row->status === 'rolled_back')
+                                                <span class="rounded-md bg-purple-100 px-2 py-1 text-[10px] font-extrabold text-purple-800 dark:bg-purple-950 dark:text-purple-300">↩ Di-undo</span>
+                                            @else
+                                                <span class="rounded-md bg-slate-100 px-2 py-1 text-[10px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">{{ ucfirst((string) $row->status) }}</span>
+                                            @endif
+                                            @if($row->status === 'success' && $row->submission)
+                                                <span class="text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">Submission #{{ $row->submission->id }}</span>
+                                            @endif
+                                            <div class="ml-auto flex items-center gap-1">
+                                                @if($row->status === 'success' && $row->submission)
+                                                    <button type="button" wire:click="inspectRow({{ $row->id }}, 'answers')" class="rounded border border-emerald-200 bg-white px-2 py-1 text-[10px] font-bold text-emerald-800 hover:bg-emerald-50 dark:border-emerald-900 dark:bg-slate-900 dark:text-emerald-300" aria-label="Lihat jawaban tersimpan untuk baris {{ $row->row_number }}">Jawaban</button>
+                                                @endif
+                                                <button type="button" wire:click="inspectRow({{ $row->id }}, 'excel')" class="rounded border border-slate-300 bg-white px-2 py-1 text-[10px] font-bold text-slate-700 hover:border-emerald-600 hover:text-emerald-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200" aria-label="Lihat detail baris {{ $row->row_number }}">Detail</button>
+                                            </div>
+                                        </div>
+                                        @if($row->error_message)
+                                            <p class="mt-1 max-w-72 truncate text-[10px] text-rose-700 dark:text-rose-300" title="{{ $row->error_message }}">{{ $row->error_message }}</p>
+                                        @elseif($row->submission?->assessmentSession)
+                                            <a href="{{ \App\Filament\Resources\AssessmentSessions\AssessmentSessionResource::getUrl('view', ['record' => $row->submission->assessment_session_id]) }}" class="mt-1 inline-flex max-w-72 items-center gap-1 truncate text-[10px] font-semibold text-indigo-700 hover:text-indigo-900 dark:text-indigo-300 dark:hover:text-indigo-200">
+                                                🔗 Sesi: {{ $row->submission->assessmentSession->name }} →
+                                            </a>
+                                        @endif
+                                    </td>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="{{ $sourceColumns->count() + 2 }}" class="px-6 py-12 text-center text-sm text-slate-400">
+                                        Tidak ada baris Excel yang cocok dengan filter pencarian ini.
+                                    </td>
+                                </tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-slate-50 px-3 py-2 text-[10px] text-slate-500 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-400">
+                    <div class="flex items-center gap-2">
+                        <span class="rounded-t-md border border-b-0 border-slate-300 bg-white px-3 py-2 font-bold text-emerald-800 dark:border-slate-700 dark:bg-slate-900 dark:text-emerald-300">▦ Data Import</span>
+                        <span>{{ $sourceColumns->count() }} kolom sumber</span>
+                    </div>
+                    <span x-text="selectedAddress ? selectedAddress + ' · sel dipilih' : 'Klik sel untuk melihat nilai lengkap'"></span>
+                </div>
             </div>
 
             {{-- Pagination Bar --}}

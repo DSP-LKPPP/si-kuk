@@ -475,3 +475,49 @@ CSV;
         ->and($slice['rows'][1]['cells'][1]['value'])->toBe('Universitas Diponegoro')
         ->and($slice['rows'][2]['cells'][4]['value'])->toBe('Kampus Tembalang Semarang');
 });
+
+test('auto-corrects compact dates like 22Jan, official acronyms like IAPI LKPP TNI AU, academic degrees, and entity clusters', function () {
+    Storage::fake('local');
+
+    // 1. Tanggal tanpa spasi / singkatan bulan
+    expect(SurveyResultImportService::parseDate('22Jan', 2026)?->format('Y-m-d'))->toBe('2026-01-22')
+        ->and(SurveyResultImportService::parseDate('22Jan2026')?->format('Y-m-d'))->toBe('2026-01-22')
+        ->and(SurveyResultImportService::parseDate('22-Jan-26')?->format('Y-m-d'))->toBe('2026-01-22')
+        ->and(SurveyResultImportService::parseDate('17Agst2025')?->format('Y-m-d'))->toBe('2025-08-17')
+        ->and(SurveyResultImportService::parseDate('Senin, 22 Jan 2026')?->format('Y-m-d'))->toBe('2026-01-22');
+
+    // 2. Singkatan resmi instansi / organisasi (IAPI, LKPP, TNI AU, TNI AD, TNI AL)
+    expect(SurveyResultImportService::normalizeOrganizerName('Iapi'))->toBe('IAPI')
+        ->and(SurveyResultImportService::normalizeOrganizerName('Lkpp'))->toBe('LKPP')
+        ->and(SurveyResultImportService::normalizeOrganizerName('TNI Au'))->toBe('TNI AU')
+        ->and(SurveyResultImportService::normalizeOrganizerName('Tni Ad'))->toBe('TNI AD')
+        ->and(SurveyResultImportService::normalizeOrganizerName('TNI Al'))->toBe('TNI AL')
+        ->and(SurveyResultImportService::normalizeOrganizerName('balai diklat iapi jakarta'))->toBe('Balai Diklat IAPI Jakarta');
+
+    // 3. Nama orang (Huruf pertama besar) & singkatan gelar akademik/profesi (Dr., S.E., S.Kom., M.M., M.T., Ph.D.)
+    expect(SurveyResultImportService::normalizeRespondentName('eva nurdinna, s.e., m.m.'))->toBe('Eva Nurdinna, S.E., M.M.')
+        ->and(SurveyResultImportService::normalizeRespondentName('DR. BUDI SANTOSO, S.KOM, M.T'))->toBe('Dr. Budi Santoso, S.Kom., M.T.')
+        ->and(SurveyResultImportService::normalizeRespondentName('prof. dr. ir. hendra wijaya, ph.d'))->toBe('Prof. Dr. Ir. Hendra Wijaya, Ph.D.');
+
+    // 4. Generate otomatis metadata replacements & smart_groups candidates
+    $csv = <<<'CSV'
+Timestamp,Pelaksana Uji Kompetensi,Tanggal Pelaksanaan,Pengawas Ujian,Lokasi Pelaksanaan,Kemudahan prosedur pengajuan uji kompetensi
+2026-01-24 09:00:00,Iapi,22Jan,eva nurdinna, s.e.,jakarta,Setuju
+2026-01-24 09:15:00,TNI Au,22Jan2026,DR. BUDI SANTOSO, S.KOM,Bandung,Sangat Setuju
+2026-01-24 09:30:00,DIPONEGORO,2026-01-22,Eva Nurdinna, S.E.,Semarang,Setuju
+2026-01-24 09:45:00,Universitas Diponegoro,22-Jan-26,Eva Nurdinna, S.E.,Semarang,Setuju
+CSV;
+
+    Storage::disk('local')->put('auto-correct-test.csv', $csv);
+
+    $autoResult = SurveyResultImportService::generateAutoMetadataReplacements('auto-correct-test.csv', 'local', 'pelaksana', true);
+
+    expect($autoResult['replacements']['Pelaksana Uji Kompetensi']['Iapi'] ?? null)->toBe('IAPI')
+        ->and($autoResult['replacements']['Pelaksana Uji Kompetensi']['TNI Au'] ?? null)->toBe('TNI AU')
+        ->and($autoResult['replacements']['Pelaksana Uji Kompetensi']['DIPONEGORO'] ?? null)->toBe('Universitas Diponegoro')
+        ->and($autoResult['replacements']['Tanggal Pelaksanaan']['22Jan'] ?? null)->toBe('2026-01-22')
+        ->and($autoResult['replacements']['Tanggal Pelaksanaan']['22Jan2026'] ?? null)->toBe('2026-01-22')
+        ->and($autoResult['replacements']['Tanggal Pelaksanaan']['22-Jan-26'] ?? null)->toBe('2026-01-22')
+        ->and($autoResult['replacements']['Pengawas Ujian']['eva nurdinna, s.e.'] ?? null)->toBe('Eva Nurdinna, S.E.')
+        ->and($autoResult['replacements']['Pengawas Ujian']['DR. BUDI SANTOSO, S.KOM'] ?? null)->toBe('Dr. Budi Santoso, S.Kom.');
+});

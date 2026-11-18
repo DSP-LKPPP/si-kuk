@@ -240,6 +240,9 @@
                                     $activeMetaIndex = isset($metaProfiles[$selectedMetadataTab]) ? $selectedMetadataTab : 0;
                                     $activeMetaProfile = $metaProfiles[$activeMetaIndex] ?? null;
                                     $totalMetaVariations = array_sum(array_map(static fn (array $mp): int => (int) ($mp['variation_row_count'] ?? 0), $metaProfiles));
+                                    $totalMetaModified = array_sum(array_map(static fn (array $mp): int => (int) ($mp['modified_count'] ?? 0), $metaProfiles));
+                                    $totalMetaModifiedRows = array_sum(array_map(static fn (array $mp): int => (int) ($mp['modified_row_count'] ?? 0), $metaProfiles));
+                                    $totalSmartClusters = array_sum(array_map(static fn (array $mp): int => count($mp['smart_groups'] ?? []), $metaProfiles));
                                     $hasAutoFixable = false;
                                     foreach ($cleaningProfiles as $p) {
                                         if (!empty($p['can_autofix_date']) || !empty($p['can_automatch_choices']) || !empty($p['has_dash_values'])) {
@@ -253,21 +256,23 @@
                                     <div class="import-cleaning-intro" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:14px;">
                                         <div style="flex:1;min-width:260px;">
                                             <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
-                                                <strong>Pembersihan Data & Spreadsheet Interaktif</strong>
-                                                <span style="padding:2px 8px;border-radius:999px;background:#e0e7ff;color:#3730a3;font-size:10px;font-weight:800;">
-                                                    Live Preview & Edit Langsung
+                                                <strong>Auto-Correct Cerdas & Spreadsheet Pembersihan Data</strong>
+                                                <span style="padding:2px 8px;border-radius:999px;background:#dcfce7;color:#166534;font-size:10px;font-weight:800;">
+                                                    ✨ Otomatis Digenerate — Tinggal Tinjau yang Dimodifikasi
                                                 </span>
                                             </div>
-                                            <p>Seragamkan penulisan <strong>Metadata Utama</strong> (seperti <em>Pelaksana Uji Kompetensi</em>, <em>Nama Pengawas</em>, <em>Lokasi</em>, dan <em>Tanggal</em> — misal menyatukan <code>Diponegoro</code> & <code>DIPONEGORO</code> menjadi satu kesatuan) atau edit sel secara langsung pada tabel spreadsheet di bawah.</p>
+                                            <p>
+                                                Sistem telah men-generate standarisasi otomatis untuk <strong>Tanggal</strong> (termasuk format singkat/tanpa spasi seperti <code>22Jan</code> → <code>YYYY-MM-DD</code>), <strong>Singkatan Resmi</strong> (<code>IAPI</code>, <code>LKPP</code>, <code>TNI AU</code>), <strong>Nama & Singkatan Gelar</strong> (<code>Dr.</code>, <code>S.E.</code>, <code>S.Kom.</code>, huruf awal besar), serta <strong>Kelompok Nama Pelaksana/Pengawas yang Sama</strong>. Anda cukup meninjau item yang telah dimodifikasi di bawah!
+                                            </p>
                                             @if($this->cleaningIssueCount() > 0)
                                                 <div id="cleaning-continue-help" class="import-cleaning-issue-summary" role="status">
                                                     <strong>⚠️ {{ number_format($this->cleaningIssueCount(), 0, ',', '.') }} nilai jawaban pertanyaan perlu ditinjau.</strong> Klik <em>✓ Terapkan sesuai data asli saja</em> di kanan atau periksa sel yang ditandai.
                                                 </div>
                                             @else
                                                 <div id="cleaning-continue-help" class="import-cleaning-ready" role="status">
-                                                    <strong>✓ Seluruh tipe jawaban siap diimpor</strong>
-                                                    @if($sheetSlice['edited_cells_count'] > 0)
-                                                        · <b>{{ number_format($sheetSlice['edited_cells_count'], 0, ',', '.') }} sel</b> telah diseragamkan/diedit pada spreadsheet.
+                                                    <strong>✓ Seluruh data siap diimpor</strong>
+                                                    @if($totalMetaModified > 0 || $sheetSlice['edited_cells_count'] > 0)
+                                                        · <b>{{ number_format($totalMetaModified, 0, ',', '.') }} variasi nilai</b> ({{ number_format(max($totalMetaModifiedRows, $sheetSlice['edited_cells_count']), 0, ',', '.') }} sel/baris) telah di-auto-correct & siap Anda tinjau.
                                                     @endif
                                                 </div>
                                             @endif
@@ -275,10 +280,10 @@
                                         <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
                                             @if(count($metaProfiles) > 0)
                                                 <button type="button" class="import-autofix-all-btn" style="background:linear-gradient(135deg,#2563eb,#1d4ed8)" wire:click="autoStandardizeAllMetadata">
-                                                    ✨ Seragamkan Otomatis Metadata ({{ $totalMetaVariations > 0 ? $totalMetaVariations.' baris' : 'Title Case & Tanggal' }})
+                                                    ✨ Generate Ulang Auto-Correct Semua
                                                 </button>
                                             @endif
-                                            @if(count($cleaningProfiles) > 0)
+                                            @if(count($cleaningProfiles) > 0 && $this->cleaningIssueCount() > 0)
                                                 <button type="button" class="import-autofix-all-btn" style="background:linear-gradient(135deg,#15803d,#166534)" wire:click="applyOriginalDataAll">
                                                     ✓ Terapkan sesuai data asli saja
                                                 </button>
@@ -288,9 +293,9 @@
                                                     ⚡ Perbaiki format otomatis
                                                 </button>
                                             @endif
-                                            @if($sheetSlice['edited_cells_count'] > 0)
+                                            @if($sheetSlice['edited_cells_count'] > 0 || $totalMetaModified > 0)
                                                 <button type="button" class="import-inspect-btn" style="color:#be123c;border-color:#fecdd3;background:#fff1f2;" wire:click="resetSpreadsheetEdits">
-                                                    ↺ Reset Edit Manual
+                                                    ↺ Kembalikan Semua ke Data Asli
                                                 </button>
                                             @endif
                                         </div>
@@ -300,7 +305,7 @@
                                     <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">
                                         <div class="import-cleaning-tabs-pill" role="tablist">
                                             <button type="button" class="import-pill-tab {{ $cleaningViewMode === 'spreadsheet' ? 'is-active' : '' }}" wire:click="setCleaningViewMode('spreadsheet')">
-                                                <span>📊 Mode Spreadsheet & Penyeragaman Metadata</span>
+                                                <span>📊 Mode Tinjau Auto-Correct & Spreadsheet</span>
                                                 <span class="import-pill-badge">{{ number_format($sheetSlice['total_rows'], 0, ',', '.') }} baris</span>
                                             </button>
                                             <button type="button" class="import-pill-tab {{ $cleaningViewMode === 'columns' ? 'is-active' : '' }}" wire:click="setCleaningViewMode('columns')">
@@ -316,126 +321,206 @@
                                     </div>
 
                                     @if($cleaningViewMode === 'spreadsheet')
-                                        {{-- 1. PANEL PENYERAGAMAN SATU KESATUAN METADATA UTAMA (PELAKSANA, PENGAWAS, LOKASI, TANGGAL, INSTANSI) --}}
+                                        {{-- 1. PANEL PENYERAGAMAN SATU KESATUAN METADATA UTAMA (PELAKSANA, PENGAWAS, RESPONDEN, LOKASI, TANGGAL, INSTANSI) --}}
                                         @if(count($metaProfiles) > 0)
                                             <section class="import-cleaning-question" style="border-color:#c7d2fe;background:#fcfdff;">
                                                 <header style="background:linear-gradient(135deg,#eef2ff,#f8fafc);border-bottom:1px solid #e0e7ff;flex-wrap:wrap;">
                                                     <div>
                                                         <div class="import-compact-meta">
-                                                            <small style="color:#4338ca;">PENYERAGAMAN METADATA UTAMA PENGHUBUNG 3 FILE (PESERTA · PENGAWAS · PENYELENGGARA)</small>
+                                                            <small style="color:#4338ca;">TINJAU HASIL AUTO-CORRECT & KELOMPOK NAMA YANG SAMA ({{ $totalSmartClusters }} KELOMPOK · {{ $totalMetaModified }} MODIFIKASI)</small>
                                                         </div>
-                                                        <strong style="font-size:13px;color:#1e1b4b;">Satukan Variasi Nama Pelaksana, Pengawas Ujian, Lokasi & Tanggal Pelaksanaan</strong>
+                                                        <strong style="font-size:13px;color:#1e1b4b;">Fokus ke Nama yang Sama Dulu (Pilih Nama Pelaksana/Pengawas yang Dipakai) & Tinjau Nilai yang Dimodifikasi</strong>
                                                     </div>
                                                     <div style="display:flex;flex-wrap:wrap;gap:6px;">
                                                         @foreach($metaProfiles as $mIdx => $mProf)
+                                                            @php
+                                                                $mModCount = (int) ($mProf['modified_count'] ?? 0);
+                                                                $mGrpCount = count($mProf['smart_groups'] ?? []);
+                                                            @endphp
                                                             <button
                                                                 type="button"
                                                                 wire:click="selectMetadataTab({{ $mIdx }})"
-                                                                style="padding:6px 11px;border-radius:8px;font-size:11px;font-weight:800;cursor:pointer;border:1px solid {{ $activeMetaIndex === $mIdx ? '#4f46e5' : '#cbd5e1' }};background:{{ $activeMetaIndex === $mIdx ? '#4f46e5' : '#fff' }};color:{{ $activeMetaIndex === $mIdx ? '#fff' : '#334155' }};"
+                                                                style="padding:6px 11px;border-radius:8px;font-size:11px;font-weight:800;cursor:pointer;border:1px solid {{ $activeMetaIndex === $mIdx ? '#4f46e5' : '#cbd5e1' }};background:{{ $activeMetaIndex === $mIdx ? '#4f46e5' : '#fff' }};color:{{ $activeMetaIndex === $mIdx ? '#fff' : '#334155' }};display:inline-flex;align-items:center;gap:5px;"
                                                             >
-                                                                {{ $mProf['icon'] }} {{ $mProf['label'] }}
-                                                                <span style="margin-left:4px;padding:1px 6px;border-radius:999px;font-size:9px;background:{{ $activeMetaIndex === $mIdx ? 'rgba(255,255,255,.22)' : '#f1f5f9' }};color:{{ $activeMetaIndex === $mIdx ? '#fff' : '#475569' }};">
-                                                                    {{ $mProf['distinct_count'] }} unik
-                                                                </span>
+                                                                <span>{{ $mProf['icon'] }} {{ $mProf['label'] }}</span>
+                                                                @if($mModCount > 0)
+                                                                    <span style="padding:1px 6px;border-radius:999px;font-size:9px;background:{{ $activeMetaIndex === $mIdx ? '#dcfce7' : '#dcfce7' }};color:#166534;">
+                                                                        ✨ {{ $mModCount }} diubah
+                                                                    </span>
+                                                                @else
+                                                                    <span style="padding:1px 6px;border-radius:999px;font-size:9px;background:{{ $activeMetaIndex === $mIdx ? 'rgba(255,255,255,.22)' : '#f1f5f9' }};color:{{ $activeMetaIndex === $mIdx ? '#fff' : '#475569' }};">
+                                                                        {{ $mProf['distinct_count'] }} unik
+                                                                    </span>
+                                                                @endif
                                                             </button>
                                                         @endforeach
                                                     </div>
                                                 </header>
 
-                                                {{-- BAR PENYERAGAMAN KATA KUNCI ("SATU KESATUAN", MISAL: DIPONEGORO) --}}
-                                                <div style="padding:12px 15px;border-bottom:1px solid #e2e8f0;background:#f8fafc;display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px;">
-                                                    <div style="min-width:190px;flex:1;">
+                                                {{-- BAR PENYERAGAMAN KATA KUNCI MANUAL ("SATU KESATUAN", MISAL: DIPONEGORO) --}}
+                                                <div style="padding:10px 15px;border-bottom:1px solid #e2e8f0;background:#f8fafc;display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px;">
+                                                    <div style="min-width:180px;flex:1;">
                                                         <label style="display:block;font-size:10px;font-weight:800;color:#475569;margin-bottom:4px;">KOLOM TARGET</label>
-                                                        <select wire:model="bulkUnifyColumn" style="width:100%;padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:11px;background:#fff;">
+                                                        <select wire:model="bulkUnifyColumn" style="width:100%;padding:6px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:11px;background:#fff;">
                                                             <option value="">Semua Kolom Metadata Utama</option>
                                                             @foreach($metaProfiles as $mProf)
                                                                 <option value="{{ $mProf['source'] }}">{{ $mProf['icon'] }} {{ $mProf['label'] }} ({{ $mProf['source'] }})</option>
                                                             @endforeach
                                                         </select>
                                                     </div>
-                                                    <div style="min-width:200px;flex:1.2;">
-                                                        <label style="display:block;font-size:10px;font-weight:800;color:#475569;margin-bottom:4px;">CARI KATA / KALIMAT (CONTOH: Diponegoro)</label>
-                                                        <input type="text" wire:model="bulkUnifyKeyword" placeholder="Ketik kata kunci, misal: Diponegoro / LPKN / Eva" style="width:100%;padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:11px;background:#fff;" />
+                                                    <div style="min-width:190px;flex:1.2;">
+                                                        <label style="display:block;font-size:10px;font-weight:800;color:#475569;margin-bottom:4px;">CARI KATA KUNCI (CONTOH: Diponegoro / IAPI / TNI)</label>
+                                                        <input type="text" wire:model="bulkUnifyKeyword" placeholder="Ketik kata yang sama, misal: Diponegoro / LPKN" style="width:100%;padding:6px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:11px;background:#fff;" />
                                                     </div>
-                                                    <div style="min-width:200px;flex:1.2;">
-                                                        <label style="display:block;font-size:10px;font-weight:800;color:#475569;margin-bottom:4px;">SERAGAMKAN JADI SATU KESATUAN</label>
-                                                        <input type="text" wire:model="bulkUnifyTarget" placeholder="Nama standar tujuan, misal: Universitas Diponegoro" style="width:100%;padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:11px;background:#fff;" />
+                                                    <div style="min-width:190px;flex:1.2;">
+                                                        <label style="display:block;font-size:10px;font-weight:800;color:#475569;margin-bottom:4px;">NAMA STANDAR YANG DIGUNAKAN</label>
+                                                        <input type="text" wire:model="bulkUnifyTarget" placeholder="Contoh: Universitas Diponegoro" style="width:100%;padding:6px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:11px;background:#fff;" />
                                                     </div>
-                                                    <button type="button" wire:click="applyBulkKeywordUnify" style="padding:8px 14px;border-radius:8px;border:0;background:#4f46e5;color:#fff;font-size:11px;font-weight:800;cursor:pointer;white-space:nowrap;">
+                                                    <button type="button" wire:click="applyBulkKeywordUnify" style="padding:7px 14px;border-radius:8px;border:0;background:#4f46e5;color:#fff;font-size:11px;font-weight:800;cursor:pointer;white-space:nowrap;">
                                                         🔗 Satukan Semua yang Cocok
                                                     </button>
                                                 </div>
 
                                                 @if($activeMetaProfile)
-                                                    <div style="padding:13px 15px;display:grid;gap:12px;">
-                                                        {{-- REKOMENDASI OTOMATIS VARIASI HURUF / KATA KUNCI --}}
+                                                    <div style="padding:13px 15px;display:grid;gap:14px;">
+                                                        {{-- LANGKAH 1: FOKUS KE BAGIAN NAMA YANG SAMA DULU (PILIH NAMA PELAKSANA / PENGAWAS MANA YANG DIPAKAI) --}}
                                                         @if(!empty($activeMetaProfile['smart_groups']))
-                                                            <div style="display:grid;gap:8px;">
-                                                                <div style="font-size:10px;font-weight:800;color:#b45309;letter-spacing:.05em;text-transform:uppercase;">
-                                                                    💡 Terdeteksi Variasi Penulisan pada Kolom "{{ $activeMetaProfile['source'] }}" — Klik untuk Menyeragamkan:
+                                                            <div style="display:grid;gap:8px;padding:11px 13px;border-radius:11px;border:1px solid #c7d2fe;background:#f5f7ff;">
+                                                                <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;">
+                                                                    <span style="font-size:10.5px;font-weight:800;color:#3730a3;letter-spacing:.03em;text-transform:uppercase;">
+                                                                        🎯 1. Kelompok Nama yang Sama / Beririsan pada "{{ $activeMetaProfile['source'] }}" — Pilih Nama Standar Mana yang Dipakai:
+                                                                    </span>
+                                                                    <span style="font-size:10px;color:#4f46e5;font-weight:700;">
+                                                                        Klik salah satu kandidat di bawah untuk mengganti nama kesatuan kelompok
+                                                                    </span>
                                                                 </div>
-                                                                <div style="display:flex;flex-wrap:wrap;gap:8px;">
-                                                                    @foreach(array_slice($activeMetaProfile['smart_groups'], 0, 10) as $grp)
+                                                                <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:9px;">
+                                                                    @foreach(array_slice($activeMetaProfile['smart_groups'], 0, 12) as $grp)
                                                                         @php
                                                                             $variantKeys = array_keys($grp['variants'] ?? []);
-                                                                            $variantSummary = implode(' · ', array_map(fn ($v, $c) => '"'.$v.'" ('.$c.')', array_slice($variantKeys, 0, 3), array_slice(array_values($grp['variants'] ?? []), 0, 3)));
+                                                                            $variantSummary = implode(' · ', array_map(fn ($v, $c) => '"'.$v.'" ('.$c.')', array_slice($variantKeys, 0, 4), array_slice(array_values($grp['variants'] ?? []), 0, 4)));
+                                                                            $candidates = $grp['candidates'] ?? [$grp['recommended']];
+                                                                            $currentUnified = $grp['current_unified'] ?? null;
                                                                         @endphp
-                                                                        <div style="display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px;padding:7px 11px;border-radius:10px;border:1px solid #fde68a;background:#fffbeb;font-size:11px;">
-                                                                            <span style="color:#92400e;">
-                                                                                Variasi: <strong>{{ $variantSummary }}</strong>
-                                                                            </span>
-                                                                            <span style="color:#64748b;">→</span>
-                                                                            <button
-                                                                                type="button"
-                                                                                wire:click="applySmartMetadataCluster(@js($activeMetaProfile['source']), @js($grp['variants']), @js($grp['recommended']))"
-                                                                                style="padding:4px 9px;border-radius:6px;border:1px solid #16a34a;background:#16a34a;color:#fff;font-size:10px;font-weight:800;cursor:pointer;"
-                                                                            >
-                                                                                ✓ Seragamkan Jadi "{{ $grp['recommended'] }}" ({{ $grp['total_rows'] }} baris)
-                                                                            </button>
+                                                                        <div style="padding:9px 11px;border-radius:10px;border:1px solid {{ !empty($grp['is_unified']) ? '#86efac' : '#fde68a' }};background:{{ !empty($grp['is_unified']) ? '#f0fdf4' : '#fffbeb' }};display:grid;gap:6px;">
+                                                                            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px;font-size:10.5px;">
+                                                                                <div style="color:#475569;line-height:1.4;">
+                                                                                    <span style="font-weight:700;color:#1e293b;">Ditemukan {{ count($variantKeys) }} variasi ({{ $grp['total_rows'] }} baris):</span>
+                                                                                    <span style="color:#64748b;">{{ $variantSummary }}</span>
+                                                                                </div>
+                                                                                @if(!empty($grp['is_unified']))
+                                                                                    <span style="flex-shrink:0;padding:2px 7px;border-radius:999px;background:#16a34a;color:#fff;font-size:9px;font-weight:800;">
+                                                                                        ✓ Disatukan
+                                                                                    </span>
+                                                                                @endif
+                                                                            </div>
+                                                                            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:5px;">
+                                                                                <span style="font-size:9.5px;font-weight:800;color:#475569;">Gunakan nama:</span>
+                                                                                @foreach($candidates as $cand)
+                                                                                    @php
+                                                                                        $isSelectedCand = ($currentUnified !== null && $currentUnified === $cand);
+                                                                                    @endphp
+                                                                                    <button
+                                                                                        type="button"
+                                                                                        wire:click="applySmartMetadataCluster(@js($activeMetaProfile['source']), @js($grp['variants']), @js($cand))"
+                                                                                        style="padding:3px 9px;border-radius:6px;border:1px solid {{ $isSelectedCand ? '#15803d' : '#94a3b8' }};background:{{ $isSelectedCand ? '#16a34a' : '#ffffff' }};color:{{ $isSelectedCand ? '#ffffff' : '#1e293b' }};font-size:10px;font-weight:800;cursor:pointer;"
+                                                                                    >
+                                                                                        {{ $isSelectedCand ? '✓ ' : '' }}{{ $cand }}
+                                                                                    </button>
+                                                                                @endforeach
+                                                                            </div>
                                                                         </div>
                                                                     @endforeach
                                                                 </div>
                                                             </div>
                                                         @endif
 
-                                                        {{-- DAFTAR NILAI UNIK METADATA (INLINE EDITABLE) --}}
+                                                        {{-- LANGKAH 2: TINJAU ITEM YANG TELAH DIMODIFIKASI (ATAU SEMUA NILAI UNIK) --}}
+                                                        @php
+                                                            $modValuesList = $activeMetaProfile['modified_values'] ?? [];
+                                                            $allValuesList = $activeMetaProfile['values'] ?? [];
+                                                            $effectiveFilter = ($metadataValueFilter === 'modified' && count($modValuesList) > 0) ? 'modified' : ($metadataValueFilter === 'modified' ? 'modified_empty' : 'all');
+                                                            $displayedMetaValues = $metadataValueFilter === 'modified' ? $modValuesList : $allValuesList;
+                                                        @endphp
                                                         <div>
-                                                            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:7px;">
-                                                                <span style="font-size:10px;font-weight:800;color:#475569;text-transform:uppercase;letter-spacing:.04em;">
-                                                                    Daftar Nilai Unik pada Kolom "{{ $activeMetaProfile['source'] }}" (Ubah teks di kanan untuk menyeragamkan semua baris terkait):
-                                                                </span>
-                                                                <span style="font-size:10px;color:#64748b;">
-                                                                    Terisi: <b>{{ number_format($activeMetaProfile['filled_rows'], 0, ',', '.') }}</b> baris · Kosong: <b>{{ number_format($activeMetaProfile['empty_rows'], 0, ',', '.') }}</b> baris
-                                                                </span>
-                                                            </div>
-                                                            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:8px;max-height:210px;overflow-y:auto;padding-right:4px;">
-                                                                @foreach($activeMetaProfile['values'] as $mVal)
-                                                                    <div style="display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:9px;border:1px solid {{ $mVal['is_modified'] ? '#86efac' : ($mVal['needs_standardization'] ? '#fde68a' : '#e2e8f0') }};background:{{ $mVal['is_modified'] ? '#f0fdf4' : ($mVal['needs_standardization'] ? '#fffdf5' : '#fff') }};">
-                                                                        <div style="min-width:0;flex:1;">
-                                                                            <div style="font-size:10px;color:#64748b;display:flex;align-items:center;justify-content:space-between;gap:4px;">
-                                                                                <span class="truncate" title="{{ $mVal['raw'] }}">Asli: <code>{{ \Illuminate\Support\Str::limit($mVal['raw'], 28) }}</code></span>
-                                                                                <strong style="color:#334155;flex-shrink:0;">{{ $mVal['count'] }} baris</strong>
-                                                                            </div>
-                                                                            <input
-                                                                                type="text"
-                                                                                value="{{ $mVal['current_target'] }}"
-                                                                                wire:change="updateMetadataDistinctValue(@js($activeMetaProfile['source']), @js($mVal['raw']), $event.target.value)"
-                                                                                style="margin-top:4px;width:100%;padding:5px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:11px;font-weight:700;color:#0f172a;background:#fff;"
-                                                                            />
-                                                                        </div>
-                                                                        @if($mVal['needs_standardization'] && !$mVal['is_modified'])
-                                                                            <button
-                                                                                type="button"
-                                                                                title="Standarisasi ke {{ $mVal['suggested'] }}"
-                                                                                wire:click="updateMetadataDistinctValue(@js($activeMetaProfile['source']), @js($mVal['raw']), @js($mVal['suggested']))"
-                                                                                style="padding:5px 7px;border-radius:6px;border:1px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;font-size:10px;font-weight:800;cursor:pointer;flex-shrink:0;"
-                                                                            >
-                                                                                ⚡ Standar
-                                                                            </button>
-                                                                        @endif
+                                                            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+                                                                <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+                                                                    <span style="font-size:10.5px;font-weight:800;color:#1e293b;text-transform:uppercase;letter-spacing:.03em;">
+                                                                        🔍 2. Daftar Nilai pada Kolom "{{ $activeMetaProfile['source'] }}":
+                                                                    </span>
+                                                                    <div class="import-cleaning-tabs-pill">
+                                                                        <button
+                                                                            type="button"
+                                                                            class="import-pill-tab {{ $metadataValueFilter === 'modified' ? 'is-active' : '' }}"
+                                                                            wire:click="setMetadataValueFilter('modified')"
+                                                                        >
+                                                                            ✨ Telah Dimodifikasi ({{ count($modValuesList) }})
+                                                                        </button>
+                                                                        <button
+                                                                            type="button"
+                                                                            class="import-pill-tab {{ $metadataValueFilter === 'all' ? 'is-active' : '' }}"
+                                                                            wire:click="setMetadataValueFilter('all')"
+                                                                        >
+                                                                            📋 Semua Nilai Unik ({{ count($allValuesList) }})
+                                                                        </button>
                                                                     </div>
-                                                                @endforeach
+                                                                </div>
+                                                                <span style="font-size:10px;color:#64748b;">
+                                                                    Dimodifikasi: <b style="color:#16a34a;">{{ number_format((int) ($activeMetaProfile['modified_row_count'] ?? 0), 0, ',', '.') }} baris</b> · Terisi: <b>{{ number_format($activeMetaProfile['filled_rows'], 0, ',', '.') }}</b> · Kosong: <b>{{ number_format($activeMetaProfile['empty_rows'], 0, ',', '.') }}</b>
+                                                                </span>
                                                             </div>
+
+                                                            @if($metadataValueFilter === 'modified' && count($modValuesList) === 0)
+                                                                <div style="padding:14px 16px;border-radius:10px;border:1px dashed #cbd5e1;background:#f8fafc;display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:11px;color:#475569;">
+                                                                    <span>✓ Tidak ada nilai yang perlu dimodifikasi pada kolom <strong>{{ $activeMetaProfile['source'] }}</strong> (semua format sudah seragam).</span>
+                                                                    <button type="button" wire:click="setMetadataValueFilter('all')" style="padding:5px 10px;border-radius:7px;border:1px solid #cbd5e1;background:#fff;color:#1e293b;font-size:10px;font-weight:800;cursor:pointer;">
+                                                                        Lihat Semua {{ count($allValuesList) }} Nilai Unik →
+                                                                    </button>
+                                                                </div>
+                                                            @else
+                                                                <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:8px;max-height:240px;overflow-y:auto;padding-right:4px;">
+                                                                    @foreach($displayedMetaValues as $mVal)
+                                                                        <div style="display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:9px;border:1px solid {{ $mVal['is_modified'] ? '#86efac' : ($mVal['needs_standardization'] ? '#fde68a' : '#e2e8f0') }};background:{{ $mVal['is_modified'] ? '#f0fdf4' : ($mVal['needs_standardization'] ? '#fffdf5' : '#fff') }};">
+                                                                            <div style="min-width:0;flex:1;">
+                                                                                <div style="font-size:10px;color:#64748b;display:flex;align-items:center;justify-content:space-between;gap:4px;">
+                                                                                    <span class="truncate" title="Nilai asli di Excel: {{ $mVal['raw'] }}">
+                                                                                        Asli: <code style="background:#e2e8f0;color:#1e293b;padding:1px 5px;border-radius:4px;">{{ \Illuminate\Support\Str::limit($mVal['raw'], 30) }}</code>
+                                                                                    </span>
+                                                                                    <strong style="color:#15803d;flex-shrink:0;">{{ $mVal['count'] }} baris</strong>
+                                                                                </div>
+                                                                                <div style="display:flex;align-items:center;gap:5px;margin-top:4px;">
+                                                                                    <span style="font-size:10px;color:#16a34a;font-weight:800;" title="Hasil modifikasi / penyeragaman">→</span>
+                                                                                    <input
+                                                                                        type="text"
+                                                                                        value="{{ $mVal['current_target'] }}"
+                                                                                        wire:change="updateMetadataDistinctValue(@js($activeMetaProfile['source']), @js($mVal['raw']), $event.target.value)"
+                                                                                        style="width:100%;padding:5px 8px;border:1px solid {{ $mVal['is_modified'] ? '#86efac' : '#cbd5e1' }};border-radius:6px;font-size:11px;font-weight:700;color:#0f172a;background:#fff;"
+                                                                                    />
+                                                                                </div>
+                                                                            </div>
+                                                                            @if($mVal['is_modified'])
+                                                                                <button
+                                                                                    type="button"
+                                                                                    title="Batalkan koreksi & gunakan nilai asli: {{ $mVal['raw'] }}"
+                                                                                    wire:click="revertMetadataDistinctValue(@js($activeMetaProfile['source']), @js($mVal['raw']))"
+                                                                                    style="padding:5px 7px;border-radius:6px;border:1px solid #cbd5e1;background:#fff;color:#475569;font-size:9.5px;font-weight:800;cursor:pointer;flex-shrink:0;"
+                                                                                >
+                                                                                    ↩ Asli
+                                                                                </button>
+                                                                            @elseif($mVal['needs_standardization'])
+                                                                                <button
+                                                                                    type="button"
+                                                                                    title="Standarisasi ke {{ $mVal['suggested'] }}"
+                                                                                    wire:click="updateMetadataDistinctValue(@js($activeMetaProfile['source']), @js($mVal['raw']), @js($mVal['suggested']))"
+                                                                                    style="padding:5px 7px;border-radius:6px;border:1px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;font-size:10px;font-weight:800;cursor:pointer;flex-shrink:0;"
+                                                                                >
+                                                                                    ⚡ Standar
+                                                                                </button>
+                                                                            @endif
+                                                                        </div>
+                                                                    @endforeach
+                                                                </div>
+                                                            @endif
                                                         </div>
                                                     </div>
                                                 @endif

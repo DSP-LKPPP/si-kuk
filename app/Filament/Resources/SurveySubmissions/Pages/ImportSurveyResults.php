@@ -103,6 +103,15 @@ class ImportSurveyResults extends Page implements HasForms
 
     public int $selectedMetadataTab = 0;
 
+    public string $metadataValueFilter = 'modified';
+
+    public array $autoCorrectionSummary = [
+        'modified_values' => 0,
+        'modified_rows' => 0,
+        'unified_clusters' => 0,
+        'question_fixes' => 0,
+    ];
+
     public string $bulkUnifyColumn = '';
 
     public string $bulkUnifyKeyword = '';
@@ -381,9 +390,14 @@ class ImportSurveyResults extends Page implements HasForms
             $this->data['cell_overrides'] = [];
             $this->sheetPage = 1;
             $this->selectedMetadataTab = 0;
+            // Generate otomatis seluruh standarisasi (Tanggal 22Jan, Singkatan IAPI/LKPP/TNI AU, Gelar & Nama, Kelompok Pelaksana)
+            // sehingga pengguna cukup meninjau data yang telah dimodifikasi.
+            $this->autoGenerateAllSmartCorrections(true, true);
             $this->cleaningFilterTab = $this->cleaningIssueCount() > 0 ? 'review' : 'all';
             $this->form->fill($this->data);
-            Notification::make()->title('Preview hasil siap')->body(number_format((int) $this->preview['total_rows'], 0, ',', '.').' baris terdeteksi. Periksa pemetaan sebelum import.')->success()->send();
+            $autoModCount = (int) ($this->autoCorrectionSummary['modified_values'] ?? 0) + (int) ($this->autoCorrectionSummary['question_fixes'] ?? 0);
+            $extraMsg = $autoModCount > 0 ? " {$autoModCount} variasi nilai telah di-auto-correct otomatis untuk Anda tinjau." : '';
+            Notification::make()->title('Preview & Auto-Correct Siap')->body(number_format((int) $this->preview['total_rows'], 0, ',', '.').' baris terdeteksi.'.$extraMsg)->success()->send();
         } catch (Throwable $e) {
             Notification::make()->title('Gagal membaca file')->body($e->getMessage())->danger()->send();
         }
@@ -785,6 +799,9 @@ class ImportSurveyResults extends Page implements HasForms
         if ($profilesNeedRefresh) {
             try {
                 $this->refreshCleaningProfiles();
+                if ($tab === 'cleaning' && empty($this->data['metadata_auto_initialized']) && empty($this->data['metadata_replacements'])) {
+                    $this->autoGenerateAllSmartCorrections(true, true);
+                }
             } catch (Throwable $exception) {
                 Notification::make()
                     ->title('Gagal memeriksa data')
@@ -2134,6 +2151,138 @@ class ImportSurveyResults extends Page implements HasForms
         $this->selectedMetadataTab = max(0, $index);
     }
 
+    public function setMetadataValueFilter(string $filter): void
+    {
+        if (in_array($filter, ['modified', 'all'], true)) {
+            $this->metadataValueFilter = $filter;
+        }
+    }
+
+    public function revertMetadataDistinctValue(string $header, string $rawValue): void
+    {
+        $header = trim($header);
+        if ($header === '' || $rawValue === '') {
+            return;
+        }
+
+        unset($this->data['metadata_replacements'][$header][$rawValue]);
+    }
+
+    /**
+     * Generate otomatis seluruh koreksi cerdas (Tanggal fleksibel 22Jan, Singkatan IAPI/LKPP/TNI AU,
+     * Gelar Akademik Dr./S.E./S.Kom., Huruf Awal Nama Besar, serta Penyatuan Kelompok Nama Pelaksana/Pengawas)
+     * sejak awal preview sehingga pengguna cukup meninjau nilai yang telah dimodifikasi.
+     */
+    public function autoGenerateAllSmartCorrections(bool $silent = false, bool $includeClusters = true): void
+    {
+        $this->data['metadata_auto_initialized'] = true;
+        $filePath = $this->getImportFilePath();
+        $audience = (string) ($this->data['audience'] ?? 'peserta');
+
+        $metaResult = [
+            'replacements' => [],
+            'stats' => [
+                'modified_values' => 0,
+                'modified_rows' => 0,
+                'unified_clusters' => 0,
+            ],
+        ];
+
+        if ($filePath !== '' && Storage::disk('local')->exists($filePath)) {
+            try {
+                $metaResult = SurveyResultImportService::generateAutoMetadataReplacements(
+                    $filePath,
+                    'local',
+                    $audience,
+                    $includeClusters,
+                );
+            } catch (Throwable) {
+                // Abaikan jika gagal membaca sementara
+            }
+        }
+
+        foreach ($metaResult['replacements'] ?? [] as $header => $map) {
+            foreach ($map as $raw => $target) {
+                $this->data['metadata_replacements'][$header][$raw] = $target;
+            }
+        }
+
+        // Jalankan juga perbaikan otomatis untuk kolom pertanyaan (Tanggal, Pencocokan Pilihan, Simbol -)
+        $profiles = $this->preview['cleaning_profiles'] ?? [];
+        $questionFixes = 0;
+
+        foreach ($profiles as $profileIndex => $profile) {
+            if (($profile['type'] ?? '') === 'date' && ! empty($profile['can_autofix_date'])) {
+                foreach ($profile['values'] ?? [] as $valueIndex => $value) {
+                    $rawVal = (string) ($value['value'] ?? '');
+                    $parsed = SurveyResultImportService::parseDate($rawVal);
+                    if ($parsed) {
+                        $this->data['cleaning_actions'][$profileIndex][$valueIndex] = 'replace';
+                        $this->data['cleaning_replacements'][$profileIndex][$valueIndex] = $parsed->format('Y-m-d');
+                        $questionFixes++;
+                    }
+                }
+            } elseif (! empty($profile['can_automatch_choices'])) {
+                foreach ($profile['values'] ?? [] as $valueIndex => $value) {
+                    $rawVal = (string) ($value['value'] ?? '');
+                    $choiceIdx = SurveyResultImportService::suggestedChoiceIndex($rawVal, $profile['options'] ?? []);
+                    if ($choiceIdx !== null) {
+                        $this->data['cleaning_actions'][$profileIndex][$valueIndex] = 'map:'.$choiceIdx;
+                        $questionFixes++;
+                    }
+                }
+            }
+
+            foreach ($profile['values'] ?? [] as $valueIndex => $value) {
+                $rawVal = trim((string) ($value['value'] ?? ''));
+                if (in_array($rawVal, ['-', '–', '—', 'N/A', 'n/a', 'NA', 'null', 'None', 'none'], true)) {
+                    if (($this->data['cleaning_actions'][$profileIndex][$valueIndex] ?? 'review') === 'review') {
+                        $this->data['cleaning_actions'][$profileIndex][$valueIndex] = 'skip';
+                        $questionFixes++;
+                    }
+                }
+            }
+        }
+
+        $modValues = (int) ($metaResult['stats']['modified_values'] ?? 0);
+        $modRows = (int) ($metaResult['stats']['modified_rows'] ?? 0);
+        $unifiedClusters = (int) ($metaResult['stats']['unified_clusters'] ?? 0);
+
+        $this->autoCorrectionSummary = [
+            'modified_values' => $modValues,
+            'modified_rows' => $modRows,
+            'unified_clusters' => $unifiedClusters,
+            'question_fixes' => $questionFixes,
+        ];
+
+        if ($modValues > 0) {
+            $this->metadataValueFilter = 'modified';
+            $this->sheetRowScope = 'all';
+
+            // Fokuskan tab metadata pertama yang memiliki kelompok nama beririsan atau nilai dimodifikasi
+            $freshMeta = $this->metadataCleaningProfiles();
+            foreach ($freshMeta as $idx => $mProf) {
+                if (! empty($mProf['smart_groups']) || (int) ($mProf['modified_count'] ?? 0) > 0) {
+                    $this->selectedMetadataTab = $idx;
+                    break;
+                }
+            }
+        } else {
+            $this->metadataValueFilter = 'all';
+            $this->sheetRowScope = 'all';
+        }
+
+        if (! $silent) {
+            Notification::make()
+                ->title('Generate Auto-Correct Selesai')
+                ->body($modValues > 0 || $questionFixes > 0
+                    ? "{$modValues} variasi metadata ({$modRows} baris, {$unifiedClusters} kelompok nama beririsan) & {$questionFixes} jawaban pertanyaan telah diseragamkan otomatis. Silakan tinjau item yang dimodifikasi."
+                    : 'Seluruh data sudah rapi dan sesuai standar penulisan.')
+                ->success()
+                ->send();
+        }
+    }
+
     /**
      * Edit nilai sel secara langsung dari tampilan Spreadsheet Interaktif.
      * Jika $this->spreadsheetSyncAllIdentical aktif dan nilai sumber tidak kosong,
@@ -2220,38 +2369,12 @@ class ImportSurveyResults extends Page implements HasForms
     }
 
     /**
-     * Seragamkan otomatis seluruh kolom Metadata Utama (Pelaksana, Pengawas, Lokasi, Tanggal, Instansi, Fasilitator)
-     * mengikuti standar kapitalisasi Title Case / Akronim Resmi / ISO Date.
+     * Seragamkan otomatis seluruh kolom Metadata Utama (Pelaksana, Pengawas, Responden, Lokasi, Tanggal, Instansi, Fasilitator)
+     * mengikuti standar kapitalisasi Title Case, Gelar Akademik, Akronim Resmi (IAPI, LKPP, TNI AU), dan ISO Date (22Jan -> YYYY-MM-DD).
      */
     public function autoStandardizeAllMetadata(): void
     {
-        $metaProfiles = $this->metadataCleaningProfiles();
-        $updatedValues = 0;
-        $updatedRows = 0;
-
-        foreach ($metaProfiles as $mProf) {
-            $header = (string) ($mProf['source'] ?? '');
-            if ($header === '') {
-                continue;
-            }
-            foreach ($mProf['values'] ?? [] as $item) {
-                $raw = (string) ($item['raw'] ?? '');
-                $suggested = (string) ($item['suggested'] ?? '');
-                if ($raw !== '' && $suggested !== '' && $raw !== $suggested) {
-                    $this->data['metadata_replacements'][$header][$raw] = $suggested;
-                    $updatedValues++;
-                    $updatedRows += (int) ($item['count'] ?? 1);
-                }
-            }
-        }
-
-        Notification::make()
-            ->title('Metadata Utama Berhasil Diseragamkan')
-            ->body($updatedValues > 0
-                ? "{$updatedValues} variasi penulisan ({$updatedRows} baris) pada Pelaksana, Pengawas, Lokasi, Tanggal & Instansi telah diseragamkan otomatis."
-                : 'Seluruh metadata utama sudah memiliki format penulisan yang seragam.')
-            ->success()
-            ->send();
+        $this->autoGenerateAllSmartCorrections(false, true);
     }
 
     /**
@@ -2322,10 +2445,18 @@ class ImportSurveyResults extends Page implements HasForms
     {
         $this->data['metadata_replacements'] = [];
         $this->data['cell_overrides'] = [];
+        $this->metadataValueFilter = 'all';
+        $this->sheetRowScope = 'all';
+        $this->autoCorrectionSummary = [
+            'modified_values' => 0,
+            'modified_rows' => 0,
+            'unified_clusters' => 0,
+            'question_fixes' => 0,
+        ];
 
         Notification::make()
-            ->title('Edit manual direset')
-            ->body('Seluruh perubahan pada spreadsheet dan metadata dikembalikan ke nilai awal file Excel.')
+            ->title('Kembali ke Data Asli Excel')
+            ->body('Seluruh hasil Auto-Correct dan edit manual dikembalikan ke nilai awal file Excel. Klik "Generate Ulang Auto-Correct" jika ingin mengaktifkannya kembali.')
             ->info()
             ->send();
     }
