@@ -257,7 +257,7 @@
 
             const wrapped = wrapCatLabel(text, maxChars, maxLines);
 
-            return `<span class="chart-axis-cat" title="${escapedFull}" style="color:${catColor};font-weight:600;display:inline-block;line-height:1.18;text-align:right;">${wrapped}</span>`;
+            return `<span class="chart-axis-cat" title="${escapedFull}" style="color:${catColor};font-weight:600;">${wrapped}</span>`;
         };
 
         let savedReportScrollTop = 0;
@@ -341,40 +341,148 @@
             };
         };
 
-        /* Helper Informasi Variabel & Sumbu Grafik */
+        /* Helper Informasi Variabel, Dimensi & Indikator Grafik (Dinamis: Pie/Donut, Batang Horizontal, Tren Area) */
         const getAxisAndVariableDetails = (chart, targetId) => {
             const xAxis = chart?.xAxis?.[0];
             const yAxis = chart?.yAxis?.[0];
             const series = chart?.series || [];
+            const firstSeries = series[0];
+            const chartType = firstSeries?.type || chart?.options?.chart?.type || 'bar';
+            const isPie = chartType === 'pie';
+            const isInverted = Boolean(!isPie && (chart?.inverted || chartType === 'bar'));
 
-            let xLabel = xAxis?.options?.title?.text;
-            if (!xLabel) {
+            if (isPie) {
+                const points = firstSeries?.data || [];
+                const totalY = points.reduce((acc, pt) => acc + (Number(pt?.y) || 0), 0);
+
+                let items = [];
+                if (targetId === 'rp-section-index') {
+                    items = [
+                        { label: 'Bentuk Visualisasi', value: 'Grafik Proporsi Lingkaran (Donut Chart Indeks & Rasio)' },
+                        { label: 'Segmen Bagian', value: `Bagian / Aspek Evaluasi Kuesioner (${points.length} aspek)` },
+                        { label: 'Indikator Utama', value: 'Skor Indeks Penilaian Bagian (Skala 0–100)' },
+                        { label: 'Proporsi & Volume', value: 'Jumlah Jawaban Masuk & Persentase Rasio Respons per Bagian (%)' }
+                    ];
+                } else if (targetId === 'rp-issue-ratio') {
+                    items = [
+                        { label: 'Bentuk Visualisasi', value: 'Grafik Proporsi Lingkaran (Donut Chart Kendala)' },
+                        { label: 'Segmen Kategori', value: 'Status Kendala Pelaksanaan Ujian (Ada Kendala vs Tanpa Kendala)' },
+                        { label: 'Indikator Volume', value: 'Jumlah Responden (Orang)' },
+                        { label: 'Indikator Proporsi', value: 'Persentase terhadap Total Responden (%)' }
+                    ];
+                } else {
+                    items = [
+                        { label: 'Bentuk Visualisasi', value: 'Grafik Proporsi Demografi (Donut / Pie Chart)' },
+                        { label: 'Segmen Kategori', value: 'Kelompok Profil Responden' },
+                        { label: 'Indikator Volume', value: 'Jumlah Responden per Kelompok (Orang)' },
+                        { label: 'Indikator Proporsi', value: 'Persentase Distribusi Responden (%)' }
+                    ];
+                }
+
+                const seriesDetails = points.map(pt => {
+                    const yVal = Number(pt?.y) || 0;
+                    const pct = typeof pt?.percentage === 'number'
+                        ? pt.percentage
+                        : (pt?.options?.answerRatio ?? (totalY > 0 ? ((yVal / totalY) * 100) : 0));
+                    const idxScore = pt?.options?.indexScore ?? pt?.indexScore;
+                    const ansCount = pt?.options?.answerCount ?? pt?.answerCount;
+
+                    let summaryText = `${escapeHtml(String(pt?.name || 'Segmen'))}`;
+                    if (idxScore !== null && idxScore !== undefined && ansCount !== undefined) {
+                        summaryText += `: Indeks ${Number(idxScore).toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} · ${Number(ansCount).toLocaleString('id-ID')} resp (${Number(pct).toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%)`;
+                    } else {
+                        summaryText += `: ${yVal.toLocaleString('id-ID')} (${Number(pct).toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%)`;
+                    }
+
+                    return {
+                        name: summaryText,
+                        color: pt?.color || '#2563eb'
+                    };
+                });
+
+                return {
+                    isPie: true,
+                    isInverted: false,
+                    legendTitle: 'Rincian Segmen, Proporsi & Respons:',
+                    items,
+                    seriesDetails
+                };
+            }
+
+            let catLabel = xAxis?.options?.title?.text;
+            if (!catLabel) {
                 if (targetId === 'rp-trend') {
-                    xLabel = 'Waktu / Tanggal Pelaksanaan Ujian PBJP';
+                    catLabel = 'Waktu / Tanggal Pelaksanaan Ujian PBJP';
+                } else if (targetId === 'rp-section-index') {
+                    const secMode = window.sectionIndexState?.viewMode || 'bar';
+                    if (secMode === 'section_drilldown') {
+                        catLabel = `Butir Pertanyaan pada Bagian "${window.sectionIndexState?.activeSectionTitle || 'Evaluasi'}"`;
+                    } else if (secMode === 'lowest') {
+                        catLabel = '10 Butir Pertanyaan dengan Indeks Evaluasi Terendah Lintas Bagian';
+                    } else {
+                        catLabel = 'Bagian / Aspek Evaluasi Kuesioner';
+                    }
+                } else if (targetId === 'rp-scale-stack') {
+                    catLabel = 'Butir Pertanyaan Skala Penilaian (Likert)';
+                } else if (targetId === 'rp-choice-stack') {
+                    catLabel = 'Butir Pertanyaan Pilihan Jawaban (Ya / Tidak / Opsi)';
+                } else if (targetId === 'rp-bd-execution_label') {
+                    catLabel = (window.execDrilldownState?.currentMode === 'tuk')
+                        ? `Lokasi Tempat Uji Kompetensi (TUK) · ${window.execDrilldownState?.activePelaksana || 'Pelaksana'}`
+                        : 'Instansi Pelaksana Uji Kompetensi';
+                } else if (targetId === 'rp-attendance') {
+                    catLabel = 'Data Pelaksana / Sesi Uji Kompetensi';
+                } else if (targetId === 'rp-issue-handlers') {
+                    catLabel = 'Nama Pengawas / Petugas Penanganan Kendala';
                 } else if (xAxis?.categories && xAxis.categories.length > 0) {
-                    xLabel = 'Indikator / Kategori Butir Evaluasi Kuesioner';
+                    catLabel = 'Kategori / Kelompok Responden';
                 } else {
-                    xLabel = 'Kelompok Responden / Variabel Analisis';
+                    catLabel = 'Variabel Analisis Kuesioner';
                 }
             }
 
-            let yLabel = yAxis?.options?.title?.text;
-            if (!yLabel) {
-                if (targetId === 'rp-trend' || targetId === 'rp-issue-handlers' || targetId === 'rp-attendance') {
-                    yLabel = 'Jumlah Responden / Peserta (Orang)';
+            let valLabel = yAxis?.options?.title?.text;
+            if (!valLabel) {
+                if (targetId === 'rp-trend') {
+                    valLabel = 'Jumlah Kuesioner Masuk / Responden (Orang)';
+                } else if (targetId === 'rp-section-index') {
+                    const secMode = window.sectionIndexState?.viewMode || 'bar';
+                    valLabel = secMode === 'bar'
+                        ? 'Indeks Penilaian (Skala 0–100) · Volume & Rasio Respons (%)'
+                        : 'Indeks Butir Pertanyaan (Skala 0–100) & Total Jawaban Responden';
                 } else if (targetId === 'rp-scale-stack' || targetId === 'rp-choice-stack') {
-                    yLabel = 'Persentase Distribusi Jawaban Responden (%)';
+                    valLabel = 'Proporsi Distribusi Pilihan Jawaban Responden (0% – 100%)';
+                } else if (targetId === 'rp-attendance') {
+                    valLabel = 'Perbandingan Jumlah Peserta Terdaftar, Hadir & Mengisi Kuesioner (Orang)';
+                } else if (targetId === 'rp-issue-handlers' || (targetId && targetId.startsWith('rp-bd-'))) {
+                    valLabel = 'Jumlah Responden / Kasus Tercatat (Orang)';
                 } else {
-                    yLabel = 'Indeks Rerata Penilaian (Skala 0–100)';
+                    valLabel = 'Indeks Rerata Penilaian (Skala 0–100)';
                 }
             }
+
+            const items = isInverted
+                ? [
+                    { label: 'Sumbu Vertikal (Kiri · Kategori)', value: catLabel },
+                    { label: 'Sumbu Horizontal (Bawah · Indikator)', value: valLabel }
+                ]
+                : [
+                    { label: 'Sumbu Horizontal (X)', value: catLabel },
+                    { label: 'Sumbu Vertikal (Y)', value: valLabel }
+                ];
 
             const seriesDetails = series.map(s => ({
                 name: s.name || 'Nilai',
                 color: s.color || '#2563eb'
             }));
 
-            return { xLabel, yLabel, seriesDetails };
+            return {
+                isPie: false,
+                isInverted,
+                legendTitle: 'Seri Data & Indikator:',
+                items,
+                seriesDetails
+            };
         };
 
         /* Ekstraksi Data Tabel dari Grafik */
@@ -655,12 +763,15 @@
                             chart: {
                                 width: targetWidth,
                                 height: targetHeight,
-                                backgroundColor: '#ffffff'
+                                backgroundColor: '#ffffff',
+                                spacingRight: chart.inverted ? 36 : 20,
+                                spacingLeft: 12
                             },
                             title: { style: { color: '#000000', fontWeight: '800' } },
                             subtitle: { style: { color: '#1e293b' } },
                             xAxis: {
                                 labels: {
+                                    useHTML: false,
                                     align: 'right',
                                     x: -14,
                                     reserveSpace: true,
@@ -815,22 +926,25 @@
                         ` : '<div style="padding:20px;color:#475569;font-size:9px;">Visualisasi grafik kuesioner</div>'}
                     </div>
 
-                    <!-- Keterangan Variabel Sumbu X & Y -->
+                    <!-- Keterangan Variabel & Indikator (Dinamis: Pie/Donut, Batang Horizontal, atau Tren) -->
                     <div class="pdf-card" style="background:#f1f5f9;border-left:3px solid #1e3a8a;padding:6px 10px;margin-bottom:8px;border-radius:0 4px 4px 0;font-size:8px;box-sizing:border-box;width:100%;color:#000000;page-break-inside:avoid;break-inside:avoid;">
-                        <div style="font-weight:800;color:#000000;text-transform:uppercase;margin-bottom:3px;font-size:8.5px;">Keterangan Variabel & Indikator:</div>
-                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;color:#000000;">
-                            <div><strong style="color:#000000;">Sumbu X:</strong> <span style="color:#000000;font-weight:500;">${axisInfo.xLabel}</span></div>
-                            <div><strong style="color:#000000;">Sumbu Y:</strong> <span style="color:#000000;font-weight:500;">${axisInfo.yLabel}</span></div>
+                        <div style="font-weight:800;color:#000000;text-transform:uppercase;margin-bottom:4px;font-size:8.5px;">Keterangan Variabel & Indikator:</div>
+                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;color:#000000;">
+                            ${(axisInfo.items || []).map(item => `
+                                <div><strong style="color:#000000;">${item.label}:</strong> <span style="color:#000000;font-weight:500;">${item.value}</span></div>
+                            `).join('')}
                         </div>
                         ${axisInfo.seriesDetails.length > 0 ? `
-                            <div style="margin-top:3px;padding-top:3px;border-top:1px dashed #94a3b8;color:#000000;">
-                                <strong style="color:#000000;">Seri Data:</strong>
-                                ${axisInfo.seriesDetails.map(s => `
-                                    <span style="display:inline-flex;align-items:center;margin-right:8px;margin-top:1px;color:#000000;">
-                                        <span style="display:inline-block;width:7px;height:7px;border-radius:2px;background:${s.color};margin-right:3px;border:1px solid #94a3b8;"></span>
-                                        <span style="color:#000000;font-weight:600;">${s.name}</span>
-                                    </span>
-                                `).join('')}
+                            <div style="margin-top:4px;padding-top:4px;border-top:1px dashed #94a3b8;color:#000000;">
+                                <strong style="color:#000000;">${axisInfo.legendTitle || 'Seri Data:'}</strong>
+                                <div style="display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:2px;">
+                                    ${axisInfo.seriesDetails.map(s => `
+                                        <span style="display:inline-flex;align-items:center;color:#000000;">
+                                            <span style="display:inline-block;width:7px;height:7px;border-radius:2px;background:${s.color};margin-right:4px;border:1px solid #94a3b8;flex-shrink:0;"></span>
+                                            <span style="color:#000000;font-weight:600;">${s.name}</span>
+                                        </span>
+                                    `).join('')}
+                                </div>
                             </div>
                         ` : ''}
                     </div>
@@ -1986,7 +2100,7 @@
                             textAlign: 'right',
                             lineHeight: '1.25'
                         },
-                        useHTML: true,
+                        useHTML: false,
                         step: 1,
                         allowOverlap: true,
                         reserveSpace: true,
@@ -1995,6 +2109,7 @@
                         rotation: 0,
                         formatter: function() { return formatCatLabel(this.value, 28, 18, this); },
                         ...extraLabels,
+                        useHTML: false,
                         align: extraLabels.align || 'right',
                         x: extraLabels.x ?? -14,
                         step: extraLabels.step ?? 1,
