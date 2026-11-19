@@ -49,48 +49,53 @@ class PortalHomeController extends Controller
         $respondentTypes = $respondentTypes ?: ['peserta'];
         $now = now();
 
-        $programs = AssessmentSession::query()
-            ->with([
-                'questionnaireType',
-                'questionnaireLevel',
-                'accessLinks' => fn ($query) => $query
-                    ->whereIn('respondent_type', $respondentTypes)
-                    ->where('is_active', true)
-                    ->where(fn ($query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', $now))
-                    ->where(fn ($query) => $query->whereNull('max_submissions')->orWhereColumn('submission_count', '<', 'max_submissions'))
-                    ->with('formVersion.form'),
-            ])
-            ->openAndWithinSchedule($now)
-            ->latest('starts_at')
-            ->get()
-            ->filter(function (AssessmentSession $program) use ($respondentTypes): bool {
-                foreach ($respondentTypes as $role) {
-                    if ($program->allowsAudience($role)) {
-                        return true;
-                    }
+        $programQuery = AssessmentSession::query()->openAndWithinSchedule($now)
+            ->where(function ($query) use ($respondentTypes): void {
+                if (in_array('peserta', $respondentTypes, true)) {
+                    $query->orWhere('delivery_mode', 'online');
                 }
+                if (array_intersect(['pengawas', 'pelaksana'], $respondentTypes)) {
+                    $query->orWhere('delivery_mode', '!=', 'online');
+                }
+            });
+        $activeProgramCount = $programQuery->count();
+        $programs = $programQuery->with(['questionnaireType', 'questionnaireLevel'])->limit(4)->get();
 
-                return false;
-            })
-            ->values();
-
-        $history = SurveySubmission::query()
+        $historyQuery = SurveySubmission::query()
             ->with(['assessmentSession.questionnaireType', 'assessmentSession.questionnaireLevel', 'formVersion.form'])
             ->where('user_id', $user->id)
             ->whereIn('status', ['submitted', 'completed'])
-            ->latest('submitted_at')
-            ->get();
+            ->latest('submitted_at');
+        $historyCount = (clone $historyQuery)->count();
+        $history = $tab === 'riwayat' ? $historyQuery->get() : collect();
 
-        $completedProgramIds = $history
+        $completedProgramIds = SurveySubmission::query()
+            ->where('user_id', $user->id)
             ->whereIn('respondent_type', $respondentTypes)
+            ->whereIn('status', ['submitted', 'completed'])
+            ->whereNotNull('assessment_session_id')
+            ->distinct()
             ->pluck('assessment_session_id')
-            ->filter()
-            ->unique()
             ->all();
 
-        $surveys = $programs
-            ->filter(fn (AssessmentSession $program) => ! in_array($program->id, $completedProgramIds, true))
-            ->values();
+        $surveyQuery = AssessmentSession::query()
+            ->with(['questionnaireType', 'questionnaireLevel'])
+            ->openAndWithinSchedule($now)
+            ->where(function ($query) use ($respondentTypes): void {
+                if (in_array('peserta', $respondentTypes, true)) {
+                    $query->orWhere('delivery_mode', 'online');
+                }
+                if (array_intersect(['pengawas', 'pelaksana'], $respondentTypes)) {
+                    $query->orWhere('delivery_mode', '!=', 'online');
+                }
+            })
+            ->when($completedProgramIds, fn ($query) => $query->whereNotIn('id', $completedProgramIds))
+            ->latest('starts_at');
+        $availableCount = $surveyQuery->count();
+        $surveys = $tab === 'survei'
+            ? $surveyQuery->paginate(12)->withQueryString()
+            : $surveyQuery->limit(4)->get();
+        $surveysPage = $surveys;
 
         $greeting = match (true) {
             (int) $now->format('G') < 11 => 'Selamat pagi',
@@ -107,6 +112,9 @@ class PortalHomeController extends Controller
             'surveys',
             'history',
             'completedProgramIds',
+            'activeProgramCount',
+            'availableCount',
+            'historyCount',
             'greeting',
             'avatarUrl',
             'respondentTypes',
