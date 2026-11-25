@@ -4,6 +4,7 @@ use App\Filament\Resources\AssessmentSessions\AssessmentSessionResource;
 use App\Filament\Resources\AssessmentSessions\Pages\EditAssessmentSession;
 use App\Filament\Resources\AssessmentSessions\Pages\ViewAssessmentSession;
 use App\Filament\Resources\AssessmentSessions\RelationManagers\IssuesRelationManager;
+use App\Filament\Resources\AssessmentSessions\RelationManagers\ParticipantsRelationManager;
 use App\Filament\Resources\AssessmentSessions\RelationManagers\PelaksanaRelationManager;
 use App\Filament\Resources\AssessmentSessions\RelationManagers\PengawasRelationManager;
 use App\Filament\Resources\AssessmentSessions\RelationManagers\PesertaRelationManager;
@@ -166,6 +167,7 @@ test('places relation manager tabs at the top with Ringkasan as the content tab'
     expect($viewPage->getContentTabLabel())->toBe('Ringkasan');
     expect(array_keys(AssessmentSessionResource::getPages()))->toBe(['index', 'create', 'view', 'edit']);
     expect(AssessmentSessionResource::getRelations())->toBe([
+        ParticipantsRelationManager::class,
         PesertaRelationManager::class,
         PelaksanaRelationManager::class,
         PengawasRelationManager::class,

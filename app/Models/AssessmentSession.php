@@ -8,6 +8,7 @@ use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
 
 class AssessmentSession extends Model
@@ -95,6 +96,11 @@ class AssessmentSession extends Model
     public function issues()
     {
         return $this->hasMany(SurveySubmissionIssue::class, 'assessment_session_id');
+    }
+
+    public function participantMembers(): HasMany
+    {
+        return $this->hasMany(AssessmentSessionMember::class)->where('role', 'peserta');
     }
 
     public function participationDenominator(): ?int

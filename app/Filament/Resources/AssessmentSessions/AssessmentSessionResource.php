@@ -9,6 +9,7 @@ use App\Filament\Resources\AssessmentSessions\Pages\EditAssessmentSession;
 use App\Filament\Resources\AssessmentSessions\Pages\ListAssessmentSessions;
 use App\Filament\Resources\AssessmentSessions\Pages\ViewAssessmentSession;
 use App\Filament\Resources\AssessmentSessions\RelationManagers\IssuesRelationManager;
+use App\Filament\Resources\AssessmentSessions\RelationManagers\ParticipantsRelationManager;
 use App\Filament\Resources\AssessmentSessions\RelationManagers\PelaksanaRelationManager;
 use App\Filament\Resources\AssessmentSessions\RelationManagers\PengawasRelationManager;
 use App\Filament\Resources\AssessmentSessions\RelationManagers\PesertaRelationManager;
@@ -48,6 +49,7 @@ class AssessmentSessionResource extends Resource
     public static function getRelations(): array
     {
         return [
+            ParticipantsRelationManager::class,
             PesertaRelationManager::class,
             PelaksanaRelationManager::class,
             PengawasRelationManager::class,

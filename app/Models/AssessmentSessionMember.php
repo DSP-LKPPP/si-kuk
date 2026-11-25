@@ -1,0 +1,41 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+class AssessmentSessionMember extends Model
+{
+    protected $fillable = [
+        'assessment_session_id',
+        'user_id',
+        'identity_number',
+        'email',
+        'full_name',
+        'role',
+        'attendance_status',
+        'assigned_by',
+    ];
+
+    protected $attributes = [
+        'role' => 'peserta',
+    ];
+
+    public function assessmentSession(): BelongsTo
+    {
+        return $this->belongsTo(AssessmentSession::class);
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    public function assigner(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'assigned_by');
+    }
+}
