@@ -1,0 +1,500 @@
+Project si_kuk {
+  database_type: 'MySQL'
+}
+
+// PENGGUNA & AKSES
+Table users {
+  id bigint [pk, not null, increment]
+  name varchar(255) [not null]
+  email varchar(255) [unique, not null]
+  identity_number varchar(50)
+  birth_date date
+  institution varchar(255)
+  color_theme varchar(32) [not null, default: 'encstudio']
+  phone varchar(30)
+  email_verified_at timestamp
+  password varchar(255) [not null]
+  account_status varchar(30) [not null, default: 'approved']
+  approved_at timestamp
+  approved_by bigint
+  remember_token varchar(100)
+  last_login_at timestamp
+  created_at timestamp
+  updated_at timestamp
+  skin varchar(16)
+  nav_layout varchar(32)
+  content_width varchar(16)
+  table_density varchar(16)
+  navbar_behavior varchar(16)
+}
+
+Table social_accounts {
+  id bigint [pk, not null, increment]
+  user_id bigint [not null]
+  provider varchar(30) [not null]
+  provider_user_id varchar(191) [not null]
+  provider_email varchar(255)
+  provider_name varchar(255)
+  avatar_url varchar(255)
+  created_at timestamp
+  updated_at timestamp
+
+  Indexes {
+    (provider, provider_user_id) [unique]
+    (user_id, provider)
+  }
+}
+
+Table roles {
+  id bigint [pk, not null, increment]
+  name varchar(255) [not null]
+  guard_name varchar(255) [not null]
+  created_at timestamp
+  updated_at timestamp
+
+  Indexes {
+    (name, guard_name) [unique]
+  }
+}
+
+Table permissions {
+  id bigint [pk, not null, increment]
+  name varchar(255) [not null]
+  guard_name varchar(255) [not null]
+  created_at timestamp
+  updated_at timestamp
+
+  Indexes {
+    (name, guard_name) [unique]
+  }
+}
+
+Table model_has_roles {
+  role_id bigint [not null]
+  model_type varchar(255) [not null]
+  model_id bigint [not null]
+
+  Indexes {
+    (model_id, model_type)
+    (role_id, model_id, model_type) [pk]
+  }
+}
+
+Table model_has_permissions {
+  permission_id bigint [not null]
+  model_type varchar(255) [not null]
+  model_id bigint [not null]
+
+  Indexes {
+    (model_id, model_type)
+    (permission_id, model_id, model_type) [pk]
+  }
+}
+
+Table role_has_permissions {
+  permission_id bigint [not null]
+  role_id bigint [not null]
+
+  Indexes {
+    (permission_id, role_id) [pk]
+  }
+}
+
+// REFERENSI & ASESMEN
+Table questionnaire_types {
+  id bigint [pk, not null, increment]
+  code varchar(80) [unique, not null]
+  name varchar(255) [not null]
+  description text
+  is_active tinyint(1) [not null, default: 1]
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table questionnaire_levels {
+  id bigint [pk, not null, increment]
+  code varchar(80) [unique, not null]
+  name varchar(255) [not null]
+  sort_order int [not null, default: 0]
+  is_active tinyint(1) [not null, default: 1]
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table assessment_sessions {
+  id bigint [pk, not null, increment]
+  questionnaire_type_id bigint
+  questionnaire_level_id bigint
+  description text
+  location varchar(255)
+  code varchar(80) [unique, not null]
+  source varchar(30) [not null, default: 'local']
+  external_code varchar(100) [unique]
+  external_status varchar(30)
+  name varchar(255) [not null]
+  status varchar(30) [not null, default: 'draft']
+  delivery_mode varchar(30) [not null, default: 'ujian_daerah']
+  starts_at timestamp
+  ends_at timestamp
+  registered_participants int
+  present_participants int
+  is_attendance_matched tinyint(1)
+  attendance_notes text
+  attendance_recorded_by bigint
+  attendance_recorded_at timestamp
+  created_by bigint
+  metadata json
+  created_at timestamp
+  updated_at timestamp
+
+  Indexes {
+    (delivery_mode, is_attendance_matched)
+    (delivery_mode, status)
+    (questionnaire_type_id, questionnaire_level_id)
+    (starts_at, ends_at)
+  }
+}
+
+Table assessment_session_members {
+  id bigint [pk, not null, increment]
+  assessment_session_id bigint [not null]
+  user_id bigint
+  identity_number varchar(60)
+  email varchar(255)
+  full_name varchar(255)
+  role varchar(30) [not null]
+  attendance_status varchar(30)
+  assigned_by bigint
+  created_at timestamp
+  updated_at timestamp
+
+  Indexes {
+    (assessment_session_id, role)
+    (assessment_session_id, user_id, role) [unique]
+  }
+}
+
+Table api_sync_logs {
+  id bigint [pk, not null, increment]
+  provider varchar(30) [not null]
+  status varchar(20) [not null]
+  sessions_synced int [not null, default: 0]
+  actors_synced int [not null, default: 0]
+  message text
+  triggered_by bigint
+  started_at timestamp [not null]
+  finished_at timestamp
+  created_at timestamp
+  updated_at timestamp
+
+  Indexes {
+    (provider, created_at)
+  }
+}
+
+// FORMULIR SURVEI
+Table survey_forms {
+  id bigint [pk, not null, increment]
+  code varchar(80) [unique, not null]
+  assessment_session_id bigint
+  name varchar(255) [not null]
+  description text
+  audience varchar(40) [not null]
+  allow_guest tinyint(1) [not null, default: 0]
+  is_active tinyint(1) [not null, default: 1]
+  created_at timestamp
+  updated_at timestamp
+  deleted_at timestamp
+
+  Indexes {
+    (audience, is_active)
+    (assessment_session_id, audience, is_active)
+  }
+}
+
+Table survey_form_versions {
+  id bigint [pk, not null, increment]
+  survey_form_id bigint [not null]
+  version int [not null]
+  status varchar(30) [not null, default: 'draft']
+  published_at timestamp
+  published_by bigint
+  change_summary text
+  created_at timestamp
+  updated_at timestamp
+
+  Indexes {
+    (survey_form_id, status)
+    (survey_form_id, version) [unique]
+  }
+}
+
+Table survey_sections {
+  id bigint [pk, not null, increment]
+  survey_form_version_id bigint [not null]
+  code varchar(80) [not null]
+  title varchar(255) [not null]
+  description text
+  sort_order int [not null, default: 0]
+  created_at timestamp
+  updated_at timestamp
+
+  Indexes {
+    (survey_form_version_id, code) [unique]
+    (survey_form_version_id, sort_order)
+  }
+}
+
+Table survey_questions {
+  id bigint [pk, not null, increment]
+  survey_section_id bigint [not null]
+  code varchar(100) [not null]
+  type varchar(40) [not null]
+  label text [not null]
+  help_text text
+  is_required tinyint(1) [not null, default: 0]
+  is_active tinyint(1) [not null, default: 1]
+  sort_order int [not null, default: 0]
+  config json
+  created_at timestamp
+  updated_at timestamp
+
+  Indexes {
+    (survey_section_id, code) [unique]
+    (survey_section_id, sort_order)
+    (type, is_required)
+  }
+}
+
+Table survey_options {
+  id bigint [pk, not null, increment]
+  survey_question_id bigint [not null]
+  value varchar(191) [not null]
+  label varchar(255) [not null]
+  sort_order int [not null, default: 0]
+  is_active tinyint(1) [not null, default: 1]
+  created_at timestamp
+  updated_at timestamp
+
+  Indexes {
+    (survey_question_id, sort_order)
+    (survey_question_id, value) [unique]
+  }
+}
+
+Table survey_access_links {
+  id bigint [pk, not null, increment]
+  survey_form_version_id bigint [not null]
+  assessment_session_id bigint
+  respondent_type varchar(40) [not null]
+  label varchar(255) [not null]
+  token_hash varchar(64) [unique, not null]
+  token_prefix varchar(16)
+  is_active tinyint(1) [not null, default: 1]
+  requires_login tinyint(1) [not null, default: 1]
+  expires_at timestamp
+  max_submissions int
+  submission_count int [not null, default: 0]
+  created_at timestamp
+  updated_at timestamp
+
+  Indexes {
+    (assessment_session_id, respondent_type, is_active)
+    (survey_form_version_id, respondent_type)
+  }
+}
+
+// RESPON SURVEI
+Table survey_submissions {
+  id bigint [pk, not null, increment]
+  survey_form_version_id bigint [not null]
+  assessment_session_id bigint
+  survey_access_link_id bigint
+  user_id bigint
+  respondent_type varchar(40) [not null]
+  respondent_name varchar(255)
+  respondent_email varchar(255)
+  assessment_date date
+  identity_number varchar(50)
+  institution varchar(255)
+  location varchar(255)
+  execution_label varchar(255)
+  main_proctor_name varchar(255)
+  facilitator_name varchar(255)
+  age_group varchar(60)
+  occupation varchar(100)
+  education varchar(100)
+  has_issue tinyint(1) [not null, default: 0]
+  status varchar(30) [not null, default: 'draft']
+  completion_percentage tinyint [not null, default: 0]
+  started_at timestamp
+  submitted_at timestamp
+  voided_at timestamp
+  void_reason text
+  metadata json
+  created_at timestamp
+  updated_at timestamp
+
+  Indexes {
+    (respondent_email, status)
+    (assessment_session_id, respondent_type, has_issue)
+    (assessment_session_id, respondent_type, status)
+    (submitted_at, status)
+    (respondent_type, user_id)
+    (user_id, status)
+    (survey_form_version_id, status)
+  }
+}
+
+Table survey_answers {
+  id bigint [pk, not null, increment]
+  survey_submission_id bigint [not null]
+  survey_question_id bigint [not null]
+  value_text text
+  value_number decimal(20,6)
+  value_boolean tinyint(1)
+  value_date date
+  value_datetime datetime
+  value_json json
+  created_at timestamp
+  updated_at timestamp
+
+  Indexes {
+    (survey_question_id, value_date)
+    (survey_question_id, value_datetime)
+    (survey_question_id, value_number)
+    (survey_submission_id, survey_question_id) [unique]
+  }
+}
+
+Table survey_answer_options {
+  survey_answer_id bigint [not null]
+  survey_option_id bigint [not null]
+  created_at timestamp
+  updated_at timestamp
+
+  Indexes {
+    (survey_answer_id, survey_option_id) [pk]
+  }
+}
+
+Table survey_submission_issues {
+  id bigint [pk, not null, increment]
+  survey_submission_id bigint [unique, not null]
+  assessment_session_id bigint
+  respondent_type varchar(40) [not null]
+  has_issue tinyint(1) [not null, default: 1]
+  issue_handler_name varchar(255)
+  issue_description text
+  reported_at timestamp
+  created_at timestamp
+  updated_at timestamp
+
+  Indexes {
+    (assessment_session_id, has_issue)
+    (respondent_type, has_issue)
+  }
+}
+
+// IMPOR & AUDIT
+Table survey_import_batches {
+  id bigint [pk, not null, increment]
+  uploaded_by bigint
+  original_filename varchar(255) [not null]
+  disk varchar(50) [not null, default: 'local']
+  path varchar(255) [not null]
+  status varchar(30) [not null, default: 'pending']
+  total_rows int [not null, default: 0]
+  processed_rows int [not null, default: 0]
+  success_rows int [not null, default: 0]
+  failed_rows int [not null, default: 0]
+  started_at timestamp
+  finished_at timestamp
+  error_summary text
+  options json
+  created_at timestamp
+  updated_at timestamp
+
+  Indexes {
+    (status, created_at)
+  }
+}
+
+Table survey_import_rows {
+  id bigint [pk, not null, increment]
+  survey_import_batch_id bigint [not null]
+  row_number int [not null]
+  status varchar(30) [not null, default: 'pending']
+  source_data json [not null]
+  normalized_data json
+  error_message text
+  survey_submission_id bigint
+  created_at timestamp
+  updated_at timestamp
+
+  Indexes {
+    (survey_import_batch_id, row_number) [unique]
+    (survey_import_batch_id, status)
+  }
+}
+
+Table survey_form_activity_logs {
+  id bigint [pk, not null, increment]
+  survey_form_id bigint
+  assessment_session_id bigint
+  actor_id bigint
+  survey_form_name varchar(255) [not null]
+  actor_name varchar(255) [not null]
+  actor_role varchar(255)
+  event varchar(60) [not null]
+  subject_type varchar(80) [not null]
+  subject_id bigint
+  version int
+  summary text [not null]
+  changes json
+  created_at timestamp [not null, default: CURRENT_TIMESTAMP]
+
+  Indexes {
+    (survey_form_id, created_at)
+    (assessment_session_id, created_at)
+  }
+}
+
+Ref: users.approved_by > users.id [delete: set null]
+Ref: social_accounts.user_id > users.id [delete: cascade]
+Ref: model_has_roles.role_id > roles.id [delete: cascade]
+Ref: model_has_permissions.permission_id > permissions.id [delete: cascade]
+Ref: role_has_permissions.permission_id > permissions.id [delete: cascade]
+Ref: role_has_permissions.role_id > roles.id [delete: cascade]
+Ref: assessment_sessions.attendance_recorded_by > users.id [delete: set null]
+Ref: assessment_sessions.created_by > users.id [delete: set null]
+Ref: assessment_sessions.questionnaire_level_id > questionnaire_levels.id [delete: set null]
+Ref: assessment_sessions.questionnaire_type_id > questionnaire_types.id [delete: set null]
+Ref: assessment_session_members.assessment_session_id > assessment_sessions.id [delete: cascade]
+Ref: assessment_session_members.assigned_by > users.id [delete: set null]
+Ref: assessment_session_members.user_id > users.id [delete: set null]
+Ref: api_sync_logs.triggered_by > users.id [delete: set null]
+Ref: survey_forms.assessment_session_id > assessment_sessions.id [delete: set null]
+Ref: survey_form_versions.published_by > users.id [delete: set null]
+Ref: survey_form_versions.survey_form_id > survey_forms.id [delete: cascade]
+Ref: survey_sections.survey_form_version_id > survey_form_versions.id [delete: cascade]
+Ref: survey_questions.survey_section_id > survey_sections.id [delete: cascade]
+Ref: survey_options.survey_question_id > survey_questions.id [delete: cascade]
+Ref: survey_access_links.assessment_session_id > assessment_sessions.id [delete: set null]
+Ref: survey_access_links.survey_form_version_id > survey_form_versions.id [delete: restrict]
+Ref: survey_submissions.assessment_session_id > assessment_sessions.id [delete: set null]
+Ref: survey_submissions.survey_access_link_id > survey_access_links.id [delete: set null]
+Ref: survey_submissions.survey_form_version_id > survey_form_versions.id [delete: restrict]
+Ref: survey_submissions.user_id > users.id [delete: set null]
+Ref: survey_answers.survey_question_id > survey_questions.id [delete: restrict]
+Ref: survey_answers.survey_submission_id > survey_submissions.id [delete: cascade]
+Ref: survey_answer_options.survey_answer_id > survey_answers.id [delete: cascade]
+Ref: survey_answer_options.survey_option_id > survey_options.id [delete: restrict]
+Ref: survey_submission_issues.assessment_session_id > assessment_sessions.id [delete: cascade]
+Ref: survey_submission_issues.survey_submission_id > survey_submissions.id [delete: cascade]
+Ref: survey_import_batches.uploaded_by > users.id [delete: set null]
+Ref: survey_import_rows.survey_import_batch_id > survey_import_batches.id [delete: cascade]
+Ref: survey_import_rows.survey_submission_id > survey_submissions.id [delete: set null]
+Ref: survey_form_activity_logs.actor_id > users.id [delete: set null]
+Ref: survey_form_activity_logs.assessment_session_id > assessment_sessions.id [delete: set null]
+Ref: survey_form_activity_logs.survey_form_id > survey_forms.id [delete: set null]

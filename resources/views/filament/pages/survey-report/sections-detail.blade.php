@@ -36,9 +36,11 @@
                     <tbody>
                         @foreach($section['questions'] as $questionIndex => $question)
                             <tr>
-                                <td data-label="Subpertanyaan" title="{{ $question['label'] }}">
-                                    <span class="question-number">{{ $sectionIndex + 1 }}.{{ $questionIndex + 1 }}</span>
-                                    <span class="question-label" title="{{ $question['label'] }}">{{ $question['label'] }}</span>
+                                <td class="question-cell" data-label="Subpertanyaan" title="{{ $question['label'] }}">
+                                    <span class="question-copy">
+                                        <span class="question-number">{{ $sectionIndex + 1 }}.{{ $questionIndex + 1 }}</span>
+                                        <span class="question-label" title="{{ $question['label'] }}">{{ $question['label'] }}</span>
+                                    </span>
                                 </td>
                                 <td data-label="Tipe jawaban"><span class="type-tag">{{ $question['type'] }}</span></td>
                                 <td data-label="Respons">{{ number_format($question['answer_count'], 0, ',', '.') }}</td>

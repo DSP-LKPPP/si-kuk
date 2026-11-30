@@ -734,6 +734,43 @@
         font-weight: 750;
         box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
     }
+    #rp-section-unified-panel,
+    .report-drilldown-panel {
+        container-type: inline-size;
+    }
+    @container (max-width: 560px) {
+        #rp-section-unified-panel .panel-heading,
+        .report-drilldown-panel .panel-heading {
+            flex-direction: column;
+            align-items: stretch;
+            gap: 12px;
+        }
+        #rp-section-unified-panel .drilldown-heading-wrap,
+        .report-drilldown-panel .drilldown-heading-wrap,
+        #rp-section-unified-panel .panel-header-actions,
+        .report-drilldown-panel .panel-header-actions {
+            width: 100%;
+            min-width: 0;
+        }
+        #rp-section-unified-panel .drilldown-trail,
+        .report-drilldown-panel .drilldown-trail {
+            flex-wrap: wrap;
+        }
+        #rp-section-unified-panel .panel-header-actions,
+        .report-drilldown-panel .panel-header-actions {
+            flex-wrap: wrap;
+            justify-content: flex-start;
+        }
+        #rp-section-unified-panel .drilldown-limit-toggle,
+        .report-drilldown-panel .drilldown-limit-toggle {
+            max-width: 100%;
+            flex-wrap: wrap;
+        }
+        #rp-section-unified-panel .chart-header-menu-btn,
+        .report-drilldown-panel .chart-header-menu-btn {
+            margin-left: auto;
+        }
+    }
     .chart-fs-drilldown-btn {
         display: inline-flex;
         align-items: center;
@@ -2297,6 +2334,19 @@
         }
         .section-table td:first-child {
             align-items: start;
+        }
+        .section-table td.question-cell {
+            grid-template-columns: minmax(0, 1fr);
+        }
+        .section-table .question-copy {
+            display: flex;
+            grid-column: 1;
+            align-items: flex-start;
+            min-width: 0;
+        }
+        .section-table .question-label {
+            flex: 1;
+            min-width: 0;
         }
         .section-table td:last-child {
             border-bottom: 0;
