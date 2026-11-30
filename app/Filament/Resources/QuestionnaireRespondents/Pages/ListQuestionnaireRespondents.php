@@ -17,11 +17,11 @@ class ListQuestionnaireRespondents extends ListRecords
     {
         return [
             'peserta' => Tab::make('Peserta')
-                ->modifyQueryUsing(fn (Builder $query): Builder => $query->where('respondent_type', 'peserta')),
+                ->modifyQueryUsing(fn (Builder $query): Builder => $query->where('survey_submissions.respondent_type', 'peserta')),
             'pengawas' => Tab::make('Pengawas')
-                ->modifyQueryUsing(fn (Builder $query): Builder => $query->where('respondent_type', 'pengawas')),
+                ->modifyQueryUsing(fn (Builder $query): Builder => $query->where('survey_submissions.respondent_type', 'pengawas')),
             'penyelenggara' => Tab::make('Penyelenggara')
-                ->modifyQueryUsing(fn (Builder $query): Builder => $query->where('respondent_type', 'pelaksana')),
+                ->modifyQueryUsing(fn (Builder $query): Builder => $query->where('survey_submissions.respondent_type', 'pelaksana')),
         ];
     }
 }

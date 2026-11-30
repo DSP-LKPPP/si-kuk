@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Filament\Resources\QuestionnaireRespondents\Pages\ListQuestionnaireRespondents;
+use App\Filament\Resources\QuestionnaireRespondents\QuestionnaireRespondentResource;
 use App\Models\AssessmentSession;
 use App\Models\QuestionnaireLevel;
 use App\Models\QuestionnaireType;
@@ -174,4 +175,40 @@ test('respondent tabs group submissions and show the respondent session history'
         ->assertSet('activeTab', 'penyelenggara')
         ->assertCanSeeTableRecords([$organizerSubmission])
         ->assertCanNotSeeTableRecords([$participantSubmission, $proctorSubmission]);
+});
+
+test('respondent grouping normalizes email identities before aggregating sessions', function (): void {
+    $type = QuestionnaireType::query()->create([
+        'code' => 'respondent-identity-type',
+        'name' => 'Tipe Identitas',
+        'is_active' => true,
+    ]);
+    $level = QuestionnaireLevel::query()->create([
+        'code' => 'respondent-identity-level',
+        'name' => 'Level Identitas',
+        'sort_order' => 1,
+        'is_active' => true,
+    ]);
+    $firstSession = createQuestionnaireRespondentDirectorySession($type, $level, 'Sesi Identitas Satu');
+    $secondSession = createQuestionnaireRespondentDirectorySession($type, $level, 'Sesi Identitas Dua');
+
+    createQuestionnaireRespondentDirectorySubmission(
+        $firstSession,
+        'pengawas',
+        'Pengawas Identitas',
+        email: 'Pengawas@example.test',
+    );
+    createQuestionnaireRespondentDirectorySubmission(
+        $secondSession,
+        'pengawas',
+        'Pengawas Identitas',
+        email: 'pengawas@example.test',
+    );
+
+    $respondents = QuestionnaireRespondentResource::getEloquentQuery()
+        ->where('survey_submissions.respondent_type', 'pengawas')
+        ->get();
+
+    expect($respondents)->toHaveCount(1)
+        ->and($respondents->first()->sessions_count)->toBe(2);
 });

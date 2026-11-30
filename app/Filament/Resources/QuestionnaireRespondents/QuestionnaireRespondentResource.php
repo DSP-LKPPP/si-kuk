@@ -12,6 +12,7 @@ use Filament\Schemas\Schema;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\JoinClause;
+use Illuminate\Support\Facades\DB;
 
 class QuestionnaireRespondentResource extends Resource
 {
@@ -59,7 +60,7 @@ class QuestionnaireRespondentResource extends Resource
             END
             SQL;
 
-        $respondents = parent::getEloquentQuery()
+        $identifiedRespondents = parent::getEloquentQuery()
             ->whereIn('survey_submissions.status', ['submitted', 'completed'])
             ->whereIn('survey_submissions.respondent_type', ['peserta', 'pengawas', 'pelaksana'])
             ->where(function (Builder $query): void {
@@ -68,14 +69,30 @@ class QuestionnaireRespondentResource extends Resource
                     ->orWhereRaw("NULLIF(TRIM(survey_submissions.respondent_email), '') IS NOT NULL")
                     ->orWhereRaw("NULLIF(TRIM(survey_submissions.respondent_name), '') IS NOT NULL");
             })
-            ->selectRaw('MIN(survey_submissions.id) AS id')
-            ->selectRaw('COUNT(DISTINCT survey_submissions.assessment_session_id) AS sessions_count')
-            ->selectRaw('MAX(survey_submissions.submitted_at) AS latest_submission_at')
+            ->select([
+                'survey_submissions.id',
+                'survey_submissions.respondent_type',
+                'survey_submissions.assessment_session_id',
+                'survey_submissions.submitted_at',
+            ])
             ->selectRaw("{$identityType} AS respondent_identity_type")
-            ->selectRaw("{$identity} AS respondent_identity")
-            ->groupBy('survey_submissions.respondent_type')
-            ->groupByRaw($identityType)
-            ->groupByRaw($identity);
+            ->selectRaw("{$identity} AS respondent_identity");
+
+        $respondents = DB::query()
+            ->fromSub($identifiedRespondents, 'identified_submissions')
+            ->selectRaw('MIN(identified_submissions.id) AS id')
+            ->selectRaw('COUNT(DISTINCT identified_submissions.assessment_session_id) AS sessions_count')
+            ->selectRaw('MAX(identified_submissions.submitted_at) AS latest_submission_at')
+            ->addSelect([
+                'identified_submissions.respondent_type',
+                'identified_submissions.respondent_identity_type',
+                'identified_submissions.respondent_identity',
+            ])
+            ->groupBy(
+                'identified_submissions.respondent_type',
+                'identified_submissions.respondent_identity_type',
+                'identified_submissions.respondent_identity',
+            );
 
         return SurveySubmission::query()
             ->joinSub($respondents, 'respondent_summary', function (JoinClause $join): void {
