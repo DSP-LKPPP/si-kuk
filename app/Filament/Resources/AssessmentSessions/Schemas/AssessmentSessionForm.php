@@ -27,7 +27,10 @@ class AssessmentSessionForm
     public static function configure(Schema $schema): Schema
     {
         return $schema
-            ->columns(12)
+            ->columns([
+                'default' => 1,
+                'xl' => 12,
+            ])
             ->components([
                 View::make('filament.resources.assessment-sessions.partials.calendar-event-header')
                     ->columnSpanFull(),
@@ -288,13 +291,13 @@ class AssessmentSessionForm
                         ])
                         ->columns(2),
                 ])->columnSpan([
-                    'default' => 12,
+                    'default' => 1,
                     'xl' => 8,
                 ]),
 
                 View::make('filament.resources.assessment-sessions.partials.calendar-side-widget')
                     ->columnSpan([
-                        'default' => 12,
+                        'default' => 1,
                         'xl' => 4,
                     ]),
             ]);
