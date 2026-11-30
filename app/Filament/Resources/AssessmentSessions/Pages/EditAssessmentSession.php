@@ -6,6 +6,7 @@ namespace App\Filament\Resources\AssessmentSessions\Pages;
 
 use App\Filament\Resources\AssessmentSessions\AssessmentSessionResource;
 use App\Models\AssessmentSession;
+use App\Models\AssessmentSessionMember;
 use Filament\Actions\ViewAction;
 use Filament\Resources\Pages\EditRecord;
 
@@ -47,19 +48,64 @@ class EditAssessmentSession extends EditRecord
     {
         $state = $this->form->getState();
         $session = $this->record;
-        $session->members()->wherePivotIn('role', ['pelaksana', 'pengawas'])->detach();
+        $pelaksanaIds = $session->delivery_mode === 'ujian_daerah'
+            ? array_merge($state['pelaksana_ids'] ?? [], $this->assignedAccountMemberIds($session, 'pelaksana'))
+            : $this->assignedAccountMemberIds($session, 'pelaksana');
+        $pengawasIds = array_merge($state['pengawas_ids'] ?? [], $this->assignedAccountMemberIds($session, 'pengawas'));
 
-        if ($session->delivery_mode === 'ujian_daerah') {
-            foreach (($state['pelaksana_ids'] ?? []) as $userId) {
-                $session->members()->attach((int) $userId, ['role' => 'pelaksana', 'assigned_by' => auth()->id()]);
-            }
-        }
-
-        foreach (($state['pengawas_ids'] ?? []) as $userId) {
-            $session->members()->attach((int) $userId, ['role' => 'pengawas', 'assigned_by' => auth()->id()]);
-        }
+        $this->syncAccountMembers($session, 'pelaksana', $pelaksanaIds);
+        $this->syncAccountMembers($session, 'pengawas', $pengawasIds);
 
         $this->record->forms()->whereNotIn('audience', $session->delivery_mode === 'online' ? ['peserta'] : ['peserta', 'pelaksana', 'pengawas'])->update(['is_active' => false]);
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function assignedAccountMemberIds(AssessmentSession $session, string $role): array
+    {
+        return $session->sessionMembers()
+            ->where('role', $role)
+            ->whereNotNull('assigned_by')
+            ->whereNotNull('user_id')
+            ->pluck('user_id')
+            ->map(static fn (mixed $userId): int => (int) $userId)
+            ->all();
+    }
+
+    /**
+     * @param  array<int, int|string>  $userIds
+     */
+    private function syncAccountMembers(AssessmentSession $session, string $role, array $userIds): void
+    {
+        $selectedUserIds = collect($userIds)
+            ->map(static fn (mixed $userId): int => (int) $userId)
+            ->filter()
+            ->unique()
+            ->values();
+
+        $existingMembers = AssessmentSessionMember::query()
+            ->where('assessment_session_id', $session->getKey())
+            ->where('role', $role)
+            ->whereNotNull('user_id')
+            ->get(['id', 'user_id']);
+
+        $membersToRemove = $existingMembers
+            ->whereNotIn('user_id', $selectedUserIds->all())
+            ->modelKeys();
+
+        if ($membersToRemove !== []) {
+            AssessmentSessionMember::query()->whereKey($membersToRemove)->delete();
+        }
+
+        $existingUserIds = $existingMembers->pluck('user_id')->map(static fn (mixed $userId): int => (int) $userId);
+
+        foreach ($selectedUserIds->diff($existingUserIds) as $userId) {
+            $session->members()->attach($userId, [
+                'role' => $role,
+                'assigned_by' => auth()->id(),
+            ]);
+        }
     }
 
     public function hasCombinedRelationManagerTabsWithContent(): bool

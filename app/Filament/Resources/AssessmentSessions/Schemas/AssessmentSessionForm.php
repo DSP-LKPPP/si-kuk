@@ -33,26 +33,26 @@ class AssessmentSessionForm
                     ->columnSpanFull(),
 
                 Group::make([
-                    Section::make(fn(Get $get): string => $get('delivery_mode') === 'online'
+                    Section::make(fn (Get $get): string => $get('delivery_mode') === 'online'
                         ? 'Detail Acara & Jadwal Kalender (Ujian Online)'
                         : 'Detail Acara & Jadwal Kalender (Ujian Daerah / Onsite)')
                         ->icon('heroicon-o-calendar-days')
-                        ->description(fn(Get $get): string => $get('delivery_mode') === 'online'
+                        ->description(fn (Get $get): string => $get('delivery_mode') === 'online'
                             ? 'Atur judul pelaksanaan daring, rentang waktu mulai–selesai pada kalender, serta kategori kuesioner Peserta.'
                             : 'Atur nama instansi Pelaksana Uji Kompetensi, jadwal mulai–selesai pada kalender, lokasi TUK, dan kategori kuesioner.')
                         ->schema([
                             TextInput::make('name')
-                                ->label(fn(Get $get): string => $get('delivery_mode') === 'online'
+                                ->label(fn (Get $get): string => $get('delivery_mode') === 'online'
                                     ? 'Judul Acara / Data Pelaksanaan Ujian'
                                     : 'Judul Acara / Pelaksana Uji Kompetensi')
-                                ->placeholder(fn(Get $get): string => $get('delivery_mode') === 'online'
+                                ->placeholder(fn (Get $get): string => $get('delivery_mode') === 'online'
                                     ? 'Contoh: Ujian Khusus Satu Instansi'
                                     : 'Contoh: Balai Diklat Aparatur KKP / LPKN / DPD IAPI JATIM')
                                 ->prefixIcon('heroicon-o-bookmark-square')
                                 ->required()
                                 ->maxLength(255)
                                 ->live(debounce: 250)
-                                ->afterStateUpdated(fn(?string $state, Set $set, ?AssessmentSession $record) => $set(
+                                ->afterStateUpdated(fn (?string $state, Set $set, ?AssessmentSession $record) => $set(
                                     'code',
                                     AssessmentSession::uniqueCodeFromName($state ?? '', $record?->getKey()),
                                 ))
@@ -69,7 +69,7 @@ class AssessmentSessionForm
                                 ->live()
                                 ->default('ujian_daerah')
                                 ->required()
-                                ->helperText(fn(Get $get): string => $get('delivery_mode') === 'online'
+                                ->helperText(fn (Get $get): string => $get('delivery_mode') === 'online'
                                     ? 'Hanya menampilkan tab Respon Peserta.'
                                     : 'Menampilkan tab Respon Peserta, Penyelenggara, dan Pengawas.'),
 
@@ -129,20 +129,20 @@ class AssessmentSessionForm
                                 ->prefixIcon('heroicon-o-map-pin')
                                 ->maxLength(255)
                                 ->live(debounce: 250)
-                                ->visible(fn(Get $get): bool => $get('delivery_mode') === 'ujian_daerah')
+                                ->visible(fn (Get $get): bool => $get('delivery_mode') === 'ujian_daerah')
                                 ->helperText('Otomatis terisi dari lokasi TUK pada file import jika dikosongkan.')
                                 ->columnSpanFull(),
 
                             Select::make('questionnaire_type_id')
                                 ->label('Jenis Kuesioner')
                                 ->prefixIcon('heroicon-o-clipboard-document')
-                                ->options(fn(): array => QuestionnaireType::query()->where('is_active', true)->orderBy('name')->pluck('name', 'id')->all())
+                                ->options(fn (): array => QuestionnaireType::query()->where('is_active', true)->orderBy('name')->pluck('name', 'id')->all())
                                 ->searchable()->preload()->native(false)->required(),
 
                             Select::make('questionnaire_level_id')
                                 ->label('Level Kuesioner')
                                 ->prefixIcon('heroicon-o-academic-cap')
-                                ->options(fn(): array => QuestionnaireLevel::query()->where('is_active', true)->orderBy('sort_order')->pluck('name', 'id')->all())
+                                ->options(fn (): array => QuestionnaireLevel::query()->where('is_active', true)->orderBy('sort_order')->pluck('name', 'id')->all())
                                 ->searchable()->preload()->native(false)->required(),
 
                             TextInput::make('code')
@@ -214,9 +214,9 @@ class AssessmentSessionForm
                                     $pct = $denom ? round(($respondedNum / $denom) * 100, 1) : null;
 
                                     $parts = [
-                                        'Terdaftar: ' . ($registeredNum !== null ? number_format($registeredNum, 0, ',', '.') : '—'),
-                                        'Hadir: ' . ($presentNum !== null ? number_format($presentNum, 0, ',', '.') : '—'),
-                                        'Mengisi Kuesioner: ' . number_format($respondedNum, 0, ',', '.') . ' peserta',
+                                        'Terdaftar: '.($registeredNum !== null ? number_format($registeredNum, 0, ',', '.') : '—'),
+                                        'Hadir: '.($presentNum !== null ? number_format($presentNum, 0, ',', '.') : '—'),
+                                        'Mengisi Kuesioner: '.number_format($respondedNum, 0, ',', '.').' peserta',
                                     ];
                                     if ($pct !== null) {
                                         $parts[] = "Tingkat Partisipasi: {$pct}%";
@@ -236,16 +236,16 @@ class AssessmentSessionForm
                         ])
                         ->columns(3),
 
-                    Section::make(fn(Get $get): string => $get('delivery_mode') === 'online'
+                    Section::make(fn (Get $get): string => $get('delivery_mode') === 'online'
                         ? 'Penyelenggara, Pengawas BreakoutRoom & Tim Kendala (Online)'
                         : 'Penyelenggara, Pengawas Ujian & Tim Pelaksana (Daerah)')
                         ->icon('heroicon-o-shield-check')
-                        ->description(fn(Get $get): string => $get('delivery_mode') === 'online'
+                        ->description(fn (Get $get): string => $get('delivery_mode') === 'online'
                             ? 'Daftar Pengawas BreakoutRoom dan Tim Penanganan Kendala yang akan tampil pada dropdown kuesioner Peserta Ujian Online.'
                             : 'Daftar Pengawas Ujian dan Penyelenggara yang bertugas pada pelaksanaan Ujian Daerah.')
                         ->schema([
                             TagsInput::make('metadata.proctors')
-                                ->label(fn(Get $get): string => $get('delivery_mode') === 'online'
+                                ->label(fn (Get $get): string => $get('delivery_mode') === 'online'
                                     ? 'Daftar Nama Pengawas Utama di BreakoutRoom (Dropdown Peserta)'
                                     : 'Daftar Nama Pengawas Ujian (Dropdown Peserta & Penyelenggara)')
                                 ->placeholder('Ketik nama pengawas lalu tekan Enter (bisa lebih dari 1)…')
@@ -255,35 +255,35 @@ class AssessmentSessionForm
                             TagsInput::make('metadata.issue_handlers')
                                 ->label('Daftar Tim / Petugas Penanganan Kendala (Khusus Ujian Online)')
                                 ->placeholder('Ketik nama petugas/tim kendala lalu tekan Enter…')
-                                ->visible(fn(Get $get): bool => $get('delivery_mode') === 'online')
+                                ->visible(fn (Get $get): bool => $get('delivery_mode') === 'online')
                                 ->helperText('Muncul sebagai pilihan dropdown saat peserta memilih "Ya, terdapat kendala".')
                                 ->columnSpanFull(),
 
                             Select::make('pengawas_ids')
                                 ->label('Kaitkan Akun Pengawas Terdaftar (Opsional)')
-                                ->options(fn(): array => User::role('pengawas')->where('account_status', 'approved')->orderBy('name')->pluck('name', 'id')->all())
+                                ->options(fn (?AssessmentSession $record): array => self::staffOptions('pengawas', $record))
                                 ->multiple()->searchable()->preload()->native(false)
                                 ->helperText('Otomatis masuk ke dalam pilihan dropdown pengawas.'),
 
                             Select::make('pelaksana_ids')
                                 ->label('Kaitkan Akun Penyelenggara Terdaftar (Opsional)')
-                                ->options(fn(): array => User::role('pelaksana')->where('account_status', 'approved')->orderBy('name')->pluck('name', 'id')->all())
+                                ->options(fn (?AssessmentSession $record): array => self::staffOptions('pelaksana', $record))
                                 ->multiple()->searchable()->preload()->native(false)
-                                ->visible(fn(Get $get): bool => $get('delivery_mode') === 'ujian_daerah')
+                                ->visible(fn (Get $get): bool => $get('delivery_mode') === 'ujian_daerah')
                                 ->helperText('Opsional jika penyelenggara mengisi langsung melalui akun portal.'),
 
                             Placeholder::make('onsite_locations_summary')
                                 ->label('Daftar Lokasi TUK Terdeteksi dari Import')
-                                ->visible(fn(Get $get): bool => $get('delivery_mode') === 'ujian_daerah')
-                                ->content(fn(?AssessmentSession $record): string => ! empty($record?->metadata['locations'])
+                                ->visible(fn (Get $get): bool => $get('delivery_mode') === 'ujian_daerah')
+                                ->content(fn (?AssessmentSession $record): string => ! empty($record?->metadata['locations'])
                                     ? implode(' · ', (array) $record->metadata['locations'])
                                     : 'Otomatis direkap dari kolom "Lokasi Pelaksanaan Uji" saat import.'),
 
                             Placeholder::make('online_institutions_summary')
                                 ->label('Jumlah Instansi Peserta Terdeteksi')
-                                ->visible(fn(Get $get): bool => $get('delivery_mode') === 'online')
-                                ->content(fn(?AssessmentSession $record): string => isset($record?->metadata['institutions_count'])
-                                    ? number_format((int) $record->metadata['institutions_count'], 0, ',', '.') . ' instansi'
+                                ->visible(fn (Get $get): bool => $get('delivery_mode') === 'online')
+                                ->content(fn (?AssessmentSession $record): string => isset($record?->metadata['institutions_count'])
+                                    ? number_format((int) $record->metadata['institutions_count'], 0, ',', '.').' instansi'
                                     : 'Otomatis direkap dari kolom "Asal Instansi" saat import.'),
                         ])
                         ->columns(2),
@@ -298,5 +298,28 @@ class AssessmentSessionForm
                         'xl' => 4,
                     ]),
             ]);
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private static function staffOptions(string $role, ?AssessmentSession $record): array
+    {
+        $users = User::role($role)
+            ->where('account_status', 'approved')
+            ->get(['id', 'name']);
+
+        if ($record) {
+            $assignedUsers = $role === 'pengawas'
+                ? $record->pengawas()->get(['users.id', 'users.name'])
+                : $record->pelaksana()->get(['users.id', 'users.name']);
+
+            $users = $users->concat($assignedUsers)->unique('id');
+        }
+
+        return $users
+            ->sortBy('name')
+            ->mapWithKeys(fn (User $user): array => [$user->id => $user->name])
+            ->all();
     }
 }

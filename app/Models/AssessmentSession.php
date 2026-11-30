@@ -103,6 +103,11 @@ class AssessmentSession extends Model
         return $this->hasMany(AssessmentSessionMember::class)->where('role', 'peserta');
     }
 
+    public function sessionMembers(): HasMany
+    {
+        return $this->hasMany(AssessmentSessionMember::class);
+    }
+
     public function participationDenominator(): ?int
     {
         if ($this->present_participants !== null && $this->present_participants > 0) {
@@ -303,6 +308,16 @@ class AssessmentSession extends Model
             ? $this->pengawas()->orderBy('users.name')->pluck('users.name')->all()
             : [];
 
+        $sessionMemberProctors = $this->exists
+            ? $this->sessionMembers()
+                ->where('role', 'pengawas')
+                ->whereNotNull('full_name')
+                ->where('full_name', '!=', '')
+                ->orderBy('full_name')
+                ->pluck('full_name')
+                ->all()
+            : [];
+
         $submissionProctors = $this->exists
             ? $this->submissions()
                 ->whereNotNull('main_proctor_name')
@@ -314,7 +329,7 @@ class AssessmentSession extends Model
 
         $combined = array_values(array_unique(array_filter(array_map(
             static fn ($name): string => trim((string) $name),
-            array_merge($metaProctors, $memberProctors, $submissionProctors),
+            array_merge($metaProctors, $memberProctors, $sessionMemberProctors, $submissionProctors),
         ))));
 
         if ($combined !== []) {

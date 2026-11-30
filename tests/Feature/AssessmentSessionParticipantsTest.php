@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 use App\Filament\Resources\AssessmentSessionMembers\Pages\ListAssessmentSessionMembers;
 use App\Filament\Resources\AssessmentSessions\Pages\EditAssessmentSession;
-use App\Filament\Resources\AssessmentSessions\RelationManagers\ParticipantsRelationManager;
+use App\Filament\Resources\AssessmentSessions\RelationManagers\PelaksanaRelationManager;
+use App\Filament\Resources\AssessmentSessions\RelationManagers\PengawasRelationManager;
+use App\Filament\Resources\AssessmentSessions\RelationManagers\PesertaRelationManager;
 use App\Models\AssessmentSession;
 use App\Models\AssessmentSessionMember;
 use App\Models\QuestionnaireLevel;
@@ -16,8 +18,10 @@ use App\Models\User;
 use Filament\Actions\CreateAction;
 use Filament\Actions\Testing\TestAction;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Gate;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
 
 uses(RefreshDatabase::class);
 
@@ -45,20 +49,18 @@ function createParticipantTestSession(): AssessmentSession
     ]);
 }
 
-function createParticipantTestAdmin(array $permissions): User
+function createParticipantTestAdmin(array $permissions, string $role = 'admin'): User
 {
     $admin = User::query()->create([
         'name' => 'Administrator Tes',
-        'email' => 'admin-participant-test@example.test',
+        'email' => "admin-participant-test-{$role}@example.test",
         'password' => 'password',
         'account_status' => 'approved',
     ]);
+    $admin->assignRole(Role::findOrCreate($role, 'web'));
 
     foreach ($permissions as $permissionName) {
-        $admin->givePermissionTo(Permission::query()->create([
-            'name' => $permissionName,
-            'guard_name' => 'web',
-        ]));
+        $admin->givePermissionTo(Permission::findOrCreate($permissionName, 'web'));
     }
 
     return $admin;
@@ -74,7 +76,7 @@ test('admin can add a participant without an account from the assessment session
     ]);
 
     Livewire::actingAs($admin)
-        ->test(ParticipantsRelationManager::class, [
+        ->test(PesertaRelationManager::class, [
             'ownerRecord' => $session,
             'pageClass' => EditAssessmentSession::class,
         ])
@@ -93,6 +95,269 @@ test('admin can add a participant without an account from the assessment session
         ->and($member->user_id)->toBeNull()
         ->and($member->role)->toBe('peserta')
         ->and($member->full_name)->toBe('Peserta Tanpa Akun');
+});
+
+test('admin can add a proctor or organizer without an account from the assessment session', function (string $role, string $name): void {
+    $session = createParticipantTestSession();
+    $relationManager = $role === 'pengawas'
+        ? PengawasRelationManager::class
+        : PelaksanaRelationManager::class;
+    $admin = createParticipantTestAdmin([
+        'ViewAny:AssessmentSession',
+        'View:AssessmentSession',
+        'Create:AssessmentSession',
+    ]);
+
+    Livewire::actingAs($admin)
+        ->test($relationManager, [
+            'ownerRecord' => $session,
+            'pageClass' => EditAssessmentSession::class,
+        ])
+        ->assertOk()
+        ->callAction(TestAction::make(CreateAction::class)->table(), [
+            'full_name' => $name,
+            'identity_number' => '317400000010',
+            'email' => strtolower($role).'@example.test',
+            'attendance_status' => 'terdaftar',
+        ])
+        ->assertNotified();
+
+    $member = AssessmentSessionMember::query()->sole();
+
+    expect($member->assessment_session_id)->toBe($session->id)
+        ->and($member->user_id)->toBeNull()
+        ->and($member->role)->toBe($role)
+        ->and($member->full_name)->toBe($name);
+})->with([
+    'proctor' => ['pengawas', 'Pengawas Tanpa Akun'],
+    'organizer' => ['pelaksana', 'Penyelenggara Tanpa Akun'],
+]);
+
+test('admin can add a participant from the questionnaire respondent directory', function (): void {
+    $session = createParticipantTestSession();
+    $admin = createParticipantTestAdmin([
+        'ViewAny:AssessmentSession',
+        'View:AssessmentSession',
+        'Create:AssessmentSession',
+    ]);
+    $linkedUser = User::query()->create([
+        'name' => 'Responden Direktori',
+        'email' => 'direktori@example.test',
+        'password' => 'password',
+        'account_status' => 'approved',
+    ]);
+    $form = SurveyForm::query()->create([
+        'code' => 'participant-directory-test-form',
+        'name' => 'Form Direktori Peserta',
+        'audience' => 'peserta',
+        'is_active' => true,
+    ]);
+    $version = SurveyFormVersion::query()->create([
+        'survey_form_id' => $form->id,
+        'version' => 1,
+        'status' => 'published',
+    ]);
+    $submission = SurveySubmission::query()->create([
+        'survey_form_version_id' => $version->id,
+        'respondent_type' => 'peserta',
+        'respondent_name' => 'Responden Direktori',
+        'respondent_email' => 'direktori@example.test',
+        'identity_number' => '317400000011',
+        'user_id' => $linkedUser->id,
+        'status' => 'submitted',
+    ]);
+
+    Livewire::actingAs($admin)
+        ->test(PesertaRelationManager::class, [
+            'ownerRecord' => $session,
+            'pageClass' => EditAssessmentSession::class,
+        ])
+        ->assertOk()
+        ->callAction(TestAction::make(CreateAction::class)->table(), [
+            'respondent_submission_id' => (string) $submission->id,
+        ])
+        ->assertNotified();
+
+    $member = AssessmentSessionMember::query()->sole();
+
+    expect($member->user_id)->toBe($linkedUser->id)
+        ->and($member->identity_number)->toBe('317400000011')
+        ->and($member->email)->toBe('direktori@example.test')
+        ->and($member->full_name)->toBe('Responden Direktori');
+});
+
+test('admin can add proctors and organizers from the matching respondent directory', function (string $role, string $name): void {
+    $session = createParticipantTestSession();
+    $relationManager = $role === 'pengawas'
+        ? PengawasRelationManager::class
+        : PelaksanaRelationManager::class;
+    $admin = createParticipantTestAdmin([
+        'ViewAny:AssessmentSession',
+        'View:AssessmentSession',
+        'Create:AssessmentSession',
+    ]);
+    $form = SurveyForm::query()->create([
+        'code' => 'staff-directory-'.$role.'-form',
+        'name' => 'Form Direktori '.ucfirst($role),
+        'audience' => $role,
+        'is_active' => true,
+    ]);
+    $version = SurveyFormVersion::query()->create([
+        'survey_form_id' => $form->id,
+        'version' => 1,
+        'status' => 'published',
+    ]);
+    $submission = SurveySubmission::query()->create([
+        'survey_form_version_id' => $version->id,
+        'respondent_type' => $role,
+        'respondent_name' => $name,
+        'respondent_email' => strtolower($role).'@example.test',
+        'identity_number' => '317400000020',
+        'status' => 'submitted',
+    ]);
+
+    Livewire::actingAs($admin)
+        ->test($relationManager, [
+            'ownerRecord' => $session,
+            'pageClass' => EditAssessmentSession::class,
+        ])
+        ->assertOk()
+        ->callAction(TestAction::make(CreateAction::class)->table(), [
+            'respondent_submission_id' => (string) $submission->id,
+        ])
+        ->assertNotified();
+
+    $member = AssessmentSessionMember::query()->sole();
+
+    expect($member->role)->toBe($role)
+        ->and($member->full_name)->toBe($name)
+        ->and($member->identity_number)->toBe('317400000020');
+})->with([
+    'proctor' => ['pengawas', 'Pengawas Direktori'],
+    'organizer' => ['pelaksana', 'Penyelenggara Direktori'],
+]);
+
+test('combined respondent lists show members without responses and responses without roster members', function (): void {
+    $session = createParticipantTestSession();
+    $admin = createParticipantTestAdmin([
+        'ViewAny:AssessmentSession',
+        'View:AssessmentSession',
+    ]);
+    $session->sessionMembers()->create([
+        'full_name' => 'Peserta Tanpa Respons',
+        'role' => 'peserta',
+        'attendance_status' => 'hadir',
+    ]);
+    $form = SurveyForm::query()->create([
+        'code' => 'combined-respondent-test-form',
+        'name' => 'Form Gabungan Responden',
+        'audience' => 'pengawas',
+        'is_active' => true,
+    ]);
+    $version = SurveyFormVersion::query()->create([
+        'survey_form_id' => $form->id,
+        'version' => 1,
+        'status' => 'published',
+    ]);
+    SurveySubmission::query()->create([
+        'survey_form_version_id' => $version->id,
+        'assessment_session_id' => $session->id,
+        'respondent_type' => 'pengawas',
+        'respondent_name' => 'Pengawas Respons Saja',
+        'status' => 'submitted',
+    ]);
+
+    Livewire::actingAs($admin)
+        ->test(PesertaRelationManager::class, [
+            'ownerRecord' => $session,
+            'pageClass' => EditAssessmentSession::class,
+        ])
+        ->assertOk()
+        ->assertSeeText('Peserta Tanpa Respons')
+        ->assertSeeText('Belum mengisi');
+
+    Livewire::actingAs($admin)
+        ->test(PengawasRelationManager::class, [
+            'ownerRecord' => $session,
+            'pageClass' => EditAssessmentSession::class,
+        ])
+        ->assertOk()
+        ->assertSeeText('Pengawas Respons Saja')
+        ->assertSeeText('Respons saja')
+        ->assertSeeText('Selesai');
+});
+
+test('only admins and super admins with permission can create session members', function (): void {
+    $admin = createParticipantTestAdmin(['Create:AssessmentSession'], 'admin');
+    $superAdmin = createParticipantTestAdmin(['Create:AssessmentSession'], 'super_admin');
+    $pimpinan = createParticipantTestAdmin([
+        'Create:AssessmentSession',
+        'ViewAny:AssessmentSession',
+        'View:AssessmentSession',
+    ], 'pimpinan');
+
+    expect(Gate::forUser($admin)->allows('create', AssessmentSessionMember::class))->toBeTrue()
+        ->and(Gate::forUser($superAdmin)->allows('create', AssessmentSessionMember::class))->toBeTrue()
+        ->and(Gate::forUser($pimpinan)->allows('create', AssessmentSessionMember::class))->toBeFalse();
+
+    $session = createParticipantTestSession();
+
+    Livewire::actingAs($pimpinan)
+        ->test(PesertaRelationManager::class, [
+            'ownerRecord' => $session,
+            'pageClass' => EditAssessmentSession::class,
+        ])
+        ->assertOk()
+        ->assertTableActionHidden('create');
+});
+
+test('saving an assessment session preserves manually added staff without accounts', function (): void {
+    $session = createParticipantTestSession();
+    $session->update(['delivery_mode' => 'ujian_daerah']);
+    Role::findOrCreate('pengawas', 'web');
+    Role::findOrCreate('pelaksana', 'web');
+    $session->sessionMembers()->createMany([
+        ['full_name' => 'Pengawas Manual', 'role' => 'pengawas'],
+        ['full_name' => 'Penyelenggara Manual', 'role' => 'pelaksana'],
+    ]);
+    $admin = createParticipantTestAdmin([
+        'ViewAny:AssessmentSession',
+        'View:AssessmentSession',
+        'Update:AssessmentSession',
+    ]);
+    $linkedUser = User::query()->create([
+        'name' => 'Pengawas Terkait',
+        'email' => 'pengawas-terkait@example.test',
+        'password' => 'password',
+        'account_status' => 'approved',
+    ]);
+    $session->sessionMembers()->create([
+        'user_id' => $linkedUser->id,
+        'full_name' => 'Pengawas Terkait',
+        'role' => 'pengawas',
+        'assigned_by' => $admin->id,
+        'identity_number' => '317400000012',
+    ]);
+
+    Livewire::actingAs($admin)
+        ->test(EditAssessmentSession::class, ['record' => $session->getRouteKey()])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect($session->sessionMembers()->whereNull('user_id')->count())->toBe(2)
+        ->and($session->sessionMembers()->where('role', 'pengawas')->value('full_name'))->toBe('Pengawas Manual')
+        ->and($session->sessionMembers()->where('role', 'pelaksana')->value('full_name'))->toBe('Penyelenggara Manual')
+        ->and($session->sessionMembers()->where('user_id', $linkedUser->id)->value('identity_number'))->toBe('317400000012');
+});
+
+test('manually added proctors appear as questionnaire proctor options', function (): void {
+    $session = createParticipantTestSession();
+    $session->sessionMembers()->create([
+        'full_name' => 'Pengawas Manual',
+        'role' => 'pengawas',
+    ]);
+
+    expect($session->availableProctorOptions())->toContain('Pengawas Manual');
 });
 
 test('global participant menu lists participants without accounts and excludes other session roles', function (): void {

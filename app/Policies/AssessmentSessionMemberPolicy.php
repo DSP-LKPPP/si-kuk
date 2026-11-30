@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Policies;
 
 use App\Models\AssessmentSessionMember;
+use App\Models\User;
 use Illuminate\Auth\Access\HandlesAuthorization;
 use Illuminate\Foundation\Auth\User as AuthUser;
 
@@ -22,9 +23,10 @@ class AssessmentSessionMemberPolicy
         return $authUser->can('View:AssessmentSession');
     }
 
-    public function create(AuthUser $authUser): bool
+    public function create(User $authUser): bool
     {
-        return $authUser->can('Create:AssessmentSession');
+        return $authUser->hasAnyRole(['admin', 'super_admin'])
+            && $authUser->can('Create:AssessmentSession');
     }
 
     public function update(AuthUser $authUser, AssessmentSessionMember $assessmentSessionMember): bool
