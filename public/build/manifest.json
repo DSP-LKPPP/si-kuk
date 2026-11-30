@@ -1,0 +1,44 @@
+{
+  "resources/css/app.css": {
+    "file": "assets/app-DSMiga5d.css",
+    "name": "app",
+    "names": [
+      "app.css"
+    ],
+    "src": "resources/css/app.css",
+    "isEntry": true
+  },
+  "resources/css/filament/admin/theme.css": {
+    "file": "assets/theme-gfUQHnbE.css",
+    "name": "theme",
+    "names": [
+      "theme.css"
+    ],
+    "src": "resources/css/filament/admin/theme.css",
+    "isEntry": true
+  },
+  "resources/js/app.js": {
+    "file": "assets/app-BvRk9kiK.js",
+    "name": "app",
+    "src": "resources/js/app.js",
+    "isEntry": true
+  },
+  "resources/js/landing-guide.js": {
+    "file": "assets/landing-guide-DAfdiFnC.js",
+    "name": "landing-guide",
+    "src": "resources/js/landing-guide.js",
+    "isEntry": true,
+    "css": [
+      "assets/landing-guide--t5XbR_Y.css"
+    ]
+  },
+  "resources/js/landing-hero.js": {
+    "file": "assets/landing-hero-CszHLg_P.js",
+    "name": "landing-hero",
+    "src": "resources/js/landing-hero.js",
+    "isEntry": true,
+    "css": [
+      "assets/landing-hero-0UOZM1Ed.css"
+    ]
+  }
+}
