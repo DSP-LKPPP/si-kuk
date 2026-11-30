@@ -92,7 +92,8 @@
         @media(prefers-color-scheme:dark){:root[data-theme="system"] .landing-page .laptop-base{border-color:#31445f;background:linear-gradient(180deg,#344663,#1d2c41);box-shadow:0 14px 24px #0004}}
         @media(max-width:899px){.brand.desktop-brand{display:none!important}}
         @view-transition{navigation:auto}::view-transition-old(root){animation:page-out .18s ease-in both}::view-transition-new(root){animation:page-in .24s cubic-bezier(.2,.7,.2,1) both}@keyframes page-out{to{opacity:0;transform:translateY(-5px)}}@keyframes page-in{from{opacity:0;transform:translateY(8px)}}@media(prefers-reduced-motion:reduce){::view-transition-old(root),::view-transition-new(root){animation:none!important}}
-        .main{padding-top:34px}.main>*{animation:content-enter .48s cubic-bezier(.2,.7,.2,1) both}.main>*:nth-child(2){animation-delay:45ms}.main>*:nth-child(3){animation-delay:90ms}.main>*:nth-child(4){animation-delay:135ms}.main>*:nth-child(n+5){animation-delay:180ms}@keyframes content-enter{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}.page-heading{margin-bottom:26px}.page-heading h1{font-size:clamp(30px,3.4vw,40px);letter-spacing:-.055em}.page-heading p{font-size:14px}.welcome-banner{min-height:190px;padding:34px 38px;border:1px solid #ffffff24;border-radius:22px;background:radial-gradient(ellipse at 82% 10%,#ffffff24,transparent 38%),linear-gradient(112deg,#102e66 0%,#155eef 65%,#3979e8 100%);box-shadow:0 16px 36px #103c9124}.welcome-banner:before{right:200px;top:-205px}.banner-copy h2{font-size:clamp(25px,3vw,34px);letter-spacing:-.045em}.banner-copy p{max-width:570px;line-height:1.7}.banner-action{border:1px solid #d9e6ff;border-radius:12px;transition:transform .18s,background .18s}.banner-action:hover{transform:translateY(-2px);background:#f3f7ff}.stats-grid{gap:16px;margin-bottom:34px}.stat-card{min-height:106px;padding:20px;border-radius:17px;box-shadow:0 6px 22px #19305508}.stat-copy strong{font-size:29px}.section-heading{margin-bottom:17px}.section-heading h2{font-size:20px}.survey-grid{gap:16px}.survey-card{padding:21px;border-radius:17px;box-shadow:0 5px 18px #19305508;transition:transform .22s cubic-bezier(.2,.7,.2,1),box-shadow .22s,border-color .22s;animation:content-enter .48s cubic-bezier(.2,.7,.2,1) both}.survey-card:nth-child(2){animation-delay:55ms}.survey-card:nth-child(3){animation-delay:110ms}.survey-card:nth-child(4){animation-delay:165ms}.survey-card:hover{transform:translateY(-4px);box-shadow:0 14px 32px #19305516;border-color:#c6d7f3}.stat-card{transition:transform .2s ease,box-shadow .2s ease}.stat-card:hover{transform:translateY(-3px);box-shadow:0 12px 28px #19305512}.survey-card h3{font-size:17px;line-height:1.4}.survey-meta{color:var(--muted);line-height:1.5}.survey-card-footer{padding-top:3px}.btn-card{border-radius:10px}.empty-state{padding:48px 24px}.main>.section-heading{margin-top:6px}@media(max-width:899px){.main{padding-top:25px}.page-heading{margin-bottom:20px}.welcome-banner{min-height:0;padding:24px;border-radius:18px}.stats-grid{margin-bottom:27px}.stat-card{min-height:100px}.survey-card{padding:18px}}@media(prefers-reduced-motion:reduce){.profile-panel:not([hidden]),.notification-panel.open{animation:none!important}.main>*,.survey-card{animation:none!important}.survey-card,.stat-card,.banner-action{transition:none}.survey-card:hover,.stat-card:hover,.banner-action:hover{transform:none}}
+        .main{padding-top:34px}.main>*{animation:content-enter .48s cubic-bezier(.2,.7,.2,1) both}.main>*:nth-child(2){animation-delay:45ms}.main>*:nth-child(3){animation-delay:90ms}.main>*:nth-child(4){animation-delay:135ms}.main>*:nth-child(n+5){animation-delay:180ms}@keyframes content-enter{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}.page-heading{margin-bottom:26px}.page-heading h1{font-size:clamp(30px,3.4vw,40px);letter-spacing:-.055em}.page-heading p{font-size:14px}.welcome-banner{min-height:190px;padding:34px 38px;border:1px solid #ffffff24;border-radius:22px;background:radial-gradient(ellipse at 82% 10%,#ffffff24,transparent 38%),linear-gradient(112deg,#102e66 0%,#155eef 65%,#3979e8 100%);box-shadow:0 16px 36px #103c9124}.welcome-banner:before{right:200px;top:-205px}.banner-copy h2{font-size:clamp(25px,3vw,34px);letter-spacing:-.045em}.banner-copy p{max-width:570px;line-height:1.7}.banner-action{border:1px solid #d9e6ff;border-radius:12px;transition:transform .18s,background .18s}.banner-action:hover{transform:translateY(-2px);background:#f3f7ff}.stats-grid{gap:16px;margin-bottom:34px}.stat-card{min-height:106px;padding:20px;border-radius:17px;box-shadow:0 6px 22px #19305508}.stat-copy strong{font-size:29px}.section-heading{margin-bottom:17px}.section-heading h2{font-size:20px}.survey-grid{gap:16px}.survey-card{padding:21px;border-radius:17px;box-shadow:0 5px 18px #19305508;transition:transform .22s cubic-bezier(.2,.7,.2,1),box-shadow .22s,border-color .22s;animation:content-enter .48s cubic-bezier(.2,.7,.2,1) both}.survey-card:nth-child(2){animation-delay:55ms}.survey-card:nth-child(3){animation-delay:110ms}.survey-card:nth-child(4){animation-delay:165ms}.survey-card:hover{transform:translateY(-4px);box-shadow:0 14px 32px #19305516;border-color:#c6d7f3}.stat-card{transition:transform .2s ease,box-shadow .2s ease}.stat-card:hover{transform:translateY(-3px);box-shadow:0 12px 28px #19305512}.survey-card h3{font-size:17px;line-height:1.4}.survey-meta{color:var(--muted);line-height:1.5}.survey-card-footer{padding-top:3px}.btn-card{border-radius:10px}.empty-state{padding:48px 24px}.main>.section-heading{margin-top:6px}@media(max-width:899px){.main{padding-top:25px}.page-heading{margin-bottom:20px}.welcome-banner{min-height:0;padding:24px;border-radius:18px}.stats-grid{margin-bottom:27px}.stat-card{min-height:100px}.survey-card{padding:18px}}        @media(prefers-reduced-motion:reduce){.profile-panel:not([hidden]),.notification-panel.open{animation:none!important}.main>*,.survey-card{animation:none!important}.survey-card,.stat-card,.banner-action{transition:none}.survey-card:hover,.stat-card:hover,.banner-action:hover{transform:none}}
+        @media(max-width:899px){.mobile-bottom.has-audit{grid-template-columns:repeat(5,minmax(0,1fr))}}
     </style>
     @if(!isset($user))
         @vite('resources/js/landing-hero.js')
@@ -113,6 +114,9 @@
         ['key' => 'riwayat', 'label' => 'Riwayat', 'path' => 'M3 12a9 9 0 1 0 2.64-6.36L3 8m0-5v5h5m4-1v5l3 2'],
         ['key' => 'bantuan', 'label' => 'Bantuan', 'path' => 'M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3m.1 4h.01M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0z'],
     ];
+    if ($isLoggedIn && ($canViewTemplateActivityLogs ?? false)) {
+        $navItems[] = ['key' => 'audit', 'label' => 'Perubahan', 'path' => 'M12 8v4l3 2m6-2a9 9 0 1 1-18 0 9 9 0 0 1 18 0z'];
+    }
 @endphp
 <header class="topbar">
     <div class="shell topbar-inner {{ $isLoggedIn ? 'logged-in' : '' }}">
@@ -228,6 +232,44 @@
         @elseif($activeTab === 'riwayat')
             <div class="page-heading"><div><span class="eyebrow">Aktivitas Anda</span><h1>Riwayat Pengisian</h1><p>Daftar kuesioner yang telah Anda kirimkan.</p></div><span class="date-chip">{{ $historyCount }} terkirim</span></div>
             @if($history->isEmpty())<div class="empty-state"><span class="empty-icon"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></span><h3>Riwayat masih kosong</h3><p>Kuesioner yang berhasil dikirim akan tercatat di sini.</p><a class="btn btn-primary" href="{{ route('home', ['tab' => 'survei']) }}">Cari kuesioner</a></div>@else<div class="content-card"><div class="table-wrap"><table class="history-table"><thead><tr><th>Kegiatan</th><th>Jenis kuesioner</th><th>Tanggal dikirim</th><th>Status</th></tr></thead><tbody>@foreach($history as $submission)<tr><td><strong>{{ $submission->assessmentSession?->name ?: $submission->formVersion?->form?->name ?: 'Kuesioner' }}</strong><span style="font-size:11px;color:#7b8aa0">{{ $submission->assessmentSession?->code ?: '—' }}</span></td><td>{{ ucfirst($submission->respondent_type) }}</td><td>{{ $submission->submitted_at?->translatedFormat('d M Y, H.i') ?: '—' }}</td><td><span class="status-pill">Terkirim</span></td></tr>@endforeach</tbody></table></div></div>@endif
+        @elseif($activeTab === 'audit')
+            <div class="page-heading">
+                <div><span class="eyebrow">Audit template</span><h1>Riwayat Perubahan Template</h1><p>Riwayat hanya mencakup template untuk sesi yang ditugaskan kepada Anda.</p></div>
+                @if($auditFormId)
+                    <a class="btn btn-secondary" href="{{ route('home', ['tab' => 'audit']) }}">Semua template</a>
+                @endif
+            </div>
+            @if($templateActivityLogs->isEmpty())
+                <div class="empty-state"><span class="empty-icon"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v4l3 2"/></svg></span><h3>Belum ada riwayat perubahan</h3><p>Perubahan template pada sesi yang menjadi tanggung jawab Anda akan tercatat di sini.</p></div>
+            @else
+                <div class="content-card">
+                    <div class="table-wrap">
+                        <table class="history-table">
+                            <thead><tr><th>Template / Sesi</th><th>Aktivitas</th><th>Dilakukan oleh</th><th>Waktu</th></tr></thead>
+                            <tbody>
+                                @foreach($templateActivityLogs as $activityLog)
+                                    <tr>
+                                        <td>
+                                            <strong>
+                                                @if($activityLog->survey_form_id)
+                                                    <a class="text-link" href="{{ route('home', ['tab' => 'audit', 'form_id' => $activityLog->survey_form_id]) }}">{{ $activityLog->survey_form_name }}</a>
+                                                @else
+                                                    {{ $activityLog->survey_form_name }}
+                                                @endif
+                                            </strong>
+                                            <span style="font-size:11px;color:#7b8aa0">{{ $activityLog->assessmentSession?->name ?: 'Template master' }}</span>
+                                        </td>
+                                        <td>{{ $activityLog->summary }}</td>
+                                        <td>{{ $activityLog->actor_name }}</td>
+                                        <td>{{ $activityLog->created_at?->translatedFormat('d M Y, H:i:s') }}</td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                {{ $templateActivityLogs->links() }}
+            @endif
         @else
             <div class="page-heading"><div><span class="eyebrow">Pusat bantuan</span><h1>Bantuan & Panduan</h1><p>Temukan jawaban atau hubungi pengelola jika mengalami kendala.</p></div></div>
             <section class="help-grid"><article class="help-card"><span class="stat-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 18h.01M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3m7.1 7H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2z"/></svg></span><h3>Panduan pengisian</h3><p>Pilih menu Survei, buka kegiatan yang tersedia, lalu isi setiap pertanyaan dengan teliti. Periksa kembali jawaban sebelum mengirim.</p></article><article class="help-card"><span class="stat-icon green"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></span><h3>Hubungi pengelola</h3><p>Jika penugasan tidak muncul atau Anda mengalami masalah akses, hubungi penyelenggara kegiatan atau administrator KUK.</p></article></section>
@@ -235,7 +277,7 @@
         @endif
         <footer class="footer"><span>© {{ now()->year }} KUK · Platform Kuesioner</span><span>Gunakan akun Anda secara bertanggung jawab.</span></footer>
     </main>
-    <nav class="mobile-bottom" aria-label="Navigasi bawah">
+    <nav class="mobile-bottom {{ $canViewTemplateActivityLogs ? 'has-audit' : '' }}" aria-label="Navigasi bawah">
         @foreach($navItems as $item)
             <a class="bottom-link {{ $activeTab === $item['key'] ? 'active' : '' }}" href="{{ route('home', ['tab' => $item['key']]) }}" {{ $activeTab === $item['key'] ? 'aria-current=page' : '' }}>
                 <span class="bottom-link-indicator" aria-hidden="true"></span>

@@ -6,6 +6,7 @@ namespace App\Services;
 
 use App\Models\SurveyAccessLink;
 use App\Models\SurveyForm;
+use App\Models\SurveyFormActivityLog;
 use App\Models\SurveyFormVersion;
 use App\Models\SurveyQuestion;
 use App\Models\SurveySection;
@@ -75,163 +76,186 @@ class SurveyFormBuilder
             ])->all();
     }
 
-    public static function saveSections(SurveyForm $form, array $sections, bool $forceNewDraft = false): SurveyFormVersion
-    {
-        return DB::transaction(function () use ($form, $sections, $forceNewDraft): SurveyFormVersion {
-            $latestVersion = $form->versions()->orderByDesc('version')->first();
-            $createNewVersion = ! $latestVersion || $latestVersion->status !== 'draft';
+    public static function saveSections(
+        SurveyForm $form,
+        array $sections,
+        bool $forceNewDraft = false,
+        bool $recordActivity = true,
+    ): SurveyFormVersion {
+        return SurveyFormActivityLog::withoutRecording(function () use ($form, $sections, $forceNewDraft, $recordActivity): SurveyFormVersion {
+            return DB::transaction(function () use ($form, $sections, $forceNewDraft, $recordActivity): SurveyFormVersion {
+                $latestVersion = $form->versions()->orderByDesc('version')->first();
+                $previousVersion = $latestVersion?->load(['sections.questions.options']);
+                $createNewVersion = ! $latestVersion || $latestVersion->status !== 'draft';
 
-            // Jika versi terakhir sudah dipublikasikan dan tidak ada perubahan apapun pada struktur maupun atribut form,
-            // jangan membuat versi draf kosong agar tombol Publikasikan tidak muncul sia-sia.
-            if ($latestVersion && $latestVersion->status !== 'draft' && ! $forceNewDraft && ! self::hasStructuralChanges($latestVersion, $sections)) {
-                return $latestVersion;
-            }
-
-            $previousSectionsById = collect();
-            $previousQuestionsById = collect();
-
-            if ($createNewVersion && $latestVersion) {
-                $previousSections = $latestVersion->sections()->with('questions')->get();
-                $previousSectionsById = $previousSections->keyBy('id');
-                $previousQuestionsById = $previousSections->flatMap->questions->keyBy('id');
-            }
-
-            if ($createNewVersion) {
-                $nextVersionNumber = ((int) $form->versions()->max('version')) + 1;
-                $latestVersion = $form->versions()->create([
-                    'version' => $nextVersionNumber,
-                    'status' => 'draft',
-                    'change_summary' => $nextVersionNumber === 1
-                        ? 'Draf awal template form (belum dipublikasikan)'
-                        : 'Draf perubahan menunggu review & publikasi',
-                ]);
-            }
-
-            $version = $latestVersion;
-            $existingSections = $createNewVersion
-                ? collect()
-                : $version->sections()->with(['questions.options'])->get();
-            $seenSectionIds = [];
-            $usedSectionCodes = [];
-
-            foreach (array_values($sections) as $sectionIndex => $sectionData) {
-                $section = null;
-                $requestedSectionId = isset($sectionData['id']) ? (int) $sectionData['id'] : null;
-
-                if (! $createNewVersion && $requestedSectionId) {
-                    $section = $existingSections->firstWhere('id', $requestedSectionId);
+                // Jika versi terakhir sudah dipublikasikan dan tidak ada perubahan apapun pada struktur maupun atribut form,
+                // jangan membuat versi draf kosong agar tombol Publikasikan tidak muncul sia-sia.
+                if ($latestVersion && $latestVersion->status !== 'draft' && ! $forceNewDraft && ! self::hasStructuralChanges($latestVersion, $sections)) {
+                    return $latestVersion;
                 }
 
-                $sectionAttributes = [
-                    'title' => trim((string) ($sectionData['title'] ?? 'Bagian pertanyaan')) ?: 'Bagian pertanyaan',
-                    'description' => self::nullableString(self::cleanRichText((string) ($sectionData['description'] ?? ''))),
-                    'sort_order' => $sectionIndex + 1,
-                ];
+                $previousSectionsById = collect();
+                $previousQuestionsById = collect();
 
-                if ($section) {
-                    $section->update($sectionAttributes);
-                    $usedSectionCodes[] = $section->code;
-                } else {
-                    $inheritedSectionCode = null;
-                    if ($createNewVersion && $requestedSectionId && $previousSectionsById->has($requestedSectionId)) {
-                        $candidateCode = (string) $previousSectionsById->get($requestedSectionId)->code;
-                        if ($candidateCode !== '' && ! in_array($candidateCode, $usedSectionCodes, true)) {
-                            $inheritedSectionCode = $candidateCode;
-                        }
-                    } elseif (! empty($sectionData['code']) && ! in_array((string) $sectionData['code'], $usedSectionCodes, true)) {
-                        $inheritedSectionCode = (string) $sectionData['code'];
-                    }
+                if ($createNewVersion && $latestVersion) {
+                    $previousSections = $latestVersion->sections()->with('questions')->get();
+                    $previousSectionsById = $previousSections->keyBy('id');
+                    $previousQuestionsById = $previousSections->flatMap->questions->keyBy('id');
+                }
 
-                    $sectionCode = $inheritedSectionCode ?: self::internalCode('SEC');
-                    $usedSectionCodes[] = $sectionCode;
-
-                    $section = $version->sections()->create($sectionAttributes + [
-                        'code' => $sectionCode,
+                if ($createNewVersion) {
+                    $nextVersionNumber = ((int) $form->versions()->max('version')) + 1;
+                    $latestVersion = $form->versions()->create([
+                        'version' => $nextVersionNumber,
+                        'status' => 'draft',
+                        'change_summary' => $nextVersionNumber === 1
+                            ? 'Draf awal template form (belum dipublikasikan)'
+                            : 'Draf perubahan menunggu review & publikasi',
                     ]);
                 }
 
-                $seenSectionIds[] = $section->id;
-                $existingQuestions = $section->questions()->with('options')->get();
-                $seenQuestionIdsForSection = [];
-                $usedQuestionCodesForSection = [];
+                $version = $latestVersion;
+                $existingSections = $createNewVersion
+                    ? collect()
+                    : $version->sections()->with(['questions.options'])->get();
+                $seenSectionIds = [];
+                $usedSectionCodes = [];
 
-                foreach (array_values($sectionData['questions'] ?? []) as $questionIndex => $questionData) {
-                    $question = null;
-                    $requestedQuestionId = isset($questionData['id']) ? (int) $questionData['id'] : null;
+                foreach (array_values($sections) as $sectionIndex => $sectionData) {
+                    $section = null;
+                    $requestedSectionId = isset($sectionData['id']) ? (int) $sectionData['id'] : null;
 
-                    if (! $createNewVersion && $requestedQuestionId) {
-                        $question = $existingQuestions->firstWhere('id', $requestedQuestionId);
+                    if (! $createNewVersion && $requestedSectionId) {
+                        $section = $existingSections->firstWhere('id', $requestedSectionId);
                     }
 
-                    $questionType = (string) ($questionData['type'] ?? 'text');
-                    $questionAttributes = [
-                        'label' => self::cleanRichText((string) ($questionData['label'] ?? '')),
-                        'type' => $questionType,
-                        'help_text' => self::nullableString(self::cleanRichText((string) ($questionData['help_text'] ?? ''))),
-                        'config' => self::cleanConfig($questionData['config'] ?? []),
-                        'is_required' => (bool) ($questionData['is_required'] ?? false),
-                        'is_active' => true,
-                        'sort_order' => $questionIndex + 1,
+                    $sectionAttributes = [
+                        'title' => trim((string) ($sectionData['title'] ?? 'Bagian pertanyaan')) ?: 'Bagian pertanyaan',
+                        'description' => self::nullableString(self::cleanRichText((string) ($sectionData['description'] ?? ''))),
+                        'sort_order' => $sectionIndex + 1,
                     ];
 
-                    if ($question) {
-                        $question->update($questionAttributes);
-                        $usedQuestionCodesForSection[] = $question->code;
+                    if ($section) {
+                        $section->update($sectionAttributes);
+                        $usedSectionCodes[] = $section->code;
                     } else {
-                        $inheritedQuestionCode = null;
-                        if ($createNewVersion && $requestedQuestionId && $previousQuestionsById->has($requestedQuestionId)) {
-                            $candidateQCode = (string) $previousQuestionsById->get($requestedQuestionId)->code;
-                            if ($candidateQCode !== '' && ! in_array($candidateQCode, $usedQuestionCodesForSection, true)) {
-                                $inheritedQuestionCode = $candidateQCode;
+                        $inheritedSectionCode = null;
+                        if ($createNewVersion && $requestedSectionId && $previousSectionsById->has($requestedSectionId)) {
+                            $candidateCode = (string) $previousSectionsById->get($requestedSectionId)->code;
+                            if ($candidateCode !== '' && ! in_array($candidateCode, $usedSectionCodes, true)) {
+                                $inheritedSectionCode = $candidateCode;
                             }
-                        } elseif (! empty($questionData['code']) && ! in_array((string) $questionData['code'], $usedQuestionCodesForSection, true)) {
-                            $inheritedQuestionCode = (string) $questionData['code'];
+                        } elseif (! empty($sectionData['code']) && ! in_array((string) $sectionData['code'], $usedSectionCodes, true)) {
+                            $inheritedSectionCode = (string) $sectionData['code'];
                         }
 
-                        $questionCode = $inheritedQuestionCode ?: self::internalCode('Q');
-                        $usedQuestionCodesForSection[] = $questionCode;
+                        $sectionCode = $inheritedSectionCode ?: self::internalCode('SEC');
+                        $usedSectionCodes[] = $sectionCode;
 
-                        $question = $section->questions()->create($questionAttributes + [
-                            'code' => $questionCode,
+                        $section = $version->sections()->create($sectionAttributes + [
+                            'code' => $sectionCode,
                         ]);
                     }
 
-                    $seenQuestionIdsForSection[] = $question->id;
-                    self::syncOptions($question, $questionData['options'] ?? [], $createNewVersion);
+                    $seenSectionIds[] = $section->id;
+                    $existingQuestions = $section->questions()->with('options')->get();
+                    $seenQuestionIdsForSection = [];
+                    $usedQuestionCodesForSection = [];
+
+                    foreach (array_values($sectionData['questions'] ?? []) as $questionIndex => $questionData) {
+                        $question = null;
+                        $requestedQuestionId = isset($questionData['id']) ? (int) $questionData['id'] : null;
+
+                        if (! $createNewVersion && $requestedQuestionId) {
+                            $question = $existingQuestions->firstWhere('id', $requestedQuestionId);
+                        }
+
+                        $questionType = (string) ($questionData['type'] ?? 'text');
+                        $questionAttributes = [
+                            'label' => self::cleanRichText((string) ($questionData['label'] ?? '')),
+                            'type' => $questionType,
+                            'help_text' => self::nullableString(self::cleanRichText((string) ($questionData['help_text'] ?? ''))),
+                            'config' => self::cleanConfig($questionData['config'] ?? []),
+                            'is_required' => (bool) ($questionData['is_required'] ?? false),
+                            'is_active' => true,
+                            'sort_order' => $questionIndex + 1,
+                        ];
+
+                        if ($question) {
+                            $question->update($questionAttributes);
+                            $usedQuestionCodesForSection[] = $question->code;
+                        } else {
+                            $inheritedQuestionCode = null;
+                            if ($createNewVersion && $requestedQuestionId && $previousQuestionsById->has($requestedQuestionId)) {
+                                $candidateQCode = (string) $previousQuestionsById->get($requestedQuestionId)->code;
+                                if ($candidateQCode !== '' && ! in_array($candidateQCode, $usedQuestionCodesForSection, true)) {
+                                    $inheritedQuestionCode = $candidateQCode;
+                                }
+                            } elseif (! empty($questionData['code']) && ! in_array((string) $questionData['code'], $usedQuestionCodesForSection, true)) {
+                                $inheritedQuestionCode = (string) $questionData['code'];
+                            }
+
+                            $questionCode = $inheritedQuestionCode ?: self::internalCode('Q');
+                            $usedQuestionCodesForSection[] = $questionCode;
+
+                            $question = $section->questions()->create($questionAttributes + [
+                                'code' => $questionCode,
+                            ]);
+                        }
+
+                        $seenQuestionIdsForSection[] = $question->id;
+                        self::syncOptions($question, $questionData['options'] ?? [], $createNewVersion);
+                    }
+
+                    // Removed questions are archived when they already have answers, otherwise deleted.
+                    foreach ($existingQuestions as $oldQuestion) {
+                        if (in_array($oldQuestion->id, $seenQuestionIdsForSection, true)) {
+                            continue;
+                        }
+
+                        if ($oldQuestion->answers()->exists()) {
+                            $oldQuestion->update(['is_active' => false]);
+                            $oldQuestion->options()->whereDoesntHave('answers')->delete();
+                            $oldQuestion->options()->whereHas('answers')->update(['is_active' => false]);
+                        } else {
+                            $oldQuestion->options()->delete();
+                            $oldQuestion->delete();
+                        }
+                    }
                 }
 
-                // Removed questions are archived when they already have answers, otherwise deleted.
-                foreach ($existingQuestions as $oldQuestion) {
-                    if (in_array($oldQuestion->id, $seenQuestionIdsForSection, true)) {
+                foreach ($existingSections as $oldSection) {
+                    if (in_array($oldSection->id, $seenSectionIds, true)) {
                         continue;
                     }
 
-                    if ($oldQuestion->answers()->exists()) {
-                        $oldQuestion->update(['is_active' => false]);
-                        $oldQuestion->options()->whereDoesntHave('answers')->delete();
-                        $oldQuestion->options()->whereHas('answers')->update(['is_active' => false]);
+                    $hasAnswers = $oldSection->questions()->whereHas('answers')->exists();
+                    if ($hasAnswers) {
+                        $oldSection->questions()->whereHas('answers')->update(['is_active' => false]);
+                        $oldSection->questions()->whereDoesntHave('answers')->delete();
                     } else {
-                        $oldQuestion->options()->delete();
-                        $oldQuestion->delete();
+                        $oldSection->delete();
                     }
                 }
-            }
 
-            foreach ($existingSections as $oldSection) {
-                if (in_array($oldSection->id, $seenSectionIds, true)) {
-                    continue;
+                $savedVersion = $version->fresh(['sections.questions.options']);
+
+                if ($recordActivity) {
+                    $diff = self::compareVersions($previousVersion, $savedVersion);
+
+                    SurveyFormActivityLog::record(
+                        form: $form,
+                        event: 'draft_saved',
+                        subjectType: 'SurveyFormVersion',
+                        subjectId: (int) $savedVersion->getKey(),
+                        summary: "Draf versi #{$savedVersion->version} disimpan. {$diff['summary_line']}",
+                        version: (int) $savedVersion->version,
+                        changes: ['version_diff' => $diff],
+                    );
                 }
 
-                $hasAnswers = $oldSection->questions()->whereHas('answers')->exists();
-                if ($hasAnswers) {
-                    $oldSection->questions()->whereHas('answers')->update(['is_active' => false]);
-                    $oldSection->questions()->whereDoesntHave('answers')->delete();
-                } else {
-                    $oldSection->delete();
-                }
-            }
-
-            return $version->fresh(['sections.questions.options']);
+                return $savedVersion;
+            });
         });
     }
 
@@ -241,39 +265,62 @@ class SurveyFormBuilder
      */
     public static function publishVersion(SurveyForm $form, string $changeSummary, ?int $publishedBy = null): SurveyFormVersion
     {
-        return DB::transaction(function () use ($form, $changeSummary, $publishedBy): SurveyFormVersion {
-            $latestVersion = $form->versions()->orderByDesc('version')->firstOrFail();
+        return SurveyFormActivityLog::withoutRecording(function () use ($form, $changeSummary, $publishedBy): SurveyFormVersion {
+            return DB::transaction(function () use ($form, $changeSummary, $publishedBy): SurveyFormVersion {
+                $latestVersion = $form->versions()->orderByDesc('version')->firstOrFail();
+                $previousPublishedVersion = $form->versions()
+                    ->where('status', 'published')
+                    ->orderByDesc('version')
+                    ->first();
 
-            // Arsipkan versi-versi sebelumnya yang masih berstatus published
-            $form->versions()
-                ->where('id', '!=', $latestVersion->id)
-                ->where('status', 'published')
-                ->update(['status' => 'archived']);
+                // Arsipkan versi-versi sebelumnya yang masih berstatus published
+                $form->versions()
+                    ->where('id', '!=', $latestVersion->id)
+                    ->where('status', 'published')
+                    ->update(['status' => 'archived']);
 
-            $summary = trim($changeSummary);
-            if ($summary === '') {
-                $summary = $latestVersion->version === 1
-                    ? 'Publikasi perdana template form.'
-                    : 'Pembaruan versi template form.';
-            }
+                $summary = trim($changeSummary);
+                if ($summary === '') {
+                    $summary = $latestVersion->version === 1
+                        ? 'Publikasi perdana template form.'
+                        : 'Pembaruan versi template form.';
+                }
 
-            $latestVersion->update([
-                'status' => 'published',
-                'published_at' => now(),
-                'published_by' => $publishedBy ?? auth()->id(),
-                'change_summary' => $summary,
-            ]);
+                $latestVersion->update([
+                    'status' => 'published',
+                    'published_at' => now(),
+                    'published_by' => $publishedBy ?? auth()->id(),
+                    'change_summary' => $summary,
+                ]);
 
-            // Arahkan tautan akses aktif untuk template form ini ke versi yang baru dipublikasikan
-            $allVersionIds = $form->versions()->pluck('id')->all();
-            if ($allVersionIds !== []) {
-                SurveyAccessLink::query()
-                    ->whereIn('survey_form_version_id', $allVersionIds)
-                    ->where('is_active', true)
-                    ->update(['survey_form_version_id' => $latestVersion->id]);
-            }
+                // Arahkan tautan akses aktif untuk template form ini ke versi yang baru dipublikasikan
+                $allVersionIds = $form->versions()->pluck('id')->all();
+                if ($allVersionIds !== []) {
+                    SurveyAccessLink::query()
+                        ->whereIn('survey_form_version_id', $allVersionIds)
+                        ->where('is_active', true)
+                        ->update(['survey_form_version_id' => $latestVersion->id]);
+                }
 
-            return $latestVersion->fresh(['publisher', 'sections.questions.options']);
+                $publishedVersion = $latestVersion->fresh(['publisher', 'sections.questions.options']);
+                $diff = self::compareVersions($previousPublishedVersion, $publishedVersion);
+
+                SurveyFormActivityLog::record(
+                    form: $form,
+                    event: 'version_published',
+                    subjectType: 'SurveyFormVersion',
+                    subjectId: (int) $publishedVersion->getKey(),
+                    summary: "Versi #{$publishedVersion->version} dipublikasikan. {$summary}",
+                    version: (int) $publishedVersion->version,
+                    changes: [
+                        'change_summary' => $summary,
+                        'previous_published_version' => $previousPublishedVersion?->version,
+                        'version_diff' => $diff,
+                    ],
+                );
+
+                return $publishedVersion;
+            });
         });
     }
 

@@ -8,6 +8,7 @@ use App\Models\AssessmentSession;
 use App\Models\SurveyAccessLink;
 use App\Models\SurveyAnswer;
 use App\Models\SurveyForm;
+use App\Models\SurveyFormActivityLog;
 use App\Models\SurveyFormVersion;
 use App\Models\SurveyOption;
 use App\Models\SurveyQuestion;
@@ -30,70 +31,76 @@ class SurveySubmissionService
             return $version->loadMissing(['form', 'sections.questions.options']);
         }
 
-        return DB::transaction(function () use ($session, $audience): SurveyFormVersion {
-            $isOnline = $session->delivery_mode === 'online';
-            $templateCode = match ($audience) {
-                'pengawas' => 'TPL-PENGAWAS',
-                'pelaksana' => 'TPL-PELAKSANA',
-                default => $isOnline ? 'TPL-PESERTA-ONLINE' : 'TPL-PESERTA-DAERAH',
-            };
+        return SurveyFormActivityLog::withoutRecording(function () use ($session, $audience): SurveyFormVersion {
+            return DB::transaction(function () use ($session, $audience): SurveyFormVersion {
+                $isOnline = $session->delivery_mode === 'online';
+                $templateCode = match ($audience) {
+                    'pengawas' => 'TPL-PENGAWAS',
+                    'pelaksana' => 'TPL-PELAKSANA',
+                    default => $isOnline ? 'TPL-PESERTA-ONLINE' : 'TPL-PESERTA-DAERAH',
+                };
 
-            $templateName = match ($audience) {
-                'pengawas' => 'Template Kuesioner Pengawas Ujian Daerah Level 1',
-                'pelaksana' => 'Template Kuesioner Penyelenggara / Pelaksana Onsite Level 1',
-                default => $isOnline
-                    ? 'Template Kuesioner Peserta Ujian Online (Daring) Level 1'
-                    : 'Template Kuesioner Peserta Ujian Daerah (Onsite) Level 1',
-            };
+                $templateName = match ($audience) {
+                    'pengawas' => 'Template Kuesioner Pengawas Ujian Daerah Level 1',
+                    'pelaksana' => 'Template Kuesioner Penyelenggara / Pelaksana Onsite Level 1',
+                    default => $isOnline
+                        ? 'Template Kuesioner Peserta Ujian Online (Daring) Level 1'
+                        : 'Template Kuesioner Peserta Ujian Daerah (Onsite) Level 1',
+                };
 
-            $audienceLabel = match ($audience) {
-                'pengawas' => 'Pengawas',
-                'pelaksana' => 'Penyelenggara',
-                default => 'Peserta',
-            };
+                $audienceLabel = match ($audience) {
+                    'pengawas' => 'Pengawas',
+                    'pelaksana' => 'Penyelenggara',
+                    default => 'Peserta',
+                };
 
-            $form = SurveyForm::query()
-                ->whereNull('assessment_session_id')
-                ->where('audience', $audience)
-                ->where('code', $templateCode)
-                ->first();
+                $form = SurveyForm::query()
+                    ->whereNull('assessment_session_id')
+                    ->where('audience', $audience)
+                    ->where('code', $templateCode)
+                    ->first();
 
-            if (! $form) {
-                $form = SurveyForm::create([
-                    'assessment_session_id' => null,
-                    'audience' => $audience,
-                    'code' => $templateCode,
-                    'name' => $templateName,
-                    'description' => "Formulir evaluasi pelaksanaan Uji Kompetensi untuk {$audienceLabel}.",
-                    'allow_guest' => false,
-                    'is_active' => true,
-                ]);
-            } else {
-                $form->update([
-                    'audience' => $audience,
-                    'code' => $templateCode,
-                    'name' => $templateName,
-                    'is_active' => true,
-                ]);
-            }
+                if (! $form) {
+                    $form = SurveyForm::create([
+                        'assessment_session_id' => null,
+                        'audience' => $audience,
+                        'code' => $templateCode,
+                        'name' => $templateName,
+                        'description' => "Formulir evaluasi pelaksanaan Uji Kompetensi untuk {$audienceLabel}.",
+                        'allow_guest' => false,
+                        'is_active' => true,
+                    ]);
+                } else {
+                    $form->update([
+                        'audience' => $audience,
+                        'code' => $templateCode,
+                        'name' => $templateName,
+                        'is_active' => true,
+                    ]);
+                }
 
-            $hasQuestions = $form->versions()
-                ->whereHas('sections.questions', fn ($q) => $q->where('is_active', true))
-                ->exists();
+                $hasQuestions = $form->versions()
+                    ->whereHas('sections.questions', fn ($q) => $q->where('is_active', true))
+                    ->exists();
 
-            if (! $hasQuestions) {
-                SurveyFormBuilder::saveSections($form, self::defaultTemplateSectionsFor($audience, (string) $session->delivery_mode));
-            }
+                if (! $hasQuestions) {
+                    SurveyFormBuilder::saveSections(
+                        $form,
+                        self::defaultTemplateSectionsFor($audience, (string) $session->delivery_mode),
+                        recordActivity: false,
+                    );
+                }
 
-            $version = $form->versions()->orderByDesc('version')->first();
-            if ($version && $version->status !== 'published') {
-                $version->update([
-                    'status' => 'published',
-                    'published_at' => now(),
-                ]);
-            }
+                $version = $form->versions()->orderByDesc('version')->first();
+                if ($version && $version->status !== 'published') {
+                    $version->update([
+                        'status' => 'published',
+                        'published_at' => now(),
+                    ]);
+                }
 
-            return $version->load(['form', 'sections.questions.options']);
+                return $version->load(['form', 'sections.questions.options']);
+            });
         });
     }
 

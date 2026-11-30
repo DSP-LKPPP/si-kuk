@@ -128,7 +128,7 @@ class SurveyFormImportService
             'Diimpor dari file '.self::toString($data['filename'] ?? null, 'Excel/CSV').'.',
         );
 
-        SurveyFormBuilder::saveSections($form, $sections);
+        SurveyFormBuilder::saveSections($form, $sections, recordActivity: true);
 
         return $form;
     }

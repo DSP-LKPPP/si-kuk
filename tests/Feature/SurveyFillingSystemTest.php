@@ -19,6 +19,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Http;
 use Livewire\Livewire;
+use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 
 uses(RefreshDatabase::class);
@@ -378,6 +379,10 @@ test('survey form template supports draft vs published versioning, diff review, 
         'approved_at' => now(),
     ]);
     $admin->assignRole('super_admin');
+    $admin->givePermissionTo(
+        Permission::findOrCreate('Create:SurveyForm', 'web'),
+        Permission::findOrCreate('Update:SurveyForm', 'web'),
+    );
 
     // 1. Buat Template Form baru -> otomatis tersimpan sebagai Draf Versi #1
     $initialPayload = [[

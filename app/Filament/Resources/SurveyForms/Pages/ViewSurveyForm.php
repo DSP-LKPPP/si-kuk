@@ -6,8 +6,10 @@ namespace App\Filament\Resources\SurveyForms\Pages;
 
 use App\Filament\Resources\SurveyForms\SurveyFormResource;
 use App\Models\SurveyForm;
+use App\Models\SurveyFormActivityLog;
 use App\Services\SurveyFormBuilder;
 use Filament\Resources\Pages\Page;
+use Illuminate\Support\Facades\Gate;
 
 class ViewSurveyForm extends Page
 {
@@ -35,6 +37,13 @@ class ViewSurveyForm extends Page
             'latestVersion' => $latestVersion,
             'publishedVersion' => $publishedVersion,
             'versionHistory' => SurveyFormBuilder::versionHistory($this->record),
+            'activityLogs' => Gate::allows('viewAny', SurveyFormActivityLog::class)
+                ? $this->record->activityLogs()
+                    ->visibleTo(auth()->user())
+                    ->latest('created_at')
+                    ->limit(20)
+                    ->get()
+                : collect(),
         ];
     }
 }

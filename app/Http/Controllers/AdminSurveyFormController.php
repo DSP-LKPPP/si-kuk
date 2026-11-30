@@ -10,6 +10,7 @@ use App\Services\SurveyFormBuilder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -17,6 +18,8 @@ class AdminSurveyFormController extends Controller
 {
     public function store(Request $request): RedirectResponse
     {
+        Gate::authorize('create', SurveyForm::class);
+
         $payload = $this->validated($request);
         $sections = $this->decodeSections($payload['sections']);
 
@@ -42,6 +45,8 @@ class AdminSurveyFormController extends Controller
 
     public function update(Request $request, SurveyForm $surveyForm): RedirectResponse
     {
+        Gate::authorize('update', $surveyForm);
+
         $payload = $this->validated($request);
         $sections = $this->decodeSections($payload['sections']);
 

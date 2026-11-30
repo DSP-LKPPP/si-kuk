@@ -61,6 +61,20 @@
             </section>
 
             @include('filament.resources.survey-forms.partials.version-history-panel', ['versionHistory' => $versionHistory ?? []])
+            @if($activityLogs->isNotEmpty())
+                <section class="mt-6 space-y-3">
+                    <div class="flex flex-wrap items-end justify-between gap-3">
+                        <div>
+                            <h2 class="text-lg font-semibold text-gray-950 dark:text-white">Riwayat aktivitas audit</h2>
+                            <p class="text-sm text-gray-600 dark:text-gray-300">Perubahan template, draf, dan publikasi terbaru.</p>
+                        </div>
+                        <a class="text-sm font-medium text-primary-600" href="{{ \App\Filament\Resources\SurveyFormActivityLogs\SurveyFormActivityLogResource::getUrl('index') }}">Buka semua riwayat</a>
+                    </div>
+                    @foreach($activityLogs as $activityLog)
+                        @include('filament.resources.survey-forms.partials.activity-log-entry', ['activityLog' => $activityLog])
+                    @endforeach
+                </section>
+            @endif
         </main>
 
         <aside class="kv-side">

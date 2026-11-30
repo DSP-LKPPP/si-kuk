@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Models\AssessmentSession;
+use App\Models\SurveyFormActivityLog;
 use App\Models\SurveySubmission;
 use App\Services\AccountLinkingService;
 use App\Services\SurveySubmissionService;
@@ -36,8 +37,14 @@ class PortalHomeController extends Controller
             ]);
         }
 
+        $canViewTemplateActivityLogs = $user->hasRole('pengawas');
+        $allowedTabs = ['beranda', 'survei', 'riwayat', 'bantuan'];
+        if ($canViewTemplateActivityLogs) {
+            $allowedTabs[] = 'audit';
+        }
+
         $tab = $request->query('tab', 'beranda');
-        if (! in_array($tab, ['beranda', 'survei', 'riwayat', 'bantuan'], true)) {
+        if (! in_array($tab, $allowedTabs, true)) {
             $tab = 'beranda';
         }
 
@@ -68,6 +75,18 @@ class PortalHomeController extends Controller
             ->latest('submitted_at');
         $historyCount = (clone $historyQuery)->count();
         $history = $tab === 'riwayat' ? $historyQuery->get() : collect();
+        $templateActivityLogs = collect();
+        $auditFormId = $request->integer('form_id') ?: null;
+
+        if ($tab === 'audit') {
+            $activityQuery = SurveyFormActivityLog::query()
+                ->visibleTo($user)
+                ->with('assessmentSession')
+                ->when($auditFormId, fn ($query) => $query->where('survey_form_id', $auditFormId))
+                ->latest('created_at')
+                ->latest('id');
+            $templateActivityLogs = $activityQuery->paginate(20)->withQueryString();
+        }
 
         $completedProgramIds = SurveySubmission::query()
             ->where('user_id', $user->id)
@@ -115,6 +134,9 @@ class PortalHomeController extends Controller
             'activeProgramCount',
             'availableCount',
             'historyCount',
+            'templateActivityLogs',
+            'auditFormId',
+            'canViewTemplateActivityLogs',
             'greeting',
             'avatarUrl',
             'respondentTypes',

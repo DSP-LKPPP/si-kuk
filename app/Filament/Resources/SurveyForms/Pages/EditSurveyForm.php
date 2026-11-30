@@ -13,6 +13,7 @@ use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\Page;
+use Illuminate\Support\Facades\Gate;
 
 class EditSurveyForm extends Page
 {
@@ -27,6 +28,7 @@ class EditSurveyForm extends Page
     public function mount(SurveyForm|int|string $record): void
     {
         $this->record = $record instanceof SurveyForm ? $record : SurveyForm::query()->findOrFail($record);
+        Gate::authorize('update', $this->record);
     }
 
     protected function getHeaderActions(): array
@@ -40,7 +42,8 @@ class EditSurveyForm extends Page
                 ->modalDescription('Periksa ringkasan penambahan, pengurangan, atau perubahan pertanyaan berikut serta catat alasan edit sebelum mempublikasikan.')
                 ->modalSubmitActionLabel('Publikasikan Versi Ini')
                 ->modalWidth('2xl')
-                ->visible(fn (): bool => $this->record->versions()->orderByDesc('version')->value('status') === 'draft')
+                ->visible(fn (): bool => $this->record->versions()->orderByDesc('version')->value('status') === 'draft'
+                    && Gate::allows('update', $this->record))
                 ->schema(function (): array {
                     $latestVersion = $this->record->versions()->with(['sections.questions.options'])->orderByDesc('version')->first();
                     $previousVersion = $latestVersion
@@ -77,6 +80,8 @@ class EditSurveyForm extends Page
                     ];
                 })
                 ->action(function (array $data): void {
+                    Gate::authorize('update', $this->record);
+
                     $latestVersion = $this->record->versions()->orderByDesc('version')->first();
                     if (! $latestVersion) {
                         Notification::make()->title('Belum ada versi template')->warning()->send();

@@ -6,6 +6,8 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class SurveyForm extends Model
@@ -25,13 +27,18 @@ class SurveyForm extends Model
         ];
     }
 
-    public function assessmentSession()
+    public function assessmentSession(): BelongsTo
     {
         return $this->belongsTo(AssessmentSession::class);
     }
 
-    public function versions()
+    public function versions(): HasMany
     {
         return $this->hasMany(SurveyFormVersion::class);
+    }
+
+    public function activityLogs(): HasMany
+    {
+        return $this->hasMany(SurveyFormActivityLog::class);
     }
 }
