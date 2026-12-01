@@ -288,52 +288,61 @@
         $examRelations = is_array($record?->metadata['exam_relations'] ?? null) ? $record->metadata['exam_relations'] : [];
     @endphp
     @if($record && count($examRelations) > 0)
-        <div class="overflow-hidden rounded-2xl border border-indigo-200/80 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-            <div class="flex items-center justify-between border-b border-slate-100 pb-2.5 dark:border-slate-800">
-                <div>
-                    <h4 class="text-xs font-bold text-slate-900 dark:text-white">🔗 Relasi Pengawas · Peserta · Penyelenggara</h4>
-                    <p class="text-[11px] text-slate-500 dark:text-slate-400">Terhubung dari Pelaksana + Tgl. Ujian + Nama Pengawas</p>
+        <div class="overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            <div class="flex items-start justify-between gap-3 border-b border-slate-100 pb-3 dark:border-slate-800">
+                <div class="min-w-0">
+                    <h4 class="text-sm font-semibold leading-5 tracking-tight text-slate-900 dark:text-white">Keterkaitan responden</h4>
+                    <p class="mt-1 text-xs leading-4 text-slate-500 dark:text-slate-400">Ringkasan responden berdasarkan nama pengawas.</p>
                 </div>
-                <span class="rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-bold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
-                    {{ count($examRelations) }} grup pengawas
+                <span class="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                    {{ count($examRelations) }} grup
                 </span>
             </div>
 
-            <div class="mt-3 max-h-64 space-y-2 overflow-y-auto pr-1">
+            <div class="mt-3 max-h-64 space-y-2.5 overflow-y-auto pr-1">
                 @foreach($examRelations as $rel)
-                    <div class="rounded-xl border border-slate-200/80 bg-slate-50/60 p-2.5 text-xs dark:border-slate-800 dark:bg-slate-800/40">
+                    <div class="rounded-xl border border-slate-200/80 bg-slate-50/60 p-3 text-xs dark:border-slate-800 dark:bg-slate-800/40">
                         <div class="flex items-center justify-between gap-2">
-                            <span class="font-bold text-slate-900 dark:text-white">
-                                👤 {{ $rel['proctor_name'] ?? 'Pengawas' }}
+                            <span class="min-w-0 break-words font-semibold text-slate-900 dark:text-white">
+                                {{ $rel['proctor_name'] ?? 'Pengawas' }}
                             </span>
                             @if(!empty($rel['is_fully_linked']))
-                                <span class="rounded bg-emerald-100 px-1.5 py-0.5 text-[9px] font-bold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
-                                    ✓ Terhubung
+                                <span class="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+                                    Terhubung
                                 </span>
                             @endif
                         </div>
 
-                        <div class="mt-1.5 flex flex-wrap items-center gap-1.5 text-[10px]">
-                            <span class="rounded bg-sky-100 px-1.5 py-0.5 font-bold text-sky-800 dark:bg-sky-950 dark:text-sky-300">
-                                {{ (int) ($rel['peserta_count'] ?? 0) }} Peserta
+                        <div class="mt-3 flex flex-wrap gap-x-3 gap-y-1.5 border-t border-slate-200/80 pt-2.5 dark:border-slate-700">
+                            <span class="inline-flex items-baseline gap-1 text-[11px]">
+                                <span class="text-slate-500 dark:text-slate-400">Peserta</span>
+                                <strong class="font-semibold tabular-nums text-slate-800 dark:text-slate-200">{{ (int) ($rel['peserta_count'] ?? 0) }}</strong>
                             </span>
-                            <span class="rounded bg-amber-100 px-1.5 py-0.5 font-bold text-amber-800 dark:bg-amber-950 dark:text-amber-300">
-                                {{ (int) ($rel['pengawas_count'] ?? 0) }} Pengawas
+                            <span class="inline-flex items-baseline gap-1 text-[11px]">
+                                <span class="text-slate-500 dark:text-slate-400">Pengawas</span>
+                                <strong class="font-semibold tabular-nums text-slate-800 dark:text-slate-200">{{ (int) ($rel['pengawas_count'] ?? 0) }}</strong>
                             </span>
-                            <span class="rounded bg-purple-100 px-1.5 py-0.5 font-bold text-purple-800 dark:bg-purple-950 dark:text-purple-300">
-                                {{ (int) ($rel['pelaksana_count'] ?? 0) }} Penyelenggara
+                            <span class="inline-flex items-baseline gap-1 text-[11px]">
+                                <span class="text-slate-500 dark:text-slate-400">Penyelenggara</span>
+                                <strong class="font-semibold tabular-nums text-slate-800 dark:text-slate-200">{{ (int) ($rel['pelaksana_count'] ?? 0) }}</strong>
                             </span>
                         </div>
 
                         @if(!empty($rel['dates']) || !empty($rel['locations']))
-                            <div class="mt-1.5 text-[10px] text-slate-500 dark:text-slate-400">
+                            <dl class="mt-2.5 space-y-1.5 border-t border-slate-200/80 pt-2.5 text-xs leading-4 text-slate-600 dark:border-slate-700 dark:text-slate-300">
                                 @if(!empty($rel['dates']))
-                                    <span>📅 {{ implode(', ', array_slice($rel['dates'], 0, 2)) }}</span>
+                                    <div class="flex items-start gap-1.5">
+                                        <dt class="shrink-0 font-medium text-slate-500 dark:text-slate-400">Tanggal</dt>
+                                        <dd class="min-w-0 break-words">{{ implode(', ', array_slice($rel['dates'], 0, 2)) }}</dd>
+                                    </div>
                                 @endif
                                 @if(!empty($rel['locations']))
-                                    <span> · 📍 {{ implode(' · ', array_slice($rel['locations'], 0, 2)) }}</span>
+                                    <div class="flex items-start gap-1.5">
+                                        <dt class="shrink-0 font-medium text-slate-500 dark:text-slate-400">Lokasi</dt>
+                                        <dd class="min-w-0 break-words">{{ implode(' · ', array_slice($rel['locations'], 0, 2)) }}</dd>
+                                    </div>
                                 @endif
-                            </div>
+                            </dl>
                         @endif
                     </div>
                 @endforeach
