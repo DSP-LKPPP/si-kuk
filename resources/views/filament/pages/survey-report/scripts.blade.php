@@ -14,6 +14,58 @@
             limit: 0
         };
 
+        const deferredChartRenderers = new Map();
+        let chartVisibilityObserver = null;
+
+        const deferChartUntilVisible = (element, render) => {
+            if (typeof window.IntersectionObserver !== 'function') {
+                render('eager');
+                return;
+            }
+
+            if (!chartVisibilityObserver) {
+                chartVisibilityObserver = new window.IntersectionObserver(entries => {
+                    entries.forEach(entry => {
+                        if (!entry.isIntersecting) return;
+
+                        chartVisibilityObserver.unobserve(entry.target);
+                        const renderChart = deferredChartRenderers.get(entry.target);
+                        deferredChartRenderers.delete(entry.target);
+
+                        if (entry.target.isConnected && typeof renderChart === 'function') {
+                            renderChart('visible');
+                        }
+                    });
+                }, {
+                    rootMargin: '0px',
+                    threshold: 0.1
+                });
+            }
+
+            deferredChartRenderers.set(element, render);
+            chartVisibilityObserver.observe(element);
+        };
+
+        const discardDetachedChartRenders = () => {
+            deferredChartRenderers.forEach((render, element) => {
+                if (element.isConnected) return;
+
+                chartVisibilityObserver?.unobserve(element);
+                deferredChartRenderers.delete(element);
+            });
+        };
+
+        const renderDeferredChartsImmediately = () => {
+            Array.from(deferredChartRenderers.entries()).forEach(([element, render]) => {
+                chartVisibilityObserver?.unobserve(element);
+                deferredChartRenderers.delete(element);
+
+                if (element.isConnected) {
+                    render('eager');
+                }
+            });
+        };
+
         const escapeHtml = (str) => {
             if (typeof str !== 'string') return str ?? '';
             return str
@@ -1121,6 +1173,11 @@
             setStatus('Menggabungkan grafik, tabel, dan rincian data.');
 
             try {
+                renderDeferredChartsImmediately();
+                await new Promise(resolve => {
+                    window.requestAnimationFrame(() => window.requestAnimationFrame(resolve));
+                });
+
                 const reportDocument = template.content.firstElementChild?.cloneNode(true);
                 const chartList = reportDocument?.querySelector('[data-formal-chart-list]');
                 const chartElements = Array.from(document.querySelectorAll('.kuk-report .chart-area'));
@@ -2231,6 +2288,8 @@
         const renderCharts = () => {
             if (!window.Highcharts) return;
 
+            discardDetachedChartRenders();
+
             const dark = document.documentElement.classList.contains('dark') || document.body.classList.contains('dark');
             const axisText = dark ? '#ffffff' : '#000000';
             const gridLine = dark ? '#263345' : '#e2e8f0';
@@ -2473,7 +2532,7 @@
                 itemHoverStyle: { color: dark ? '#93c5fd' : '#2563eb' }
             };
 
-            const make = (id, options) => {
+            const make = (id, options, renderMode = null) => {
                 const el = document.getElementById(id);
                 if (!el) return;
                 if (el.dataset.initialHeight === undefined) {
@@ -2485,6 +2544,11 @@
                     el.classList.contains('is-single-chart-fullscreen') ||
                     activeFullscreenChartId === id
                 );
+                if (renderMode === null && !wasAlreadyInFullscreen) {
+                    deferChartUntilVisible(el, nextRenderMode => make(id, options, nextRenderMode));
+                    return;
+                }
+
                 const existingChart = getChartById(id);
                 const savedNormalWidth = existingChart?._savedNormalWidth || Math.round(el.getBoundingClientRect().width) || 0;
                 const savedNormalHeight = existingChart?._savedNormalHeight || Math.round(el.getBoundingClientRect().height) || 0;
@@ -2515,6 +2579,10 @@
                 const headingTitle = panel?.querySelector('.panel-heading h2')?.textContent?.trim() || 'Grafik Laporan';
                 const headingSubtitle = panel?.querySelector('.panel-heading p')?.textContent?.trim() || '';
                 const tableCaption = 'Tabel Data: ' + headingTitle;
+                const hasHandledInitialAnimation = el.dataset.initialChartAnimationHandled === 'true';
+                const seriesAnimation = renderMode === 'visible' && !hasHandledInitialAnimation && !prefersReducedMotion
+                    ? initialChartAnimation
+                    : false;
 
                 const mergedChart = {
                     spacingTop: 12,
@@ -2733,6 +2801,25 @@
                     ...base,
                     ...options,
                     chart: mergedChart,
+                    plotOptions: {
+                        ...(options.plotOptions || {}),
+                        series: {
+                            ...(options.plotOptions?.series || {}),
+                            animation: seriesAnimation
+                        },
+                        bar: {
+                            ...(options.plotOptions?.bar || {}),
+                            animation: seriesAnimation
+                        },
+                        column: {
+                            ...(options.plotOptions?.column || {}),
+                            animation: seriesAnimation
+                        },
+                        pie: {
+                            ...(options.plotOptions?.pie || {}),
+                            animation: seriesAnimation
+                        }
+                    },
                     exporting: {
                         ...exp,
                         tableCaption: tableCaption,
@@ -2757,6 +2844,10 @@
                         }
                     }
                 });
+
+                if (createdChart && !hasHandledInitialAnimation) {
+                    el.dataset.initialChartAnimationHandled = 'true';
+                }
 
                 if (wasAlreadyInFullscreen && createdChart) {
                     createdChart._isClosingFullscreen = false;
