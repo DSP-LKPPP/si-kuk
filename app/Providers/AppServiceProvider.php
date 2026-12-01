@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Integrations\AssessmentSessions\Clients\DemoAssessmentSessionApiClient;
+use App\Integrations\AssessmentSessions\Contracts\AssessmentSessionApiProvider;
 use App\Models\SurveyForm;
 use App\Models\SurveyFormActivityLog;
 use App\Models\SurveyFormVersion;
@@ -20,7 +22,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->bind(AssessmentSessionApiProvider::class, DemoAssessmentSessionApiClient::class);
     }
 
     /**

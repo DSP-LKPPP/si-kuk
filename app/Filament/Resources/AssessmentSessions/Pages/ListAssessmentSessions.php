@@ -6,14 +6,14 @@ namespace App\Filament\Resources\AssessmentSessions\Pages;
 
 use App\Filament\Resources\AssessmentSessions\AssessmentSessionResource;
 use App\Filament\Resources\SurveySubmissions\SurveySubmissionResource;
+use App\Integrations\AssessmentSessions\Clients\DemoAssessmentSessionApiClient;
+use App\Integrations\AssessmentSessions\Services\AssessmentSessionSyncService;
 use App\Services\AccountLinkingService;
-use App\Services\AssessmentSessionSyncService;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
-use Illuminate\Support\Facades\Http;
 
 class ListAssessmentSessions extends ListRecords
 {
@@ -50,18 +50,13 @@ class ListAssessmentSessions extends ListRecords
                 ->label('Uji GET API Demo')
                 ->icon('heroicon-o-signal')
                 ->color('info')
-                ->action(function (): void {
+                ->action(function (DemoAssessmentSessionApiClient $apiClient): void {
                     try {
-                        $response = Http::acceptJson()
-                            ->withToken((string) config('services.lkpp_exam.mock_token'))
-                            ->connectTimeout(3)
-                            ->timeout(10)
-                            ->get(rtrim((string) config('services.lkpp_exam.base_url'), '/') . '/api/demo/assessment-sessions')
-                            ->throw();
+                        $result = $apiClient->checkConnection();
 
                         Notification::make()
                             ->title('GET API Demo berhasil')
-                            ->body('HTTP ' . $response->status() . ' · ' . count($response->json('data', [])) . ' sesi tersedia.')
+                            ->body('HTTP '.$result['status'].' · '.$result['sessions'].' sesi tersedia.')
                             ->success()
                             ->send();
                     } catch (\Throwable $exception) {
@@ -107,7 +102,7 @@ class ListAssessmentSessions extends ListRecords
                 ->label('Import Hasil Kuesioner')
                 ->icon('heroicon-o-arrow-up-tray')
                 ->color('info')
-                ->url(fn(): string => SurveySubmissionResource::getUrl('import')),
+                ->url(fn (): string => SurveySubmissionResource::getUrl('import')),
             CreateAction::make()
                 ->label('Buat Data Pelaksana Ujian'),
         ];

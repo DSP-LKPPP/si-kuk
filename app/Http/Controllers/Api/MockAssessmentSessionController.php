@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api;
 
-use App\Services\MockAssessmentSessionProvider;
+use App\Integrations\AssessmentSessions\Providers\MockAssessmentSessionProvider;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -12,7 +12,7 @@ class MockAssessmentSessionController
 {
     public function __invoke(Request $request, MockAssessmentSessionProvider $provider): JsonResponse
     {
-        $token = (string) config('services.lkpp_exam.mock_token');
+        $token = (string) config('integrations.assessment_sessions.demo.token');
         $provided = (string) $request->bearerToken();
 
         abort_if(app()->environment('production'), 404);

@@ -1,0 +1,38 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Integrations\AssessmentSessions\Models;
+
+use App\Integrations\Monitoring\Models\ApiProvider;
+use App\Models\AssessmentSession;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+class ApiAssessmentSessionMapping extends Model
+{
+    protected $fillable = [
+        'provider_id',
+        'assessment_session_id',
+        'external_id',
+        'external_status',
+        'last_synced_at',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'last_synced_at' => 'datetime',
+        ];
+    }
+
+    public function provider(): BelongsTo
+    {
+        return $this->belongsTo(ApiProvider::class, 'provider_id');
+    }
+
+    public function assessmentSession(): BelongsTo
+    {
+        return $this->belongsTo(AssessmentSession::class);
+    }
+}

@@ -34,13 +34,6 @@ return [
         ],
     ],
 
-    'lkpp_exam' => [
-        'driver' => env('LKPP_EXAM_DRIVER', 'mock'),
-        'base_url' => env('LKPP_EXAM_BASE_URL'),
-        'token' => env('LKPP_EXAM_TOKEN'),
-        'mock_token' => env('LKPP_EXAM_MOCK_TOKEN'),
-    ],
-
     'google' => [
         'client_id' => env('GOOGLE_CLIENT_ID'),
         'client_secret' => env('GOOGLE_CLIENT_SECRET'),

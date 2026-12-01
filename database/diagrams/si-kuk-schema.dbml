@@ -128,9 +128,6 @@ Table assessment_sessions {
   description text
   location varchar(255)
   code varchar(80) [unique, not null]
-  source varchar(30) [not null, default: 'local']
-  external_code varchar(100) [unique]
-  external_status varchar(30)
   name varchar(255) [not null]
   status varchar(30) [not null, default: 'draft']
   delivery_mode varchar(30) [not null, default: 'ujian_daerah']
@@ -176,7 +173,7 @@ Table assessment_session_members {
 
 Table api_sync_logs {
   id bigint [pk, not null, increment]
-  provider varchar(30) [not null]
+  provider_id bigint
   status varchar(20) [not null]
   sessions_synced int [not null, default: 0]
   actors_synced int [not null, default: 0]
@@ -188,7 +185,48 @@ Table api_sync_logs {
   updated_at timestamp
 
   Indexes {
-    (provider, created_at)
+    (provider_id, created_at)
+  }
+}
+
+Table api_providers {
+  id bigint [pk, not null, increment]
+  code varchar(30) [unique, not null]
+  name varchar(255) [not null]
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table api_assessment_session_mappings {
+  id bigint [pk, not null, increment]
+  provider_id bigint [not null]
+  assessment_session_id bigint [not null]
+  external_id varchar(100) [not null]
+  external_status varchar(30)
+  last_synced_at timestamp
+  created_at timestamp
+  updated_at timestamp
+
+  Indexes {
+    (provider_id, external_id) [unique]
+    (provider_id, assessment_session_id) [unique]
+  }
+}
+
+Table api_request_logs {
+  id bigint [pk, not null, increment]
+  provider_id bigint [not null]
+  http_method varchar(10) [not null]
+  endpoint varchar(255) [not null]
+  status_code int
+  duration_ms int [not null]
+  outcome varchar(12) [not null]
+  error_type varchar(100)
+  requested_at timestamp [not null]
+
+  Indexes {
+    (requested_at, provider_id)
+    (requested_at, outcome)
   }
 }
 
@@ -473,7 +511,11 @@ Ref: assessment_sessions.questionnaire_type_id > questionnaire_types.id [delete:
 Ref: assessment_session_members.assessment_session_id > assessment_sessions.id [delete: cascade]
 Ref: assessment_session_members.assigned_by > users.id [delete: set null]
 Ref: assessment_session_members.user_id > users.id [delete: set null]
+Ref: api_sync_logs.provider_id > api_providers.id [delete: set null]
 Ref: api_sync_logs.triggered_by > users.id [delete: set null]
+Ref: api_assessment_session_mappings.provider_id > api_providers.id [delete: restrict]
+Ref: api_assessment_session_mappings.assessment_session_id > assessment_sessions.id [delete: cascade]
+Ref: api_request_logs.provider_id > api_providers.id [delete: restrict]
 Ref: survey_forms.assessment_session_id > assessment_sessions.id [delete: set null]
 Ref: survey_form_versions.published_by > users.id [delete: set null]
 Ref: survey_form_versions.survey_form_id > survey_forms.id [delete: cascade]
