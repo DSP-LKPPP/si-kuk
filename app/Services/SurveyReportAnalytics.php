@@ -29,7 +29,7 @@ class SurveyReportAnalytics
     private const CHOICE_TYPES = ['radio', 'select', 'checkbox'];
 
     /**
-     * @param  array{mode: string, level: string, program: string, from: ?Carbon, to: ?Carbon}  $filters
+     * @param  array{mode: string, level?: string|array, levels?: array, program?: string|array, programs?: array, from: ?Carbon, to: ?Carbon, period?: string}  $filters
      */
     public function __construct(private readonly string $audience, private readonly array $filters) {}
 
@@ -142,7 +142,8 @@ class SurveyReportAnalytics
     private function trend(Builder $base): array
     {
         $from = $this->filters['from'];
-        $daily = $from !== null && $from->diffInDays($this->filters['to'] ?? now()) <= 90;
+        $calendarPeriod = in_array($this->filters['period'] ?? null, ['quarter', 'year'], true);
+        $daily = ! $calendarPeriod && $from !== null && $from->diffInDays($this->filters['to'] ?? now()) <= 90;
         $format = $daily ? '%Y-%m-%d' : '%Y-%m';
         $bucketSql = $base->getConnection()->getDriverName() === 'sqlite'
             ? 'strftime(?, '.self::EVENT_DATE_SQL.') as bucket, COUNT(*) as total'

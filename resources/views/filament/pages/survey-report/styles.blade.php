@@ -178,7 +178,7 @@
     }
     .filter-fields {
         display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
+        grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 12px;
         align-items: end;
     }
@@ -193,7 +193,7 @@
         font-weight: 750;
         color: #596b84;
     }
-    .filter-fields select, .filter-fields input[type=date] {
+    .filter-fields select, .filter-fields input[type=date], .filter-fields input[type=number] {
         width: 100%;
         min-width: 0;
         min-height: 42px;
@@ -209,7 +209,7 @@
         border-color: #7195f4;
         box-shadow: 0 0 0 3px #4169e118;
     }
-    .filter-fields .date-field[hidden] {
+    .filter-fields .date-field[hidden], .filter-fields .calendar-field[hidden] {
         display: none;
     }
 
@@ -1183,9 +1183,155 @@
     /* Fullscreen Controls & Container */
     .report-fullscreen-tools {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
         gap: 10px;
         margin-top: 16px;
+    }
+    .report-download-card {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 18px;
+        padding: 18px 20px;
+        border: 1px solid var(--kr-line);
+        border-radius: 18px;
+        background: var(--filament-card-bg, #fff);
+        box-shadow: 0 8px 24px #1720330b;
+    }
+    .report-download-copy {
+        flex: 1 1 250px;
+        min-width: 0;
+    }
+    .report-download-eyebrow {
+        color: #3565d9;
+        font-size: 9px;
+        font-weight: 850;
+        letter-spacing: .12em;
+    }
+    .report-download-copy h2 {
+        margin: 4px 0;
+        color: var(--kr-ink);
+        font-size: 16px;
+        font-weight: 850;
+    }
+    .report-download-copy p {
+        margin: 0;
+        color: var(--kr-muted);
+        font-size: 11px;
+        line-height: 1.55;
+    }
+    .report-download-copy .report-download-hint {
+        margin-top: 4px;
+        color: #64748b;
+    }
+    .report-download-form {
+        display: flex;
+        flex: 1 1 560px;
+        align-items: flex-end;
+        gap: 12px;
+        min-width: 0;
+    }
+    .report-download-fields {
+        display: grid;
+        flex: 1;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+        min-width: 0;
+    }
+    .report-download-fields label {
+        display: grid;
+        gap: 5px;
+        min-width: 0;
+    }
+    .report-download-fields label span {
+        color: var(--kr-muted);
+        font-size: 10px;
+        font-weight: 750;
+    }
+    .report-download-fields select,
+    .report-download-fields input {
+        width: 100%;
+        min-width: 0;
+        min-height: 38px;
+        padding: 0 9px;
+        border: 1px solid var(--kr-line);
+        border-radius: 9px;
+        background: var(--filament-card-bg, #fff);
+        color: var(--kr-ink);
+        font-size: 11px;
+        font-weight: 650;
+    }
+    .report-download-actions {
+        display: flex;
+        flex: none;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 7px;
+    }
+    .report-period-apply-button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        min-height: 38px;
+        padding: 0 12px;
+        border: 1px solid #d5e0f2;
+        border-radius: 10px;
+        background: #f4f8ff;
+        color: #173a86;
+        font-size: 11px;
+        font-weight: 800;
+        cursor: pointer;
+    }
+    .report-period-apply-button:disabled {
+        cursor: not-allowed;
+        opacity: .55;
+    }
+    .report-period-apply-button[hidden],
+    .report-document-button[hidden] {
+        display: none;
+    }
+    .report-document-button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        min-height: 38px;
+        padding: 0 14px;
+        border: 1px solid #ffffff;
+        border-radius: 10px;
+        background: #ffffff;
+        color: #173a86;
+        font-size: 11px;
+        font-weight: 800;
+        cursor: pointer;
+        transition: background-color .18s ease, box-shadow .18s ease;
+    }
+    .report-document-button:hover {
+        background: #eaf1ff;
+        box-shadow: 0 4px 14px #06194640;
+    }
+    .report-document-button:focus-visible {
+        outline: 3px solid #bfdbfe;
+        outline-offset: 2px;
+    }
+    .report-document-button:disabled {
+        cursor: wait;
+        opacity: .75;
+    }
+    .report-document-status {
+        color: #15803d;
+        font-size: 11px;
+        line-height: 1.4;
+        text-align: right;
+    }
+    .report-document-status.is-error {
+        color: #b91c1c;
+    }
+    .report-document-status:empty {
+        display: none;
     }
     .report-fullscreen-button {
         display: inline-flex;
@@ -2174,6 +2320,38 @@
             margin-top: 14px;
             width: 100%;
         }
+        .report-download-card {
+            align-items: stretch;
+            flex-direction: column;
+            gap: 14px;
+            padding: 16px;
+            border-radius: 16px;
+        }
+        .report-download-copy h2 {
+            font-size: 15px;
+        }
+        .report-download-form {
+            flex: initial;
+            flex-direction: column;
+            align-items: stretch;
+            width: 100%;
+        }
+        .report-download-fields {
+            grid-template-columns: 1fr;
+            width: 100%;
+        }
+        .report-download-actions {
+            align-items: stretch;
+            width: 100%;
+        }
+        .report-download-actions .report-document-button,
+        .report-download-actions .report-period-apply-button {
+            width: 100%;
+            min-height: 44px;
+        }
+        .report-document-status {
+            text-align: left;
+        }
         .report-fullscreen-button {
             width: 100%;
             min-height: 40px;
@@ -2393,13 +2571,39 @@
     html.dark .kuk-report:fullscreen, .dark .kuk-report:fullscreen {
         background-color: #070b12 !important;
     }
-    html.dark .report-filters, html.dark .report-panel, html.dark .report-kpi,
+    html.dark .report-filters, html.dark .report-panel, html.dark .report-kpi, html.dark .report-download-card,
     html.dark .report-empty, html.dark .section-accordion,
-    .dark .report-filters, .dark .report-panel, .dark .report-kpi,
+    .dark .report-filters, .dark .report-panel, .dark .report-kpi, .dark .report-download-card,
     .dark .report-empty, .dark .section-accordion {
         background: #0f172a;
         border-color: #334155;
         box-shadow: none;
+    }
+    html.dark .report-download-copy h2, .dark .report-download-copy h2 {
+        color: #f8fafc;
+    }
+    html.dark .report-download-copy p, .dark .report-download-copy p {
+        color: #cbd5e1;
+    }
+    html.dark .report-download-copy .report-download-hint, .dark .report-download-copy .report-download-hint {
+        color: #94a3b8;
+    }
+    html.dark .report-download-fields select, html.dark .report-download-fields input,
+    .dark .report-download-fields select, .dark .report-download-fields input {
+        border-color: #334155;
+        background: #0b0f19;
+        color: #f8fafc;
+    }
+    html.dark .report-period-apply-button, .dark .report-period-apply-button {
+        border-color: #334155;
+        background: #1e2d48;
+        color: #bfdbfe;
+    }
+    html.dark .report-document-status, .dark .report-document-status {
+        color: #86efac;
+    }
+    html.dark .report-document-status.is-error, .dark .report-document-status.is-error {
+        color: #fca5a5;
     }
     html.dark .filter-fields select, html.dark .filter-fields input[type=date],
     .dark .filter-fields select, .dark .filter-fields input[type=date] {
@@ -2692,6 +2896,318 @@
         background: rgba(6, 78, 59, 0.5);
         border-color: rgba(16, 185, 129, 0.3);
         box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+    }
+
+    .formal-report, .formal-report * {
+        box-sizing: border-box;
+    }
+    .formal-report {
+        width: 680px;
+        margin: 0 auto;
+        background: #ffffff;
+        color: #172033;
+        font-family: Arial, Helvetica, sans-serif;
+        font-size: 13px;
+        line-height: 1.65;
+    }
+    .formal-cover, .formal-page {
+        position: relative;
+        width: 100%;
+        padding: 38px 42px;
+        background: #ffffff;
+        color: #172033;
+        break-after: page;
+        page-break-after: always;
+    }
+    .formal-page:last-child {
+        break-after: auto;
+        page-break-after: auto;
+    }
+    .formal-cover {
+        display: flex;
+        min-height: 980px;
+        flex-direction: column;
+        justify-content: space-between;
+        overflow: hidden;
+        border: 1px solid #e4e9f1;
+    }
+    .formal-cover::after {
+        position: absolute;
+        right: -180px;
+        bottom: 150px;
+        width: 620px;
+        height: 260px;
+        border: 1px solid #d5e6e2;
+        border-radius: 50%;
+        box-shadow: 0 0 0 18px #f4f8f6, 0 0 0 36px #e8f1ee, 0 0 0 54px #f7faf9;
+        content: "";
+        pointer-events: none;
+    }
+    .formal-brand {
+        position: relative;
+        z-index: 1;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding-bottom: 16px;
+        border-bottom: 2px solid #1e3a8a;
+        color: #1e3a8a;
+    }
+    .formal-brand-mark {
+        display: grid;
+        width: 48px;
+        height: 48px;
+        flex: none;
+        place-items: center;
+        border-radius: 12px;
+        background: #1e3a8a;
+        color: #ffffff;
+        font-size: 14px;
+        font-weight: 900;
+        letter-spacing: .04em;
+    }
+    .formal-brand strong, .formal-brand small {
+        display: block;
+    }
+    .formal-brand strong {
+        font-size: 11px;
+        line-height: 1.45;
+    }
+    .formal-brand small {
+        margin-top: 3px;
+        color: #53627a;
+        font-size: 10px;
+    }
+    .formal-cover-title {
+        position: relative;
+        z-index: 1;
+        margin: 0 0 80px;
+    }
+    .formal-cover-eyebrow, .formal-overline {
+        color: #35735e;
+        font-size: 9px;
+        font-weight: 800;
+        letter-spacing: .16em;
+    }
+    .formal-cover-title h1 {
+        margin: 14px 0 5px;
+        color: #39815f;
+        font-size: 34px;
+        font-weight: 900;
+        line-height: 1.15;
+    }
+    .formal-cover-title h2 {
+        margin: 0;
+        color: #111827;
+        font-size: 19px;
+        font-weight: 900;
+        line-height: 1.35;
+    }
+    .formal-period {
+        display: inline-block;
+        margin: 20px 0 0;
+        padding: 7px 12px;
+        border-radius: 999px;
+        background: #eaf4ef;
+        color: #1e5b40;
+        font-size: 14px;
+        font-weight: 800;
+    }
+    .formal-cover-context {
+        position: relative;
+        z-index: 1;
+        display: grid;
+        gap: 7px;
+        max-width: 440px;
+        color: #334155;
+        font-size: 10px;
+    }
+    .formal-cover-footer {
+        position: relative;
+        z-index: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        padding-top: 12px;
+        border-top: 1px solid #d9e1eb;
+        color: #334155;
+        font-size: 10px;
+    }
+    .formal-cover-footer strong {
+        color: #1e3a8a;
+        font-size: 11px;
+    }
+    .formal-page h1 {
+        margin: 6px 0 22px;
+        padding-bottom: 10px;
+        border-bottom: 2px solid #1e3a8a;
+        color: #172b4d;
+        font-size: 24px;
+        font-weight: 800;
+        line-height: 1.25;
+    }
+    .formal-page h2 {
+        margin: 20px 0 7px;
+        color: #1e3a8a;
+        font-size: 14px;
+        font-weight: 800;
+    }
+    .formal-page p {
+        margin: 0 0 12px;
+        color: #334155;
+        text-align: justify;
+    }
+    .formal-privacy-note {
+        margin-top: 24px !important;
+        padding: 10px 12px;
+        border-left: 3px solid #39815f;
+        background: #f2f7f4;
+        color: #475569 !important;
+        font-size: 10px;
+    }
+    .formal-data-note {
+        margin: 18px 0 0;
+        padding: 10px 12px;
+        border-left: 3px solid #39815f;
+        background: #f2f7f4;
+        color: #475569;
+        font-size: 10px;
+    }
+    .formal-summary-table, .formal-question-table {
+        width: 100%;
+        border-collapse: collapse;
+        color: #172033;
+        font-size: 9px;
+    }
+    .formal-summary-table {
+        margin-top: 18px;
+    }
+    .formal-summary-table th, .formal-summary-table td,
+    .formal-question-table th, .formal-question-table td {
+        padding: 8px;
+        border: 1px solid #dbe2ea;
+        text-align: left;
+        vertical-align: top;
+        overflow-wrap: anywhere;
+    }
+    .formal-summary-table th, .formal-question-table th {
+        background: #eef3f8;
+        color: #1e3a8a;
+        font-weight: 800;
+    }
+    .formal-summary-table td {
+        width: 25%;
+        font-weight: 700;
+    }
+    .formal-chart-list {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+        margin-top: 18px;
+    }
+    .formal-chart {
+        margin: 0;
+        padding: 12px 0;
+        border-bottom: 1px solid #dbe2ea;
+        break-inside: auto;
+        page-break-inside: auto;
+    }
+    .formal-chart h2 {
+        margin: 0 0 3px;
+        color: #172b4d;
+        font-size: 13px;
+    }
+    .formal-chart p {
+        margin: 0 0 8px;
+        color: #64748b;
+        font-size: 9px;
+        text-align: left;
+    }
+    .formal-chart img {
+        display: block;
+        width: 100%;
+        max-height: 430px;
+        margin: 0 auto;
+        object-fit: contain;
+    }
+    .formal-chart-table {
+        width: 100%;
+        margin-top: 8px;
+        border-collapse: collapse;
+        color: #172033;
+        font-size: 8px;
+        table-layout: auto;
+    }
+    .formal-chart-table caption {
+        padding: 5px 0;
+        color: #1e3a8a;
+        font-weight: 800;
+        text-align: left;
+    }
+    .formal-chart-table th, .formal-chart-table td {
+        padding: 5px 6px;
+        border: 1px solid #dbe2ea;
+        overflow-wrap: anywhere;
+        text-align: left;
+        vertical-align: top;
+    }
+    .formal-chart-table th {
+        background: #eef3f8;
+        color: #1e3a8a;
+        font-weight: 800;
+    }
+    .formal-chart-table thead {
+        display: table-header-group;
+    }
+    .formal-chart-table tr {
+        break-inside: avoid;
+        page-break-inside: avoid;
+    }
+    .formal-section-detail {
+        margin: 0 0 18px;
+        break-inside: auto;
+        page-break-inside: auto;
+    }
+    .formal-section-detail h2 {
+        margin-bottom: 3px;
+        font-size: 12px;
+        break-after: avoid;
+        page-break-after: avoid;
+    }
+    .formal-section-meta {
+        margin-bottom: 8px !important;
+        color: #64748b !important;
+        font-size: 9px;
+        text-align: left !important;
+    }
+    .formal-question-table {
+        table-layout: fixed;
+        font-size: 8px;
+    }
+    .formal-question-table thead {
+        display: table-header-group;
+    }
+    .formal-question-table th:nth-child(1) { width: 5%; }
+    .formal-question-table th:nth-child(2) { width: 27%; }
+    .formal-question-table th:nth-child(3) { width: 8%; }
+    .formal-question-table th:nth-child(4) { width: 11%; }
+    .formal-question-table th:nth-child(5) { width: 10%; }
+    .formal-question-table th:nth-child(6) { width: 39%; }
+    .formal-question-table tr {
+        break-inside: avoid;
+        page-break-inside: avoid;
+    }
+    .formal-question-table td small {
+        display: block;
+        margin-top: 3px;
+        color: #64748b;
+    }
+    .formal-empty {
+        padding: 14px;
+        border: 1px dashed #cbd5e1;
+        border-radius: 8px;
+        color: #64748b !important;
+        text-align: center !important;
     }
 </style>
 

@@ -6,6 +6,8 @@
             levels: @js(array_values(array_map('strval', $levelIds))),
             programs: @js(array_values(array_map('strval', $programIds))),
             period: @js($period),
+            year: @js($year),
+            quarter: @js($quarter),
             start_date: @js($startDate ?? ''),
             end_date: @js($endDate ?? ''),
             sort: 'default',
@@ -1095,6 +1097,272 @@
             });
         };
 
+        const exportFullReportPdf = async () => {
+            const button = document.querySelector('[data-report-full-export]');
+            const status = document.querySelector('[data-report-full-status]');
+            const template = document.getElementById('full-report-template');
+            const pdfLibrary = window.html2pdf || (typeof html2pdf !== 'undefined' ? html2pdf : null);
+            const buttonLabel = button?.querySelector('span');
+            const originalLabel = buttonLabel?.textContent || 'Unduh Data Laporan PDF';
+            const setStatus = message => {
+                if (!status) return;
+                status.textContent = message;
+                status.classList.toggle('is-error', /gagal|belum siap/i.test(message));
+            };
+            let container = null;
+
+            if (!button || !template || typeof pdfLibrary !== 'function') {
+                setStatus('Fitur PDF belum siap. Muat ulang halaman lalu coba kembali.');
+                return;
+            }
+
+            button.disabled = true;
+            if (buttonLabel) buttonLabel.textContent = 'Menyiapkan Data Laporan...';
+            setStatus('Menggabungkan grafik, tabel, dan rincian data.');
+
+            try {
+                const reportDocument = template.content.firstElementChild?.cloneNode(true);
+                const chartList = reportDocument?.querySelector('[data-formal-chart-list]');
+                const chartElements = Array.from(document.querySelectorAll('.kuk-report .chart-area'));
+                const chartMap = new Map(
+                    (window.Highcharts?.charts || [])
+                        .filter(chart => chart?.renderTo)
+                        .map(chart => [chart.renderTo, chart])
+                );
+                const charts = chartElements.map(element => chartMap.get(element)).filter(Boolean);
+                const responseCount = Number(
+                    document.querySelector('.report-kpis .report-kpi strong')?.textContent?.replace(/[^\d]/g, '') || 0
+                );
+
+                if (!reportDocument || !chartList) {
+                    throw new Error('Template Data Laporan tidak tersedia.');
+                }
+
+                if (responseCount > 0 && charts.length === 0) {
+                    throw new Error('Grafik belum selesai dimuat. Tunggu sebentar lalu coba kembali.');
+                }
+
+                const chartImages = [];
+                let chartNumber = 0;
+                for (const chart of charts) {
+                    chartNumber += 1;
+                    const panel = chart.renderTo.closest('.report-panel');
+                    const title = panel?.querySelector('.panel-heading h2')?.textContent?.trim() || 'Grafik hasil kuesioner';
+                    const subtitle = panel?.querySelector('.panel-heading p')?.textContent?.trim() || '';
+                    const imageData = await getChartImageDataUrl(chart);
+
+                    if (!imageData.dataUrl) {
+                        throw new Error(`Grafik "${title}" tidak dapat disiapkan untuk PDF.`);
+                    }
+
+                    const figure = document.createElement('figure');
+                    const heading = document.createElement('h2');
+                    const image = document.createElement('img');
+                    const tableData = extractChartTableData(chart, chart.renderTo.id || null);
+                    const table = document.createElement('table');
+                    const caption = document.createElement('caption');
+                    const tableHead = document.createElement('thead');
+                    const headerRow = document.createElement('tr');
+                    const tableBody = document.createElement('tbody');
+
+                    figure.className = 'formal-chart';
+                    heading.textContent = `Grafik ${chartNumber}. ${title}`;
+                    image.src = imageData.dataUrl;
+                    image.alt = title;
+                    image.width = imageData.width;
+                    image.height = imageData.height;
+                    table.className = 'formal-chart-table';
+                    caption.textContent = `Tabel ${chartNumber}. Data grafik: ${title}`;
+
+                    figure.appendChild(heading);
+                    if (subtitle) {
+                        const description = document.createElement('p');
+                        description.textContent = subtitle;
+                        figure.appendChild(description);
+                    }
+                    figure.appendChild(image);
+
+                    (tableData.headers || []).forEach(header => {
+                        const cell = document.createElement('th');
+                        cell.scope = 'col';
+                        cell.textContent = String(header);
+                        headerRow.appendChild(cell);
+                    });
+                    tableHead.appendChild(headerRow);
+                    table.appendChild(caption);
+                    table.appendChild(tableHead);
+
+                    if (tableData.rows?.length) {
+                        tableData.rows.forEach(row => {
+                            const tableRow = document.createElement('tr');
+                            (tableData.headers || []).forEach((_, columnIndex) => {
+                                const cell = document.createElement('td');
+                                const value = row[columnIndex] ?? '';
+                                cell.textContent = typeof value === 'number'
+                                    ? new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }).format(value)
+                                    : String(value);
+                                tableRow.appendChild(cell);
+                            });
+                            tableBody.appendChild(tableRow);
+                        });
+                    } else {
+                        const emptyRow = document.createElement('tr');
+                        const emptyCell = document.createElement('td');
+                        emptyCell.colSpan = Math.max((tableData.headers || []).length, 1);
+                        emptyCell.textContent = 'Data tabel tidak tersedia.';
+                        emptyRow.appendChild(emptyCell);
+                        tableBody.appendChild(emptyRow);
+                    }
+
+                    table.appendChild(tableBody);
+                    figure.appendChild(table);
+                    chartList.appendChild(figure);
+                    chartImages.push(image);
+                }
+
+                container = document.createElement('div');
+                container.style.position = 'fixed';
+                container.style.top = '0';
+                container.style.left = '-10000px';
+                container.style.width = '680px';
+                container.style.background = '#ffffff';
+                container.style.zIndex = '1';
+                container.appendChild(reportDocument);
+                document.body.appendChild(container);
+
+                await Promise.all(chartImages.map(image => new Promise((resolve, reject) => {
+                    if (image.complete) {
+                        if (image.naturalWidth > 0) {
+                            resolve();
+                        } else {
+                            reject(new Error(`Gambar grafik "${image.alt}" gagal dimuat.`));
+                        }
+
+                        return;
+                    }
+
+                    image.onload = resolve;
+                    image.onerror = () => reject(new Error(`Gambar grafik "${image.alt}" gagal dimuat.`));
+                })));
+
+                await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
+                const audience = template.dataset.audience || 'kuesioner';
+                const period = template.dataset.period || 'laporan';
+                const filename = `data-laporan-${audience}-${period}`
+                    .toLowerCase()
+                    .replace(/[^a-z0-9]+/g, '-')
+                    .replace(/^-|-$/g, '') + '.pdf';
+
+                const worker = pdfLibrary().set({
+                    margin: [10, 12, 16, 12],
+                    filename,
+                    image: { type: 'jpeg', quality: 0.96 },
+                    html2canvas: {
+                        scale: 1.7,
+                        useCORS: true,
+                        logging: false,
+                        backgroundColor: '#ffffff',
+                        scrollY: 0
+                    },
+                    jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+                    pagebreak: {
+                        mode: ['css', 'legacy'],
+                        avoid: ['.formal-chart img', '.formal-chart-table tr', '.formal-question-table tr']
+                    }
+                }).from(reportDocument).toPdf();
+                const pdfDocument = await worker.get('pdf');
+                const totalPages = pdfDocument.internal.getNumberOfPages();
+
+                for (let pageNumber = 1; pageNumber <= totalPages; pageNumber += 1) {
+                    pdfDocument.setPage(pageNumber);
+                    pdfDocument.setFont('helvetica', 'normal');
+                    pdfDocument.setFontSize(8);
+                    pdfDocument.setTextColor(100);
+                    pdfDocument.text(
+                        `Halaman ${pageNumber} dari ${totalPages}`,
+                        pdfDocument.internal.pageSize.getWidth() / 2,
+                        pdfDocument.internal.pageSize.getHeight() - 7,
+                        { align: 'center' }
+                    );
+                }
+
+                await pdfDocument.save(filename);
+
+                setStatus('Data laporan berhasil diunduh.');
+            } catch (error) {
+                console.error('Gagal mengunduh data laporan:', error);
+                setStatus('Data laporan gagal diunduh. Muat ulang halaman lalu coba kembali.');
+            } finally {
+                if (container?.parentNode) {
+                    container.parentNode.removeChild(container);
+                }
+                button.disabled = false;
+                if (buttonLabel) buttonLabel.textContent = originalLabel;
+            }
+        };
+
+        document.querySelector('[data-report-full-export]')?.addEventListener('click', exportFullReportPdf);
+
+        const reportDownloadCard = document.querySelector('[data-report-download-card]');
+        if (reportDownloadCard) {
+            const periodSelect = reportDownloadCard.querySelector('[data-report-download-period]');
+            const yearInput = reportDownloadCard.querySelector('[data-report-download-year]');
+            const periodInput = reportDownloadCard.querySelector('[data-report-period-value]');
+            const quarterInput = reportDownloadCard.querySelector('[data-report-quarter-value]');
+            const title = reportDownloadCard.querySelector('[data-report-download-title]');
+            const hint = reportDownloadCard.querySelector('[data-report-download-hint]');
+            const applyButton = reportDownloadCard.querySelector('[data-report-apply-period]');
+            const exportButton = reportDownloadCard.querySelector('[data-report-full-export]');
+            const status = reportDownloadCard.querySelector('[data-report-full-status]');
+
+            const syncReportDownloadPeriod = () => {
+                if (!periodSelect || !yearInput || !periodInput || !quarterInput || !title || !applyButton || !exportButton) {
+                    return;
+                }
+
+                const isYear = periodSelect.value === 'year';
+                const period = isYear ? 'year' : 'quarter';
+                const quarter = isYear ? reportDownloadCard.dataset.activeQuarter : periodSelect.value.split('-')[1];
+                const year = yearInput.value;
+                const isYearValid = yearInput.validity.valid && year !== '';
+                const isCurrentSelection = reportDownloadCard.dataset.activePeriod === period
+                    && reportDownloadCard.dataset.activeYear === year
+                    && (isYear || reportDownloadCard.dataset.activeQuarter === quarter);
+
+                periodInput.value = period;
+                quarterInput.value = quarter || '1';
+                title.textContent = !isYear
+                    ? `Data Laporan TW ${quarter} ${year}`
+                    : `Data Laporan Tahunan ${year}`;
+                if (hint) {
+                    hint.textContent = isCurrentSelection
+                        ? 'Periode ini sudah diterapkan. Pilih periode lain dan tekan Terapkan pilihan untuk memperbarui dashboard. Unduh Data Laporan yang aktif melalui tombol di sini.'
+                        : 'Pilih Terapkan pilihan untuk memuat data periode ini. Setelah halaman diperbarui, tombol unduh tersedia di card ini.';
+                }
+                applyButton.hidden = isCurrentSelection;
+                applyButton.disabled = !isYearValid;
+                exportButton.hidden = !isCurrentSelection;
+
+                const label = exportButton.querySelector('span');
+                if (label) {
+                    label.textContent = !isYear
+                        ? `Unduh Data Laporan TW ${quarter} ${year} (PDF)`
+                        : `Unduh Data Laporan Tahunan ${year} (PDF)`;
+                }
+                if (!isCurrentSelection && status) {
+                    status.textContent = '';
+                    status.classList.remove('is-error');
+                }
+            };
+
+            [periodSelect, yearInput].forEach(input => {
+                input?.addEventListener('change', syncReportDownloadPeriod);
+                input?.addEventListener('input', syncReportDownloadPeriod);
+            });
+            syncReportDownloadPeriod();
+        }
+
         const refreshRenderedDataTable = (chart, chartId = null) => {
             const table = getTableElement(chart, chartId);
             if (table && table.style.display !== 'none' && !table.hidden && typeof chart?.getTable === 'function') {
@@ -1543,6 +1811,8 @@
             const current = state || pageDefaultFilters;
             const modeEl = document.getElementById('cfs-mode');
             const periodEl = document.getElementById('cfs-period');
+            const yearEl = document.getElementById('cfs-year');
+            const quarterEl = document.getElementById('cfs-quarter');
             const startEl = document.getElementById('cfs-start-date');
             const endEl = document.getElementById('cfs-end-date');
             const sortEl = document.getElementById('cfs-sort');
@@ -1550,6 +1820,8 @@
 
             if (modeEl) modeEl.value = current.mode || 'all';
             if (periodEl) periodEl.value = current.period || 'all';
+            if (yearEl) yearEl.value = current.year || pageDefaultFilters.year;
+            if (quarterEl) quarterEl.value = String(current.quarter || pageDefaultFilters.quarter);
             if (startEl) startEl.value = current.start_date || '';
             if (endEl) endEl.value = current.end_date || '';
             if (sortEl) sortEl.value = current.sort || 'default';
@@ -1558,6 +1830,13 @@
             const isCustomDate = (periodEl?.value === 'custom') || Boolean(current.start_date || current.end_date);
             chartFsModal.querySelectorAll('.cfs-date-wrap').forEach(el => {
                 el.hidden = !isCustomDate;
+            });
+            const isCalendarPeriod = ['quarter', 'year'].includes(periodEl?.value);
+            chartFsModal.querySelectorAll('.cfs-calendar-year-wrap').forEach(el => {
+                el.hidden = !isCalendarPeriod;
+            });
+            chartFsModal.querySelectorAll('.cfs-calendar-quarter-wrap').forEach(el => {
+                el.hidden = periodEl?.value !== 'quarter';
             });
 
             const levelSet = new Set((current.levels || []).map(String));
@@ -1690,9 +1969,17 @@
         });
 
         document.getElementById('cfs-period')?.addEventListener('change', (e) => {
-            const isCustom = e.target.value === 'custom';
+            const period = e.target.value;
+            const isCustom = period === 'custom';
+            const isCalendarPeriod = ['quarter', 'year'].includes(period);
             chartFsModal?.querySelectorAll('.cfs-date-wrap').forEach(el => {
                 el.hidden = !isCustom;
+            });
+            chartFsModal?.querySelectorAll('.cfs-calendar-year-wrap').forEach(el => {
+                el.hidden = !isCalendarPeriod;
+            });
+            chartFsModal?.querySelectorAll('.cfs-calendar-quarter-wrap').forEach(el => {
+                el.hidden = period !== 'quarter';
             });
             if (!isCustom) {
                 const startEl = document.getElementById('cfs-start-date');
@@ -1808,6 +2095,8 @@
                 const selectedPrograms = Array.from(chartFsModal.querySelectorAll('[data-cfs-check="programs"]:checked')).map(cb => String(cb.value));
                 const mode = document.getElementById('cfs-mode')?.value || 'all';
                 const period = document.getElementById('cfs-period')?.value || 'all';
+                const year = Number(document.getElementById('cfs-year')?.value || pageDefaultFilters.year);
+                const quarter = Number(document.getElementById('cfs-quarter')?.value || pageDefaultFilters.quarter);
                 const start_date = document.getElementById('cfs-start-date')?.value || '';
                 const end_date = document.getElementById('cfs-end-date')?.value || '';
                 const sort = document.getElementById('cfs-sort')?.value || 'default';
@@ -1818,6 +2107,8 @@
                     levels: selectedLevels,
                     programs: selectedPrograms,
                     period,
+                    year,
+                    quarter,
                     start_date,
                     end_date,
                     sort,
@@ -1835,6 +2126,8 @@
                     const serverFilterChanged = (
                         mode !== pageDefaultFilters.mode ||
                         period !== pageDefaultFilters.period ||
+                        year !== pageDefaultFilters.year ||
+                        quarter !== pageDefaultFilters.quarter ||
                         start_date !== pageDefaultFilters.start_date ||
                         end_date !== pageDefaultFilters.end_date ||
                         normArr(selectedLevels) !== normArr(pageDefaultFilters.levels) ||
@@ -1855,8 +2148,12 @@
                     const baseSubtitle = panel?.querySelector('.panel-heading p')?.textContent?.trim() || '';
                     const activeSummaryParts = [];
                     if (mode !== 'all') activeSummaryParts.push(`Mode: ${mode === 'online' ? 'Online' : 'Onsite'}`);
-                    if (period !== pageDefaultFilters.period || start_date || end_date) {
-                        activeSummaryParts.push(`Periode: ${start_date || end_date ? `${start_date || '...'} s/d ${end_date || '...'}` : period}`);
+                    if (period !== pageDefaultFilters.period || year !== pageDefaultFilters.year || quarter !== pageDefaultFilters.quarter || start_date || end_date) {
+                        const quarterLabel = ['I', 'II', 'III', 'IV'][quarter - 1] || 'I';
+                        const periodLabel = period === 'quarter'
+                            ? `Triwulan ${quarterLabel} ${year}`
+                            : (period === 'year' ? `Tahun ${year}` : period);
+                        activeSummaryParts.push(`Periode: ${start_date || end_date ? `${start_date || '...'} s/d ${end_date || '...'}` : periodLabel}`);
                     }
                     if (selectedLevels.length > 0) activeSummaryParts.push(`${selectedLevels.length} level`);
                     if (selectedPrograms.length > 0) activeSummaryParts.push(`${selectedPrograms.length} program`);
@@ -3721,14 +4018,29 @@
             const startInput = filterForm.querySelector('input[name=start_date]');
             const endInput = filterForm.querySelector('input[name=end_date]');
             const dateFields = filterForm.querySelectorAll('.date-field');
-            periodSelect?.addEventListener('change', () => {
-                const custom = periodSelect.value === 'custom';
+            const yearField = filterForm.querySelector('.calendar-year-field');
+            const quarterField = filterForm.querySelector('.calendar-quarter-field');
+            const yearInput = filterForm.querySelector('input[name=year]');
+            const quarterSelect = filterForm.querySelector('select[name=quarter]');
+            const updatePeriodFields = () => {
+                const selectedPeriod = periodSelect?.value || 'all';
+                const custom = selectedPeriod === 'custom';
+                const calendarPeriod = ['quarter', 'year'].includes(selectedPeriod);
+
                 dateFields.forEach(field => { field.hidden = !custom; });
+                if (yearField) yearField.hidden = !calendarPeriod;
+                if (quarterField) quarterField.hidden = selectedPeriod !== 'quarter';
+                if (yearInput) yearInput.disabled = !calendarPeriod;
+                if (quarterSelect) quarterSelect.disabled = selectedPeriod !== 'quarter';
+
                 if (!custom) {
                     if (startInput) startInput.value = '';
                     if (endInput) endInput.value = '';
                 }
-            });
+            };
+
+            periodSelect?.addEventListener('change', updatePeriodFields);
+            updatePeriodFields();
         }
 
         /* Chart Reflow & Layout Helpers */

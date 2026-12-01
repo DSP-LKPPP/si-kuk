@@ -111,7 +111,7 @@
         </div>
 
         <label>
-            <span>Periode cepat</span>
+            <span>Periode laporan</span>
             <select name="period">
                 <option value="7d" @selected($period === '7d')>7 hari terakhir</option>
                 <option value="30d" @selected($period === '30d')>30 hari terakhir</option>
@@ -119,8 +119,23 @@
                 <option value="12m" @selected($period === '12m')>12 bulan terakhir</option>
                 <option value="last_month" @selected($period === 'last_month')>Bulan lalu</option>
                 <option value="this_year" @selected($period === 'this_year')>Tahun ini</option>
+                <option value="quarter" @selected($period === 'quarter')>Triwulan kalender</option>
+                <option value="year" @selected($period === 'year')>Tahunan</option>
                 <option value="all" @selected($period === 'all')>Semua periode</option>
                 <option value="custom" @selected($period === 'custom' || $startDate || $endDate)>Rentang khusus</option>
+            </select>
+        </label>
+        <label class="calendar-field calendar-year-field" @if(! in_array($period, ['quarter', 'year'], true)) hidden @endif>
+            <span>Tahun laporan</span>
+            <input type="number" name="year" min="1900" max="{{ now()->year + 1 }}" value="{{ $year }}" inputmode="numeric" @disabled(! in_array($period, ['quarter', 'year'], true)) />
+        </label>
+        <label class="calendar-field calendar-quarter-field" @if($period !== 'quarter') hidden @endif>
+            <span>Triwulan kalender</span>
+            <select name="quarter" @disabled($period !== 'quarter')>
+                <option value="1" @selected($quarter === 1)>TW 1 · Jan–Mar</option>
+                <option value="2" @selected($quarter === 2)>TW 2 · Apr–Jun</option>
+                <option value="3" @selected($quarter === 3)>TW 3 · Jul–Sep</option>
+                <option value="4" @selected($quarter === 4)>TW 4 · Okt–Des</option>
             </select>
         </label>
         <label class="date-field" @if($period !== 'custom' && ! $startDate && ! $endDate) hidden @endif>

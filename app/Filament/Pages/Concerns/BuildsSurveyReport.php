@@ -31,6 +31,10 @@ trait BuildsSurveyReport
 
     public string $period = 'all';
 
+    public int $year = 0;
+
+    public int $quarter = 1;
+
     public ?string $startDate = null;
 
     public ?string $endDate = null;
@@ -56,14 +60,19 @@ trait BuildsSurveyReport
         $this->levelId = count($this->levelIds) === 1 ? $this->levelIds[0] : (count($this->levelIds) > 1 ? implode(',', $this->levelIds) : 'all');
 
         $period = (string) request()->query('period', 'all');
-        $this->period = in_array($period, ['7d', '30d', '90d', '12m', 'last_month', 'this_year', 'all', 'custom'], true) ? $period : 'all';
+        $this->period = in_array($period, ['7d', '30d', '90d', '12m', 'last_month', 'this_year', 'quarter', 'year', 'all', 'custom'], true) ? $period : 'all';
+        $this->year = $this->validatedYear(request()->query('year'));
+        $this->quarter = $this->validatedQuarter(request()->query('quarter'));
 
         $this->startDate = $this->validatedDate(request()->query('start_date'));
         $this->endDate = $this->validatedDate(request()->query('end_date'));
         if ($this->startDate && $this->endDate && $this->startDate > $this->endDate) {
             [$this->startDate, $this->endDate] = [$this->endDate, $this->startDate];
         }
-        if ($this->startDate || $this->endDate) {
+        if (in_array($this->period, ['quarter', 'year'], true)) {
+            $this->startDate = null;
+            $this->endDate = null;
+        } elseif ($this->startDate || $this->endDate) {
             $this->period = 'custom';
         }
 
@@ -106,6 +115,7 @@ trait BuildsSurveyReport
                 'program' => $this->programIds === [] ? 'all' : $this->programIds,
                 'from' => $from,
                 'to' => $to,
+                'period' => $this->period,
             ]))->build(),
             'audience' => $this->audience(),
             'audienceLabel' => match ($this->audience()) {
@@ -140,20 +150,22 @@ trait BuildsSurveyReport
         $programList = is_array($rawPrograms) ? array_values(array_map('strval', $rawPrograms)) : [];
 
         $rawPeriod = (string) ($filters['period'] ?? 'all');
-        $period = in_array($rawPeriod, ['7d', '30d', '90d', '12m', 'last_month', 'this_year', 'all', 'custom'], true)
+        $period = in_array($rawPeriod, ['7d', '30d', '90d', '12m', 'last_month', 'this_year', 'quarter', 'year', 'all', 'custom'], true)
             ? $rawPeriod
             : 'all';
 
+        $year = $this->validatedYear($filters['year'] ?? $this->year);
+        $quarter = $this->validatedQuarter($filters['quarter'] ?? $this->quarter);
         $startDate = $this->validatedDate($filters['start_date'] ?? null);
         $endDate = $this->validatedDate($filters['end_date'] ?? null);
         if ($startDate && $endDate && $startDate > $endDate) {
             [$startDate, $endDate] = [$endDate, $startDate];
         }
-        if ($startDate || $endDate) {
+        if (! in_array($period, ['quarter', 'year'], true) && ($startDate || $endDate)) {
             $period = 'custom';
         }
 
-        [$from, $to] = $this->resolveCustomDateRange($period, $startDate, $endDate);
+        [$from, $to] = $this->resolveCustomDateRange($period, $startDate, $endDate, $year, $quarter);
 
         return (new SurveyReportAnalytics($this->audience(), [
             'mode' => $mode,
@@ -163,7 +175,26 @@ trait BuildsSurveyReport
             'program' => $programList === [] ? 'all' : $programList,
             'from' => $from,
             'to' => $to,
+            'period' => $period,
         ]))->build();
+    }
+
+    private function validatedYear(mixed $value): int
+    {
+        $year = filter_var($value, FILTER_VALIDATE_INT);
+
+        return is_int($year) && $year >= 1900 && $year <= now()->year + 1
+        ? $year
+        : now()->year;
+    }
+
+    private function validatedQuarter(mixed $value): int
+    {
+        $quarter = filter_var($value, FILTER_VALIDATE_INT);
+
+        return is_int($quarter) && in_array($quarter, [1, 2, 3, 4], true)
+        ? $quarter
+        : (int) ceil(now()->month / 3);
     }
 
     private function validatedDate(mixed $value): ?string
@@ -182,13 +213,25 @@ trait BuildsSurveyReport
     /** @return array{0: ?Carbon, 1: ?Carbon} */
     private function dateRange(): array
     {
-        return $this->resolveCustomDateRange($this->period, $this->startDate, $this->endDate);
+        return $this->resolveCustomDateRange($this->period, $this->startDate, $this->endDate, $this->year, $this->quarter);
     }
 
     /** @return array{0: ?Carbon, 1: ?Carbon} */
-    private function resolveCustomDateRange(string $period, ?string $startDate, ?string $endDate): array
+    private function resolveCustomDateRange(string $period, ?string $startDate, ?string $endDate, int $year, int $quarter): array
     {
-        if ($startDate || $endDate) {
+        if ($period === 'quarter') {
+            $from = Carbon::createFromDate($year, (($quarter - 1) * 3) + 1, 1)->startOfDay();
+
+            return [$from, $from->copy()->addMonths(3)->subDay()->endOfDay()];
+        }
+
+        if ($period === 'year') {
+            $from = Carbon::createFromDate($year, 1, 1)->startOfYear();
+
+            return [$from, $from->copy()->endOfYear()];
+        }
+
+        if ($period === 'custom' && ($startDate || $endDate)) {
             return [
                 $startDate ? Carbon::parse($startDate)->startOfDay() : null,
                 $endDate ? Carbon::parse($endDate)->endOfDay() : null,
@@ -258,6 +301,8 @@ trait BuildsSurveyReport
             '90d' => '90 hari terakhir',
             'last_month' => 'Bulan lalu',
             'this_year' => 'Tahun ini',
+            'quarter' => 'TW '.$this->quarter.' '.$this->year,
+            'year' => 'Tahunan '.$this->year,
             'all' => 'Semua periode',
             'custom' => 'Rentang khusus',
             default => '12 bulan terakhir',

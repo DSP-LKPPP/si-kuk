@@ -30,6 +30,8 @@
 
         @include('filament.pages.survey-report.filters')
 
+        @include('filament.pages.survey-report.download')
+
         @include('filament.pages.survey-report.kpis')
 
         @if($kpi['responses'] === 0)
@@ -47,6 +49,8 @@
 
         @include('filament.pages.survey-report.floating-menus')
     </div>
+
+    @include('filament.pages.survey-report.full-report')
 
     @once
         <script src="https://code.highcharts.com/highcharts.js"></script>

@@ -119,6 +119,17 @@ test('participant, supervisor, and organizer report pages render the highcharts 
             ->assertOk()
             ->assertSee($heading)
             ->assertSee('Kesiapan TUK')
+            ->assertSee('DATA LAPORAN')
+            ->assertSee('Grafik dan Tabel Data')
+            ->assertSee('Unduh Data Laporan PDF')
+            ->assertSee('data-report-download-period', false)
+            ->assertSee('TW 1 · Jan–Mar')
+            ->assertSee('TW 2 · Apr–Jun')
+            ->assertSee('TW 3 · Jul–Sep')
+            ->assertSee('TW 4 · Okt–Des')
+            ->assertSee('Tahunan')
+            ->assertSee('Tabel ${chartNumber}. Data grafik:', false)
+            ->assertSee('Halaman ${pageNumber} dari ${totalPages}', false)
             ->assertSee('rp-trend', false)
             ->assertSee('data-report-fullscreen', false)
             ->assertSee('Rincian jawaban', false)
@@ -156,6 +167,90 @@ test('old imported submissions appear by default and period filter uses the asse
     expect($inRange['kpis']['responses'])->toBe(2)
         ->and($inRange['trend']['labels'])->not->toBeEmpty()
         ->and($outOfRange['kpis']['responses'])->toBe(0);
+});
+
+test('calendar quarter and year reports filter event dates and group trends by month', function (): void {
+    $type = QuestionnaireType::firstOrCreate(['code' => 'uji_kompetensi'], ['name' => 'Kuesioner Uji Kompetensi', 'is_active' => true]);
+    $level = QuestionnaireLevel::firstOrCreate(['code' => 'level_1'], ['name' => 'PBJP Level 1', 'sort_order' => 1, 'is_active' => true]);
+    $quarterOneSession = AssessmentSession::create([
+        'questionnaire_type_id' => $type->id,
+        'questionnaire_level_id' => $level->id,
+        'name' => 'Pelaksana Triwulan I',
+        'delivery_mode' => 'ujian_daerah',
+        'status' => 'closed',
+        'starts_at' => now(),
+        'ends_at' => now()->addDay(),
+    ]);
+    $quarterTwoSession = AssessmentSession::create([
+        'questionnaire_type_id' => $type->id,
+        'questionnaire_level_id' => $level->id,
+        'name' => 'Pelaksana Triwulan II',
+        'delivery_mode' => 'ujian_daerah',
+        'status' => 'closed',
+        'starts_at' => now(),
+        'ends_at' => now()->addDay(),
+    ]);
+    seedReportDataFor('pelaksana', $quarterOneSession);
+    seedReportDataFor('pelaksana', $quarterTwoSession);
+    SurveySubmission::query()->where('assessment_session_id', $quarterOneSession->id)->update([
+        'assessment_date' => '2026-03-31',
+        'submitted_at' => '2026-03-31 10:00:00',
+    ]);
+    SurveySubmission::query()->where('assessment_session_id', $quarterTwoSession->id)->update([
+        'assessment_date' => '2026-04-01',
+        'submitted_at' => '2026-04-01 10:00:00',
+    ]);
+
+    $quarterReport = (new SurveyReportAnalytics('pelaksana', [
+        'mode' => 'all',
+        'level' => 'all',
+        'program' => 'all',
+        'from' => Carbon::parse('2026-01-01'),
+        'to' => Carbon::parse('2026-03-31'),
+        'period' => 'quarter',
+    ]))->build();
+    $yearReport = (new SurveyReportAnalytics('pelaksana', [
+        'mode' => 'all',
+        'level' => 'all',
+        'program' => 'all',
+        'from' => Carbon::parse('2026-01-01'),
+        'to' => Carbon::parse('2026-12-31'),
+        'period' => 'year',
+    ]))->build();
+
+    expect($quarterReport['kpis']['responses'])->toBe(2)
+        ->and($quarterReport['trend']['values'])->toBe([2])
+        ->and($yearReport['kpis']['responses'])->toBe(4)
+        ->and($yearReport['trend']['values'])->toBe([2, 2]);
+
+    Gate::before(fn (): bool => true);
+    $admin = User::create([
+        'name' => 'Admin Calendar Report',
+        'email' => 'admin.calendar@example.com',
+        'password' => 'Password123!',
+        'account_status' => 'approved',
+        'approved_at' => now(),
+    ]);
+    $quarterPage = Livewire::actingAs($admin)
+        ->withQueryParams(['period' => 'quarter', 'year' => '2026', 'quarter' => '1'])
+        ->test(OrganizerSurveyReport::class)
+        ->assertOk()
+        ->assertSet('period', 'quarter')
+        ->assertSet('year', 2026)
+        ->assertSet('quarter', 1)
+        ->assertSee('TW 1 2026')
+        ->assertSee('Unduh Data Laporan TW 1 2026 (PDF)');
+    $yearPage = Livewire::actingAs($admin)
+        ->withQueryParams(['period' => 'year', 'year' => '2026'])
+        ->test(OrganizerSurveyReport::class)
+        ->assertOk()
+        ->assertSet('period', 'year')
+        ->assertSet('year', 2026)
+        ->assertSee('Tahunan 2026')
+        ->assertSee('Unduh Data Laporan Tahunan 2026 (PDF)');
+
+    expect($quarterPage->html())->toMatch('/<span>Total respons masuk<\\/span>\\s*<strong>2<\\/strong>/')
+        ->and($yearPage->html())->toMatch('/<span>Total respons masuk<\\/span>\\s*<strong>4<\\/strong>/');
 });
 
 test('multi-select filter aggregates data across multiple selected levels and programs', function (): void {

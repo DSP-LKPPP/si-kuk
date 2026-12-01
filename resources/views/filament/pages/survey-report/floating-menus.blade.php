@@ -140,8 +140,25 @@
                         <option value="12m">12 bulan terakhir</option>
                         <option value="last_month">Bulan lalu</option>
                         <option value="this_year">Tahun ini</option>
+                        <option value="quarter">Triwulan kalender</option>
+                        <option value="year">Tahunan</option>
                         <option value="all">Semua periode</option>
                         <option value="custom">Rentang khusus</option>
+                    </select>
+                </label>
+
+                <label class="chart-fs-field cfs-calendar-year-wrap" hidden>
+                    <span>Tahun laporan</span>
+                    <input type="number" id="cfs-year" min="1900" max="{{ now()->year + 1 }}" value="{{ $year }}" inputmode="numeric" />
+                </label>
+
+                <label class="chart-fs-field cfs-calendar-quarter-wrap" hidden>
+                    <span>Triwulan kalender</span>
+                    <select id="cfs-quarter">
+                        <option value="1">TW 1 · Jan–Mar</option>
+                        <option value="2">TW 2 · Apr–Jun</option>
+                        <option value="3">TW 3 · Jul–Sep</option>
+                        <option value="4">TW 4 · Okt–Des</option>
                     </select>
                 </label>
 
