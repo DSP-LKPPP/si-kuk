@@ -118,7 +118,7 @@
         {{-- FILTER BAR: PENCARIAN, MODE (DARING/LURING), JENIS KUESIONER, LEVEL KUESIONER, STATUS --}}
         <div class="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-200/70 pt-3 dark:border-slate-800">
             {{-- Search input --}}
-            <div class="relative min-w-[200px] flex-1">
+            <div class="relative w-full min-w-0 flex-1 sm:min-w-[200px]">
                 <x-filament::icon icon="heroicon-m-magnifying-glass" class="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-400" />
                 <input
                     type="search"
@@ -132,7 +132,7 @@
             <select
                 x-model="modeFilter"
                 aria-label="Filter Mode Pelaksanaan"
-                class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                class="w-full min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 sm:w-auto"
             >
                 <option value="all">Semua Mode (Daring & Luring)</option>
                 <option value="ujian_daerah">Daerah · Luring / Onsite</option>
@@ -143,7 +143,7 @@
             <select
                 x-model="typeFilter"
                 aria-label="Filter Jenis Kuesioner"
-                class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                class="w-full min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 sm:w-auto"
             >
                 <option value="all">Semua Jenis Kuesioner</option>
                 <template x-for="qt in questionnaireTypes" :key="'qt-' + qt.id">
@@ -155,7 +155,7 @@
             <select
                 x-model="levelFilter"
                 aria-label="Filter Level Kuesioner"
-                class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                class="w-full min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 sm:w-auto"
             >
                 <option value="all">Semua Level Kuesioner</option>
                 <template x-for="ql in questionnaireLevels" :key="'ql-' + ql.id">
@@ -167,7 +167,7 @@
             <select
                 x-model="statusFilter"
                 aria-label="Filter Status Agenda"
-                class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                class="w-full min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 sm:w-auto"
             >
                 <option value="all">Semua Status</option>
                 <option value="open">Dibuka</option>
@@ -192,7 +192,7 @@
     {{-- MAIN WORKSPACE: LEFT MINI SIDEBAR + RIGHT MAIN CALENDAR VIEW --}}
     <div class="grid grid-cols-1 lg:grid-cols-12">
         {{-- LEFT SIDEBAR: MINI CALENDAR + LEGEND + SELECTED DAY SUMMARY --}}
-        <div class="border-b border-slate-200/80 bg-slate-50/40 p-4 dark:border-slate-800 dark:bg-slate-900/40 lg:col-span-3 lg:border-b-0 lg:border-r">
+        <div class="order-2 border-b border-slate-200/80 bg-slate-50/40 p-3 dark:border-slate-800 dark:bg-slate-900/40 sm:p-4 lg:order-1 lg:col-span-3 lg:border-b-0 lg:border-r">
             @if($isAdmin || $isSuperAdmin)
                 <a
                     href="{{ route('filament.admin.resources.assessment-sessions.create') }}"
@@ -329,10 +329,10 @@
         </div>
 
         {{-- RIGHT MAIN CALENDAR CANVAS --}}
-        <div class="p-4 lg:col-span-9">
+        <div class="order-1 min-w-0 p-2 sm:p-4 lg:order-2 lg:col-span-9">
             {{-- 1. MONTH VIEW (GOOGLE CALENDAR MULTI-DAY GRID) --}}
             <div x-show="viewMode === 'month'">
-                <div class="grid grid-cols-7 border-b border-slate-200 pb-2 text-center text-xs font-bold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:text-slate-400">
+                <div class="hidden grid-cols-7 border-b border-slate-200 pb-2 text-center text-xs font-bold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:text-slate-400 sm:grid">
                     <div>Senin</div>
                     <div>Selasa</div>
                     <div>Rabu</div>
@@ -342,16 +342,26 @@
                     <div>Minggu</div>
                 </div>
 
+                <div class="grid grid-cols-7 border-b border-slate-200 pb-2 text-center text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:border-slate-800 dark:text-slate-400 sm:hidden">
+                    <div>Sen</div>
+                    <div>Sel</div>
+                    <div>Rab</div>
+                    <div>Kam</div>
+                    <div>Jum</div>
+                    <div>Sab</div>
+                    <div>Min</div>
+                </div>
+
                 <div class="grid grid-cols-7 border-l border-t border-slate-200 dark:border-slate-800">
                     <template x-for="cell in monthGridCells" :key="'month-' + cell.dateStr">
                         <div
-                            @click="selectDate(cell.dateStr)"
+                            @click="selectDate(cell.dateStr); if (window.matchMedia('(max-width: 639px)').matches) viewMode = 'day'"
                             :class="{
                                 'bg-white dark:bg-slate-900': cell.inMonth && cell.dateStr !== selectedDate,
                                 'bg-slate-50/60 dark:bg-slate-950/40': !cell.inMonth && cell.dateStr !== selectedDate,
                                 'bg-indigo-50/40 dark:bg-indigo-950/25': cell.dateStr === selectedDate
                             }"
-                            class="min-h-[116px] cursor-pointer border-b border-r border-slate-200 p-1.5 transition hover:bg-slate-50/80 dark:border-slate-800 dark:hover:bg-slate-800/40"
+                            class="min-h-[58px] cursor-pointer border-b border-r border-slate-200 p-0.5 transition hover:bg-slate-50/80 dark:border-slate-800 dark:hover:bg-slate-800/40 sm:min-h-[116px] sm:p-1.5"
                         >
                             {{-- Day Header --}}
                             <div class="mb-1 flex items-center justify-between">
@@ -361,19 +371,30 @@
                                         'font-bold text-slate-900 dark:text-white': cell.inMonth && cell.dateStr !== todayDate,
                                         'text-slate-400 dark:text-slate-600': !cell.inMonth && cell.dateStr !== todayDate
                                     }"
-                                    class="inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-xs"
+                                    class="inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-[11px] sm:px-1.5 sm:text-xs"
                                     x-text="cell.day === 1 ? cell.day + ' ' + cell.shortMonth : cell.day"
                                 ></span>
 
                                 <span
                                     x-show="cell.events.length > 0"
-                                    class="text-[10px] font-semibold text-slate-400"
+                                    class="hidden text-[10px] font-semibold text-slate-400 sm:inline"
                                     x-text="cell.events.length + ' sesi'"
                                 ></span>
                             </div>
 
+                            <div class="flex min-h-2 items-center gap-0.5 sm:hidden">
+                                <template x-for="ev in cell.events.slice(0, 3)" :key="cell.dateStr + '-dot-' + ev.id">
+                                    <span :class="eventDotClass(ev)" class="h-1.5 w-1.5 rounded-full"></span>
+                                </template>
+                                <span
+                                    x-show="cell.eventCount > 3"
+                                    class="text-[9px] font-bold leading-none text-slate-500 dark:text-slate-400"
+                                    x-text="'+' + (cell.eventCount - 3)"
+                                ></span>
+                            </div>
+
                             {{-- Event Bars (Mulai - Selesai) --}}
-                            <div class="space-y-1">
+                            <div class="hidden space-y-1 sm:block">
                                 <template x-for="ev in cell.events.slice(0, 3)" :key="cell.dateStr + '-ev-' + ev.id">
                                     <button
                                         type="button"
@@ -410,7 +431,8 @@
             </div>
 
             {{-- 2. WEEK SCHEDULE VIEW (GOOGLE CALENDAR / CALENDARJS SCHEDULE) --}}
-            <div x-show="viewMode === 'week'" x-cloak>
+            <div x-show="viewMode === 'week'" x-cloak class="-mx-2 overflow-x-auto px-2 sm:mx-0 sm:px-0">
+                <div class="min-w-[760px] lg:min-w-0">
                 {{-- Week Days Header --}}
                 <div class="grid grid-cols-8 border-b border-slate-200 pb-2 dark:border-slate-800">
                     <div class="pr-2 text-right text-[10px] font-bold uppercase text-slate-400">WIB</div>
@@ -472,11 +494,12 @@
                         </div>
                     </template>
                 </div>
+                </div>
             </div>
 
             {{-- 3. DAY VIEW (FOCUSED DAILY TIMELINE) --}}
             <div x-show="viewMode === 'day'" x-cloak class="space-y-4">
-                <div class="flex items-center justify-between rounded-xl bg-slate-50 px-4 py-3 dark:bg-slate-800/60">
+                <div class="flex flex-col gap-2 rounded-xl bg-slate-50 px-4 py-3 dark:bg-slate-800/60 sm:flex-row sm:items-center sm:justify-between">
                     <div>
                         <span class="text-xs font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Jadwal Harian</span>
                         <h3 class="text-base font-extrabold text-slate-900 dark:text-white" x-text="selectedDateFormatted"></h3>
@@ -651,7 +674,7 @@
                         </div>
 
                         {{-- Statistik Kuesioner & Kendala --}}
-                        <div class="grid grid-cols-4 gap-2 text-center">
+                        <div class="grid grid-cols-2 gap-2 text-center sm:grid-cols-4">
                             <div class="rounded-xl bg-slate-50 p-2.5 dark:bg-slate-800/70">
                                 <div class="text-[10px] text-slate-400">Peserta</div>
                                 <div class="mt-0.5 text-sm font-extrabold text-indigo-600 dark:text-indigo-400" x-text="activeEvent.pesertaCount"></div>
