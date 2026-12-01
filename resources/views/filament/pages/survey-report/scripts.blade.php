@@ -1372,6 +1372,30 @@
             }
         };
 
+        const syncFullscreenChartSize = (chart, width, height) => {
+            const chartSizeChanged = Math.abs((chart.chartWidth || 0) - width) > 1
+                || Math.abs((chart.chartHeight || 0) - height) > 1;
+
+            if (chartSizeChanged) {
+                chart.setSize(width, height, false);
+            }
+
+            const container = chart.container;
+            const containerRect = container?.getBoundingClientRect();
+            const containerSizeChanged = container && containerRect
+                && (Math.abs(containerRect.width - width) > 1 || Math.abs(containerRect.height - height) > 1);
+
+            if (containerSizeChanged) {
+                // Highcharts may resize its SVG before updating the overflow-hidden container.
+                container.style.width = `${width}px`;
+                container.style.height = `${height}px`;
+            }
+
+            if (!chartSizeChanged || containerSizeChanged) {
+                chart.redraw(false);
+            }
+        };
+
         const syncChartFullscreenLayout = (chart, chartId = null, shouldScrollToTable = false, forceExit = false) => {
             if (!chart || !chart.renderTo || !chart.renderTo.isConnected) return;
             const renderEl = chart.renderTo;
@@ -1395,8 +1419,7 @@
                     const barRowH = categoryCount > 100 ? 24 : (categoryCount > 40 ? 28 : 36);
                     const minBarH = isBar ? Math.max(420, barRowH * categoryCount + 120) : 420;
                     const targetHeight = Math.max(minBarH, Math.round((window.innerHeight || rect.height || 760) * 0.62));
-                    chart.setSize(targetWidth, targetHeight, false);
-                    chart.redraw(false);
+                    syncFullscreenChartSize(chart, targetWidth, targetHeight);
 
                     if (shouldScrollToTable) {
                         setTimeout(() => {
@@ -1414,8 +1437,7 @@
                     const barRowH = categoryCount > 100 ? 26 : (categoryCount > 40 ? 32 : 42);
                     const minBarH = isBar ? Math.max(360, barRowH * categoryCount + 130) : 360;
                     const targetHeight = Math.max(minBarH, Math.round(window.innerHeight || rect.height || 760));
-                    chart.setSize(targetWidth, targetHeight, false);
-                    chart.redraw(false);
+                    syncFullscreenChartSize(chart, targetWidth, targetHeight);
                     if (typeof syncFullscreenLimitToggle === 'function') {
                         syncFullscreenLimitToggle(chart, chartId || renderEl.id);
                     }
@@ -4276,6 +4298,20 @@
                         performReflow(true);
                     }, delay);
                 });
+            }
+
+            if (isSingleChartFullscreen) {
+                const activeChart = window.Highcharts?.charts?.find(chart => chart?.renderTo === activeFsElement);
+                if (activeChart) {
+                    const syncActiveFullscreenChart = () => {
+                        if (isSingleChartInFullscreen(activeChart)) {
+                            syncChartFullscreenLayout(activeChart, activeChart.renderTo.id, false);
+                        }
+                    };
+
+                    window.requestAnimationFrame(syncActiveFullscreenChart);
+                    setTimeout(syncActiveFullscreenChart, 80);
+                }
             }
         };
 

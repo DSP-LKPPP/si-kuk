@@ -1502,6 +1502,18 @@
         scrollbar-gutter: stable;
         animation: kukFullscreenFadeIn .28s cubic-bezier(0.16, 1, 0.3, 1);
     }
+    .chart-area.is-single-chart-fullscreen:not(.has-fullscreen-data-table) > .highcharts-container,
+    .chart-area:fullscreen:not(.has-fullscreen-data-table) > .highcharts-container,
+    .chart-area:-webkit-full-screen:not(.has-fullscreen-data-table) > .highcharts-container {
+        width: 100% !important;
+        height: 100% !important;
+    }
+    .chart-area.is-single-chart-fullscreen.has-fullscreen-data-table > .highcharts-container,
+    .chart-area:fullscreen.has-fullscreen-data-table > .highcharts-container,
+    .chart-area:-webkit-full-screen.has-fullscreen-data-table > .highcharts-container {
+        width: 100% !important;
+        height: auto !important;
+    }
     .dark .highcharts-fullscreen-chart:fullscreen,
     html.dark .highcharts-fullscreen-chart:fullscreen,
     .dark .highcharts-fullscreen-chart:-webkit-full-screen,
