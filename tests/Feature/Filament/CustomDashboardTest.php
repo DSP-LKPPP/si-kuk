@@ -36,6 +36,27 @@ test('admin dan super admin dapat melihat dasbor dengan tampilan pusat kendali o
         ->assertSee('Buat Sesi Ujian Baru');
 });
 
+test('dasbor menampilkan pilihan analisis untuk peserta pengawas dan penyelenggara', function (): void {
+    $admin = User::create([
+        'name' => 'Admin Analitik',
+        'email' => 'analitik.admin@example.com',
+        'password' => bcrypt('password'),
+        'account_status' => 'approved',
+    ]);
+    $admin->assignRole('admin');
+
+    Livewire::actingAs($admin)
+        ->test(Dashboard::class)
+        ->assertSuccessful()
+        ->assertSee('Lihat Analitik')
+        ->assertSee('Analisis Peserta')
+        ->assertSee('Analisis Pengawas')
+        ->assertSee('Analisis Penyelenggara')
+        ->assertSee(route('filament.admin.pages.participant-survey-report'), false)
+        ->assertSee(route('filament.admin.pages.supervisor-survey-report'), false)
+        ->assertSee(route('filament.admin.pages.organizer-survey-report'), false);
+});
+
 test('pimpinan dapat melihat dasbor dengan tampilan ringkasan eksekutif dan evaluasi strategis', function (): void {
     $pimpinan = User::create([
         'name' => 'Dr. Hendra Pimpinan',

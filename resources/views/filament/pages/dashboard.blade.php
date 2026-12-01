@@ -50,11 +50,70 @@
                         </a>
                     @endif
 
-                    <a href="{{ route('filament.admin.pages.participant-survey-report') }}"
-                       class="inline-flex items-center gap-2 rounded-xl bg-white/10 px-3.5 py-2 text-xs font-semibold text-white backdrop-blur-md transition hover:bg-white/20 focus:outline-none sm:text-sm">
-                        <x-filament::icon icon="heroicon-o-chart-pie" class="h-4 w-4 text-indigo-300" />
-                        <span>Lihat Analitik</span>
-                    </a>
+                    <div
+                        x-data="{ analyticsMenuOpen: false }"
+                        @click.outside="analyticsMenuOpen = false"
+                        @keydown.escape.window="analyticsMenuOpen = false"
+                        class="w-full sm:w-auto"
+                    >
+                        <button
+                            type="button"
+                            @click="analyticsMenuOpen = !analyticsMenuOpen"
+                            :aria-expanded="analyticsMenuOpen"
+                            aria-controls="dashboard-analytics-options"
+                            class="inline-flex items-center gap-2 rounded-xl bg-white/10 px-3.5 py-2 text-xs font-semibold text-white backdrop-blur-md transition hover:bg-white/20 focus:outline-none focus:ring-2 focus:ring-white/70 sm:text-sm"
+                        >
+                            <x-filament::icon icon="heroicon-o-chart-pie" class="h-4 w-4 text-indigo-300" />
+                            <span>Lihat Analitik</span>
+                            <x-filament::icon
+                                icon="heroicon-m-chevron-down"
+                                class="h-3.5 w-3.5 transition-transform"
+                                x-bind:class="analyticsMenuOpen ? 'rotate-180' : ''"
+                            />
+                        </button>
+
+                        <div
+                            id="dashboard-analytics-options"
+                            x-cloak
+                            x-show="analyticsMenuOpen"
+                            x-transition
+                            class="mt-2 grid gap-1.5 rounded-xl border border-white/10 bg-slate-950/90 p-2 shadow-lg backdrop-blur-md sm:min-w-64"
+                        >
+                            <a
+                                href="{{ route('filament.admin.pages.participant-survey-report') }}"
+                                @click="analyticsMenuOpen = false"
+                                class="flex items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs text-white/90 transition hover:bg-white/10 focus:bg-white/10 focus:outline-none"
+                            >
+                                <x-filament::icon icon="heroicon-o-user-group" class="h-4 w-4 shrink-0 text-blue-300" />
+                                <span>
+                                    <span class="block font-semibold">Analisis Peserta</span>
+                                    <span class="mt-0.5 block text-[11px] text-slate-300">Pengalaman dan partisipasi peserta</span>
+                                </span>
+                            </a>
+                            <a
+                                href="{{ route('filament.admin.pages.supervisor-survey-report') }}"
+                                @click="analyticsMenuOpen = false"
+                                class="flex items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs text-white/90 transition hover:bg-white/10 focus:bg-white/10 focus:outline-none"
+                            >
+                                <x-filament::icon icon="heroicon-o-eye" class="h-4 w-4 shrink-0 text-emerald-300" />
+                                <span>
+                                    <span class="block font-semibold">Analisis Pengawas</span>
+                                    <span class="mt-0.5 block text-[11px] text-slate-300">Pengawasan dan ketertiban ujian</span>
+                                </span>
+                            </a>
+                            <a
+                                href="{{ route('filament.admin.pages.organizer-survey-report') }}"
+                                @click="analyticsMenuOpen = false"
+                                class="flex items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs text-white/90 transition hover:bg-white/10 focus:bg-white/10 focus:outline-none"
+                            >
+                                <x-filament::icon icon="heroicon-o-building-office" class="h-4 w-4 shrink-0 text-purple-300" />
+                                <span>
+                                    <span class="block font-semibold">Analisis Penyelenggara</span>
+                                    <span class="mt-0.5 block text-[11px] text-slate-300">Kesiapan dan pelaksanaan kegiatan</span>
+                                </span>
+                            </a>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>

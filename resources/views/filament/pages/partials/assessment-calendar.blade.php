@@ -116,9 +116,12 @@
         </div>
 
         {{-- FILTER BAR: PENCARIAN, MODE (DARING/LURING), JENIS KUESIONER, LEVEL KUESIONER, STATUS --}}
-        <div class="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-200/70 pt-3 dark:border-slate-800">
+        <div
+            class="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-200/70 pt-3 dark:border-slate-800"
+            @click.outside="filtersOpen = false"
+        >
             {{-- Search input --}}
-            <div class="relative w-full min-w-0 flex-1 sm:min-w-[200px]">
+            <div class="relative min-w-0 flex-1 sm:min-w-[200px]">
                 <x-filament::icon icon="heroicon-m-magnifying-glass" class="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-400" />
                 <input
                     type="search"
@@ -128,64 +131,90 @@
                 />
             </div>
 
-            {{-- Filter Mode Pelaksanaan --}}
-            <select
-                x-model="modeFilter"
-                aria-label="Filter Mode Pelaksanaan"
-                class="w-full min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 sm:w-auto"
-            >
-                <option value="all">Semua Mode (Daring & Luring)</option>
-                <option value="ujian_daerah">Daerah · Luring / Onsite</option>
-                <option value="online">Online · Daring</option>
-            </select>
-
-            {{-- Filter Jenis Kuesioner --}}
-            <select
-                x-model="typeFilter"
-                aria-label="Filter Jenis Kuesioner"
-                class="w-full min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 sm:w-auto"
-            >
-                <option value="all">Semua Jenis Kuesioner</option>
-                <template x-for="qt in questionnaireTypes" :key="'qt-' + qt.id">
-                    <option :value="String(qt.id)" x-text="qt.name"></option>
-                </template>
-            </select>
-
-            {{-- Filter Level Kuesioner --}}
-            <select
-                x-model="levelFilter"
-                aria-label="Filter Level Kuesioner"
-                class="w-full min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 sm:w-auto"
-            >
-                <option value="all">Semua Level Kuesioner</option>
-                <template x-for="ql in questionnaireLevels" :key="'ql-' + ql.id">
-                    <option :value="String(ql.id)" x-text="ql.name"></option>
-                </template>
-            </select>
-
-            {{-- Filter Status & Kendala --}}
-            <select
-                x-model="statusFilter"
-                aria-label="Filter Status Agenda"
-                class="w-full min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 sm:w-auto"
-            >
-                <option value="all">Semua Status</option>
-                <option value="open">Dibuka</option>
-                <option value="scheduled">Terjadwal</option>
-                <option value="closed">Selesai / Ditutup</option>
-                <option value="has_issue">Ada Kendala</option>
-            </select>
-
-            {{-- Reset Filter Button --}}
             <button
                 type="button"
-                x-show="hasActiveFilters"
-                @click="resetFilters()"
-                class="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-bold text-rose-700 transition hover:bg-rose-100 dark:border-rose-900/60 dark:bg-rose-950/50 dark:text-rose-300"
+                @click="filtersOpen = !filtersOpen"
+                :aria-expanded="filtersOpen"
+                :aria-label="filtersOpen ? 'Sembunyikan filter kalender' : 'Tampilkan filter kalender'"
+                aria-controls="assessment-calendar-filter-options"
+                class="relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border transition focus:outline-none focus:ring-2 focus:ring-indigo-500 sm:hidden"
+                :class="filtersOpen || hasActiveFilters
+                    ? 'border-indigo-300 bg-indigo-50 text-indigo-700 dark:border-indigo-800 dark:bg-indigo-950 dark:text-indigo-300'
+                    : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'"
             >
-                <x-filament::icon icon="heroicon-m-x-mark" class="h-3.5 w-3.5" />
-                <span>Reset Filter</span>
+                <x-filament::icon icon="heroicon-o-funnel" class="h-4 w-4" />
+                <span
+                    x-show="hasActiveFilters"
+                    aria-hidden="true"
+                    class="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full border-2 border-white bg-rose-500 dark:border-slate-900"
+                ></span>
             </button>
+
+            <div
+                id="assessment-calendar-filter-options"
+                x-cloak
+                class="w-full gap-2 sm:contents"
+                :class="filtersOpen ? 'grid sm:contents' : 'hidden sm:contents'"
+            >
+                {{-- Filter Mode Pelaksanaan --}}
+                <select
+                    x-model="modeFilter"
+                    aria-label="Filter Mode Pelaksanaan"
+                    class="w-full min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 sm:w-auto"
+                >
+                    <option value="all">Semua Mode (Daring & Luring)</option>
+                    <option value="ujian_daerah">Daerah · Luring / Onsite</option>
+                    <option value="online">Online · Daring</option>
+                </select>
+
+                {{-- Filter Jenis Kuesioner --}}
+                <select
+                    x-model="typeFilter"
+                    aria-label="Filter Jenis Kuesioner"
+                    class="w-full min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 sm:w-auto"
+                >
+                    <option value="all">Semua Jenis Kuesioner</option>
+                    <template x-for="qt in questionnaireTypes" :key="'qt-' + qt.id">
+                        <option :value="String(qt.id)" x-text="qt.name"></option>
+                    </template>
+                </select>
+
+                {{-- Filter Level Kuesioner --}}
+                <select
+                    x-model="levelFilter"
+                    aria-label="Filter Level Kuesioner"
+                    class="w-full min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 sm:w-auto"
+                >
+                    <option value="all">Semua Level Kuesioner</option>
+                    <template x-for="ql in questionnaireLevels" :key="'ql-' + ql.id">
+                        <option :value="String(ql.id)" x-text="ql.name"></option>
+                    </template>
+                </select>
+
+                {{-- Filter Status & Kendala --}}
+                <select
+                    x-model="statusFilter"
+                    aria-label="Filter Status Agenda"
+                    class="w-full min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 sm:w-auto"
+                >
+                    <option value="all">Semua Status</option>
+                    <option value="open">Dibuka</option>
+                    <option value="scheduled">Terjadwal</option>
+                    <option value="closed">Selesai / Ditutup</option>
+                    <option value="has_issue">Ada Kendala</option>
+                </select>
+
+                {{-- Reset Filter Button --}}
+                <button
+                    type="button"
+                    x-show="hasActiveFilters"
+                    @click="resetFilters()"
+                    class="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-bold text-rose-700 transition hover:bg-rose-100 dark:border-rose-900/60 dark:bg-rose-950/50 dark:text-rose-300"
+                >
+                    <x-filament::icon icon="heroicon-m-x-mark" class="h-3.5 w-3.5" />
+                    <span>Reset Filter</span>
+                </button>
+            </div>
         </div>
     </div>
 
@@ -735,6 +764,7 @@
                 currentMonth: 0, // 0-11
                 viewMode: 'month',
                 searchQuery: '',
+                filtersOpen: false,
                 modeFilter: 'all',
                 typeFilter: 'all',
                 levelFilter: 'all',
