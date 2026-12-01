@@ -1389,7 +1389,7 @@
                     }
                     renderEl.classList.add('has-fullscreen-data-table');
                     const rect = renderEl.getBoundingClientRect();
-                    const targetWidth = Math.max(360, Math.round(renderEl.clientWidth || rect.width || window.innerWidth || 1024));
+                    const targetWidth = Math.max(200, Math.round(renderEl.clientWidth || rect.width || window.innerWidth || 1024));
                     const categoryCount = chart.xAxis?.[0]?.categories?.length || 0;
                     const isBar = chart.options?.chart?.type === 'bar';
                     const barRowH = categoryCount > 100 ? 24 : (categoryCount > 40 ? 28 : 36);
@@ -1408,7 +1408,7 @@
                 } else {
                     renderEl.classList.remove('has-fullscreen-data-table');
                     const rect = renderEl.getBoundingClientRect();
-                    const targetWidth = Math.max(360, Math.round(renderEl.clientWidth || rect.width || window.innerWidth || 1024));
+                    const targetWidth = Math.max(200, Math.round(renderEl.clientWidth || rect.width || window.innerWidth || 1024));
                     const categoryCount = chart.xAxis?.[0]?.categories?.length || 0;
                     const isBar = chart.options?.chart?.type === 'bar';
                     const barRowH = categoryCount > 100 ? 26 : (categoryCount > 40 ? 32 : 42);
@@ -1548,6 +1548,20 @@
         const chartFsModalHome = chartFsModal?.parentElement;
         let activeFullscreenChartId = null;
         let chartCustomFilterState = {};
+
+        const getFullscreenChartSpacing = () => {
+            const isMobile = window.matchMedia('(max-width: 768px)').matches;
+            const toolbarHeight = chartFsToolbar && !chartFsToolbar.hidden
+                ? chartFsToolbar.getBoundingClientRect().height
+                : 0;
+
+            return {
+                spacingTop: isMobile ? Math.max(88, Math.ceil(toolbarHeight + 16)) : 28,
+                spacingRight: isMobile ? 12 : 32,
+                spacingBottom: isMobile ? 16 : 24,
+                spacingLeft: isMobile ? 12 : 24,
+            };
+        };
 
         const syncFullscreenLimitToggle = (chart, chartId) => {
             const fsLimitToggle = document.getElementById('chart-fs-limit-toggle');
@@ -2201,6 +2215,10 @@
             const axisLine = dark ? '#334155' : '#cbd5e1';
             const dataLabelText = dark ? '#ffffff' : '#000000';
             const palette = ['#4169e1', '#10b981', '#f59e0b', '#ef4444', '#7c3aed', '#06b6d4', '#84cc16', '#ec4899', '#64748b'];
+            const prefersReducedMotion = window.matchMedia
+                ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
+                : false;
+            const initialChartAnimation = prefersReducedMotion ? false : { duration: 650 };
 
             Highcharts.setOptions({
                 lang: {
@@ -2245,7 +2263,7 @@
                 credits: { enabled: false },
                 colors: palette,
                 chart: {
-                    animation: false,
+                    animation: initialChartAnimation,
                     style: { fontFamily: 'Inter, ui-sans-serif, system-ui, sans-serif' }
                 },
                 title: { style: { fontSize: '14px', fontWeight: '800', color: dark ? '#ffffff' : '#000000' } },
@@ -2275,18 +2293,18 @@
                 },
                 plotOptions: {
                     bar: {
-                        animation: false,
+                        animation: initialChartAnimation,
                         borderWidth: 0
                     },
                     column: {
-                        animation: false,
+                        animation: initialChartAnimation,
                         borderWidth: 0
                     },
                     pie: {
-                        animation: false
+                        animation: initialChartAnimation
                     },
                     series: {
-                        animation: false,
+                        animation: initialChartAnimation,
                         borderWidth: 0
                     }
                 }
@@ -2547,10 +2565,7 @@
                             chart.update({
                                 chart: {
                                     backgroundColor: dark ? '#070b12' : '#ffffff',
-                                    spacingTop: 28,
-                                    spacingRight: 32,
-                                    spacingBottom: 24,
-                                    spacingLeft: 24
+                                    ...getFullscreenChartSpacing()
                                 },
                                 title: {
                                     text: headingTitle,
@@ -2751,10 +2766,7 @@
                     createdChart.update({
                         chart: {
                             backgroundColor: dark ? '#070b12' : '#ffffff',
-                            spacingTop: 28,
-                            spacingRight: 32,
-                            spacingBottom: 24,
-                            spacingLeft: 24
+                            ...getFullscreenChartSpacing()
                         },
                         title: {
                             text: headingTitle,

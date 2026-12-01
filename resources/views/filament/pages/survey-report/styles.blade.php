@@ -2416,6 +2416,29 @@
             padding: 16px;
             border-radius: 16px;
         }
+        .panel-heading {
+            flex-direction: column;
+            align-items: stretch;
+            gap: 10px;
+        }
+        .panel-heading > :first-child {
+            width: 100%;
+            min-width: 0;
+        }
+        .panel-header-actions {
+            width: 100%;
+            min-width: 0;
+            flex-wrap: wrap;
+            justify-content: flex-start;
+        }
+        .panel-header-actions > .chart-header-menu-btn {
+            flex: 0 0 32px;
+            margin-left: auto;
+        }
+        .panel-header-actions .drilldown-limit-toggle {
+            max-width: 100%;
+            flex-wrap: wrap;
+        }
         .panel-heading h2, .detail-heading h2 {
             font-size: 14.5px;
         }
@@ -2555,8 +2578,59 @@
             grid-template-columns: 1fr;
         }
         .chart-fs-toolbar {
-            top: 14px;
-            right: 58px;
+            top: max(8px, env(safe-area-inset-top));
+            right: 8px;
+            left: 8px;
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) 36px 36px;
+            align-items: center;
+            gap: 6px;
+            padding: 6px;
+            border: 1px solid rgba(148, 163, 184, 0.3);
+            border-radius: 14px;
+            background: rgba(255, 255, 255, 0.96);
+            box-shadow: 0 8px 24px rgba(15, 23, 42, 0.16);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+        }
+        .chart-fs-toolbar #chart-fs-drilldown-back,
+        .chart-fs-toolbar #chart-fs-section-mode-toggle,
+        .chart-fs-toolbar #chart-fs-limit-toggle,
+        .chart-fs-toolbar #chart-fs-progress-item,
+        .chart-fs-toolbar #chart-fs-filter-badge {
+            grid-column: 1 / -1;
+            max-width: 100%;
+        }
+        .chart-fs-toolbar #chart-fs-section-mode-toggle,
+        .chart-fs-toolbar #chart-fs-limit-toggle {
+            justify-self: start;
+            width: max-content;
+            overflow-x: auto;
+            scrollbar-width: none;
+            -webkit-overflow-scrolling: touch;
+        }
+        .chart-fs-toolbar #chart-fs-section-mode-toggle::-webkit-scrollbar,
+        .chart-fs-toolbar #chart-fs-limit-toggle::-webkit-scrollbar {
+            display: none;
+        }
+        .chart-fs-toolbar .chart-fs-filter-btn {
+            grid-column: 1;
+            width: 100%;
+            min-width: 0;
+            justify-content: center;
+            padding: 0 8px;
+        }
+        .chart-fs-toolbar [data-chart-fs-open-menu] {
+            grid-column: 2;
+        }
+        .chart-fs-toolbar [data-chart-fs-exit] {
+            grid-column: 3;
+        }
+        .dark .chart-fs-toolbar,
+        html.dark .chart-fs-toolbar {
+            border-color: #334155;
+            background: rgba(15, 23, 42, 0.96);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
         }
     }
 
