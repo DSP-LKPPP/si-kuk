@@ -15,6 +15,7 @@
         };
 
         const deferredChartRenderers = new Map();
+        const chartSeriesEntranceAnimationDuration = 650;
         let chartVisibilityObserver = null;
 
         const deferChartUntilVisible = (element, render) => {
@@ -1453,6 +1454,84 @@
             }
         };
 
+        const animateFullscreenChartSeries = (chart) => {
+            const prefersReducedMotion = window.matchMedia
+                ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
+                : false;
+
+            if (!chart || prefersReducedMotion || !Array.isArray(chart.series)) return;
+
+            const lineSeries = [];
+            const originalAnimations = new Map();
+
+            try {
+                // Replay Highcharts' native first-draw animation after fullscreen resizing.
+                chart.series.forEach(series => {
+                    if (!series.visible || typeof series.animate !== 'function' || !series.options) return;
+
+                    originalAnimations.set(series, series.options.animation);
+                    series.options.animation = { duration: chartSeriesEntranceAnimationDuration };
+
+                    if (series.type === 'pie') {
+                        series.animate();
+                        return;
+                    }
+
+                    if (series.type === 'bar' || series.type === 'column') {
+                        series.animate(true);
+                        series.animate();
+                        return;
+                    }
+
+                    series.animate(true);
+                    lineSeries.push(series);
+                });
+
+                const resetClipKeys = new Set();
+
+                lineSeries.forEach(series => {
+                    if (typeof series.getSharedClipKey !== 'function') return;
+
+                    const animation = series.options.animation || {};
+                    const clipKey = [
+                        series.getSharedClipKey(),
+                        animation.duration ?? 500,
+                        animation.easing,
+                        animation.defer ?? 0
+                    ].join(',');
+
+                    if (resetClipKeys.has(clipKey)) return;
+                    resetClipKeys.add(clipKey);
+
+                    const clip = chart.sharedClips?.[clipKey];
+                    const markerClip = chart.sharedClips?.[`${clipKey}m`];
+                    if (!clip) return;
+
+                    // Existing line and area clips are already expanded from their initial draw.
+                    clip.stop?.();
+                    clip.removeClass?.('highcharts-animating');
+                    clip.attr({ width: 0 });
+
+                    if (markerClip) {
+                        markerClip.attr({
+                            x: -99,
+                            y: -99,
+                            width: chart.inverted ? chart.plotHeight + 199 : 99,
+                            height: chart.inverted ? 99 : chart.plotHeight + 199
+                        });
+                    }
+                });
+
+                lineSeries.forEach(series => {
+                    series.animate();
+                });
+            } finally {
+                originalAnimations.forEach((animation, series) => {
+                    series.options.animation = animation;
+                });
+            }
+        };
+
         const syncChartFullscreenLayout = (chart, chartId = null, shouldScrollToTable = false, forceExit = false) => {
             if (!chart || !chart.renderTo || !chart.renderTo.isConnected) return;
             const renderEl = chart.renderTo;
@@ -2299,7 +2378,9 @@
             const prefersReducedMotion = window.matchMedia
                 ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
                 : false;
-            const initialChartAnimation = prefersReducedMotion ? false : { duration: 650 };
+            const initialChartAnimation = prefersReducedMotion
+                ? false
+                : { duration: chartSeriesEntranceAnimationDuration };
 
             Highcharts.setOptions({
                 lang: {
@@ -2710,6 +2791,9 @@
                                 setTimeout(() => {
                                     if (chart && chart.renderTo && chart.renderTo.isConnected && !chart._isClosingFullscreen) {
                                         syncChartFullscreenLayout(chart, el.id, false, false);
+                                        if (delay === 140 && isSingleChartInFullscreen(chart)) {
+                                            animateFullscreenChartSeries(chart);
+                                        }
                                     }
                                 }, delay);
                             });
