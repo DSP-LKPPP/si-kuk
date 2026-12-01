@@ -16,6 +16,7 @@
 
         const deferredChartRenderers = new Map();
         const chartSeriesEntranceAnimationDuration = 650;
+        const chartSeriesEntranceAnimationDelay = 180;
         let chartVisibilityObserver = null;
 
         const deferChartUntilVisible = (element, render) => {
@@ -317,7 +318,7 @@
 
         let savedReportScrollTop = 0;
         let savedWindowScrollY = 0;
-        let lastExitedSingleChartId = null;
+        let pendingExitedFullscreenChartId = null;
 
         const isSingleChartInFullscreen = (chart) => {
             if (!chart || !chart.renderTo || chart._isClosingFullscreen) return false;
@@ -1454,7 +1455,7 @@
             }
         };
 
-        const animateFullscreenChartSeries = (chart) => {
+        const animateChartSeriesEntrance = (chart) => {
             const prefersReducedMotion = window.matchMedia
                 ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
                 : false;
@@ -1529,6 +1530,38 @@
                 originalAnimations.forEach((animation, series) => {
                     series.options.animation = animation;
                 });
+            }
+        };
+
+        const scheduleChartSeriesEntranceAnimation = (chart, fullscreenState) => {
+            if (!chart) return;
+
+            clearTimeout(chart._seriesEntranceAnimationTimer);
+            chart._seriesEntranceAnimationTimer = setTimeout(() => {
+                if (!chart.renderTo?.isConnected || chart._isClosingFullscreen) return;
+                if (isSingleChartInFullscreen(chart) !== fullscreenState) return;
+
+                const activeChart = window.Highcharts?.charts?.find(candidate => candidate === chart);
+                if (!activeChart) return;
+
+                chart._fullscreenAnimationPending = false;
+                animateChartSeriesEntrance(chart);
+
+                if (!fullscreenState && pendingExitedFullscreenChartId === chart.renderTo.id) {
+                    pendingExitedFullscreenChartId = null;
+                }
+            }, chartSeriesEntranceAnimationDelay);
+        };
+
+        const schedulePendingExitedChartAnimation = () => {
+            if (!pendingExitedFullscreenChartId) return;
+
+            const chart = window.Highcharts?.charts?.find(
+                candidate => candidate?.renderTo?.id === pendingExitedFullscreenChartId
+            );
+
+            if (chart) {
+                scheduleChartSeriesEntranceAnimation(chart, false);
             }
         };
 
@@ -1607,6 +1640,10 @@
                 } else {
                     chart.setSize(null, null, false);
                 }
+            }
+
+            if (inSingleFs && chart._fullscreenAnimationPending) {
+                scheduleChartSeriesEntranceAnimation(chart, true);
             }
         };
 
@@ -2675,6 +2712,11 @@
                         fullscreenOpen: function() {
                             const chart = this;
                             chart._isClosingFullscreen = false;
+                            chart._fullscreenAnimationPending = true;
+                            clearTimeout(chart._seriesEntranceAnimationTimer);
+                            if (pendingExitedFullscreenChartId === el.id) {
+                                pendingExitedFullscreenChartId = null;
+                            }
                             chart._savedNormalWidth = chart.chartWidth || Math.round(el.getBoundingClientRect().width) || 0;
                             chart._savedNormalHeight = chart.chartHeight || Math.round(el.getBoundingClientRect().height) || 0;
 
@@ -2791,9 +2833,6 @@
                                 setTimeout(() => {
                                     if (chart && chart.renderTo && chart.renderTo.isConnected && !chart._isClosingFullscreen) {
                                         syncChartFullscreenLayout(chart, el.id, false, false);
-                                        if (delay === 140 && isSingleChartInFullscreen(chart)) {
-                                            animateFullscreenChartSeries(chart);
-                                        }
                                     }
                                 }, delay);
                             });
@@ -2801,7 +2840,9 @@
                         fullscreenClose: function() {
                             const chart = this;
                             chart._isClosingFullscreen = true;
-                            lastExitedSingleChartId = el.id;
+                            chart._fullscreenAnimationPending = false;
+                            clearTimeout(chart._seriesEntranceAnimationTimer);
+                            pendingExitedFullscreenChartId = el.id;
 
                             if (chart.fullscreen) {
                                 chart.fullscreen.origWidth = chart._savedNormalWidth || undefined;
@@ -2933,8 +2974,13 @@
                     el.dataset.initialChartAnimationHandled = 'true';
                 }
 
+                if (createdChart && pendingExitedFullscreenChartId === id) {
+                    scheduleChartSeriesEntranceAnimation(createdChart, false);
+                }
+
                 if (wasAlreadyInFullscreen && createdChart) {
                     createdChart._isClosingFullscreen = false;
+                    createdChart._fullscreenAnimationPending = true;
                     createdChart._savedNormalWidth = savedNormalWidth;
                     createdChart._savedNormalHeight = savedNormalHeight;
                     if (createdChart.fullscreen) {
@@ -4324,6 +4370,8 @@
                 measuredQueue.forEach(({ chart, rect }) => {
                     reflowSingleChart(chart, rect, forceRedraw);
                 });
+
+                schedulePendingExitedChartAnimation();
             });
         };
 
@@ -4455,11 +4503,13 @@
                     renderCharts();
                     restoreScrollPosition();
                     performReflow(true);
+                    schedulePendingExitedChartAnimation();
                 });
                 [50, 150, 280].forEach(delay => {
                     setTimeout(() => {
                         restoreScrollPosition();
                         performReflow(true);
+                        schedulePendingExitedChartAnimation();
                     }, delay);
                 });
             } else if (!isSingleChartFullscreen) {
