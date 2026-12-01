@@ -17,6 +17,7 @@
         const deferredChartRenderers = new Map();
         const chartSeriesEntranceAnimationDuration = 650;
         const chartSeriesEntranceAnimationDelay = 180;
+        const chartSeriesEntranceOpacities = new WeakMap();
         let chartVisibilityObserver = null;
 
         const deferChartUntilVisible = (element, render) => {
@@ -1533,19 +1534,60 @@
             }
         };
 
+        const setChartSeriesEntranceVisibility = (chart, isVisible) => {
+            const prefersReducedMotion = window.matchMedia
+                ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
+                : false;
+
+            if (!chart || (!isVisible && prefersReducedMotion)) return;
+
+            chart.series.forEach(series => {
+                [series.group, series.markerGroup].forEach(group => {
+                    if (!group?.element) return;
+
+                    if (!isVisible) {
+                        if (!chartSeriesEntranceOpacities.has(group)) {
+                            chartSeriesEntranceOpacities.set(group, group.attr('opacity') ?? 1);
+                        }
+                        group.attr({ opacity: 0 });
+                        return;
+                    }
+
+                    if (chartSeriesEntranceOpacities.has(group)) {
+                        group.attr({ opacity: chartSeriesEntranceOpacities.get(group) });
+                        chartSeriesEntranceOpacities.delete(group);
+                    }
+                });
+            });
+        };
+
         const scheduleChartSeriesEntranceAnimation = (chart, fullscreenState) => {
             if (!chart) return;
 
+            setChartSeriesEntranceVisibility(chart, false);
             clearTimeout(chart._seriesEntranceAnimationTimer);
             chart._seriesEntranceAnimationTimer = setTimeout(() => {
-                if (!chart.renderTo?.isConnected || chart._isClosingFullscreen) return;
-                if (isSingleChartInFullscreen(chart) !== fullscreenState) return;
+                if (!chart.renderTo?.isConnected || chart._isClosingFullscreen) {
+                    setChartSeriesEntranceVisibility(chart, true);
+                    return;
+                }
+                if (isSingleChartInFullscreen(chart) !== fullscreenState) {
+                    if (fullscreenState) {
+                        chart._fullscreenAnimationPending = false;
+                        setChartSeriesEntranceVisibility(chart, true);
+                    }
+                    return;
+                }
 
                 const activeChart = window.Highcharts?.charts?.find(candidate => candidate === chart);
-                if (!activeChart) return;
+                if (!activeChart) {
+                    setChartSeriesEntranceVisibility(chart, true);
+                    return;
+                }
 
                 chart._fullscreenAnimationPending = false;
                 animateChartSeriesEntrance(chart);
+                setChartSeriesEntranceVisibility(chart, true);
 
                 if (!fullscreenState && pendingExitedFullscreenChartId === chart.renderTo.id) {
                     pendingExitedFullscreenChartId = null;
@@ -1643,6 +1685,7 @@
             }
 
             if (inSingleFs && chart._fullscreenAnimationPending) {
+                setChartSeriesEntranceVisibility(chart, false);
                 scheduleChartSeriesEntranceAnimation(chart, true);
             }
         };
@@ -2713,6 +2756,7 @@
                             const chart = this;
                             chart._isClosingFullscreen = false;
                             chart._fullscreenAnimationPending = true;
+                            setChartSeriesEntranceVisibility(chart, false);
                             clearTimeout(chart._seriesEntranceAnimationTimer);
                             if (pendingExitedFullscreenChartId === el.id) {
                                 pendingExitedFullscreenChartId = null;
@@ -2841,6 +2885,7 @@
                             const chart = this;
                             chart._isClosingFullscreen = true;
                             chart._fullscreenAnimationPending = false;
+                            setChartSeriesEntranceVisibility(chart, false);
                             clearTimeout(chart._seriesEntranceAnimationTimer);
                             pendingExitedFullscreenChartId = el.id;
 
@@ -2981,6 +3026,7 @@
                 if (wasAlreadyInFullscreen && createdChart) {
                     createdChart._isClosingFullscreen = false;
                     createdChart._fullscreenAnimationPending = true;
+                    setChartSeriesEntranceVisibility(createdChart, false);
                     createdChart._savedNormalWidth = savedNormalWidth;
                     createdChart._savedNormalHeight = savedNormalHeight;
                     if (createdChart.fullscreen) {
