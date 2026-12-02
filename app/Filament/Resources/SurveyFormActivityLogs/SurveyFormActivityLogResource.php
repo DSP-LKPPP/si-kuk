@@ -36,7 +36,7 @@ class SurveyFormActivityLogResource extends Resource
 
     public static function shouldRegisterNavigation(): bool
     {
-        return self::canViewAny();
+        return false;
     }
 
     public static function form(Schema $schema): Schema

@@ -6,13 +6,15 @@ namespace App\Filament\Resources\SurveyForms\Pages;
 
 use App\Filament\Resources\SurveyForms\SurveyFormResource;
 use App\Models\SurveyForm;
-use App\Models\SurveyFormActivityLog;
 use App\Services\SurveyFormBuilder;
+use Filament\Resources\Pages\Concerns\HasRelationManagers;
 use Filament\Resources\Pages\Page;
-use Illuminate\Support\Facades\Gate;
+use Filament\Schemas\Schema;
 
 class ViewSurveyForm extends Page
 {
+    use HasRelationManagers;
+
     protected static string $resource = SurveyFormResource::class;
 
     protected string $view = 'filament.resources.survey-forms.pages.view-survey-form';
@@ -26,6 +28,27 @@ class ViewSurveyForm extends Page
         $this->record = $record instanceof SurveyForm ? $record : SurveyForm::query()->findOrFail($record);
     }
 
+    public function getRecord(): SurveyForm
+    {
+        if (! $this->record instanceof SurveyForm) {
+            $this->record = SurveyForm::query()->findOrFail($this->record);
+        }
+
+        return $this->record;
+    }
+
+    public function hasRecord(): bool
+    {
+        return isset($this->record) && $this->record instanceof SurveyForm;
+    }
+
+    public function content(Schema $schema): Schema
+    {
+        return $schema->components([
+            $this->getRelationManagersContentComponent(),
+        ]);
+    }
+
     public function getViewData(): array
     {
         $latestVersion = $this->record->versions()->with(['publisher', 'sections.questions.options'])->orderByDesc('version')->first();
@@ -37,13 +60,6 @@ class ViewSurveyForm extends Page
             'latestVersion' => $latestVersion,
             'publishedVersion' => $publishedVersion,
             'versionHistory' => SurveyFormBuilder::versionHistory($this->record),
-            'activityLogs' => Gate::allows('viewAny', SurveyFormActivityLog::class)
-                ? $this->record->activityLogs()
-                    ->visibleTo(auth()->user())
-                    ->latest('created_at')
-                    ->limit(20)
-                    ->get()
-                : collect(),
         ];
     }
 }

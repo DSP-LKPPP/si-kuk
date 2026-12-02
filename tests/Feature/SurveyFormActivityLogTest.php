@@ -2,8 +2,10 @@
 
 declare(strict_types=1);
 
+use App\Filament\Resources\SurveyFormActivityLogs\Pages\ListSurveyFormActivityLogs;
 use App\Filament\Resources\SurveyFormActivityLogs\SurveyFormActivityLogResource;
 use App\Filament\Resources\SurveyForms\Pages\ViewSurveyForm;
+use App\Filament\Resources\SurveyForms\RelationManagers\ActivityLogsRelationManager;
 use App\Models\AssessmentSession;
 use App\Models\QuestionnaireLevel;
 use App\Models\QuestionnaireType;
@@ -133,11 +135,92 @@ test('draft edits, publications, and template metadata changes create attributed
 
     Gate::before(fn (): bool => true);
 
-    Livewire::actingAs($admin)
+    $page = Livewire::actingAs($admin)
         ->test(ViewSurveyForm::class, ['record' => $form->fresh()])
         ->assertOk()
-        ->assertSee('Riwayat aktivitas audit')
+        ->assertDontSee('Buka semua riwayat');
+
+    expect($page->instance()->getRelationManagers())->toContain(ActivityLogsRelationManager::class);
+
+    Livewire::actingAs($admin)
+        ->test(ActivityLogsRelationManager::class, [
+            'ownerRecord' => $form->fresh(),
+            'pageClass' => ViewSurveyForm::class,
+        ])
+        ->assertSee('Riwayat Perubahan')
         ->assertSee('Penyesuaian redaksi pertanyaan');
+});
+
+test('template audit history filters by activity, actor role, and date range', function (): void {
+    $superAdmin = createSurveyFormAuditUser('Audit Super Admin', 'super_admin');
+    $admin = createSurveyFormAuditUser('Audit Admin Filter', 'admin');
+    $form = createSurveyFormForAudit('Template Audit Filter');
+
+    $this->actingAs($superAdmin);
+    $matchingLog = SurveyFormActivityLog::record(
+        $form,
+        'draft_saved',
+        'SurveyFormVersion',
+        1,
+        'Draf sesuai filter.',
+    );
+
+    $this->actingAs($admin);
+    $wrongRoleLog = SurveyFormActivityLog::record(
+        $form,
+        'draft_saved',
+        'SurveyFormVersion',
+        2,
+        'Peran berbeda.',
+    );
+
+    $this->actingAs($superAdmin);
+    $outsideDateLog = SurveyFormActivityLog::record(
+        $form,
+        'version_published',
+        'SurveyFormVersion',
+        3,
+        'Di luar rentang tanggal.',
+    );
+
+    $matchingLog->update(['created_at' => '2025-03-10 09:00:00']);
+    $wrongRoleLog->update(['created_at' => '2025-03-12 09:00:00']);
+    $outsideDateLog->update(['created_at' => '2025-04-02 09:00:00']);
+
+    Livewire::actingAs($superAdmin)
+        ->test(ActivityLogsRelationManager::class, [
+            'ownerRecord' => $form,
+            'pageClass' => ViewSurveyForm::class,
+        ])
+        ->filterTable('event', 'draft_saved')
+        ->filterTable('actor_role', 'super_admin')
+        ->filterTable('created_at', [
+            'from' => '2025-03-01',
+            'until' => '2025-03-31',
+        ])
+        ->assertCanSeeTableRecords([$matchingLog])
+        ->assertCanNotSeeTableRecords([$wrongRoleLog, $outsideDateLog])
+        ->assertSee('Hasil Filter');
+});
+
+test('administrators can still open the hidden global audit history list', function (): void {
+    $admin = createSurveyFormAuditUser('Global Audit Admin', 'admin');
+    $form = createSurveyFormForAudit('Global Audit Template');
+    $this->actingAs($admin);
+    $log = SurveyFormActivityLog::record(
+        $form,
+        'draft_saved',
+        'SurveyFormVersion',
+        1,
+        'Aktivitas pada daftar riwayat global.',
+    );
+
+    Livewire::actingAs($admin)
+        ->test(ListSurveyFormActivityLogs::class)
+        ->assertOk()
+        ->assertSee('Riwayat Perubahan Template')
+        ->assertSee($form->name)
+        ->assertSee($log->summary);
 });
 
 test('supervisors only see logs for assigned sessions while administrators see all logs', function (): void {
@@ -191,10 +274,12 @@ test('supervisors only see logs for assigned sessions while administrators see a
         ->and(SurveyFormActivityLog::query()->visibleTo($admin)->count())->toBe(4);
 
     $this->actingAs($admin);
-    expect(SurveyFormActivityLogResource::canViewAny())->toBeTrue();
+    expect(SurveyFormActivityLogResource::canViewAny())->toBeTrue()
+        ->and(SurveyFormActivityLogResource::shouldRegisterNavigation())->toBeFalse();
 
     $this->actingAs($supervisor);
-    expect(SurveyFormActivityLogResource::canViewAny())->toBeFalse();
+    expect(SurveyFormActivityLogResource::canViewAny())->toBeFalse()
+        ->and(SurveyFormActivityLogResource::shouldRegisterNavigation())->toBeFalse();
 
     $this->actingAs($manager)
         ->post(route('admin.survey-forms.store'), [])
@@ -204,6 +289,42 @@ test('supervisors only see logs for assigned sessions while administrators see a
     $response->assertOk()
         ->assertSee('Aktivitas sesi yang ditugaskan.')
         ->assertDontSee('Aktivitas sesi yang tidak ditugaskan.');
+});
+
+test('supervisors only see related template logs for assigned sessions', function (): void {
+    $admin = createSurveyFormAuditUser('Relation Admin', 'admin');
+    $supervisor = createSurveyFormAuditUser('Relation Supervisor', 'pengawas');
+    $assignedSession = createSurveyFormAuditSession('Template Session Assigned');
+    $unassignedSession = createSurveyFormAuditSession('Template Session Unassigned');
+    $supervisor->assessmentPrograms()->attach($assignedSession->id, [
+        'role' => 'pengawas',
+        'assigned_by' => $admin->id,
+    ]);
+
+    $form = createSurveyFormForAudit('Template with scoped history', $assignedSession);
+    $visibleLog = SurveyFormActivityLog::record(
+        $form,
+        'draft_saved',
+        'SurveyFormVersion',
+        1,
+        'Riwayat sesi yang ditugaskan.',
+    );
+    $hiddenLog = SurveyFormActivityLog::record(
+        $form,
+        'draft_saved',
+        'SurveyFormVersion',
+        2,
+        'Riwayat sesi yang tidak ditugaskan.',
+    );
+    $hiddenLog->update(['assessment_session_id' => $unassignedSession->id]);
+
+    Livewire::actingAs($supervisor)
+        ->test(ActivityLogsRelationManager::class, [
+            'ownerRecord' => $form,
+            'pageClass' => ViewSurveyForm::class,
+        ])
+        ->assertCanSeeTableRecords([$visibleLog])
+        ->assertCanNotSeeTableRecords([$hiddenLog]);
 });
 
 test('audit activity details escape question text before rendering', function (): void {

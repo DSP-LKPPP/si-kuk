@@ -8,6 +8,7 @@ use App\Filament\Resources\SurveyForms\Pages\CreateSurveyForm;
 use App\Filament\Resources\SurveyForms\Pages\EditSurveyForm;
 use App\Filament\Resources\SurveyForms\Pages\ListSurveyForms;
 use App\Filament\Resources\SurveyForms\Pages\ViewSurveyForm;
+use App\Filament\Resources\SurveyForms\RelationManagers\ActivityLogsRelationManager;
 use App\Filament\Resources\SurveyForms\Schemas\SurveyFormForm;
 use App\Filament\Resources\SurveyForms\Tables\SurveyFormTable;
 use App\Models\SurveyForm;
@@ -39,6 +40,13 @@ class SurveyFormResource extends Resource
     public static function table(Table $table): Table
     {
         return SurveyFormTable::configure($table);
+    }
+
+    public static function getRelations(): array
+    {
+        return [
+            ActivityLogsRelationManager::class,
+        ];
     }
 
     public static function getPages(): array
