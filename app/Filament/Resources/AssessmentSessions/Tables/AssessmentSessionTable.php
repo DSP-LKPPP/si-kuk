@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\AssessmentSessions\Tables;
 
+use App\Filament\Resources\AssessmentSessions\Pages\ListAssessmentSessions;
 use App\Models\AssessmentSession;
 use App\Models\QuestionnaireLevel;
 use App\Models\QuestionnaireType;
+use Carbon\Carbon;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
@@ -19,6 +21,7 @@ use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -28,58 +31,63 @@ class AssessmentSessionTable
     public static function configure(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(fn(Builder $query) => $query->withCount([
-                'submissions as peserta_submissions_count' => fn(Builder $q) => $q->where('respondent_type', 'peserta'),
-                'submissions as pengawas_submissions_count' => fn(Builder $q) => $q->where('respondent_type', 'pengawas'),
-                'submissions as pelaksana_submissions_count' => fn(Builder $q) => $q->where('respondent_type', 'pelaksana'),
-                'issues as issues_count' => fn(Builder $q) => $q->where('has_issue', true),
+            ->heading(fn (ListAssessmentSessions $livewire): string => $livewire->getContextualTableHeading())
+            ->description(fn (ListAssessmentSessions $livewire): string => $livewire->getContextualTableDescription())
+            ->modifyQueryUsing(fn (Builder $query) => $query->withCount([
+                'submissions as peserta_submissions_count' => fn (Builder $q) => $q->where('respondent_type', 'peserta'),
+                'submissions as pengawas_submissions_count' => fn (Builder $q) => $q->where('respondent_type', 'pengawas'),
+                'submissions as pelaksana_submissions_count' => fn (Builder $q) => $q->where('respondent_type', 'pelaksana'),
+                'issues as issues_count' => fn (Builder $q) => $q->where('has_issue', true),
             ]))
             ->columns([
                 TextColumn::make('name')
-                    ->label('Pelaksana Uji / Data Pelaksanaan')
+                    ->label('Pelaksana Uji')
                     ->searchable()
                     ->sortable()
                     ->weight('bold')
-                    ->description(function (AssessmentSession $record): ?string {
-                        $proctors = $record->metadata['proctors'] ?? [];
-                        if (is_array($proctors) && $proctors !== []) {
-                            return 'Pengawas: ' . implode(', ', array_slice($proctors, 0, 3)) . (count($proctors) > 3 ? ' (+' . (count($proctors) - 3) . ')' : '');
+                    ->width('22rem')
+                    ->limit(38)
+                    ->tooltip(function (AssessmentSession $record): ?string {
+                        $proctors = self::proctors($record);
+
+                        if (mb_strlen($record->name) <= 38 && $proctors === []) {
+                            return null;
                         }
 
-                        return null;
+                        return $record->name.($proctors !== [] ? "\nPengawas: ".implode(', ', $proctors) : '');
+                    })
+                    ->description(function (AssessmentSession $record): ?string {
+                        $proctors = self::proctors($record);
+                        if ($proctors === []) {
+                            return null;
+                        }
+
+                        $description = 'Pengawas: '.str($proctors[0])->limit(22)->toString();
+                        $otherProctorsCount = count($proctors) - 1;
+
+                        return $otherProctorsCount > 0
+                            ? $description.' +'.$otherProctorsCount.' lainnya'
+                            : $description;
                     }),
                 TextColumn::make('delivery_mode')
                     ->label('Mode')
                     ->badge()
-                    ->color(fn(?string $state): string => $state === 'online' ? 'info' : 'success')
-                    ->formatStateUsing(fn(?string $state): string => $state === 'online' ? 'Online · Data Pelaksanaan' : 'Daerah · Pelaksana Uji'),
-                TextColumn::make('registered_participants')
-                    ->label('Terdaftar')
-                    ->numeric()
-                    ->placeholder('—')
-                    ->sortable()
-                    ->toggleable(),
-                TextColumn::make('present_participants')
-                    ->label('Hadir (Pengawas)')
+                    ->color(fn (?string $state): string => $state === 'online' ? 'info' : 'success')
+                    ->formatStateUsing(fn (?string $state): string => $state === 'online' ? 'Online' : 'Daerah'),
+                TextColumn::make('attendance_summary')
+                    ->label('Terdaftar / Hadir')
+                    ->state(fn (AssessmentSession $record): string => implode(' / ', [
+                        $record->registered_participants !== null ? number_format($record->registered_participants, 0, ',', '.') : '—',
+                        $record->present_participants !== null ? number_format($record->present_participants, 0, ',', '.') : '—',
+                    ]))
                     ->badge()
-                    ->color(fn(AssessmentSession $record): string => match ($record->is_attendance_matched) {
+                    ->color(fn (AssessmentSession $record): string => match ($record->is_attendance_matched) {
                         true => 'success',
                         false => 'warning',
                         default => 'gray',
                     })
-                    ->formatStateUsing(function ($state, AssessmentSession $record): string {
-                        if ($state === null) {
-                            return 'Belum diisi';
-                        }
-                        $status = match ($record->is_attendance_matched) {
-                            true => '✓ Sesuai',
-                            false => '⚠ Selisih',
-                            default => '',
-                        };
-
-                        return number_format((int) $state, 0, ',', '.') . ($status !== '' ? " ({$status})" : '');
-                    })
-                    ->sortable(),
+                    ->tooltip('Jumlah peserta terdaftar / jumlah hadir menurut Pengawas')
+                    ->toggleable(),
                 TextColumn::make('peserta_submissions_count')
                     ->label('Mengisi Kuesioner')
                     ->badge()
@@ -89,27 +97,27 @@ class AssessmentSessionTable
                         $rate = $record->participationRate($count);
 
                         return $rate !== null
-                            ? number_format($count, 0, ',', '.') . " ({$rate}%)"
+                            ? number_format($count, 0, ',', '.')." ({$rate}%)"
                             : number_format($count, 0, ',', '.');
                     })
                     ->sortable(),
                 TextColumn::make('pengawas_submissions_count')
                     ->label('Pengawas')
                     ->badge()
-                    ->color(fn(AssessmentSession $record): string => $record->delivery_mode === 'online' ? 'gray' : 'warning')
-                    ->formatStateUsing(fn($state, AssessmentSession $record): string => $record->delivery_mode === 'online' ? '—' : (string) ((int) $state))
+                    ->color(fn (AssessmentSession $record): string => $record->delivery_mode === 'online' ? 'gray' : 'warning')
+                    ->formatStateUsing(fn ($state, AssessmentSession $record): string => $record->delivery_mode === 'online' ? '—' : (string) ((int) $state))
                     ->sortable(),
                 TextColumn::make('pelaksana_submissions_count')
                     ->label('Penyelenggara')
                     ->badge()
-                    ->color(fn(AssessmentSession $record): string => $record->delivery_mode === 'online' ? 'gray' : 'success')
-                    ->formatStateUsing(fn($state, AssessmentSession $record): string => $record->delivery_mode === 'online' ? '—' : (string) ((int) $state))
+                    ->color(fn (AssessmentSession $record): string => $record->delivery_mode === 'online' ? 'gray' : 'success')
+                    ->formatStateUsing(fn ($state, AssessmentSession $record): string => $record->delivery_mode === 'online' ? '—' : (string) ((int) $state))
                     ->sortable(),
                 TextColumn::make('issues_count')
                     ->label('Kendala')
                     ->badge()
-                    ->color(fn($state): string => (int) $state > 0 ? 'danger' : 'gray')
-                    ->formatStateUsing(fn($state): string => (int) $state > 0 ? $state . ' kendala' : '0')
+                    ->color(fn ($state): string => (int) $state > 0 ? 'danger' : 'gray')
+                    ->formatStateUsing(fn ($state): string => (int) $state > 0 ? $state.' kendala' : '0')
                     ->sortable(),
                 TextColumn::make('location')
                     ->label('Lokasi TUK')
@@ -117,7 +125,7 @@ class AssessmentSessionTable
                     ->limit(36)
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('questionnaireLevel.name')->label('Level')->badge()->toggleable(isToggledHiddenByDefault: true),
-                TextColumn::make('status')->label('Status')->badge()->formatStateUsing(fn(?string $state): string => match ($state) {
+                TextColumn::make('status')->label('Status')->badge()->formatStateUsing(fn (?string $state): string => match ($state) {
                     'scheduled' => 'Terjadwal',
                     'open' => 'Dibuka',
                     'closed' => 'Ditutup',
@@ -133,7 +141,7 @@ class AssessmentSessionTable
                         $metaDate = $record->metadata['assessment_date'] ?? null;
                         if (is_string($metaDate) && $metaDate !== '') {
                             try {
-                                return \Carbon\Carbon::parse($metaDate)->translatedFormat('d M Y');
+                                return Carbon::parse($metaDate)->translatedFormat('d M Y');
                             } catch (\Throwable) {
                                 return $metaDate;
                             }
@@ -143,13 +151,13 @@ class AssessmentSessionTable
                     })
                     ->description(function (AssessmentSession $record): ?string {
                         if ($record->starts_at && $record->ends_at) {
-                            return $record->starts_at->format('H:i') . ' – ' . $record->ends_at->format('H:i') . ' WIB';
+                            return $record->starts_at->format('H:i').' – '.$record->ends_at->format('H:i').' WIB';
                         }
                         if (! $record->starts_at && ! empty($record->metadata['assessment_date'])) {
                             $endDate = $record->metadata['assessment_date_end'] ?? null;
                             if ($endDate && $endDate !== $record->metadata['assessment_date']) {
                                 try {
-                                    return 's/d ' . \Carbon\Carbon::parse((string) $endDate)->translatedFormat('d M Y');
+                                    return 's/d '.Carbon::parse((string) $endDate)->translatedFormat('d M Y');
                                 } catch (\Throwable) {
                                 }
                             }
@@ -170,10 +178,10 @@ class AssessmentSessionTable
                         'online' => 'Online · Daring',
                     ]),
                 SelectFilter::make('questionnaire_type_id')
-                    ->label('Jenis Kuesioner')
+                    ->label('Jenis Ujian')
                     ->options(fn (): array => QuestionnaireType::query()->where('is_active', true)->orderBy('name')->pluck('name', 'id')->all()),
                 SelectFilter::make('questionnaire_level_id')
-                    ->label('Level Kuesioner')
+                    ->label('Level Ujian')
                     ->options(fn (): array => QuestionnaireLevel::query()->where('is_active', true)->orderBy('sort_order')->pluck('name', 'id')->all()),
                 SelectFilter::make('status')
                     ->label('Status Agenda')
@@ -190,6 +198,20 @@ class AssessmentSessionTable
                         '1' => 'Sesuai Daftar',
                         '0' => 'Tidak Sesuai / Ada Selisih',
                     ]),
+            ], layout: FiltersLayout::Dropdown)
+            ->filtersTriggerAction(fn (Action $action): Action => $action->button()->label('Filter'))
+            ->headerActions([
+                Action::make('table_guide')
+                    ->label('Panduan')
+                    ->icon('heroicon-o-information-circle')
+                    ->iconButton()
+                    ->color('info')
+                    ->tooltip('Panduan penggunaan tabel')
+                    ->modalHeading('Panduan Data Pelaksana Ujian')
+                    ->modalDescription('Gunakan tab level untuk melihat sesi per level, pencarian dan filter untuk mempersempit daftar, serta tombol Pilih kolom untuk menyembunyikan kolom yang tidak diperlukan. Kolom Terdaftar / Hadir menampilkan jumlah peserta terdaftar dibanding jumlah hadir menurut Pengawas. Tombol Verifikasi Kehadiran digunakan untuk memperbarui angka kehadiran.')
+                    ->modalSubmitAction(false)
+                    ->modalCancelActionLabel('Tutup')
+                    ->action(fn () => null),
             ])
             ->defaultSort('starts_at', 'desc')
             ->recordActions([
@@ -197,10 +219,10 @@ class AssessmentSessionTable
                     ->label('Verifikasi Kehadiran')
                     ->icon('heroicon-o-user-group')
                     ->color('info')
-                    ->modalHeading(fn(AssessmentSession $record): string => 'Verifikasi Kehadiran Peserta · ' . $record->name)
+                    ->modalHeading(fn (AssessmentSession $record): string => 'Verifikasi Kehadiran Peserta · '.$record->name)
                     ->modalDescription('Isi jumlah peserta terdaftar dan jumlah peserta yang hadir menurut Pengawas untuk mengevaluasi rasio partisipasi pengisian kuesioner.')
                     ->modalWidth('lg')
-                    ->fillForm(fn(AssessmentSession $record): array => [
+                    ->fillForm(fn (AssessmentSession $record): array => [
                         'registered_participants' => $record->registered_participants,
                         'present_participants' => $record->present_participants,
                         'is_attendance_matched' => $record->is_attendance_matched === null ? null : ($record->is_attendance_matched ? 1 : 0),
@@ -268,5 +290,24 @@ class AssessmentSessionTable
                     DeleteBulkAction::make(),
                 ]),
             ]);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function proctors(AssessmentSession $record): array
+    {
+        $proctors = $record->metadata['proctors'] ?? [];
+        if (! is_array($proctors)) {
+            return [];
+        }
+
+        return array_values(array_unique(array_filter(
+            array_map(
+                static fn (mixed $proctor): string => trim(is_scalar($proctor) ? (string) $proctor : ''),
+                $proctors,
+            ),
+            static fn (string $proctor): bool => $proctor !== '',
+        )));
     }
 }

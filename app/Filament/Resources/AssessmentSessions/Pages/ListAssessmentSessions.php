@@ -6,105 +6,141 @@ namespace App\Filament\Resources\AssessmentSessions\Pages;
 
 use App\Filament\Resources\AssessmentSessions\AssessmentSessionResource;
 use App\Filament\Resources\SurveySubmissions\SurveySubmissionResource;
-use App\Integrations\AssessmentSessions\Clients\DemoAssessmentSessionApiClient;
-use App\Integrations\AssessmentSessions\Services\AssessmentSessionSyncService;
-use App\Services\AccountLinkingService;
+use App\Models\QuestionnaireLevel;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
-use Filament\Forms\Components\Toggle;
-use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
+use Filament\Schemas\Components\Tabs\Tab;
+use Illuminate\Database\Eloquent\Builder;
 
 class ListAssessmentSessions extends ListRecords
 {
+    private const array TABLE_FILTER_LABELS = [
+        'delivery_mode' => 'Mode Pelaksanaan',
+        'questionnaire_type_id' => 'Jenis Ujian',
+        'questionnaire_level_id' => 'Level Ujian',
+        'status' => 'Status Agenda',
+        'is_attendance_matched' => 'Verifikasi Kehadiran',
+    ];
+
     protected static string $resource = AssessmentSessionResource::class;
+
+    public function getTabs(): array
+    {
+        $tabs = [
+            'all' => Tab::make('Semua'),
+        ];
+
+        foreach (QuestionnaireLevel::query()->orderBy('sort_order')->orderBy('name')->get(['id', 'name']) as $level) {
+            $levelId = (int) $level->getKey();
+            $tabLabel = self::shortLevelLabel($level->name);
+
+            $tabs['level-'.$levelId] = Tab::make($tabLabel)
+                ->modifyQueryUsing(fn (Builder $query): Builder => $query->where('questionnaire_level_id', $levelId));
+        }
+
+        return $tabs;
+    }
+
+    public function getContextualTableHeading(): string
+    {
+        $heading = 'Data Pelaksana Ujian';
+
+        if (($levelLabel = $this->getActiveLevelTabLabel()) !== null) {
+            $heading .= ' · '.$levelLabel;
+        }
+
+        if ($this->hasActiveTableFilters()) {
+            $heading .= ' · Hasil Filter';
+        }
+
+        if (filled($this->tableSearch)) {
+            $heading .= ' · Hasil Pencarian';
+        }
+
+        return $heading;
+    }
+
+    public function getContextualTableDescription(): string
+    {
+        $contexts = [];
+
+        if (($levelLabel = $this->getActiveLevelTabLabel()) !== null) {
+            $contexts[] = 'Level: '.$levelLabel;
+        }
+
+        foreach (self::TABLE_FILTER_LABELS as $filterName => $filterLabel) {
+            $filterValue = $this->getTableFilterState($filterName)['value'] ?? null;
+            if (! is_scalar($filterValue) || blank($filterValue)) {
+                continue;
+            }
+
+            if ($filterName === 'questionnaire_level_id' && $this->activeTab === 'level-'.$filterValue) {
+                continue;
+            }
+
+            $options = $this->getTable()->getFilter($filterName)?->getOptions() ?? [];
+            $valueLabel = (string) ($options[$filterValue] ?? $filterValue);
+
+            if ($filterName === 'questionnaire_level_id') {
+                $valueLabel = self::shortLevelLabel($valueLabel);
+            }
+
+            $contexts[] = $filterLabel.': '.$valueLabel;
+        }
+
+        if (filled($this->tableSearch)) {
+            $contexts[] = 'Pencarian: '.str((string) $this->tableSearch)->limit(60)->toString();
+        }
+
+        $description = 'Ringkasan sesi pelaksanaan ujian, jumlah kehadiran peserta, dan respons kuesioner.';
+        if ($contexts === []) {
+            return $description;
+        }
+
+        return $description.' Tampilan saat ini: '.implode(' · ', $contexts).'.';
+    }
 
     protected function getHeaderActions(): array
     {
         return [
-            Action::make('sync_mock_api')
-                ->label('Sinkronkan API Demo')
-                ->icon('heroicon-o-arrow-path')
-                ->color('warning')
-                ->requiresConfirmation()
-                ->modalHeading('Sinkronkan data simulasi API')
-                ->modalDescription('Menarik data sesi dan aktor contoh ke database lokal. Data simulasi dapat diulang tanpa membuat sesi duplikat.')
-                ->action(function (AssessmentSessionSyncService $sync): void {
-                    try {
-                        $counts = $sync->syncMock(filament()->auth()->id());
-                        Notification::make()
-                            ->title('Sinkronisasi API demo berhasil')
-                            ->body("{$counts['sessions']} sesi diproses · {$counts['actors']} aktor ditautkan.")
-                            ->success()
-                            ->send();
-                    } catch (\Throwable $exception) {
-                        report($exception);
-                        Notification::make()
-                            ->title('Sinkronisasi API demo gagal')
-                            ->body('Periksa konfigurasi dan log aplikasi, lalu coba kembali.')
-                            ->danger()
-                            ->send();
-                    }
-                }),
-            Action::make('check_demo_api')
-                ->label('Uji GET API Demo')
-                ->icon('heroicon-o-signal')
-                ->color('info')
-                ->action(function (DemoAssessmentSessionApiClient $apiClient): void {
-                    try {
-                        $result = $apiClient->checkConnection();
-
-                        Notification::make()
-                            ->title('GET API Demo berhasil')
-                            ->body('HTTP '.$result['status'].' · '.$result['sessions'].' sesi tersedia.')
-                            ->success()
-                            ->send();
-                    } catch (\Throwable $exception) {
-                        report($exception);
-                        Notification::make()
-                            ->title('GET API Demo gagal')
-                            ->body('Periksa APP_URL, token demo, dan log aplikasi.')
-                            ->danger()
-                            ->send();
-                    }
-                }),
-            Action::make('sync_legacy_accounts')
-                ->label('Sinkronkan Akun Data Lama')
-                ->icon('heroicon-o-link')
-                ->color('gray')
-                ->modalHeading('Sinkronkan & Kaitkan Akun untuk Data Lama')
-                ->modalDescription('Cocokkan seluruh data kuesioner lama (Peserta, Pengawas, dan Penyelenggara) dengan akun pengguna berdasarkan Email, NIK/NIP, atau Nama Terstandarisasi.')
-                ->modalWidth('lg')
-                ->schema([
-                    Toggle::make('auto_create_staff')
-                        ->label('Buat akun otomatis untuk Pengawas & Penyelenggara yang belum punya akun')
-                        ->default(true)
-                        ->helperText('Otomatis membuat akun aktif (password awal: password123) dan menugaskannya ke Data Pelaksana Ujian terkait.'),
-                    Toggle::make('auto_create_participants')
-                        ->label('Buat akun otomatis untuk Peserta yang belum punya akun')
-                        ->default(false)
-                        ->helperText('Aktifkan jika ingin membuatkan akun otomatis untuk seluruh peserta dari hasil import lama.'),
-                ])
-                ->action(function (array $data): void {
-                    $stats = AccountLinkingService::syncAllLegacyData(
-                        autoCreateStaffAccounts: (bool) ($data['auto_create_staff'] ?? false),
-                        autoCreateParticipantAccounts: (bool) ($data['auto_create_participants'] ?? false),
-                        actorId: filament()->auth()->id(),
-                    );
-
-                    Notification::make()
-                        ->title('Sinkronisasi akun data lama berhasil')
-                        ->body("{$stats['linked_submissions']} kuesioner dikaitkan · {$stats['linked_sessions']} penugasan program dihubungkan · {$stats['created_users']} akun baru dibuat.")
-                        ->success()
-                        ->send();
-                }),
             Action::make('import_results')
                 ->label('Import Hasil Kuesioner')
                 ->icon('heroicon-o-arrow-up-tray')
-                ->color('info')
+                ->color('gray')
                 ->url(fn (): string => SurveySubmissionResource::getUrl('import')),
             CreateAction::make()
                 ->label('Buat Data Pelaksana Ujian'),
         ];
+    }
+
+    private function getActiveLevelTabLabel(): ?string
+    {
+        if (blank($this->activeTab) || $this->activeTab === 'all') {
+            return null;
+        }
+
+        $tab = $this->getCachedTabs()[$this->activeTab] ?? null;
+        $label = $tab?->getLabel();
+
+        return is_string($label) ? $label : null;
+    }
+
+    private function hasActiveTableFilters(): bool
+    {
+        foreach (array_keys(self::TABLE_FILTER_LABELS) as $filterName) {
+            if (filled($this->getTableFilterState($filterName)['value'] ?? null)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static function shortLevelLabel(string $label): string
+    {
+        return preg_match('/\blevel[-\s]?(\d+)\b/i', $label, $matches) === 1
+            ? 'Level '.$matches[1]
+            : $label;
     }
 }

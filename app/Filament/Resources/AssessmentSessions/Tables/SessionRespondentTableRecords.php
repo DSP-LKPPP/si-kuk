@@ -7,6 +7,7 @@ namespace App\Filament\Resources\AssessmentSessions\Tables;
 use App\Models\AssessmentSession;
 use App\Models\AssessmentSessionMember;
 use App\Models\SurveySubmission;
+use App\Support\IdentityNumberDisplay;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
@@ -22,24 +23,38 @@ class SessionRespondentTableRecords
         ?string $sortColumn,
         ?string $sortDirection,
         string $pageName,
+        array $filters = [],
     ): LengthAwarePaginator {
         $records = self::all($session, $respondentType);
+        $canViewFullIdentityNumber = IdentityNumberDisplay::canViewFullValue();
+
+        foreach (['questionnaire_status', 'attendance_status'] as $filterName) {
+            $filterValue = $filters[$filterName]['value'] ?? null;
+
+            if (filled($filterValue)) {
+                $records = $records->where($filterName, (string) $filterValue);
+            }
+        }
 
         if (filled($search)) {
             $search = Str::lower(trim($search));
-            $records = $records->filter(function (array $record) use ($search): bool {
-                $searchable = Str::lower(implode(' ', array_filter([
+            $records = $records->filter(function (array $record) use ($search, $canViewFullIdentityNumber): bool {
+                $searchableValues = [
                     $record['full_name'],
-                    $record['identity_number'],
                     $record['email'],
                     $record['account_name'],
-                    $record['roster_status'],
                     $record['questionnaire_status'],
                     $record['institution'],
                     $record['execution_label'],
                     $record['main_proctor_name'],
                     $record['location'],
-                ])));
+                ];
+
+                if ($canViewFullIdentityNumber) {
+                    $searchableValues[] = $record['identity_number'];
+                }
+
+                $searchable = Str::lower(implode(' ', array_filter($searchableValues)));
 
                 return Str::contains($searchable, $search);
             });
@@ -47,15 +62,8 @@ class SessionRespondentTableRecords
 
         $sortableColumns = [
             'full_name',
-            'identity_number',
-            'email',
-            'account_name',
-            'roster_status',
             'questionnaire_status',
-            'response_count',
             'submitted_at',
-            'institution',
-            'location',
         ];
         $sortColumn = in_array($sortColumn, $sortableColumns, true) ? $sortColumn : 'full_name';
         $records = $records
@@ -65,6 +73,14 @@ class SessionRespondentTableRecords
                 $sortDirection === 'desc',
             )
             ->values();
+
+        if (! $canViewFullIdentityNumber) {
+            $records = $records->map(static function (array $record): array {
+                $record['identity_number'] = IdentityNumberDisplay::forCurrentUser($record['identity_number']);
+
+                return $record;
+            });
+        }
 
         $total = $records->count();
         $recordsPerPage = max($recordsPerPage, 1);
@@ -111,7 +127,7 @@ class SessionRespondentTableRecords
             $member = $members->first(fn (AssessmentSessionMember $member): bool => self::sameRespondent($member, $submission));
 
             if ($member) {
-                $submissionsByMember[$member->getKey()][] = $submission;
+                $submissionsByMember[$member->getKey()] ??= $submission;
 
                 continue;
             }
@@ -134,12 +150,9 @@ class SessionRespondentTableRecords
         $records = collect();
 
         foreach ($members as $member) {
-            $memberSubmissions = $submissionsByMember[$member->getKey()] ?? [];
-            $latestSubmission = $memberSubmissions[0] ?? null;
             $records->put('member-'.$member->getKey(), self::record(
                 member: $member,
-                latestSubmission: $latestSubmission,
-                submissions: $memberSubmissions,
+                latestSubmission: $submissionsByMember[$member->getKey()] ?? null,
             ));
         }
 
@@ -148,7 +161,6 @@ class SessionRespondentTableRecords
             $records->put('submission-'.$latestSubmission->getKey(), self::record(
                 member: null,
                 latestSubmission: $latestSubmission,
-                submissions: $group,
             ));
         }
 
@@ -156,21 +168,19 @@ class SessionRespondentTableRecords
     }
 
     /**
-     * @param  list<SurveySubmission>  $submissions
      * @return array<string, mixed>
      */
     private static function record(
         ?AssessmentSessionMember $member,
         ?SurveySubmission $latestSubmission,
-        array $submissions,
     ): array {
         $user = $member?->user ?: $latestSubmission?->user;
         $responseStatus = match ($latestSubmission?->status) {
-            'submitted', 'completed' => 'Selesai',
-            'draft' => 'Draft',
-            'voided' => 'Dibatalkan',
-            null => 'Belum mengisi',
-            default => ucfirst((string) $latestSubmission->status),
+            'submitted', 'completed' => 'submitted',
+            'draft' => 'draft',
+            'voided' => 'voided',
+            null => 'not_submitted',
+            default => 'not_submitted',
         };
         $id = $member
             ? 'member-'.$member->getKey()
@@ -180,19 +190,13 @@ class SessionRespondentTableRecords
             'id' => $id,
             'member_id' => $member?->getKey(),
             'latest_submission_id' => $latestSubmission?->getKey(),
-            'submission_ids' => array_map(
-                static fn (SurveySubmission $submission): int => (int) $submission->getKey(),
-                $submissions,
-            ),
             'full_name' => $member?->full_name ?: ($latestSubmission?->respondent_name ?: $user?->name),
             'identity_number' => $member?->identity_number ?: ($latestSubmission?->identity_number ?: $user?->identity_number),
             'email' => $member?->email ?: ($latestSubmission?->respondent_email ?: $user?->email),
             'user_id' => $member?->user_id ?: $latestSubmission?->user_id,
             'attendance_status' => $member?->attendance_status,
             'account_name' => $user?->name,
-            'roster_status' => $member ? 'Terdaftar' : 'Respons saja',
             'questionnaire_status' => $responseStatus,
-            'response_count' => count($submissions),
             'submitted_at' => $latestSubmission?->submitted_at,
             'institution' => $latestSubmission?->institution,
             'execution_label' => $latestSubmission?->execution_label,

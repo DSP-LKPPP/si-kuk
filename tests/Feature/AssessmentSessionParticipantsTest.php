@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Filament\Resources\AssessmentSessionMembers\Pages\ListAssessmentSessionMembers;
 use App\Filament\Resources\AssessmentSessions\Pages\EditAssessmentSession;
+use App\Filament\Resources\AssessmentSessions\RelationManagers\IssuesRelationManager;
 use App\Filament\Resources\AssessmentSessions\RelationManagers\PelaksanaRelationManager;
 use App\Filament\Resources\AssessmentSessions\RelationManagers\PengawasRelationManager;
 use App\Filament\Resources\AssessmentSessions\RelationManagers\PesertaRelationManager;
@@ -14,6 +15,7 @@ use App\Models\QuestionnaireType;
 use App\Models\SurveyForm;
 use App\Models\SurveyFormVersion;
 use App\Models\SurveySubmission;
+use App\Models\SurveySubmissionIssue;
 use App\Models\User;
 use Filament\Actions\CreateAction;
 use Filament\Actions\Testing\TestAction;
@@ -237,7 +239,7 @@ test('admin can add proctors and organizers from the matching respondent directo
     'organizer' => ['pelaksana', 'Penyelenggara Direktori'],
 ]);
 
-test('combined respondent lists show members without responses and responses without roster members', function (): void {
+test('combined respondent lists include questionnaire-only records and mask identity numbers for non-super-admins', function (): void {
     $session = createParticipantTestSession();
     $admin = createParticipantTestAdmin([
         'ViewAny:AssessmentSession',
@@ -245,6 +247,7 @@ test('combined respondent lists show members without responses and responses wit
     ]);
     $session->sessionMembers()->create([
         'full_name' => 'Peserta Tanpa Respons',
+        'identity_number' => '317400000030',
         'role' => 'peserta',
         'attendance_status' => 'hadir',
     ]);
@@ -274,7 +277,25 @@ test('combined respondent lists show members without responses and responses wit
         ])
         ->assertOk()
         ->assertSeeText('Peserta Tanpa Respons')
-        ->assertSeeText('Belum mengisi');
+        ->assertSeeText('Belum mengisi')
+        ->assertSeeText('NIK/NIP: ********0030')
+        ->assertDontSee('317400000030')
+        ->assertDontSee('Sinkronkan Akun')
+        ->assertDontSee('Kaitkan Akun')
+        ->assertDontSee('Jumlah Respons')
+        ->assertDontSee('Status Daftar');
+
+    $superAdmin = createParticipantTestAdmin([
+        'ViewAny:AssessmentSession',
+        'View:AssessmentSession',
+    ], 'super_admin');
+
+    Livewire::actingAs($superAdmin)
+        ->test(PesertaRelationManager::class, [
+            'ownerRecord' => $session,
+            'pageClass' => EditAssessmentSession::class,
+        ])
+        ->assertSeeText('NIK/NIP: 317400000030');
 
     Livewire::actingAs($admin)
         ->test(PengawasRelationManager::class, [
@@ -283,8 +304,141 @@ test('combined respondent lists show members without responses and responses wit
         ])
         ->assertOk()
         ->assertSeeText('Pengawas Respons Saja')
-        ->assertSeeText('Respons saja')
-        ->assertSeeText('Selesai');
+        ->assertSeeText('Sudah mengisi');
+});
+
+test('respondent tables filter by questionnaire and attendance status', function (): void {
+    $session = createParticipantTestSession();
+    $admin = createParticipantTestAdmin([
+        'ViewAny:AssessmentSession',
+        'View:AssessmentSession',
+    ]);
+
+    $session->sessionMembers()->createMany([
+        [
+            'full_name' => 'Peserta Sudah Mengisi',
+            'identity_number' => '317400000031',
+            'role' => 'peserta',
+            'attendance_status' => 'hadir',
+        ],
+        [
+            'full_name' => 'Peserta Belum Mengisi',
+            'identity_number' => '317400000032',
+            'role' => 'peserta',
+            'attendance_status' => 'belum hadir',
+        ],
+    ]);
+
+    $form = SurveyForm::query()->create([
+        'code' => 'respondent-filter-test-form',
+        'name' => 'Form Filter Responden',
+        'audience' => 'peserta',
+        'is_active' => true,
+    ]);
+    $version = SurveyFormVersion::query()->create([
+        'survey_form_id' => $form->id,
+        'version' => 1,
+        'status' => 'published',
+    ]);
+    SurveySubmission::query()->create([
+        'survey_form_version_id' => $version->id,
+        'assessment_session_id' => $session->id,
+        'respondent_type' => 'peserta',
+        'respondent_name' => 'Peserta Sudah Mengisi',
+        'identity_number' => '317400000031',
+        'status' => 'submitted',
+    ]);
+
+    $table = Livewire::actingAs($admin)
+        ->test(PesertaRelationManager::class, [
+            'ownerRecord' => $session,
+            'pageClass' => EditAssessmentSession::class,
+        ])
+        ->filterTable('questionnaire_status', 'submitted')
+        ->assertSeeText('Peserta Sudah Mengisi')
+        ->assertDontSee('Peserta Belum Mengisi');
+
+    $table->resetTableFilters()
+        ->filterTable('attendance_status', 'belum hadir')
+        ->assertSeeText('Peserta Belum Mengisi')
+        ->assertDontSee('Peserta Sudah Mengisi');
+});
+
+test('issue table filters by issue status and handler', function (): void {
+    $session = createParticipantTestSession();
+    $admin = createParticipantTestAdmin([
+        'ViewAny:AssessmentSession',
+        'View:AssessmentSession',
+    ]);
+    $form = SurveyForm::query()->create([
+        'code' => 'issue-filter-test-form',
+        'name' => 'Form Filter Kendala',
+        'audience' => 'peserta',
+        'is_active' => true,
+    ]);
+    $version = SurveyFormVersion::query()->create([
+        'survey_form_id' => $form->id,
+        'version' => 1,
+        'status' => 'published',
+    ]);
+
+    $reportedSubmission = SurveySubmission::query()->create([
+        'survey_form_version_id' => $version->id,
+        'assessment_session_id' => $session->id,
+        'respondent_type' => 'peserta',
+        'respondent_name' => 'Peserta dengan kendala',
+        'identity_number' => '317400000041',
+        'status' => 'submitted',
+    ]);
+    $clearSubmission = SurveySubmission::query()->create([
+        'survey_form_version_id' => $version->id,
+        'assessment_session_id' => $session->id,
+        'respondent_type' => 'peserta',
+        'respondent_name' => 'Peserta tanpa kendala',
+        'status' => 'submitted',
+    ]);
+
+    SurveySubmissionIssue::query()->create([
+        'survey_submission_id' => $reportedSubmission->id,
+        'assessment_session_id' => $session->id,
+        'respondent_type' => 'peserta',
+        'has_issue' => true,
+        'issue_handler_name' => 'Tim Teknis',
+        'issue_description' => 'Kendala jaringan saat ujian berlangsung.',
+        'reported_at' => now(),
+    ]);
+    SurveySubmissionIssue::query()->create([
+        'survey_submission_id' => $clearSubmission->id,
+        'assessment_session_id' => $session->id,
+        'respondent_type' => 'peserta',
+        'has_issue' => false,
+        'issue_description' => 'Tidak ada kendala.',
+        'reported_at' => now(),
+    ]);
+
+    Livewire::actingAs($admin)
+        ->test(IssuesRelationManager::class, [
+            'ownerRecord' => $session,
+            'pageClass' => EditAssessmentSession::class,
+        ])
+        ->filterTable('has_issue', '1')
+        ->filterTable('issue_handler_name', 'Tim Teknis')
+        ->assertSeeText('Peserta dengan kendala')
+        ->assertSeeText('NIK/NIP: ********0041')
+        ->assertDontSee('317400000041')
+        ->assertDontSee('Peserta tanpa kendala');
+
+    $superAdmin = createParticipantTestAdmin([
+        'ViewAny:AssessmentSession',
+        'View:AssessmentSession',
+    ], 'super_admin');
+
+    Livewire::actingAs($superAdmin)
+        ->test(IssuesRelationManager::class, [
+            'ownerRecord' => $session,
+            'pageClass' => EditAssessmentSession::class,
+        ])
+        ->assertSeeText('NIK/NIP: 317400000041');
 });
 
 test('only admins and super admins with permission can create session members', function (): void {

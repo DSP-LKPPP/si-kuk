@@ -128,6 +128,7 @@ test('renders submission detail modal with question labels and formatted answers
     $submission = new SurveySubmission([
         'respondent_type' => 'peserta',
         'respondent_name' => 'Budi Santoso',
+        'identity_number' => '317400000051',
         'respondent_identifier' => 'budi@example.com',
         'institution_name' => 'LKPP',
         'status' => 'submitted',
@@ -146,6 +147,8 @@ test('renders submission detail modal with question labels and formatted answers
 
     expect($html)
         ->toContain('Budi Santoso')
+        ->toContain('********0051')
+        ->not->toContain('317400000051')
         ->toContain('Evaluasi Pelaksanaan Ujian')
         ->toContain('Apakah pelaksanaan ujian dimulai tepat sesuai jadwal waktu yang ditentukan?')
         ->toContain('Bagaimana tingkat kepuasan Anda terhadap fasilitas ruang ujian?')

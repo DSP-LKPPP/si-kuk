@@ -102,7 +102,7 @@
     $metadata = is_array($submission->metadata) ? $submission->metadata : [];
     $structuredFields = [
         'Pelaksana / Data Pelaksanaan' => $submission->execution_label ?: ($metadata['pelaksana'] ?? $metadata['execution_type'] ?? null),
-        'NIK / NIP' => $submission->identity_number ?: ($metadata['identity_number'] ?? null),
+        'NIK / NIP' => \App\Support\IdentityNumberDisplay::forCurrentUser($submission->identity_number ?: ($metadata['identity_number'] ?? null)),
         'Tanggal Pelaksanaan' => $submission->assessment_date?->format('d M Y') ?: ($metadata['assessment_date'] ?? null),
         'Lokasi Ujian / TUK' => $submission->location ?: ($metadata['location'] ?? null),
         'Asal Instansi' => $submission->institution ?: ($metadata['institution'] ?? null),

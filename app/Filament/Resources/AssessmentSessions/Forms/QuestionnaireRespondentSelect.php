@@ -7,6 +7,7 @@ namespace App\Filament\Resources\AssessmentSessions\Forms;
 use App\Filament\Resources\QuestionnaireRespondents\QuestionnaireRespondentResource;
 use App\Models\AssessmentSessionMember;
 use App\Models\SurveySubmission;
+use App\Support\IdentityNumberDisplay;
 use Closure;
 use Filament\Forms\Components\Select;
 use Filament\Schemas\Components\Utilities\Get;
@@ -31,12 +32,17 @@ class QuestionnaireRespondentSelect
                     return [];
                 }
 
+                $canSearchByIdentityNumber = IdentityNumberDisplay::canViewFullValue();
+
                 return self::respondentsQuery($role)
-                    ->where(function (Builder $query) use ($search): void {
+                    ->where(function (Builder $query) use ($search, $canSearchByIdentityNumber): void {
                         $pattern = '%'.$search.'%';
                         $query->where('respondent_name', 'like', $pattern)
-                            ->orWhere('respondent_email', 'like', $pattern)
-                            ->orWhere('identity_number', 'like', $pattern);
+                            ->orWhere('respondent_email', 'like', $pattern);
+
+                        if ($canSearchByIdentityNumber) {
+                            $query->orWhere('identity_number', 'like', $pattern);
+                        }
                     })
                     ->limit(50)
                     ->get()
@@ -70,7 +76,11 @@ class QuestionnaireRespondentSelect
                 }
 
                 $set('full_name', $submission->respondent_name);
-                $set('identity_number', $submission->identity_number);
+
+                if (IdentityNumberDisplay::canViewFullValue()) {
+                    $set('identity_number', $submission->identity_number);
+                }
+
                 $set('email', $submission->respondent_email);
             });
     }
@@ -154,14 +164,14 @@ class QuestionnaireRespondentSelect
     private static function respondentsQuery(string $respondentType): Builder
     {
         return QuestionnaireRespondentResource::getEloquentQuery()
-            ->where('respondent_type', $respondentType);
+            ->where('survey_submissions.respondent_type', $respondentType);
     }
 
     private static function label(SurveySubmission $submission): string
     {
         return implode(' · ', array_filter([
             $submission->respondent_name ?: 'Nama tidak tercatat',
-            $submission->identity_number,
+            IdentityNumberDisplay::forCurrentUser($submission->identity_number),
             $submission->respondent_email,
         ]));
     }
