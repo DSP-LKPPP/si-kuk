@@ -14,6 +14,7 @@ use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
+use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -22,6 +23,7 @@ use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Enums\FiltersLayout;
+use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -198,6 +200,28 @@ class AssessmentSessionTable
                         '1' => 'Sesuai Daftar',
                         '0' => 'Tidak Sesuai / Ada Selisih',
                     ]),
+                Filter::make('assessment_date')
+                    ->label('Tanggal Pelaksanaan')
+                    ->schema([
+                        DatePicker::make('from')
+                            ->label('Dari tanggal')
+                            ->native(false),
+                        DatePicker::make('until')
+                            ->label('Sampai tanggal')
+                            ->native(false)
+                            ->afterOrEqual('from'),
+                    ])
+                    ->query(function (Builder $query, array $data): Builder {
+                        if (filled($data['from'] ?? null)) {
+                            self::applyAssessmentDateBound($query, '>=', (string) $data['from']);
+                        }
+
+                        if (filled($data['until'] ?? null)) {
+                            self::applyAssessmentDateBound($query, '<=', (string) $data['until']);
+                        }
+
+                        return $query;
+                    }),
             ], layout: FiltersLayout::Dropdown)
             ->filtersTriggerAction(fn (Action $action): Action => $action->button()->label('Filter'))
             ->headerActions([
@@ -208,7 +232,7 @@ class AssessmentSessionTable
                     ->color('info')
                     ->tooltip('Panduan penggunaan tabel')
                     ->modalHeading('Panduan Data Pelaksana Ujian')
-                    ->modalDescription('Gunakan tab level untuk melihat sesi per level, pencarian dan filter untuk mempersempit daftar, serta tombol Pilih kolom untuk menyembunyikan kolom yang tidak diperlukan. Kolom Terdaftar / Hadir menampilkan jumlah peserta terdaftar dibanding jumlah hadir menurut Pengawas. Tombol Verifikasi Kehadiran digunakan untuk memperbarui angka kehadiran.')
+                    ->modalDescription('Gunakan tab level untuk melihat sesi per level. Badge tab menunjukkan jumlah sesi yang sesuai dengan filter aktif. Filter Tanggal Pelaksanaan mendukung rentang tanggal awal dan akhir; filter lainnya serta pencarian dapat digunakan untuk mempersempit daftar. Tombol Pilih kolom menyembunyikan kolom yang tidak diperlukan. Kolom Terdaftar / Hadir menampilkan jumlah peserta terdaftar dibanding jumlah hadir menurut Pengawas. Tombol Verifikasi Kehadiran digunakan untuk memperbarui angka kehadiran.')
                     ->modalSubmitAction(false)
                     ->modalCancelActionLabel('Tutup')
                     ->action(fn () => null),
@@ -309,5 +333,18 @@ class AssessmentSessionTable
             ),
             static fn (string $proctor): bool => $proctor !== '',
         )));
+    }
+
+    private static function applyAssessmentDateBound(Builder $query, string $operator, string $date): void
+    {
+        $query->where(function (Builder $query) use ($operator, $date): void {
+            $query
+                ->whereDate('starts_at', $operator, $date)
+                ->orWhere(function (Builder $query) use ($operator, $date): void {
+                    $query
+                        ->whereNull('starts_at')
+                        ->whereDate('metadata->assessment_date', $operator, $date);
+                });
+        });
     }
 }

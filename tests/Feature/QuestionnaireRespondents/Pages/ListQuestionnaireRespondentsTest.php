@@ -142,10 +142,24 @@ test('respondent tabs group submissions and show the respondent session history'
         status: 'draft',
     );
 
-    Livewire::actingAs($admin)->test(ListQuestionnaireRespondents::class)
+    $participantPage = Livewire::actingAs($admin)->test(ListQuestionnaireRespondents::class);
+
+    $participantPage
         ->assertOk()
+        ->assertSeeText('Pengisi Kuesioner · Peserta')
+        ->assertSeeText($participant->email)
         ->assertCanSeeTableRecords([$participantSubmission])
         ->assertCanNotSeeTableRecords([$proctorSubmission, $organizerSubmission]);
+
+    expect([
+        'peserta' => $participantPage->instance()->getTabs()['peserta']->getBadge(),
+        'pengawas' => $participantPage->instance()->getTabs()['pengawas']->getBadge(),
+        'penyelenggara' => $participantPage->instance()->getTabs()['penyelenggara']->getBadge(),
+    ])->toBe([
+        'peserta' => '1',
+        'pengawas' => '1',
+        'penyelenggara' => '1',
+    ]);
 
     $proctorPage = Livewire::actingAs($admin)
         ->withQueryParams(['tab' => 'pengawas'])
@@ -211,4 +225,70 @@ test('respondent grouping normalizes email identities before aggregating session
 
     expect($respondents)->toHaveCount(1)
         ->and($respondents->first()->sessions_count)->toBe(2);
+});
+
+test('respondent list filters by inclusive latest submission date range', function (): void {
+    $type = QuestionnaireType::query()->create([
+        'code' => 'respondent-date-range-type',
+        'name' => 'Tipe Rentang Tanggal',
+        'is_active' => true,
+    ]);
+    $level = QuestionnaireLevel::query()->create([
+        'code' => 'respondent-date-range-level',
+        'name' => 'Level Rentang Tanggal',
+        'sort_order' => 1,
+        'is_active' => true,
+    ]);
+    $session = createQuestionnaireRespondentDirectorySession($type, $level, 'Sesi Rentang Tanggal');
+
+    $admin = User::query()->create([
+        'name' => 'Admin Rentang Tanggal',
+        'email' => 'date-range-admin@example.test',
+        'password' => 'password',
+        'account_status' => 'approved',
+    ]);
+    $admin->givePermissionTo(Permission::query()->create([
+        'name' => 'ViewAny:SurveySubmission',
+        'guard_name' => 'web',
+    ]));
+
+    $beforeRange = createQuestionnaireRespondentDirectorySubmission(
+        $session,
+        'peserta',
+        'Peserta Sebelum Rentang',
+        email: 'before-range@example.test',
+    );
+    $startOfRange = createQuestionnaireRespondentDirectorySubmission(
+        $session,
+        'peserta',
+        'Peserta Awal Rentang',
+        email: 'start-range@example.test',
+    );
+    $endOfRange = createQuestionnaireRespondentDirectorySubmission(
+        $session,
+        'peserta',
+        'Peserta Akhir Rentang',
+        email: 'end-range@example.test',
+    );
+    $afterRange = createQuestionnaireRespondentDirectorySubmission(
+        $session,
+        'peserta',
+        'Peserta Setelah Rentang',
+        email: 'after-range@example.test',
+    );
+
+    $beforeRange->update(['submitted_at' => '2026-11-01 23:59:59']);
+    $startOfRange->update(['submitted_at' => '2026-11-02 00:00:00']);
+    $endOfRange->update(['submitted_at' => '2026-11-03 23:59:59']);
+    $afterRange->update(['submitted_at' => '2026-11-04 00:00:00']);
+
+    Livewire::actingAs($admin)
+        ->test(ListQuestionnaireRespondents::class)
+        ->filterTable('latest_submission_date', [
+            'from' => '2026-11-02',
+            'until' => '2026-11-03',
+        ])
+        ->assertSeeText('Pengisi Kuesioner · Peserta · Hasil Filter')
+        ->assertCanSeeTableRecords([$startOfRange, $endOfRange])
+        ->assertCanNotSeeTableRecords([$beforeRange, $afterRange]);
 });

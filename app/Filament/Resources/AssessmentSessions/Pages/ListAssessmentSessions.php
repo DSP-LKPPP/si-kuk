@@ -7,6 +7,7 @@ namespace App\Filament\Resources\AssessmentSessions\Pages;
 use App\Filament\Resources\AssessmentSessions\AssessmentSessionResource;
 use App\Filament\Resources\SurveySubmissions\SurveySubmissionResource;
 use App\Models\QuestionnaireLevel;
+use Carbon\Carbon;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Resources\Pages\ListRecords;
@@ -15,6 +16,11 @@ use Illuminate\Database\Eloquent\Builder;
 
 class ListAssessmentSessions extends ListRecords
 {
+    /**
+     * @var array<string, array<string, int>>
+     */
+    private array $filteredTabCountsCache = [];
+
     private const array TABLE_FILTER_LABELS = [
         'delivery_mode' => 'Mode Pelaksanaan',
         'questionnaire_type_id' => 'Jenis Ujian',
@@ -28,7 +34,8 @@ class ListAssessmentSessions extends ListRecords
     public function getTabs(): array
     {
         $tabs = [
-            'all' => Tab::make('Semua'),
+            'all' => Tab::make('Semua')
+                ->badge(fn (): string => (string) ($this->getFilteredTabCounts()['all'] ?? 0)),
         ];
 
         foreach (QuestionnaireLevel::query()->orderBy('sort_order')->orderBy('name')->get(['id', 'name']) as $level) {
@@ -36,6 +43,7 @@ class ListAssessmentSessions extends ListRecords
             $tabLabel = self::shortLevelLabel($level->name);
 
             $tabs['level-'.$levelId] = Tab::make($tabLabel)
+                ->badge(fn (): string => (string) ($this->getFilteredTabCounts()['level-'.$levelId] ?? 0))
                 ->modifyQueryUsing(fn (Builder $query): Builder => $query->where('questionnaire_level_id', $levelId));
         }
 
@@ -89,6 +97,19 @@ class ListAssessmentSessions extends ListRecords
             $contexts[] = $filterLabel.': '.$valueLabel;
         }
 
+        $dateFilter = $this->getTableFilterState('assessment_date') ?? [];
+        $startDate = $dateFilter['from'] ?? null;
+        $endDate = $dateFilter['until'] ?? null;
+
+        if (filled($startDate) && filled($endDate)) {
+            $contexts[] = 'Tanggal Pelaksanaan: '.Carbon::parse((string) $startDate)->translatedFormat('d M Y')
+                .' – '.Carbon::parse((string) $endDate)->translatedFormat('d M Y');
+        } elseif (filled($startDate)) {
+            $contexts[] = 'Tanggal Pelaksanaan sejak '.Carbon::parse((string) $startDate)->translatedFormat('d M Y');
+        } elseif (filled($endDate)) {
+            $contexts[] = 'Tanggal Pelaksanaan hingga '.Carbon::parse((string) $endDate)->translatedFormat('d M Y');
+        }
+
         if (filled($this->tableSearch)) {
             $contexts[] = 'Pencarian: '.str((string) $this->tableSearch)->limit(60)->toString();
         }
@@ -128,6 +149,12 @@ class ListAssessmentSessions extends ListRecords
 
     private function hasActiveTableFilters(): bool
     {
+        $dateFilter = $this->getTableFilterState('assessment_date') ?? [];
+
+        if (filled($dateFilter['from'] ?? null) || filled($dateFilter['until'] ?? null)) {
+            return true;
+        }
+
         foreach (array_keys(self::TABLE_FILTER_LABELS) as $filterName) {
             if (filled($this->getTableFilterState($filterName)['value'] ?? null)) {
                 return true;
@@ -135,6 +162,55 @@ class ListAssessmentSessions extends ListRecords
         }
 
         return false;
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    private function getFilteredTabCounts(): array
+    {
+        $cacheKey = serialize([
+            $this->tableFilters ?? [],
+            $this->getTableSearch(),
+            $this->getTableColumnSearches(),
+        ]);
+
+        if (array_key_exists($cacheKey, $this->filteredTabCountsCache)) {
+            return $this->filteredTabCountsCache[$cacheKey];
+        }
+
+        $activeTab = $this->activeTab;
+        $this->activeTab = 'all';
+
+        try {
+            $query = $this->getFilteredTableQuery();
+        } finally {
+            $this->activeTab = $activeTab;
+        }
+
+        if ($query === null) {
+            return $this->filteredTabCountsCache[$cacheKey] = ['all' => 0];
+        }
+
+        $countsByLevel = $query
+            ->reorder()
+            ->select('questionnaire_level_id')
+            ->selectRaw('COUNT(*) AS sessions_count')
+            ->groupBy('questionnaire_level_id')
+            ->pluck('sessions_count', 'questionnaire_level_id');
+
+        $tabCounts = ['all' => (int) $countsByLevel->sum()];
+
+        foreach (array_keys($this->getCachedTabs()) as $tabKey) {
+            if (! is_string($tabKey) || ! str_starts_with($tabKey, 'level-')) {
+                continue;
+            }
+
+            $levelId = (int) substr($tabKey, strlen('level-'));
+            $tabCounts[$tabKey] = (int) ($countsByLevel[$levelId] ?? 0);
+        }
+
+        return $this->filteredTabCountsCache[$cacheKey] = $tabCounts;
     }
 
     private static function shortLevelLabel(string $label): string
