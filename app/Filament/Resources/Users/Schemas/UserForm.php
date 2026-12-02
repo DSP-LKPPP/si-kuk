@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\Users\Schemas;
 
+use App\Support\IdentityNumberDisplay;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Schema;
@@ -16,10 +17,12 @@ class UserForm
         return $schema->components([
             TextInput::make('name')->label('Nama Lengkap / Nama Pengawas / Pelaksana')->required()->maxLength(255),
             TextInput::make('email')->label('Email')->email()->required()->maxLength(255),
-            TextInput::make('identity_number')
-                ->label('NIK / NIP (Opsional)')
-                ->maxLength(50)
-                ->helperText('Digunakan untuk mencocokkan otomatis riwayat kuesioner Peserta Daerah (Onsite).'),
+            ...(IdentityNumberDisplay::canViewFullValue() ? [
+                TextInput::make('identity_number')
+                    ->label('NIK / NIP (Opsional)')
+                    ->maxLength(50)
+                    ->helperText('Digunakan untuk mencocokkan otomatis riwayat kuesioner Peserta Daerah (Onsite).'),
+            ] : []),
             TextInput::make('institution')
                 ->label('Instansi / Pelaksana Uji Kompetensi (Opsional)')
                 ->maxLength(255)
