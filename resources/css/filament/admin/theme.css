@@ -5260,3 +5260,26 @@ html[data-enc-layout='no_topbar'] .fi-sidebar {
     --enc-sidebar-width: 16rem;
     --enc-sidebar-collapsed-width: 4.5rem;
 }
+
+/* Keep filter actions visible while scrolling long table filter forms. */
+.fi-ta-ctn:has(.fi-ta-filters-dropdown .fi-dropdown-trigger [aria-expanded='true']) {
+    overflow: visible !important;
+}
+
+.fi-ta-filters-dropdown .fi-dropdown-panel {
+    overscroll-behavior-y: contain;
+}
+
+.fi-ta-filters-dropdown .fi-ta-filters-actions-ctn {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    padding-block: .75rem;
+    border-top: 1px solid var(--enc-border-light);
+    background: var(--enc-surface-light);
+}
+
+html.dark .fi-ta-filters-dropdown .fi-ta-filters-actions-ctn {
+    border-color: var(--enc-border-dark);
+    background: var(--enc-surface-dark);
+}

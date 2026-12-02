@@ -105,7 +105,7 @@ class ListAssessmentSessions extends ListRecords
             $contexts[] = 'Tanggal Pelaksanaan: '.Carbon::parse((string) $startDate)->translatedFormat('d M Y')
                 .' – '.Carbon::parse((string) $endDate)->translatedFormat('d M Y');
         } elseif (filled($startDate)) {
-            $contexts[] = 'Tanggal Pelaksanaan sejak '.Carbon::parse((string) $startDate)->translatedFormat('d M Y');
+            $contexts[] = 'Tanggal Pelaksanaan: '.Carbon::parse((string) $startDate)->translatedFormat('d M Y').' – hari ini';
         } elseif (filled($endDate)) {
             $contexts[] = 'Tanggal Pelaksanaan hingga '.Carbon::parse((string) $endDate)->translatedFormat('d M Y');
         }
