@@ -17,6 +17,13 @@ class AssessmentSession extends Model
 
     protected static function booted(): void
     {
+        static::addGlobalScope('operator_questionnaire_levels', function (Builder $query): void {
+            $user = auth()->user();
+            if ($user?->isLevelScopedOperator()) {
+                $query->whereIn('questionnaire_level_id', $user->allowedQuestionnaireLevelIds());
+            }
+        });
+
         static::saving(function (AssessmentSession $session): void {
             if ($session->delivery_mode === 'online') {
                 $session->location = null;

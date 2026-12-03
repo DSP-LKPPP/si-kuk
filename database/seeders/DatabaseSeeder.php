@@ -20,8 +20,8 @@ class DatabaseSeeder extends Seeder
         */
         $this->call([
             Security\RoleSeeder::class,
-            Security\UserSeeder::class,
             QuestionnaireMasterSeeder::class,
+            Security\UserSeeder::class,
         ]);
     }
 }

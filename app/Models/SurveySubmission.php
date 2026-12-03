@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
@@ -14,6 +15,16 @@ class SurveySubmission extends Model
 
     protected static function booted(): void
     {
+        static::addGlobalScope('operator_questionnaire_levels', function (Builder $query): void {
+            $user = auth()->user();
+            if ($user?->isLevelScopedOperator()) {
+                $query->whereHas('assessmentSession', fn (Builder $sessions) => $sessions->whereIn(
+                    'questionnaire_level_id',
+                    $user->allowedQuestionnaireLevelIds(),
+                ));
+            }
+        });
+
         static::saved(function (SurveySubmission $submission): void {
             $submission->syncParticipantMember();
         });

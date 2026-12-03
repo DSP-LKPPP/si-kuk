@@ -13,4 +13,5 @@ enum RoleName: string
     case Pengawas = 'pengawas';
     case Pelaksana = 'pelaksana';
     case Pimpinan = 'pimpinan';
+    case Pengelola = 'pengelola';
 }

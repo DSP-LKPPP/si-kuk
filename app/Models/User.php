@@ -6,6 +6,7 @@ namespace App\Models;
 
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Spatie\Permission\Traits\HasRoles;
@@ -53,7 +54,7 @@ class User extends Authenticatable implements FilamentUser
     public function hasAdminPanelAccess(): bool
     {
         return $this->account_status === 'approved'
-            && $this->hasAnyRole(['super_admin', 'admin', 'pimpinan', 'stakeholder']);
+            && $this->hasAnyRole(['super_admin', 'admin', 'pimpinan', 'stakeholder', 'pengelola']);
     }
 
     public function canAccessPanel(Panel $panel): bool
@@ -64,6 +65,26 @@ class User extends Authenticatable implements FilamentUser
     public function approvedBy()
     {
         return $this->belongsTo(User::class, 'approved_by');
+    }
+
+    public function questionnaireLevels(): BelongsToMany
+    {
+        return $this->belongsToMany(QuestionnaireLevel::class, 'questionnaire_level_user')->withTimestamps();
+    }
+
+    public function allowedQuestionnaireLevelIds(): array
+    {
+        return $this->questionnaireLevels()->pluck('questionnaire_levels.id')->map(static fn (mixed $id): int => (int) $id)->all();
+    }
+
+    public function isLevelScopedOperator(): bool
+    {
+        return $this->hasAnyRole(['pengelola', 'pimpinan', 'stakeholder']);
+    }
+
+    public function canManageLevelData(): bool
+    {
+        return $this->hasRole('pengelola');
     }
 
     public function assessmentPrograms()

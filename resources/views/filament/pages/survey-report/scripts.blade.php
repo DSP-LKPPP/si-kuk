@@ -1539,7 +1539,7 @@
                 ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
                 : false;
 
-            if (!chart || (!isVisible && prefersReducedMotion)) return;
+            if (!Array.isArray(chart?.series) || (!isVisible && prefersReducedMotion)) return;
 
             chart.series.forEach(series => {
                 [series.group, series.markerGroup].forEach(group => {
@@ -2044,7 +2044,8 @@
                 chart.series[0]?.setData(values, false);
             }
 
-            chart.redraw(true);
+            chart.redraw(false);
+            scheduleChartSeriesEntranceAnimation(chart, isSingleChartInFullscreen(chart));
             refreshRenderedDataTable(chart, chartId);
             syncChartFullscreenLayout(chart, chartId, false);
         };
@@ -3773,7 +3774,7 @@
                 chart.xAxis[0]?.setCategories(formattedCategories, false);
                 if (chart.series && chart.series[0]) {
                     chart.series[0].update({ name: seriesName, color: seriesColor }, false);
-                    chart.series[0].setData(seriesData, false, false, false);
+                    chart.series[0].setData(seriesData, false, false, true);
                 } else {
                     chart.addSeries({ name: seriesName, color: seriesColor, data: seriesData }, false);
                 }
@@ -3791,6 +3792,7 @@
                     chart.setSize(undefined, newHeight, false);
                 }
                 chart.redraw(false);
+                scheduleChartSeriesEntranceAnimation(chart, isSingleChartInFullscreen(chart));
 
                 // 4. Reflow after the DOM has applied the restored height
                 window.requestAnimationFrame(() => {

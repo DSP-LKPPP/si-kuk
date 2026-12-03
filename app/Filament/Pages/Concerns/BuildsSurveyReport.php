@@ -49,14 +49,18 @@ trait BuildsSurveyReport
 
     public function mount(): void
     {
+        $user = auth()->user();
+        $isScoped = $user?->isLevelScopedOperator() ?? false;
+        $allowedLevels = $isScoped ? array_map('strval', $user->allowedQuestionnaireLevelIds()) : [];
+
         $mode = (string) request()->query('mode', 'all');
-        $this->mode = in_array($mode, ['all', 'online', 'ujian_daerah'], true) ? $mode : 'all';
+        $this->mode = $isScoped ? 'all' : (in_array($mode, ['all', 'online', 'ujian_daerah'], true) ? $mode : 'all');
 
         // ponytail: multi-select via query params; upgrade to saved custom filter presets when requested.
         $rawLevels = request()->query('levels', request()->query('level'));
         $levelList = is_array($rawLevels) ? $rawLevels : (is_string($rawLevels) && $rawLevels !== 'all' ? explode(',', $rawLevels) : []);
         $allValidLevels = QuestionnaireLevel::query()->pluck('id')->map(fn ($id) => (string) $id)->all();
-        $this->levelIds = array_values(array_intersect(array_map('strval', $levelList), $allValidLevels));
+        $this->levelIds = $isScoped ? $allowedLevels : array_values(array_intersect(array_map('strval', $levelList), $allValidLevels));
         $this->levelId = count($this->levelIds) === 1 ? $this->levelIds[0] : (count($this->levelIds) > 1 ? implode(',', $this->levelIds) : 'all');
 
         $period = (string) request()->query('period', 'all');
@@ -77,6 +81,7 @@ trait BuildsSurveyReport
         }
 
         $this->levelOptions = QuestionnaireLevel::query()
+            ->when($isScoped, fn (Builder $query) => $query->whereIn('id', $user->allowedQuestionnaireLevelIds()))
             ->orderBy('sort_order')
             ->orderBy('name')
             ->pluck('name', 'id')
@@ -94,8 +99,13 @@ trait BuildsSurveyReport
 
         $rawPrograms = request()->query('programs', request()->query('program'));
         $programList = is_array($rawPrograms) ? $rawPrograms : (is_string($rawPrograms) && $rawPrograms !== 'all' ? explode(',', $rawPrograms) : []);
-        $allValidPrograms = AssessmentSession::query()->pluck('id')->map(fn ($id) => (string) $id)->all();
+        $allValidPrograms = AssessmentSession::query()
+            ->when($this->levelIds !== [], fn (Builder $query) => $query->whereIn('questionnaire_level_id', array_map('intval', $this->levelIds)))
+            ->pluck('id')->map(fn ($id) => (string) $id)->all();
         $this->programIds = array_values(array_intersect(array_map('strval', $programList), $allValidPrograms));
+        if ($isScoped) {
+            $this->programIds = [];
+        }
         $this->programId = count($this->programIds) === 1 ? $this->programIds[0] : (count($this->programIds) > 1 ? implode(',', $this->programIds) : 'all');
     }
 
@@ -140,14 +150,23 @@ trait BuildsSurveyReport
             $this->skipRender();
         }
 
+        $user = auth()->user();
+        $isScoped = $user?->isLevelScopedOperator() ?? false;
+        $allowedLevels = $isScoped ? array_map('strval', $user->allowedQuestionnaireLevelIds()) : [];
         $rawMode = (string) ($filters['mode'] ?? $this->mode);
-        $mode = in_array($rawMode, ['all', 'online', 'ujian_daerah'], true) ? $rawMode : 'all';
+        $mode = $isScoped ? 'all' : (in_array($rawMode, ['all', 'online', 'ujian_daerah'], true) ? $rawMode : 'all');
 
         $rawLevels = $filters['levels'] ?? [];
         $levelList = is_array($rawLevels) ? array_values(array_map('strval', $rawLevels)) : [];
+        if ($isScoped) {
+            $levelList = $allowedLevels;
+        }
 
         $rawPrograms = $filters['programs'] ?? [];
         $programList = is_array($rawPrograms) ? array_values(array_map('strval', $rawPrograms)) : [];
+        if ($isScoped) {
+            $programList = [];
+        }
 
         $rawPeriod = (string) ($filters['period'] ?? 'all');
         $period = in_array($rawPeriod, ['7d', '30d', '90d', '12m', 'last_month', 'this_year', 'quarter', 'year', 'all', 'custom'], true)

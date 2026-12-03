@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Database\Seeders\Security;
 
 use App\Enums\Security\RoleName;
+use App\Models\QuestionnaireLevel;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
@@ -39,13 +40,18 @@ class UserSeeder extends Seeder
 
             $user->save();
             $user->syncRoles([$data['role']->value]);
+            if (isset($data['levels'])) {
+                $user->questionnaireLevels()->sync(
+                    QuestionnaireLevel::query()->whereIn('code', $data['levels'])->pluck('id')->all(),
+                );
+            }
         }
     }
 
     /**
      * Daftar akun development/staging.
      *
-     * @return list<array{name: string, email: string, phone: ?string, role: RoleName}>
+     * @return list<array{name: string, email: string, phone: ?string, role: RoleName, levels?: list<string>}>
      */
     private function users(): array
     {
@@ -81,10 +87,18 @@ class UserSeeder extends Seeder
                 'role' => RoleName::Pelaksana,
             ],
             [
-                'name' => 'Pimpinan',
+                'name' => 'Pimpinan Level 1',
                 'email' => 'pimpinan@survey.test',
                 'phone' => null,
                 'role' => RoleName::Pimpinan,
+                'levels' => ['level_1'],
+            ],
+            [
+                'name' => 'Pengelola Level 1',
+                'email' => 'pengelola.level1@survey.test',
+                'phone' => null,
+                'role' => RoleName::Pengelola,
+                'levels' => ['level_1'],
             ],
         ];
     }
