@@ -25,10 +25,6 @@ class ImportSurveyResultsJob implements ShouldQueue
     public function __construct(
         public int $batchId,
         public int $formId,
-        public array $mapping,
-        public mixed $assessmentSessionId,
-        public string $audience,
-        public array $cleaningRules = [],
     ) {}
 
     public function handle(): void
@@ -39,15 +35,16 @@ class ImportSurveyResultsJob implements ShouldQueue
 
         $batch = SurveyImportBatch::findOrFail($this->batchId);
         $form = SurveyForm::findOrFail($this->formId);
+        $options = is_array($batch->options) ? $batch->options : [];
 
         try {
             SurveyResultImportService::processBatch(
                 $batch,
                 $form,
-                $this->mapping,
-                $this->assessmentSessionId,
-                $this->audience,
-                $this->cleaningRules,
+                $options['mapping'] ?? [],
+                $options['assessment_session_id'] ?? null,
+                $options['audience'] ?? $form->audience,
+                $options['cleaning_rules'] ?? [],
             );
         } catch (Throwable $exception) {
             // Do not leave the UI stuck forever at a stale percentage.

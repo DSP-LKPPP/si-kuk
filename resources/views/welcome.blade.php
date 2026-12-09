@@ -84,6 +84,11 @@
         .hero-conversion .hero-trust{justify-content:center;margin-top:20px}
         .hero-scroll-hint{position:static;justify-content:center;margin-top:7px}
         .landing-hero.is-scrolled .hero-scroll-hint{opacity:1;transform:none}
+        .back-to-top{position:fixed;right:24px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:90;display:grid;place-items:center;width:46px;height:46px;border:1px solid var(--line);border-radius:14px;background:var(--paper);color:var(--brand);box-shadow:0 12px 28px #19305526;cursor:pointer;opacity:0;visibility:hidden;transform:translateY(12px);transition:opacity .22s,transform .22s,visibility .22s,background .18s}
+        .back-to-top.is-visible{opacity:1;visibility:visible;transform:none}
+        .back-to-top:hover{background:var(--brand);border-color:var(--brand);color:#fff;transform:translateY(-2px)}
+        .back-to-top:focus-visible{outline:3px solid #8bb5f0;outline-offset:2px}
+        @media(max-width:700px){.back-to-top{right:16px;bottom:calc(72px + env(safe-area-inset-bottom));width:42px;height:42px;border-radius:12px}}
         @keyframes heroLaptopFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
         @media(max-width:980px){.landing-hero{gap:10px;padding-top:48px;padding-bottom:65px}.landing-hero:before{inset:245px 4% 95px}.hero-product{width:min(100%,720px);min-height:0}.orbit-one{width:min(100%,660px);height:380px}.orbit-two{width:min(100%,730px);height:430px}}
         @media(max-width:700px){.landing-hero{gap:8px;padding-top:35px;padding-bottom:50px}.landing-hero:before{inset:250px 0 95px;border-radius:26px}.hero-copy h1{font-size:clamp(36px,9.5vw,54px);margin:19px auto 14px}.hero-product{width:100%;min-height:0;margin:0;padding:20px 0 26px}.product-glow{width:100%;height:330px}.orbit-one{width:100%;height:300px}.orbit-two{width:110%;height:355px}.mock-window{width:100%;border-radius:17px}.mock-window-bar{height:38px;padding:0 11px}.mock-content{padding:18px 17px 15px}.mock-content h3{font-size:17px;margin-top:18px}.mock-content>p{font-size:10px}.mock-answer{padding:10px;font-size:10px}.mock-submit-row{font-size:8px}.mock-submit-row button{min-width:78px;padding:9px 10px}.laptop-base{width:82%;height:12px}.mock-scroll-summary{gap:7px;padding:14px}.summary-success-mark{width:48px;height:48px;border-radius:16px}.summary-success-mark svg{width:24px;height:24px}.mock-scroll-summary h3{font-size:18px}.mock-scroll-summary p{font-size:10px}.summary-progress{width:min(100%,220px)}.summary-metrics{gap:22px}.summary-metrics strong{font-size:13px}.summary-bars{height:32px;gap:5px}.summary-bars i{width:7px}.hero-conversion .hero-actions{width:100%;display:grid;grid-template-columns:1fr 1fr}.hero-conversion .hero-trust{margin-top:17px}.hero-scroll-hint{font-size:9px}}
@@ -213,6 +218,38 @@
 
         <section class="landing-cta landing-shell reveal-item"><div class="cta-pattern" aria-hidden="true"></div><div class="cta-copy"><span class="landing-eyebrow">Mulai saat Anda siap</span><h2>Setiap masukan punya <em>arti.</em></h2><p>Masuk untuk melihat kegiatan yang tersedia, atau buat akun jika Anda belum terdaftar.</p></div><div class="cta-actions"><a href="{{ route('portal.login') }}" class="landing-btn landing-btn-primary">Masuk ke akun <span>↗</span></a><a href="{{ route('portal.register') }}" class="landing-btn landing-btn-light">Buat akun baru <span>→</span></a></div></section>
         <footer class="landing-footer landing-shell"><a href="#top" class="landing-footer-brand"><span class="footer-brand-mark">K</span><span><strong>KUK</strong><small>Platform Kuesioner Digital</small></span></a><span>© {{ now()->year }} KUK · LKPP</span><a href="#cara-kerja">Pelajari cara kerja <span>↑</span></a></footer>
+        <button type="button" class="back-to-top" id="backToTop" aria-label="Kembali ke atas" title="Kembali ke atas">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg>
+        </button>
+        <script>
+            (() => {
+                const button = document.getElementById('backToTop');
+                if (!button) return;
+                let ticking = false;
+                let lastY = window.scrollY;
+                const toggle = () => {
+                    ticking = false;
+                    const y = window.scrollY;
+                    const atBottom = Math.ceil(y + window.innerHeight) >= document.documentElement.scrollHeight - 2;
+                    const scrollingUp = y < lastY && y > 120;
+                    lastY = y;
+                    button.classList.toggle('is-visible', y > 0 && (atBottom || scrollingUp));
+                };
+                const requestToggle = () => {
+                    if (!ticking) {
+                        ticking = true;
+                        window.requestAnimationFrame(toggle);
+                    }
+                };
+                button.addEventListener('click', () => {
+                    window.scrollTo({ top: 0, behavior: 'instant' });
+                    button.classList.remove('is-visible');
+                    lastY = 0;
+                });
+                window.addEventListener('scroll', requestToggle, { passive: true });
+                window.addEventListener('resize', requestToggle, { passive: true });
+            })();
+        </script>
     </main>
 @else
     <main class="shell main">

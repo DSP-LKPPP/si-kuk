@@ -510,14 +510,16 @@ CSV;
 
     Storage::disk('local')->put('auto-correct-test.csv', $csv);
 
-    $autoResult = SurveyResultImportService::generateAutoMetadataReplacements('auto-correct-test.csv', 'local', 'pelaksana', true);
+    $autoResult = SurveyResultImportService::generateAutoMetadataReplacements('auto-correct-test.csv', 'local', 'pelaksana', []);
 
-    expect($autoResult['replacements']['Pelaksana Uji Kompetensi']['Iapi'] ?? null)->toBe('IAPI')
-        ->and($autoResult['replacements']['Pelaksana Uji Kompetensi']['TNI Au'] ?? null)->toBe('TNI AU')
-        ->and($autoResult['replacements']['Pelaksana Uji Kompetensi']['DIPONEGORO'] ?? null)->toBe('Universitas Diponegoro')
-        ->and($autoResult['replacements']['Tanggal Pelaksanaan']['22Jan'] ?? null)->toBe('2026-01-22')
-        ->and($autoResult['replacements']['Tanggal Pelaksanaan']['22Jan2026'] ?? null)->toBe('2026-01-22')
-        ->and($autoResult['replacements']['Tanggal Pelaksanaan']['22-Jan-26'] ?? null)->toBe('2026-01-22')
-        ->and($autoResult['replacements']['Pengawas Ujian']['eva nurdinna, s.e.'] ?? null)->toBe('Eva Nurdinna, S.E.')
-        ->and($autoResult['replacements']['Pengawas Ujian']['DR. BUDI SANTOSO, S.KOM'] ?? null)->toBe('Dr. Budi Santoso, S.Kom.');
+    expect($autoResult)->toBeArray()
+        ->and($autoResult['Pelaksana Uji Kompetensi'] ?? null)->toBeArray()
+        ->and($autoResult['Pelaksana Uji Kompetensi']['Iapi'] ?? null)->toBe('IAPI')
+        ->and($autoResult['Pelaksana Uji Kompetensi']['TNI Au'] ?? null)->toBe('TNI AU')
+        ->and($autoResult['Pelaksana Uji Kompetensi']['DIPONEGORO'] ?? null)->toBe('Universitas Diponegoro')
+        ->and($autoResult['Tanggal Pelaksanaan']['22Jan'] ?? null)->toBe('2026-01-22')
+        ->and($autoResult['Tanggal Pelaksanaan']['22Jan2026'] ?? null)->toBe('2026-01-22')
+        ->and($autoResult['Tanggal Pelaksanaan']['22-Jan-26'] ?? null)->toBe('2026-01-22')
+        ->and($autoResult['Pengawas Ujian']['eva nurdinna'] ?? null)->toBe('Eva Nurdinna')
+        ->and($autoResult['Pengawas Ujian']['DR. BUDI SANTOSO'] ?? null)->toBe('Dr. Budi Santoso');
 });

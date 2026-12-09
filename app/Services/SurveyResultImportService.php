@@ -504,7 +504,7 @@ class SurveyResultImportService
         ) {
             return 'metadata:issue_notes';
         }
-        if ($normalized === 'pelaksana uji kompetensi') {
+        if ($normalized === 'pelaksana uji kompetensi' || $normalized === 'pelaksana') {
             return 'metadata:pelaksana';
         }
         if ($normalized === 'pengajar fasilitator pelatihan' || $normalized === 'pengajar fasilitator' || $normalized === 'fasilitator pelatihan') {
@@ -625,7 +625,7 @@ class SurveyResultImportService
         $targetPath = "{$archiveDirectory}/{$archivedFilename}";
 
         $normalizedCurrentPath = str_replace('\\', '/', $path);
-        $alreadyOrganizedForAudience = str_starts_with($normalizedCurrentPath, "riwayat-import-excel/")
+        $alreadyOrganizedForAudience = str_starts_with($normalizedCurrentPath, 'riwayat-import-excel/')
             && str_contains($normalizedCurrentPath, "/{$audience}/")
             && ! self::isRandomHashFilename(basename($normalizedCurrentPath));
 
@@ -744,29 +744,27 @@ class SurveyResultImportService
 
     public static function queueImport(array $data, int $userId): SurveyImportBatch
     {
-        $path = (string) ($data['path'] ?? '');
+        $files = $data['files'] ?? [];
         $disk = (string) ($data['disk'] ?? 'local');
         $form = $data['form'] ?? null;
 
-        if ($path === '') {
+        if (empty($files)) {
             throw new RuntimeException('File import tidak ditemukan.');
         }
         if (! $form instanceof SurveyForm) {
             throw new RuntimeException('Form tujuan tidak valid.');
         }
 
-        $absolutePath = Storage::disk($disk)->path($path);
+        $mainPath = $files['peserta'] ?? reset($files);
+        $absolutePath = Storage::disk($disk)->path($mainPath);
         if (! is_file($absolutePath)) {
-            throw new RuntimeException('File import tidak ditemukan pada penyimpanan. Unggah ulang file lalu coba lagi.');
+            throw new RuntimeException('File import utama tidak ditemukan pada penyimpanan. Unggah ulang file lalu coba lagi.');
         }
 
         $fingerprint = hash_file('sha256', $absolutePath);
         $sessionId = $data['assessment_session_id'] ?? $form->assessment_session_id;
 
         // Tolak klik ganda/worker aktif dan pengiriman ulang file identik yang sudah berhasil.
-        // Compare file fingerprints across batches, not storage paths. Re-uploading
-        // the same workbook creates a new path but must still be recognized as the
-        // same import for the same form, session, and respondent type.
         $priorBatches = SurveyImportBatch::query()
             ->where('options->fingerprint', $fingerprint)
             ->latest('id')
@@ -806,20 +804,26 @@ class SurveyResultImportService
         }
 
         $resolvedAudience = (string) ($data['audience'] ?? $form->audience ?? 'peserta');
-        $organized = self::organizeImportFileStorage(
-            $path,
-            $disk,
-            $resolvedAudience,
-            isset($data['filename']) ? (string) $data['filename'] : null,
-            $form->name,
-        );
-        $path = $organized['path'];
+
+        // Organize all files
+        $organizedFiles = [];
+        foreach ($files as $key => $path) {
+            $organized = self::organizeImportFileStorage(
+                $path,
+                $disk,
+                $resolvedAudience,
+                isset($data['filename']) ? (string) $data['filename'] : null,
+                $form->name,
+            );
+            $organizedFiles[$key] = $organized['path'];
+        }
+        $mainPath = $organizedFiles['peserta'] ?? reset($organizedFiles);
 
         $totalRows = (int) ($data['total_rows'] ?? 0);
         $batch = SurveyImportBatch::create(['uploaded_by' => $userId,
-            'original_filename' => $organized['original_filename'],
+            'original_filename' => $data['filename'] ?? 'import_files',
             'disk' => $disk,
-            'path' => $path,
+            'path' => $mainPath,
             'status' => 'queued',
             'total_rows' => $totalRows,
             'processed_rows' => 0,
@@ -829,9 +833,7 @@ class SurveyResultImportService
                 'form_id' => $form->id,
                 'form_name' => $form->name,
                 'fingerprint' => $fingerprint,
-                'original_client_filename' => $organized['original_filename'],
-                'archived_filename' => $organized['archived_filename'],
-                'archive_directory' => $organized['archive_directory'],
+                'files' => $organizedFiles,
                 'assessment_session_id' => $sessionId,
                 'session_mode' => $data['session_mode'] ?? 'existing',
                 'session_prefix' => $data['session_prefix'] ?? null,
@@ -1043,7 +1045,6 @@ class SurveyResultImportService
         array $cleaningRules = [],
         ?int $maxRowsToProcess = null,
     ): void {
-        $path = $batch->path;
         $disk = $batch->disk;
         $version = $form->versions()->where('status', 'published')->orderByDesc('version')->first()
             ?? $form->versions()->orderByDesc('version')->first();
@@ -1051,6 +1052,31 @@ class SurveyResultImportService
             throw new RuntimeException('Form tujuan belum memiliki versi pertanyaan.');
         }
 
+        $batchOptions = is_array($batch->options) ? $batch->options : [];
+        $files = $batchOptions['files'] ?? [];
+        $deliveryMode = (string) ($batchOptions['delivery_mode'] ?? 'online');
+
+        // Handle multi-file import for ujian_daerah mode
+        if ($deliveryMode === 'ujian_daerah' && ! empty($files)) {
+            self::processMultiFileBatch(
+                $batch,
+                $form,
+                $mapping,
+                $assessmentSessionId,
+                $audience,
+                $cleaningRules,
+                $maxRowsToProcess,
+                $files,
+                $disk,
+                $version,
+                $batchOptions,
+            );
+
+            return;
+        }
+
+        // Single file import (original logic)
+        $path = $batch->path;
         $source = SurveyFormImportService::readData($path, $disk);
         $totalRows = count($source['rows']);
         $batch->update(['total_rows' => $totalRows]);
@@ -1058,7 +1084,6 @@ class SurveyResultImportService
         $questions = $version->sections()->with('questions.options')->get()->flatMap->questions
             ->where('is_active', true)->keyBy('id');
 
-        $batchOptions = is_array($batch->options) ? $batch->options : [];
         $detectedAudience = self::detectAudienceFromHeaders($source['headers'], $form->name.' '.($batch->original_filename ?? ''));
         if ($detectedAudience && in_array($detectedAudience, ['pengawas', 'pelaksana'], true) && $audience === 'peserta') {
             $audience = $detectedAudience;
@@ -1271,6 +1296,334 @@ class SurveyResultImportService
             'finished_at' => now(),
             'error_summary' => $failed > 0 ? "{$failed} baris gagal diimport. Periksa detail batch." : null,
         ]);
+    }
+
+    /**
+     * Process multi-file import for ujian_daerah mode.
+     * Merges Peserta, Pengawas, and Penyelenggara files based on pelaksana + assessment_date.
+     */
+    public static function processMultiFileBatch(
+        SurveyImportBatch $batch,
+        SurveyForm $form,
+        array $mapping,
+        mixed $assessmentSessionId,
+        string $audience,
+        array $cleaningRules,
+        ?int $maxRowsToProcess,
+        array $files,
+        string $disk,
+        SurveyFormVersion $version,
+        array $batchOptions,
+    ): void {
+        // Read all three files
+        $pesertaPath = $files['peserta'] ?? null;
+        $pengawasPath = $files['pengawas'] ?? null;
+        $penyelenggaraPath = $files['penyelenggara'] ?? null;
+
+        if (! $pesertaPath) {
+            throw new RuntimeException('File Peserta tidak ditemukan untuk import multi-file.');
+        }
+
+        $pesertaData = SurveyFormImportService::readData($pesertaPath, $disk);
+        $pengawasData = $pengawasPath ? SurveyFormImportService::readData($pengawasPath, $disk) : ['headers' => [], 'rows' => []];
+        $penyelenggaraData = $penyelenggaraPath ? SurveyFormImportService::readData($penyelenggaraPath, $disk) : ['headers' => [], 'rows' => []];
+
+        // Build lookup maps for Pengawas and Penyelenggara by pelaksana|assessment_date
+        $pengawasMap = self::buildMergeLookupMap($pengawasData);
+        $penyelenggaraMap = self::buildMergeLookupMap($penyelenggaraData);
+
+        $totalRows = count($pesertaData['rows']);
+        $batch->update(['total_rows' => $totalRows]);
+        $mapping = collect($mapping)->keyBy('source');
+        $questions = $version->sections()->with('questions.options')->get()->flatMap->questions
+            ->where('is_active', true)->keyBy('id');
+
+        $detectedAudience = self::detectAudienceFromHeaders($pesertaData['headers'], $form->name.' '.($batch->original_filename ?? ''));
+        if ($detectedAudience && in_array($detectedAudience, ['pengawas', 'pelaksana'], true) && $audience === 'peserta') {
+            $audience = $detectedAudience;
+        }
+        if (in_array($audience, ['pengawas', 'pelaksana'], true) && $form->audience !== $audience) {
+            $form->update(['audience' => $audience]);
+        }
+        $sessionMode = (string) ($batchOptions['session_mode'] ?? 'existing');
+        $touchedSessionIds = [];
+        if ($assessmentSessionId) {
+            $touchedSessionIds[(int) $assessmentSessionId] = true;
+        }
+
+        $batch->refresh();
+        if ($batch->status === 'rolled_back') {
+            return;
+        }
+
+        $batch->update(['status' => 'processing', 'started_at' => $batch->started_at ?? now()]);
+        $success = (int) $batch->rows()->where('status', 'success')->count();
+        $failed = (int) $batch->rows()->where('status', 'failed')->count();
+        $processedInThisCall = 0;
+        $completedAllRows = true;
+
+        $existingRowsByNumber = $batch->rows()
+            ->whereIn('status', ['success', 'failed', 'rolled_back'])
+            ->pluck('status', 'row_number')
+            ->all();
+
+        foreach ($pesertaData['rows'] as $index => $row) {
+            $rowNumber = $index + 2;
+            if (isset($existingRowsByNumber[$rowNumber])) {
+                unset($pesertaData['rows'][$index], $row);
+
+                continue;
+            }
+
+            if ($processedInThisCall > 0 && ($processedInThisCall % 20) === 0) {
+                $currentStatus = SurveyImportBatch::query()->whereKey($batch->id)->value('status');
+                if ($currentStatus === 'rolled_back') {
+                    return;
+                }
+            }
+
+            if ($maxRowsToProcess !== null && $processedInThisCall >= $maxRowsToProcess) {
+                $completedAllRows = false;
+                break;
+            }
+
+            $row = self::applyCleaningAndOverridesToRow($pesertaData['headers'], $row, $rowNumber, $cleaningRules);
+
+            // Extract pelaksana and assessment_date from this row to find matching pengawas/penyelenggara
+            $legacyMetadata = [];
+            foreach ($mapping as $sourceHeader => $map) {
+                $target = (string) ($map['target'] ?? 'ignore');
+                if (! Str::startsWith($target, 'metadata:')) {
+                    continue;
+                }
+                $metaKey = Str::after($target, 'metadata:');
+                $metaValue = self::valueForHeader($pesertaData['headers'], $row, (string) $sourceHeader);
+                if ($metaValue !== '' && ! in_array($metaValue, ['-', '—', '–'], true)) {
+                    $legacyMetadata[$metaKey] = self::normalizeMetadataValue($metaKey, $metaValue);
+                }
+            }
+
+            $mergeKey = ($legacyMetadata['pelaksana'] ?? '').'|'.($legacyMetadata['assessment_date'] ?? '');
+            $mergedPengawas = $pengawasMap[$mergeKey] ?? [];
+            $mergedPenyelenggara = $penyelenggaraMap[$mergeKey] ?? [];
+
+            $importRow = $batch->rows()->firstOrCreate(
+                ['row_number' => $rowNumber],
+                [
+                    'status' => 'processing',
+                    'source_data' => self::rowAsAssoc($pesertaData['headers'], $row),
+                ],
+            );
+
+            $importRow->update([
+                'status' => 'processing',
+                'source_data' => self::rowAsAssoc($pesertaData['headers'], $row),
+                'error_message' => null,
+            ]);
+
+            try {
+                $submission = DB::transaction(function () use (
+                    $pesertaData, $row, $mapping, $version, $assessmentSessionId, $audience, $batch,
+                    $questions, $cleaningRules, $sessionMode, $batchOptions, &$touchedSessionIds,
+                    $mergedPengawas, $mergedPenyelenggara, $legacyMetadata
+                ): SurveySubmission {
+                    $timestamp = self::mappedValue($pesertaData['headers'], $row, $mapping, 'timestamp');
+                    $name = self::normalizeRespondentName(self::mappedValue($pesertaData['headers'], $row, $mapping, 'respondent_name'));
+                    $email = self::normalizeRespondentEmail(self::mappedValue($pesertaData['headers'], $row, $mapping, 'respondent_email'));
+                    $submittedAt = self::parseDateTime($timestamp);
+                    $startedAt = $submittedAt?->copy()->subMinute();
+
+                    // Merge metadata from pengawas and penyelenggara
+                    $mergedMetadata = $legacyMetadata;
+                    foreach ($mergedPengawas as $key => $value) {
+                        if (! isset($mergedMetadata[$key]) && $value !== '') {
+                            $mergedMetadata[$key] = $value;
+                        }
+                    }
+                    foreach ($mergedPenyelenggara as $key => $value) {
+                        if (! isset($mergedMetadata[$key]) && $value !== '') {
+                            $mergedMetadata[$key] = $value;
+                        }
+                    }
+
+                    if ($audience === 'pengawas') {
+                        if ($name === '' && ! empty($mergedMetadata['main_proctor'])) {
+                            $name = (string) $mergedMetadata['main_proctor'];
+                        } elseif ($name !== '' && empty($mergedMetadata['main_proctor'])) {
+                            $mergedMetadata['main_proctor'] = $name;
+                        }
+                    }
+                    if ($audience === 'pelaksana') {
+                        if ($name === '' && ! empty($mergedMetadata['pelaksana'])) {
+                            $name = (string) $mergedMetadata['pelaksana'];
+                        } elseif ($name !== '' && empty($mergedMetadata['pelaksana'])) {
+                            $mergedMetadata['pelaksana'] = $name;
+                        }
+                    }
+
+                    $resolvedSessionId = $assessmentSessionId;
+                    $primaryGroupKey = $mergedMetadata['pelaksana'] ?? $mergedMetadata['execution_type'] ?? null;
+                    if (in_array($sessionMode, ['split_by_execution', 'split_by_exam_event'], true) && ! empty($primaryGroupKey)) {
+                        $rowOptions = $batchOptions;
+                        if (! empty($mergedMetadata['pelaksana'])) {
+                            $rowOptions['delivery_mode'] = 'ujian_daerah';
+                        } elseif (! empty($mergedMetadata['execution_type'])) {
+                            $rowOptions['delivery_mode'] = 'online';
+                        }
+                        if (! empty($mergedMetadata['location'])) {
+                            $rowOptions['location'] = (string) $mergedMetadata['location'];
+                        }
+                        $resolvedSessionId = self::resolveOrCreateSessionForExamEvent(
+                            (string) $primaryGroupKey,
+                            $mergedMetadata,
+                            $rowOptions,
+                            (int) ($batch->uploaded_by ?: 0) ?: null,
+                        );
+                    }
+
+                    if ($resolvedSessionId) {
+                        $touchedSessionIds[(int) $resolvedSessionId] = true;
+                    }
+
+                    // Tolak duplikat sebelum membuat submission:
+                    // 1) email yang sama pada tanggal yang sama dalam form/sesi yang sama;
+                    // 2) timestamp yang sama persis untuk email yang sama.
+                    self::assertNotDuplicate(
+                        $version->id,
+                        $resolvedSessionId,
+                        $email,
+                        $submittedAt,
+                        $pesertaData['headers'],
+                        $row,
+                    );
+
+                    $submission = self::persistNormalizedSubmission([
+                        'survey_form_version_id' => $version->id,
+                        'assessment_session_id' => $resolvedSessionId,
+                        'respondent_type' => $audience,
+                        'respondent_name' => $name !== '' ? $name : null,
+                        'respondent_email' => $email !== '' ? $email : null,
+                        'started_at' => $startedAt,
+                        'submitted_at' => $submittedAt ?? now(),
+                    ], $mergedMetadata);
+
+                    foreach ($mapping as $sourceHeader => $map) {
+                        $target = (string) ($map['target'] ?? 'ignore');
+                        if (! Str::startsWith($target, 'question:')) {
+                            continue;
+                        }
+                        $question = $questions->get((int) Str::after($target, 'question:'));
+                        if (! $question) {
+                            continue;
+                        }
+                        $value = self::valueForHeader($pesertaData['headers'], $row, (string) $sourceHeader);
+                        $value = self::cleanImportedValue((string) $sourceHeader, $value, $cleaningRules);
+                        if ($value === null) {
+                            continue;
+                        }
+                        self::storeAnswer($submission, $question, $value);
+                    }
+
+                    return $submission;
+                });
+
+                $importRow->update(['status' => 'success', 'survey_submission_id' => $submission->id, 'normalized_data' => ['submission_id' => $submission->id]]);
+                $success++;
+            } catch (Throwable $e) {
+                $importRow->update(['status' => 'failed', 'error_message' => Str::limit($e->getMessage(), 2000)]);
+                $failed++;
+            }
+
+            $processedInThisCall++;
+
+            if (($processedInThisCall % 20) === 0 || ($index + 1) === $totalRows) {
+                $batch->update([
+                    'processed_rows' => min($totalRows, $success + $failed),
+                    'success_rows' => $success,
+                    'failed_rows' => $failed,
+                ]);
+            }
+        }
+
+        foreach (array_keys($touchedSessionIds) as $syncedSessionId) {
+            self::syncAssessmentSessionFromSubmissions((int) $syncedSessionId, $batch->id);
+        }
+
+        if (! $completedAllRows) {
+            $batch->update([
+                'status' => 'processing',
+                'processed_rows' => min($totalRows, $success + $failed),
+                'success_rows' => $success,
+                'failed_rows' => $failed,
+            ]);
+
+            return;
+        }
+
+        $batch->update([
+            'status' => $failed > 0 ? ($success > 0 ? 'completed_with_errors' : 'failed') : 'completed',
+            'processed_rows' => $totalRows,
+            'success_rows' => $success,
+            'failed_rows' => $failed,
+            'finished_at' => now(),
+            'error_summary' => $failed > 0 ? "{$failed} baris gagal diimport. Periksa detail batch." : null,
+        ]);
+    }
+
+    /**
+     * Build a lookup map from file data keyed by pelaksana|assessment_date
+     */
+    private static function buildMergeLookupMap(array $data): array
+    {
+        $map = [];
+        if (empty($data['headers']) || empty($data['rows'])) {
+            return $map;
+        }
+
+        // Find pelaksana and assessment_date column indices
+        $pelaksanaIdx = null;
+        $assessmentDateIdx = null;
+        foreach ($data['headers'] as $i => $header) {
+            $target = self::metadataTargetForHeader($header);
+            if ($target === 'metadata:pelaksana') {
+                $pelaksanaIdx = $i;
+            } elseif ($target === 'metadata:assessment_date') {
+                $assessmentDateIdx = $i;
+            }
+        }
+
+        if ($pelaksanaIdx === null || $assessmentDateIdx === null) {
+            return $map;
+        }
+
+        foreach ($data['rows'] as $row) {
+            $pelaksana = trim((string) ($row[$pelaksanaIdx] ?? ''));
+            $rawDate = $row[$assessmentDateIdx] ?? '';
+            $date = self::parseDate($rawDate) ? self::parseDate($rawDate)->format('Y-m-d') : 'RAW:'.trim((string) $rawDate);
+
+            if ($pelaksana === '' && $date === '') {
+                continue;
+            }
+
+            $key = $pelaksana.'|'.$date;
+            if (! isset($map[$key])) {
+                $map[$key] = [];
+            }
+
+            // Store all metadata from this row
+            foreach ($data['headers'] as $i => $header) {
+                $target = self::metadataTargetForHeader($header);
+                if ($target && Str::startsWith($target, 'metadata:')) {
+                    $metaKey = Str::after($target, 'metadata:');
+                    $value = trim((string) ($row[$i] ?? ''));
+                    if ($value !== '' && ! in_array($value, ['-', '—', '–'], true)) {
+                        $map[$key][$metaKey] = self::normalizeMetadataValue($metaKey, $value);
+                    }
+                }
+            }
+        }
+
+        return $map;
     }
 
     public static function import(array $data, ?int $userId = null): SurveyImportBatch
@@ -2801,7 +3154,7 @@ class SurveyResultImportService
         ?string $audience = null,
         array $existingReplacements = [],
     ): array {
-        $profiles = self::extractMetadataCleaningProfiles($path, $disk, $audience, $existingReplacements);
+        $profiles = self::extractMetadataCleaningProfiles($path, $disk, $audience, $existingReplacements, []);
         $replacements = $existingReplacements;
 
         foreach ($profiles as $prof) {
@@ -3327,6 +3680,7 @@ class SurveyResultImportService
         }
 
         $prefixTitles = [
+            'prof. dr.' => 'Prof. Dr.',
             'prof' => 'Prof.', 'prof.' => 'Prof.',
             'dr' => 'Dr.', 'dr.' => 'Dr.', 'drg' => 'drg.', 'drg.' => 'drg.', 'drh' => 'drh.', 'drh.' => 'drh.',
             'ir' => 'Ir.', 'ir.' => 'Ir.',
@@ -3369,7 +3723,7 @@ class SurveyResultImportService
         ];
 
         $formatSuffixTitleToken = static function (string $token) use ($suffixTitles, $prefixTitles): string {
-            $trimmed = trim($token, " ,;");
+            $trimmed = trim($token, ' ,;');
             if ($trimmed === '') {
                 return '';
             }
@@ -3439,7 +3793,10 @@ class SurveyResultImportService
             // Cek apakah merupakan gelar depan (di awal nama)
             if ($wIdx <= 2 && (isset($prefixTitles[$lowerWord]) || (str_ends_with($word, '.') && isset($prefixTitles[$lowerNoTrailingDot])))) {
                 // Pertahankan "dr." huruf kecil bila pengguna menulis "dr." (dokter medis) dan bukan "Dr." / "DR."
-                if ($word === 'dr.' || ($word === 'dr' && $wIdx === 0)) {
+                // Kecuali jika kata sebelumnya adalah "Prof." atau "Prof" - maka gunakan "Dr." (kapital)
+                $isMedicalDr = ($word === 'dr.' || ($word === 'dr' && $wIdx === 0));
+                $prevIsProf = $wIdx > 0 && in_array($formattedMainWords[$wIdx - 1] ?? '', ['Prof.', 'Prof'], true);
+                if ($isMedicalDr && ! $prevIsProf) {
                     $formattedMainWords[] = $word === 'dr.' ? 'dr.' : 'Dr.';
                 } else {
                     $formattedMainWords[] = $prefixTitles[$lowerWord] ?? $prefixTitles[$lowerNoTrailingDot];
