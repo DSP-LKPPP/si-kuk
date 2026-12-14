@@ -9,6 +9,7 @@ use App\Models\SurveyFormActivityLog;
 use App\Models\SurveySubmission;
 use App\Services\AccountLinkingService;
 use App\Services\SurveySubmissionService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -57,14 +58,7 @@ class PortalHomeController extends Controller
         $now = now();
 
         $programQuery = AssessmentSession::query()->openAndWithinSchedule($now)
-            ->where(function ($query) use ($respondentTypes): void {
-                if (in_array('peserta', $respondentTypes, true)) {
-                    $query->orWhere('delivery_mode', 'online');
-                }
-                if (array_intersect(['pengawas', 'pelaksana'], $respondentTypes)) {
-                    $query->orWhere('delivery_mode', '!=', 'online');
-                }
-            });
+            ->where(fn (Builder $query) => $this->constrainToAllowedAudiences($query, $respondentTypes));
         $activeProgramCount = $programQuery->count();
         $programs = $programQuery->with(['questionnaireType', 'questionnaireLevel'])->limit(4)->get();
 
@@ -100,14 +94,7 @@ class PortalHomeController extends Controller
         $surveyQuery = AssessmentSession::query()
             ->with(['questionnaireType', 'questionnaireLevel'])
             ->openAndWithinSchedule($now)
-            ->where(function ($query) use ($respondentTypes): void {
-                if (in_array('peserta', $respondentTypes, true)) {
-                    $query->orWhere('delivery_mode', 'online');
-                }
-                if (array_intersect(['pengawas', 'pelaksana'], $respondentTypes)) {
-                    $query->orWhere('delivery_mode', '!=', 'online');
-                }
-            })
+            ->where(fn (Builder $query) => $this->constrainToAllowedAudiences($query, $respondentTypes))
             ->when($completedProgramIds, fn ($query) => $query->whereNotIn('id', $completedProgramIds))
             ->latest('starts_at');
         $availableCount = $surveyQuery->count();
@@ -239,6 +226,29 @@ class PortalHomeController extends Controller
         return redirect()
             ->route('home', ['tab' => 'riwayat'])
             ->with('status', "Terima kasih! Jawaban kuesioner Anda untuk \"{$assessmentSession->name}\" berhasil disimpan.");
+    }
+
+    /**
+     * Keep the portal session list in line with AssessmentSession::allowsAudience():
+     * peserta may fill both online and onsite (ujian daerah) sessions, while
+     * pengawas and pelaksana only take part in onsite sessions.
+     *
+     * @param  Builder<AssessmentSession>  $query
+     * @param  list<string>  $respondentTypes
+     */
+    private function constrainToAllowedAudiences(Builder $query, array $respondentTypes): void
+    {
+        if (in_array('peserta', $respondentTypes, true)) {
+            return;
+        }
+
+        if (array_intersect(['pengawas', 'pelaksana'], $respondentTypes)) {
+            $query->where('delivery_mode', '!=', 'online');
+
+            return;
+        }
+
+        $query->whereRaw('1 = 0');
     }
 
     private function resolveUserAudienceForSession($user, AssessmentSession $session, string $preferredRole = ''): ?string

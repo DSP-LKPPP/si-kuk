@@ -181,6 +181,56 @@ test('only open sessions within starts_at and ends_at window can be accessed or 
     expect(SurveySubmission::count())->toBe(0);
 });
 
+test('peserta added to an onsite session sees it in the portal and can open its questionnaire', function (): void {
+    $participant = User::create([
+        'name' => 'Peserta Daerah',
+        'email' => 'peserta.daerah@example.com',
+        'password' => 'password123',
+        'account_status' => 'approved',
+        'approved_at' => now(),
+    ]);
+    $participant->assignRole('peserta');
+    $proctor = User::create([
+        'name' => 'Pengawas Daerah',
+        'email' => 'pengawas.daerah@example.com',
+        'password' => 'password123',
+        'account_status' => 'approved',
+        'approved_at' => now(),
+    ]);
+    $proctor->assignRole('pengawas');
+
+    $onsiteSession = createOpenAssessmentSession(['name' => 'Ujian Daerah Peserta Terdaftar']);
+    createOpenAssessmentSession([
+        'name' => 'Ujian Online Khusus Peserta',
+        'delivery_mode' => 'online',
+    ]);
+    $onsiteSession->sessionMembers()->create([
+        'user_id' => $participant->id,
+        'full_name' => $participant->name,
+        'email' => $participant->email,
+        'role' => 'peserta',
+    ]);
+
+    $this->actingAs($participant)
+        ->get(route('home', ['tab' => 'survei']))
+        ->assertOk()
+        ->assertSee('Ujian Daerah Peserta Terdaftar')
+        ->assertSee('Ujian Online Khusus Peserta');
+
+    $response = $this->actingAs($participant)
+        ->get(route('portal.program.open', $onsiteSession))
+        ->assertOk()
+        ->assertViewHas('audience', 'peserta');
+
+    expect($response->viewData('version')->sections->flatMap->questions)->not->toBeEmpty();
+
+    $this->actingAs($proctor)
+        ->get(route('home', ['tab' => 'survei']))
+        ->assertOk()
+        ->assertSee('Ujian Daerah Peserta Terdaftar')
+        ->assertDontSee('Ujian Online Khusus Peserta');
+});
+
 test('peserta and pengawas can submit questionnaires with structured attributes, answers, issues, and attendance cross-check', function (): void {
     $session = createOpenAssessmentSession([
         'name' => 'BKD Provinsi Jawa Barat',
