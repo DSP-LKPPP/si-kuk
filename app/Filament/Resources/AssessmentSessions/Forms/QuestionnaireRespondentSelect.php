@@ -7,6 +7,7 @@ namespace App\Filament\Resources\AssessmentSessions\Forms;
 use App\Filament\Resources\QuestionnaireRespondents\QuestionnaireRespondentResource;
 use App\Models\AssessmentSessionMember;
 use App\Models\SurveySubmission;
+use App\Models\User;
 use App\Support\IdentityNumberDisplay;
 use Closure;
 use Filament\Forms\Components\Select;
@@ -17,26 +18,62 @@ use Illuminate\Validation\ValidationException;
 
 class QuestionnaireRespondentSelect
 {
+    private const USER_PREFIX = 'user:';
+
+    private const SUBMISSION_PREFIX = 'submission:';
+
+    private const RESULTS_LIMIT = 50;
+
     public static function make(string|Closure $respondentType): Select
     {
         return Select::make('respondent_submission_id')
-            ->label('Pilih dari Direktori Pengisi Kuesioner')
-            ->helperText('Pilih orang yang sudah pernah mengisi, atau biarkan kosong untuk input manual.')
+            ->label(fn (): string => self::canSelectAccounts()
+                ? 'Pilih Akun Terdaftar / Direktori Pengisi Kuesioner'
+                : 'Pilih dari Direktori Pengisi Kuesioner')
+            ->helperText(fn (): string => self::canSelectAccounts()
+                ? 'Pilih akun user dengan role yang sesuai atau orang yang sudah pernah mengisi kuesioner, atau biarkan kosong untuk input manual.'
+                : 'Pilih orang yang sudah pernah mengisi, atau biarkan kosong untuk input manual. Penambahan dari akun terdaftar hanya dapat dilakukan oleh Super Admin.')
             ->searchable()
             ->live()
+            ->options(function (Get $get) use ($respondentType): array {
+                $role = self::resolveRespondentType($respondentType, $get);
+
+                if (! $role) {
+                    return [];
+                }
+
+                return self::accountOptions(self::accountsQuery($role)->orderBy('name'));
+            })
             ->getSearchResultsUsing(function (string $search, Get $get) use ($respondentType): array {
                 $role = self::resolveRespondentType($respondentType, $get);
                 $search = trim($search);
 
-                if (! $role || $search === '') {
+                if (! $role) {
                     return [];
                 }
 
-                $canSearchByIdentityNumber = IdentityNumberDisplay::canViewFullValue();
+                if ($search === '') {
+                    return self::accountOptions(self::accountsQuery($role)->orderBy('name'));
+                }
 
-                return self::respondentsQuery($role)
-                    ->where(function (Builder $query) use ($search, $canSearchByIdentityNumber): void {
-                        $pattern = '%'.$search.'%';
+                $canSearchByIdentityNumber = IdentityNumberDisplay::canViewFullValue();
+                $pattern = '%'.$search.'%';
+
+                $accountOptions = self::accountOptions(
+                    self::accountsQuery($role)
+                        ->where(function (Builder $query) use ($pattern, $canSearchByIdentityNumber): void {
+                            $query->where('users.name', 'like', $pattern)
+                                ->orWhere('users.email', 'like', $pattern);
+
+                            if ($canSearchByIdentityNumber) {
+                                $query->orWhere('users.identity_number', 'like', $pattern);
+                            }
+                        })
+                        ->orderBy('name'),
+                );
+
+                $submissionOptions = self::respondentsQuery($role)
+                    ->where(function (Builder $query) use ($pattern, $canSearchByIdentityNumber): void {
                         $query->where('respondent_name', 'like', $pattern)
                             ->orWhere('respondent_email', 'like', $pattern);
 
@@ -44,44 +81,52 @@ class QuestionnaireRespondentSelect
                             $query->orWhere('identity_number', 'like', $pattern);
                         }
                     })
-                    ->limit(50)
+                    ->limit(self::RESULTS_LIMIT)
                     ->get()
                     ->mapWithKeys(fn (SurveySubmission $submission): array => [
-                        $submission->getKey() => self::label($submission),
+                        self::SUBMISSION_PREFIX.$submission->getKey() => self::submissionLabel($submission),
                     ])
                     ->all();
+
+                return $accountOptions + $submissionOptions;
             })
             ->getOptionLabelUsing(function (mixed $value, Get $get) use ($respondentType): ?string {
                 $role = self::resolveRespondentType($respondentType, $get);
 
-                if (! $role || ! is_numeric($value)) {
+                if (! $role) {
                     return null;
                 }
 
-                $submission = self::respondentsQuery($role)->whereKey((int) $value)->first();
+                $source = self::resolveSource($value, $role);
 
-                return $submission ? self::label($submission) : null;
+                return match (true) {
+                    $source instanceof User => self::accountLabel($source),
+                    $source instanceof SurveySubmission => self::submissionLabel($source),
+                    default => null,
+                };
             })
             ->afterStateUpdated(function (mixed $state, Get $get, Set $set) use ($respondentType): void {
                 $role = self::resolveRespondentType($respondentType, $get);
 
-                if (! $role || ! is_numeric($state)) {
+                if (! $role) {
                     return;
                 }
 
-                $submission = self::respondentsQuery($role)->whereKey((int) $state)->first();
+                $source = self::resolveSource($state, $role);
 
-                if (! $submission) {
+                if (! $source) {
                     return;
                 }
 
-                $set('full_name', $submission->respondent_name);
+                $identity = self::identityFromSource($source);
+
+                $set('full_name', $identity['full_name']);
 
                 if (IdentityNumberDisplay::canViewFullValue()) {
-                    $set('identity_number', $submission->identity_number);
+                    $set('identity_number', $identity['identity_number']);
                 }
 
-                $set('email', $submission->respondent_email);
+                $set('email', $identity['email']);
             });
     }
 
@@ -91,27 +136,27 @@ class QuestionnaireRespondentSelect
      */
     public static function applyToMemberData(array $data, string $respondentType): array
     {
-        $submissionId = $data['respondent_submission_id'] ?? null;
+        $selectedValue = $data['respondent_submission_id'] ?? null;
         unset($data['respondent_submission_id'], $data['user_id']);
 
-        if ($submissionId === null || $submissionId === '') {
+        if ($selectedValue === null || $selectedValue === '') {
             return $data;
         }
 
-        $submission = is_numeric($submissionId)
-            ? self::respondentsQuery($respondentType)->whereKey((int) $submissionId)->first()
-            : null;
+        $source = self::resolveSource($selectedValue, $respondentType);
 
-        if (! $submission) {
+        if (! $source) {
             throw ValidationException::withMessages([
-                'respondent_submission_id' => 'Pengisi kuesioner tidak ditemukan pada jenis responden ini.',
+                'respondent_submission_id' => 'Akun atau pengisi kuesioner tidak ditemukan pada jenis responden ini.',
             ]);
         }
 
-        $data['user_id'] = $submission->user_id;
-        $data['full_name'] = $data['full_name'] ?? $submission->respondent_name;
-        $data['identity_number'] = $data['identity_number'] ?? $submission->identity_number;
-        $data['email'] = $data['email'] ?? $submission->respondent_email;
+        $identity = self::identityFromSource($source);
+
+        $data['user_id'] = $identity['user_id'];
+        $data['full_name'] = filled($data['full_name'] ?? null) ? $data['full_name'] : $identity['full_name'];
+        $data['identity_number'] = filled($data['identity_number'] ?? null) ? $data['identity_number'] : $identity['identity_number'];
+        $data['email'] = filled($data['email'] ?? null) ? $data['email'] : $identity['email'];
 
         return $data;
     }
@@ -161,13 +206,115 @@ class QuestionnaireRespondentSelect
         return in_array($role, ['peserta', 'pengawas', 'pelaksana'], true) ? $role : null;
     }
 
+    /**
+     * Resolve a selected option into a user account (`user:{id}`) or a questionnaire submission
+     * (`submission:{id}`, or a plain numeric id kept for backwards compatibility).
+     */
+    private static function resolveSource(mixed $value, string $respondentType): User|SurveySubmission|null
+    {
+        if (! is_scalar($value)) {
+            return null;
+        }
+
+        $value = (string) $value;
+
+        if (str_starts_with($value, self::USER_PREFIX)) {
+            $userId = substr($value, strlen(self::USER_PREFIX));
+
+            return self::canSelectAccounts() && ctype_digit($userId)
+                ? self::accountsQuery($respondentType)->whereKey((int) $userId)->first()
+                : null;
+        }
+
+        if (str_starts_with($value, self::SUBMISSION_PREFIX)) {
+            $value = substr($value, strlen(self::SUBMISSION_PREFIX));
+        }
+
+        return ctype_digit($value)
+            ? self::respondentsQuery($respondentType)->whereKey((int) $value)->first()
+            : null;
+    }
+
+    /**
+     * @return array{user_id: int|null, full_name: string|null, identity_number: string|null, email: string|null}
+     */
+    private static function identityFromSource(User|SurveySubmission $source): array
+    {
+        if ($source instanceof User) {
+            return [
+                'user_id' => $source->getKey(),
+                'full_name' => $source->name,
+                'identity_number' => $source->identity_number,
+                'email' => $source->email,
+            ];
+        }
+
+        return [
+            'user_id' => $source->user_id,
+            'full_name' => $source->respondent_name,
+            'identity_number' => $source->identity_number,
+            'email' => $source->respondent_email,
+        ];
+    }
+
+    /**
+     * Only Super Admins may add session members directly from registered user accounts.
+     */
+    private static function canSelectAccounts(): bool
+    {
+        $user = auth()->user();
+
+        return $user instanceof User && $user->hasRole('super_admin');
+    }
+
+    /**
+     * Approved user accounts that hold the Spatie role matching the respondent type.
+     *
+     * @return Builder<User>
+     */
+    private static function accountsQuery(string $respondentType): Builder
+    {
+        return User::query()
+            ->where('account_status', 'approved')
+            ->whereHas('roles', fn (Builder $query): Builder => $query->where('name', $respondentType));
+    }
+
+    /**
+     * @param  Builder<User>  $query
+     * @return array<string, string>
+     */
+    private static function accountOptions(Builder $query): array
+    {
+        if (! self::canSelectAccounts()) {
+            return [];
+        }
+
+        return $query
+            ->limit(self::RESULTS_LIMIT)
+            ->get(['users.id', 'users.name', 'users.email', 'users.identity_number'])
+            ->mapWithKeys(fn (User $user): array => [
+                self::USER_PREFIX.$user->getKey() => self::accountLabel($user),
+            ])
+            ->all();
+    }
+
     private static function respondentsQuery(string $respondentType): Builder
     {
         return QuestionnaireRespondentResource::getEloquentQuery()
             ->where('survey_submissions.respondent_type', $respondentType);
     }
 
-    private static function label(SurveySubmission $submission): string
+    private static function accountLabel(User $user): string
+    {
+        return implode(' · ', array_filter([
+            $user->name ?: 'Nama tidak tercatat',
+            IdentityNumberDisplay::forCurrentUser($user->identity_number),
+            $user->email,
+            'Akun terdaftar',
+        ]));
+    }
+
+    private static function submissionLabel(SurveySubmission $submission): string
     {
         return implode(' · ', array_filter([
             $submission->respondent_name ?: 'Nama tidak tercatat',

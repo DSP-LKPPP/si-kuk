@@ -188,6 +188,109 @@ test('admin can add a participant from the questionnaire respondent directory', 
         ->and($member->full_name)->toBe('Responden Direktori');
 });
 
+test('super admin can add a participant from a registered account with the participant role', function (): void {
+    $session = createParticipantTestSession();
+    $admin = createParticipantTestAdmin([
+        'ViewAny:AssessmentSession',
+        'View:AssessmentSession',
+        'Create:AssessmentSession',
+        'ViewAny:AssessmentSessionMember',
+        'Create:AssessmentSessionMember',
+    ], 'super_admin');
+    $participant = User::query()->create([
+        'name' => 'Peserta Berakun',
+        'email' => 'peserta-berakun@example.test',
+        'identity_number' => '317400000031',
+        'password' => 'password',
+        'account_status' => 'approved',
+    ]);
+    $participant->assignRole(Role::findOrCreate('peserta', 'web'));
+
+    Livewire::actingAs($admin)
+        ->test(PesertaRelationManager::class, [
+            'ownerRecord' => $session,
+            'pageClass' => EditAssessmentSession::class,
+        ])
+        ->assertOk()
+        ->callAction(TestAction::make(CreateAction::class)->table(), [
+            'respondent_submission_id' => 'user:'.$participant->id,
+        ])
+        ->assertHasNoFormErrors()
+        ->assertNotified();
+
+    $member = AssessmentSessionMember::query()->sole();
+
+    expect($member->user_id)->toBe($participant->id)
+        ->and($member->role)->toBe('peserta')
+        ->and($member->full_name)->toBe('Peserta Berakun')
+        ->and($member->email)->toBe('peserta-berakun@example.test');
+});
+
+test('accounts without the matching role or approval cannot be added as participants', function (string $roleName, string $accountStatus): void {
+    $session = createParticipantTestSession();
+    $admin = createParticipantTestAdmin([
+        'ViewAny:AssessmentSession',
+        'View:AssessmentSession',
+        'Create:AssessmentSession',
+        'ViewAny:AssessmentSessionMember',
+        'Create:AssessmentSessionMember',
+    ], 'super_admin');
+    $account = User::query()->create([
+        'name' => 'Akun Tidak Valid',
+        'email' => 'akun-tidak-valid@example.test',
+        'password' => 'password',
+        'account_status' => $accountStatus,
+    ]);
+    $account->assignRole(Role::findOrCreate($roleName, 'web'));
+
+    Livewire::actingAs($admin)
+        ->test(PesertaRelationManager::class, [
+            'ownerRecord' => $session,
+            'pageClass' => EditAssessmentSession::class,
+        ])
+        ->callAction(TestAction::make(CreateAction::class)->table(), [
+            'respondent_submission_id' => 'user:'.$account->id,
+            'full_name' => 'Akun Tidak Valid',
+        ])
+        ->assertHasFormErrors(['respondent_submission_id']);
+
+    expect(AssessmentSessionMember::query()->count())->toBe(0);
+})->with([
+    'other role' => ['pengawas', 'approved'],
+    'pending account' => ['peserta', 'pending'],
+]);
+
+test('only super admins can add participants from registered accounts', function (): void {
+    $session = createParticipantTestSession();
+    $admin = createParticipantTestAdmin([
+        'ViewAny:AssessmentSession',
+        'View:AssessmentSession',
+        'Create:AssessmentSession',
+        'ViewAny:AssessmentSessionMember',
+        'Create:AssessmentSessionMember',
+    ]);
+    $participant = User::query()->create([
+        'name' => 'Peserta Berakun Admin',
+        'email' => 'peserta-berakun-admin@example.test',
+        'password' => 'password',
+        'account_status' => 'approved',
+    ]);
+    $participant->assignRole(Role::findOrCreate('peserta', 'web'));
+
+    Livewire::actingAs($admin)
+        ->test(PesertaRelationManager::class, [
+            'ownerRecord' => $session,
+            'pageClass' => EditAssessmentSession::class,
+        ])
+        ->callAction(TestAction::make(CreateAction::class)->table(), [
+            'respondent_submission_id' => 'user:'.$participant->id,
+            'full_name' => 'Peserta Berakun Admin',
+        ])
+        ->assertHasFormErrors(['respondent_submission_id']);
+
+    expect(AssessmentSessionMember::query()->count())->toBe(0);
+});
+
 test('admin can add proctors and organizers from the matching respondent directory', function (string $role, string $name): void {
     $session = createParticipantTestSession();
     $relationManager = $role === 'pengawas'
