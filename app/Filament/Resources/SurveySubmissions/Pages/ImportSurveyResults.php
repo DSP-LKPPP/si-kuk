@@ -175,10 +175,14 @@ class ImportSurveyResults extends Page implements HasForms
     {
         return $schema->statePath('data')->components([
             Section::make('1. Sumber hasil & Data Pelaksana Ujian')
-                ->description('Unggah file hasil kuesioner. Sistem otomatis mengelompokkan dan menghubungkan file Peserta, Pengawas, dan Penyelenggara berdasarkan kombinasi Pelaksana Uji Kompetensi + Tanggal Pelaksanaan + Nama Pengawas + Lokasi.')
+                ->description('Unggah file hasil kuesioner. Sistem otomatis mengelompokkan dan menghubungkan file Peserta, Pengawas, dan Penyelenggara berdasarkan kombinasi Pelaksana Uji Kompetensi + Tanggal Pelaksanaan + Nama Pengawas + Lokasi. Ketiga file boleh diunggah terpisah (satu per satu, urutan bebas).')
                 ->schema([
                     FileUpload::make('file')
-                        ->label('File Peserta (Wajib)')
+                        ->label(fn (Get $get): string => 'File '.match ($get('audience')) {
+                            'pengawas' => 'Pengawas',
+                            'pelaksana' => 'Penyelenggara',
+                            default => 'Peserta',
+                        }.' (Wajib)')
                         ->disk('local')
                         ->directory(fn (Get $get): string => 'riwayat-import-excel/'.now()->format('Y-m').'/'.now()->format('Y-m-d').'/peserta')
                         ->storeFileNamesIn('original_client_filename')
@@ -208,10 +212,10 @@ class ImportSurveyResults extends Page implements HasForms
                         ])
                         ->maxSize(20480)
                         ->required()
-                        ->helperText('Maksimal 20 MB. File Peserta wajib diunggah untuk semua mode.'),
+                        ->helperText('Wajib. Isi sesuai "Template responden" yang dipilih (Peserta / Pengawas / Penyelenggara). Ketiga jenis boleh diimport satu per satu.'),
 
                     FileUpload::make('file_pengawas')
-                        ->label('File Pengawas (Onsite)')
+                        ->label('File Pengawas (Opsional)')
                         ->disk('local')
                         ->directory(fn (Get $get): string => 'riwayat-import-excel/'.now()->format('Y-m').'/'.now()->format('Y-m-d').'/pengawas')
                         ->storeFileNamesIn('original_client_filename_pengawas')
@@ -241,11 +245,10 @@ class ImportSurveyResults extends Page implements HasForms
                         ])
                         ->maxSize(20480)
                         ->visible(fn (Get $get): bool => ($get('delivery_mode') ?? 'online') === 'ujian_daerah')
-                        ->required(fn (Get $get): bool => ($get('delivery_mode') ?? 'online') === 'ujian_daerah')
-                        ->helperText('Wajib untuk mode Ujian Daerah. Maksimal 20 MB. File akan digabungkan otomatis berdasarkan Pelaksana + Tanggal Pelaksanaan.'),
+                        ->helperText('Opsional. Isi bila ingin digabung pada import yang sama. Jika dikosongkan, unggah terpisah lalu klik "Sinkronkan & Hubungkan Relasi Ujian" untuk menautkannya.'),
 
                     FileUpload::make('file_penyelenggara')
-                        ->label('File Penyelenggara (Onsite)')
+                        ->label('File Penyelenggara (Opsional)')
                         ->disk('local')
                         ->directory(fn (Get $get): string => 'riwayat-import-excel/'.now()->format('Y-m').'/'.now()->format('Y-m-d').'/penyelenggara')
                         ->storeFileNamesIn('original_client_filename_penyelenggara')
@@ -275,8 +278,7 @@ class ImportSurveyResults extends Page implements HasForms
                         ])
                         ->maxSize(20480)
                         ->visible(fn (Get $get): bool => ($get('delivery_mode') ?? 'online') === 'ujian_daerah')
-                        ->required(fn (Get $get): bool => ($get('delivery_mode') ?? 'online') === 'ujian_daerah')
-                        ->helperText('Wajib untuk mode Ujian Daerah. Maksimal 20 MB. File akan digabungkan otomatis berdasarkan Pelaksana + Tanggal Pelaksanaan.'),
+                        ->helperText('Opsional. Isi bila ingin digabung pada import yang sama. Jika dikosongkan, unggah terpisah lalu klik "Sinkronkan & Hubungkan Relasi Ujian" untuk menautkannya.'),
                     Select::make('audience')->label('Template responden')->live()->options(['peserta' => 'Peserta', 'pengawas' => 'Pengawas (Khusus Onsite/Daerah)', 'pelaksana' => 'Penyelenggara / Pelaksana (Khusus Onsite/Daerah)'])->native(false)->required(),
                     Select::make('session_mode')
                         ->label('Penempatan Sesi Ujian')
@@ -289,7 +291,7 @@ class ImportSurveyResults extends Page implements HasForms
                         ->live()
                         ->native(false)
                         ->required()
-                        ->helperText('Otomatis menyatukan 3 file Excel (Peserta, Pengawas, Penyelenggara) yang memiliki Pelaksana, Tanggal Pelaksanaan, dan Nama Pengawas yang sama.'),
+                        ->helperText('Menentukan ke mana hasil import ditempatkan. "Otomatis per Ujian" membuat/mencocokkan Sesi Ujian dari Pelaksana + Tanggal Pelaksanaan + Pengawas + Lokasi, sehingga file Peserta/Pengawas/Penyelenggara yang datanya sama otomatis masuk ke sesi yang sama.'),
                     Select::make('assessment_session_id')
                         ->label('Data Pelaksana Ujian Tujuan')
                         ->options(fn (): array => AssessmentSession::query()->orderByDesc('id')->pluck('name', 'id')->all())
@@ -380,18 +382,10 @@ class ImportSurveyResults extends Page implements HasForms
         try {
             $state = array_merge($this->data ?? [], $this->form->getState());
             $deliveryMode = $state['delivery_mode'] ?? 'online';
-            
+
             // Validate required files based on delivery mode
             if (! ($state['file'] ?? null)) {
-                throw new \RuntimeException('File Peserta wajib diunggah.');
-            }
-            if ($deliveryMode === 'ujian_daerah') {
-                if (! ($state['file_pengawas'] ?? null)) {
-                    throw new \RuntimeException('File Pengawas wajib diunggah untuk mode Ujian Daerah.');
-                }
-                if (! ($state['file_penyelenggara'] ?? null)) {
-                    throw new \RuntimeException('File Penyelenggara wajib diunggah untuk mode Ujian Daerah.');
-                }
+                throw new \RuntimeException('File hasil kuesioner wajib diunggah.');
             }
 
             // Inspect the main file (Peserta)
@@ -400,8 +394,8 @@ class ImportSurveyResults extends Page implements HasForms
             $this->preview = $inspected;
             unset($this->preview['rows']);
             $this->preview['path'] = self::pathFromState($state['file']);
-            $this->preview['path_pengawas'] = $deliveryMode === 'ujian_daerah' ? self::pathFromState($state['file_pengawas']) : null;
-            $this->preview['path_penyelenggara'] = $deliveryMode === 'ujian_daerah' ? self::pathFromState($state['file_penyelenggara']) : null;
+            $this->preview['path_pengawas'] = $deliveryMode === 'ujian_daerah' ? self::pathFromState($state['file_pengawas'] ?? null) : null;
+            $this->preview['path_penyelenggara'] = $deliveryMode === 'ujian_daerah' ? self::pathFromState($state['file_penyelenggara'] ?? null) : null;
             $this->hasPreview = true;
             $this->previewDialogOpen = true;
             $this->previewDialogMinimized = false;
@@ -560,19 +554,13 @@ class ImportSurveyResults extends Page implements HasForms
             if ($filePath === '') {
                 throw new \RuntimeException('File Peserta tidak ditemukan. Unggah file lalu klik Preview hasil sebelum import.');
             }
-            
-            // Prepare files array for service
-            $files = [
+
+            // Prepare files array for service; only include files that were actually uploaded
+            $files = array_filter([
                 'peserta' => $filePath,
-            ];
-            if ($deliveryMode === 'ujian_daerah') {
-                $files['pengawas'] = self::pathFromState($state['file_pengawas'] ?? null);
-                $files['penyelenggara'] = self::pathFromState($state['file_penyelenggara'] ?? null);
-                
-                if ($files['pengawas'] === '' || $files['penyelenggara'] === '') {
-                    throw new \RuntimeException('File Pengawas atau Penyelenggara tidak ditemukan.');
-                }
-            }
+                'pengawas' => $deliveryMode === 'ujian_daerah' ? self::pathFromState($state['file_pengawas'] ?? null) : '',
+                'penyelenggara' => $deliveryMode === 'ujian_daerah' ? self::pathFromState($state['file_penyelenggara'] ?? null) : '',
+            ], fn (string $path): bool => $path !== '');
 
             $verifiedInspection = SurveyResultImportService::inspect($filePath, 'local');
             $oldCleaningProfiles = $this->preview['cleaning_profiles'] ?? [];

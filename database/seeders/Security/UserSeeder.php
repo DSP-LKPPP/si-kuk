@@ -18,7 +18,7 @@ class UserSeeder extends Seeder
      * Hanya digunakan ketika akun belum ada. Password akun existing
      * tidak akan ditimpa saat seeder dijalankan ulang.
      */
-    private const DEFAULT_PASSWORD = 'KuisUjiKompetensi@2026!';
+    private const DEFAULT_PASSWORD = 'password';
 
     public function run(): void
     {

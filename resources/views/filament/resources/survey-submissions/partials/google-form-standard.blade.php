@@ -106,7 +106,7 @@
                     <span>4. Lokasi Pelaksanaan (TUK)</span>
                 </div>
                 <p class="text-xs text-slate-500 dark:text-slate-400">
-                    Unggah file <strong>Peserta</strong>, <strong>Pengawas</strong>, dan <strong>Penyelenggara</strong> secara terpisah (urutan bebas). Sistem otomatis menyatukan ketiganya ke Sesi Ujian yang sama berdasarkan kesamaan <em>Pelaksana + Tanggal Pelaksanaan</em> serta menautkan <em>Pengawas</em> dengan <em>Peserta yang memilih nama pengawas tersebut</em>.
+                    Unggah file <strong>Peserta</strong>, <strong>Pengawas</strong>, dan <strong>Penyelenggara</strong> — boleh sekaligus dalam satu import, boleh juga <strong>satu per satu</strong> (urutan bebas). Sistem otomatis menyatukan ketiganya ke Sesi Ujian yang sama berdasarkan kesamaan <em>Pelaksana + Tanggal Pelaksanaan</em> serta menautkan <em>Pengawas</em> dengan <em>Peserta yang memilih nama pengawas tersebut</em>. Bila diunggah terpisah, klik <strong>Sinkronkan &amp; Hubungkan Relasi Ujian</strong> setelah semua file masuk.
                 </p>
             </div>
 

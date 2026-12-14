@@ -761,8 +761,8 @@
                                                                 ✓ Terapkan sesuai data asli
                                                             </button>
                                                             @if(!empty($profile['can_autofix_date']))
-                                                                <button type="button" class="import-autofix-btn" wire:click="autoFixDateColumn({{ $profileIndex }})">
-                                                                    ⚡ Format ke YYYY-MM-DD
+                                                                <button type="button" class="import-autofix-btn" wire:click="autoFixDateColumn({{ $profileIndex }})" title="Normalisasi semua variasi format tanggal pada kolom ini (termasuk yang ada jam/pukul/WIB, tanda kurung, atau pemisah spasi) ke format standar YYYY-MM-DD">
+                                                                    🧹 Normalisasi Tanggal → YYYY-MM-DD
                                                                 </button>
                                                             @endif
                                                             @if(!empty($profile['can_automatch_choices']))

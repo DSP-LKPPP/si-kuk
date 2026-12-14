@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\AssessmentSession;
+use App\Models\SurveyImportBatch;
 use App\Services\AccountLinkingService;
 use App\Services\SurveyFormImportService;
 use App\Services\SurveyResultImportService;
@@ -302,6 +303,50 @@ CSV;
         ->and($secondSession->metadata['exam_relations'][0]['is_fully_linked'] ?? false)->toBeTrue();
 });
 
+test('runs the single file path when only one onsite file is uploaded instead of failing multi file merge', function () {
+    Storage::fake('local');
+
+    $pengawasCsv = <<<'CSV'
+Timestamp,Tanggal Pelaksanaan,Pengawas Ujian,Pelaksana Uji Kompetensi,Lokasi Pelaksanaan,Peserta Sertifikasi membawa Identitas Diri Asli
+2025-04-11 15:00:00,2025-04-11,Laksamana,Balai Diklat Aparatur KKP,TUK BDA Sukamandi,Iya
+CSV;
+
+    Storage::disk('local')->put('single-pengawas.csv', $pengawasCsv);
+
+    $inspection = SurveyResultImportService::inspect('single-pengawas.csv');
+    $questions = array_values(array_filter(
+        $inspection['questions'],
+        fn (array $q): bool => ! SurveyResultImportService::isNonQuestionHeader((string) $q['label']),
+    ));
+    $form = SurveyResultImportService::createFormFromResultImport([
+        'name' => 'Form Pengawas Tunggal',
+        'audience' => 'pengawas',
+        'questions' => $questions,
+        'filename' => 'single-pengawas.csv',
+    ]);
+    $version = $form->versions()->orderByDesc('version')->first();
+    $mapping = SurveyResultImportService::buildMapping($inspection['headers'], $version, 'pengawas');
+
+    $batch = SurveyImportBatch::create([
+        'original_filename' => 'single-pengawas.csv',
+        'disk' => 'local',
+        'path' => 'single-pengawas.csv',
+        'status' => 'queued',
+        'options' => [
+            'files' => ['peserta' => 'single-pengawas.csv'],
+            'session_mode' => 'split_by_execution',
+            'delivery_mode' => 'ujian_daerah',
+            'audience' => 'pengawas',
+        ],
+    ]);
+
+    SurveyResultImportService::processBatch($batch, $form, $mapping, null, 'pengawas');
+
+    expect($batch->fresh()->status)->toBe('completed')
+        ->and($batch->fresh()->success_rows)->toBe(1)
+        ->and(AssessmentSession::query()->count())->toBe(1);
+});
+
 test('rolls back an import batch and cleans up submissions, answers, issues, and auto-created sessions', function () {
     Storage::fake('local');
 
@@ -486,7 +531,21 @@ test('auto-corrects compact dates like 22Jan, official acronyms like IAPI LKPP T
         ->and(SurveyResultImportService::parseDate('17Agst2025')?->format('Y-m-d'))->toBe('2025-08-17')
         ->and(SurveyResultImportService::parseDate('Senin, 22 Jan 2026')?->format('Y-m-d'))->toBe('2026-01-22');
 
-    // 2. Singkatan resmi instansi / organisasi (IAPI, LKPP, TNI AU, TNI AD, TNI AL)
+    // 2. Tanggal dengan waktu (pukul/jam/WIB) dan variasi format
+    expect(SurveyResultImportService::parseDate('22/01/2026 08:00', 2026)?->format('Y-m-d'))->toBe('2026-01-22')
+        ->and(SurveyResultImportService::parseDate('22/1/2026 08:00', 2026)?->format('Y-m-d'))->toBe('2026-01-22')
+        ->and(SurveyResultImportService::parseDate('22/01/2026 08:00:00', 2026)?->format('Y-m-d'))->toBe('2026-01-22')
+        ->and(SurveyResultImportService::parseDate('22 Januari 2026 pukul 08.00', 2026)?->format('Y-m-d'))->toBe('2026-01-22')
+        ->and(SurveyResultImportService::parseDate('22 Januari 2026 jam 08.00', 2026)?->format('Y-m-d'))->toBe('2026-01-22')
+        ->and(SurveyResultImportService::parseDate('22/01/2026 (Senin)', 2026)?->format('Y-m-d'))->toBe('2026-01-22');
+
+    // 3. Format spasi dan underscore
+    expect(SurveyResultImportService::parseDate('22_01_2026', 2026)?->format('Y-m-d'))->toBe('2026-01-22')
+        ->and(SurveyResultImportService::parseDate('22 01 26', 2026)?->format('Y-m-d'))->toBe('2026-01-22')
+        ->and(SurveyResultImportService::parseDate('22 01 2026', 2026)?->format('Y-m-d'))->toBe('2026-01-22')
+        ->and(SurveyResultImportService::parseDate('2026 01 22', 2026)?->format('Y-m-d'))->toBe('2026-01-22');
+
+    // 4. Singkatan resmi instansi / organisasi (IAPI, LKPP, TNI AU, TNI AD, TNI AL)
     expect(SurveyResultImportService::normalizeOrganizerName('Iapi'))->toBe('IAPI')
         ->and(SurveyResultImportService::normalizeOrganizerName('Lkpp'))->toBe('LKPP')
         ->and(SurveyResultImportService::normalizeOrganizerName('TNI Au'))->toBe('TNI AU')

@@ -1056,8 +1056,8 @@ class SurveyResultImportService
         $files = $batchOptions['files'] ?? [];
         $deliveryMode = (string) ($batchOptions['delivery_mode'] ?? 'online');
 
-        // Handle multi-file import for ujian_daerah mode
-        if ($deliveryMode === 'ujian_daerah' && ! empty($files)) {
+        // Gabung multi-file hanya bila file utama adalah daftar Peserta (basis merge) dan ada file pendamping
+        if ($deliveryMode === 'ujian_daerah' && $audience === 'peserta' && count($files) > 1) {
             self::processMultiFileBatch(
                 $batch,
                 $form,
@@ -3506,20 +3506,46 @@ class SurveyResultImportService
             return null;
         }
 
-        // Excel serial date (e.g. 45231)
-        if (is_numeric($value) && (float) $value > 20000 && (float) $value < 100000) {
-            return Carbon::create(1899, 12, 30)->addDays((int) floor((float) $value));
-        }
-
-        // Bersihkan awalan nama hari / kata "tanggal" / "tgl" (misal: "Senin, 22Jan2026" atau "Tgl 22 Jan")
-        $cleaned = (string) preg_replace(
+        // --- Step 1: Remove day-name prefix (original case, before lowercasing) ---
+        // e.g. "Senin, 22 Januari 2026" → "22 Januari 2026", "Tgl 22 Jan" → "22 Jan"
+        $afterDayPrefix = (string) preg_replace(
             '/^(?:hari\s+)?(?:senin|selasa|rabu|kamis|jum\'?at|sabtu|minggu|ahad)?[\s,\-\.]*(?:tanggal|tgl\.?)?\s*/iu',
             '',
             $value,
         );
+
+        // --- Step 2: Normalisasi pra-pesan: strip time suffix, parenthetical, underscore, collapse spaces ---
+        // Work on the value after day-prefix removal, lowercased
+        $cleaned = strtolower($afterDayPrefix);
+        // 2a) Remove time suffixes: "pukul", "jam", "WIB", and patterns like "08:00", "08.00", "08:00:00"
+        $cleaned = (string) preg_replace(
+            '/\b(pukul|jam|wib)\b\s*/i',
+            '',
+            $cleaned,
+        );
+        $cleaned = (string) preg_replace(
+            '/\b\d{1,2}[:\.]\d{2}(?::\d{2})?\b\s*/',
+            '',
+            $cleaned,
+        );
+        // 2b) Remove parenthetical content like "(Senin)", "(hari)" - already removed day-prefix but keep for safety
+        $cleaned = (string) preg_replace(
+            '/\s*\([^)]*\)\s*/',
+            ' ',
+            $cleaned,
+        );
+        // 2c) Convert underscore to space (handles "22_01_2026")
+        $cleaned = str_replace('_', ' ', $cleaned);
+        // 2d) Collapse multiple spaces
+        $cleaned = (string) preg_replace('/\s+/', ' ', $cleaned);
         $cleaned = trim($cleaned);
         if ($cleaned === '') {
-            $cleaned = $value;
+            $cleaned = strtolower($value);
+        }
+
+        // Excel serial date (e.g. 45231)
+        if (is_numeric($value) && (float) $value > 20000 && (float) $value < 100000) {
+            return Carbon::create(1899, 12, 30)->addDays((int) floor((float) $value));
         }
 
         $normalizeYear = static function (?string $rawYr) use ($fallbackYear): int {
@@ -3551,6 +3577,31 @@ class SurveyResultImportService
             // Fallback bila format AS MM/DD/YYYY (contoh: 01/26/2026)
             if (checkdate($first, $second, $year)) {
                 return Carbon::create($year, $first, $second)->startOfDay();
+            }
+        }
+
+        // Space-separated: DD MM YYYY atau YYYY MM DD (misal: "22 01 2026", "2026 01 22")
+        if (preg_match('/^(\d{1,2})\s+(\d{1,2})\s+(\d{2,4})$/', $cleaned, $matches) === 1) {
+            $first = (int) $matches[1];
+            $second = (int) $matches[2];
+            $year = $normalizeYear($matches[3]);
+            // Coba DD MM YYYY dulu
+            if (checkdate($second, $first, $year)) {
+                return Carbon::create($year, $second, $first)->startOfDay();
+            }
+            // Fallback YYYY MM DD
+            if (checkdate($first, $second, $year)) {
+                return Carbon::create($year, $first, $second)->startOfDay();
+            }
+        }
+
+        // Space-separated year-first: YYYY MM DD (misal: "2026 01 22")
+        if (preg_match('/^(\d{4})\s+(\d{1,2})\s+(\d{1,2})$/', $cleaned, $matches) === 1) {
+            $year = $normalizeYear($matches[1]);
+            $month = (int) $matches[2];
+            $day = (int) $matches[3];
+            if (checkdate($month, $day, $year)) {
+                return Carbon::create($year, $month, $day)->startOfDay();
             }
         }
 
@@ -3638,6 +3689,17 @@ class SurveyResultImportService
             return 'Excel Serial Date';
         }
 
+        // Buang penanda waktu / keterangan dalam kurung agar format tetap terdeteksi
+        $value = trim((string) preg_replace(
+            ['/\b(pukul|jam|wib)\b\s*/i', '/\b\d{1,2}[:\.]\d{2}(?::\d{2})?\b\s*/', '/\s*\([^)]*\)\s*/'],
+            ['', '', ' '],
+            $value,
+        ));
+
+        if ($value === '') {
+            return null;
+        }
+
         if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $value)) {
             return 'YYYY-MM-DD (ISO)';
         }
@@ -3652,6 +3714,14 @@ class SurveyResultImportService
 
         if (preg_match('/^\d{4}\/\d{1,2}\/\d{1,2}$/', $value)) {
             return 'YYYY/MM/DD';
+        }
+
+        if (preg_match('/^\d{1,2}[\s_]\d{1,2}[\s_]\d{2,4}$/', $value)) {
+            return 'DD MM YYYY (pemisah spasi)';
+        }
+
+        if (preg_match('/^\d{4}[\s_]\d{1,2}[\s_]\d{1,2}$/', $value)) {
+            return 'YYYY MM DD (pemisah spasi)';
         }
 
         if (preg_match('/^\d{1,2}[a-zA-Z]{3,10}\d{0,4}$/u', $value)) {
