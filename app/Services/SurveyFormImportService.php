@@ -5,12 +5,46 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Models\SurveyForm;
+use App\Support\OtherChoiceAnswer;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use RuntimeException;
 
 class SurveyFormImportService
 {
+    /**
+     * Nama tab opsional pada file .xlsx yang menjelaskan jenis setiap kolom.
+     */
+    public const STRUCTURE_SHEET = 'Struktur Form';
+
+    /**
+     * Penulisan jenis pertanyaan yang dikenali pada kolom "Jenis" sheet Struktur Form
+     * (istilah Google Form berbahasa Indonesia, istilah aplikasi, dan kode tipe).
+     *
+     * @var array<string, string>
+     */
+    public const STRUCTURE_TYPES = [
+        'jawaban singkat' => 'text', 'teks singkat' => 'text', 'isian singkat' => 'text', 'uraian singkat' => 'text', 'text' => 'text',
+        'paragraf' => 'textarea', 'uraian' => 'textarea', 'textarea' => 'textarea',
+        'pilihan ganda' => 'radio', 'radio' => 'radio',
+        'kotak centang' => 'checkbox', 'checkbox' => 'checkbox',
+        'drop-down' => 'select', 'dropdown' => 'select', 'select' => 'select',
+        'skala linier' => 'linear_scale', 'skala linear' => 'linear_scale', 'linear_scale' => 'linear_scale',
+        'rating' => 'rating',
+        'kisi pilihan ganda' => 'multiple_grid', 'petak pilihan ganda' => 'multiple_grid', 'multiple_grid' => 'multiple_grid',
+        'kisi kotak centang' => 'checkbox_grid', 'petak kotak centang' => 'checkbox_grid', 'checkbox_grid' => 'checkbox_grid',
+        'tanggal' => 'date', 'date' => 'date',
+        'waktu' => 'time', 'time' => 'time',
+        'angka' => 'number', 'number' => 'number',
+    ];
+
+    /**
+     * Jenis pada sheet Struktur Form yang tidak dijadikan pertanyaan (sudah diisi lewat isian bawaan sistem).
+     *
+     * @var array<int, string>
+     */
+    public const STRUCTURE_IGNORED_TYPES = ['data identitas', 'identitas', 'otomatis google form', 'abaikan', 'timestamp'];
+
     public static function inspect(string $path, string $disk = 'local', int $sampleRows = 12): array
     {
         $absolute = Storage::disk($disk)->path($path);
@@ -42,21 +76,283 @@ class SurveyFormImportService
             }
         }
 
+        $structure = $extension === 'xlsx' ? self::readStructure($absolute) : [];
+
         $questions = [];
         foreach ($headers as $index => $header) {
             if ($header === '') {
                 continue;
             }
             $values = array_values(array_filter(array_map(fn ($row) => $row[$index] ?? '', $dataRows), fn ($v) => $v !== ''));
-            $questions[] = self::inferQuestion($header, $values);
+            $question = self::structureQuestionFor($header, $structure) ?? self::inferQuestion($header, $values);
+            $question['include'] ??= ! SurveyResultImportService::isNonQuestionHeader($header);
+            $questions[] = self::withSuggestedPlaceholder($question);
         }
 
         return [
             'headers' => $headers,
             'sample_rows' => array_slice($dataRows, 0, $sampleRows),
             'total_rows' => count($dataRows),
-            'questions' => $questions,
+            'questions' => self::groupGridQuestions($questions),
+            'uses_structure_sheet' => $structure !== [],
         ];
+    }
+
+    /**
+     * Baca sheet "Struktur Form" (bila ada) yang menjelaskan jenis tiap kolom:
+     * jenis pertanyaan, pilihan, opsi "Lainnya", skala, placeholder, dan bagian.
+     *
+     * @return array<string, array<string, string>> Kunci: judul kolom yang dinormalisasi.
+     */
+    public static function readStructure(string $absolutePath): array
+    {
+        $sheetEntry = self::xlsxSheetEntry($absolutePath, self::STRUCTURE_SHEET);
+        if ($sheetEntry === null) {
+            return [];
+        }
+
+        $rows = self::readXlsx($absolutePath, $sheetEntry);
+        $headerIndex = null;
+        foreach ($rows as $index => $row) {
+            if (in_array('kolom', array_map(static fn ($value): string => Str::lower(trim((string) $value)), $row), true)) {
+                $headerIndex = $index;
+
+                break;
+            }
+        }
+        if ($headerIndex === null) {
+            return [];
+        }
+
+        $columns = array_map(static fn ($value): string => Str::lower(trim((string) $value)), $rows[$headerIndex]);
+        $structure = [];
+        foreach (array_slice($rows, $headerIndex + 1) as $row) {
+            $entry = [];
+            foreach ($columns as $position => $column) {
+                if ($column !== '') {
+                    $entry[$column] = trim((string) ($row[$position] ?? ''));
+                }
+            }
+            $label = $entry['kolom'] ?? '';
+            if ($label !== '') {
+                $structure[self::structureKey($label)] = $entry;
+            }
+        }
+
+        return $structure;
+    }
+
+    /**
+     * Terapkan definisi sheet "Struktur Form" ke satu kolom tanpa menggabungkan kolom kisi,
+     * sehingga tetap satu pertanyaan per kolom (dipakai import hasil).
+     *
+     * @param  array<string, mixed>  $inferred
+     * @param  array<string, array<string, string>>  $structure
+     * @return array<string, mixed>
+     */
+    public static function applyStructureToColumn(string $header, array $inferred, array $structure): array
+    {
+        $question = self::structureQuestionFor($header, $structure);
+        if ($question === null) {
+            return $inferred;
+        }
+
+        if (in_array($question['type'], ['multiple_grid', 'checkbox_grid'], true)) {
+            $question['type'] = $question['type'] === 'checkbox_grid' ? 'checkbox' : 'radio';
+            $question['options'] = array_column($question['config']['grid_columns'] ?? [], 'label');
+            unset($question['config']['grid_rows'], $question['config']['grid_columns']);
+        }
+
+        return $question;
+    }
+
+    /**
+     * @param  array<string, array<string, string>>  $structure
+     * @return array<string, mixed>|null
+     */
+    private static function structureQuestionFor(string $header, array $structure): ?array
+    {
+        $entry = $structure[self::structureKey($header)] ?? null;
+        if ($entry === null) {
+            return null;
+        }
+
+        $typeText = Str::lower(trim($entry['jenis'] ?? ''));
+        $type = self::STRUCTURE_TYPES[$typeText] ?? null;
+        $isIgnored = in_array($typeText, self::STRUCTURE_IGNORED_TYPES, true);
+        if ($type === null && ! $isIgnored) {
+            return null;
+        }
+        $type ??= 'text';
+
+        $options = array_values(array_filter(
+            array_map('trim', preg_split('/\s*[|\n]\s*/', $entry['pilihan'] ?? '') ?: []),
+            static fn (string $option): bool => $option !== '',
+        ));
+
+        $config = [];
+        if (in_array($type, ['text', 'textarea', 'number'], true) && ($entry['placeholder'] ?? '') !== '') {
+            $config['placeholder'] = $entry['placeholder'];
+        }
+        if (in_array($type, OtherChoiceAnswer::CHOICE_TYPES, true) && self::isTruthy($entry['opsi lainnya'] ?? '')) {
+            $config['allow_other'] = true;
+            if (($entry['placeholder'] ?? '') !== '') {
+                $config['other_placeholder'] = $entry['placeholder'];
+            }
+        }
+        if ($type === 'linear_scale') {
+            $minimum = is_numeric($entry['skala min'] ?? null) ? (int) $entry['skala min'] : (is_numeric($options[0] ?? null) ? (int) $options[0] : 1);
+            $maximum = is_numeric($entry['skala maks'] ?? null) ? (int) $entry['skala maks'] : (is_numeric(end($options) ?: null) ? (int) end($options) : 5);
+            $config += [
+                'scale_min' => $minimum,
+                'scale_max' => max($maximum, $minimum + 1),
+                'min_label' => $entry['label min'] ?? '',
+                'max_label' => $entry['label maks'] ?? '',
+            ];
+            $options = [];
+        }
+
+        if (in_array($type, ['multiple_grid', 'checkbox_grid'], true)) {
+            $rowLabel = self::splitGridHeader($header)[1] ?? $header;
+            $config['grid_rows'] = [['label' => $rowLabel]];
+            $config['grid_columns'] = array_map(static fn (string $option): array => ['label' => $option], $options);
+            $options = [];
+        }
+
+        return [
+            'label' => $header,
+            'type' => $type,
+            'is_required' => self::isTruthy($entry['wajib'] ?? ''),
+            'options' => $options,
+            'config' => $config,
+            'help_text' => ($entry['deskripsi'] ?? '') !== '' ? $entry['deskripsi'] : null,
+            'section' => ($entry['bagian'] ?? '') !== '' && $entry['bagian'] !== '-' ? $entry['bagian'] : null,
+            'section_description' => ($entry['keterangan bagian'] ?? '') !== '' ? $entry['keterangan bagian'] : null,
+            'include' => ! $isIgnored,
+        ];
+    }
+
+    /**
+     * Gabungkan kolom ekspor Google Form "Pertanyaan [Baris]" menjadi satu pertanyaan kisi.
+     *
+     * @param  array<int, array<string, mixed>>  $questions
+     * @return array<int, array<string, mixed>>
+     */
+    private static function groupGridQuestions(array $questions): array
+    {
+        $grouped = [];
+        $openGroupIndex = null;
+
+        foreach ($questions as $question) {
+            $config = is_array($question['config'] ?? null) ? $question['config'] : [];
+            $parts = self::splitGridHeader((string) ($question['label'] ?? ''));
+            $isStructuredGrid = in_array($question['type'] ?? '', ['multiple_grid', 'checkbox_grid'], true);
+            $isInferredGrid = ! $isStructuredGrid && $parts !== null && in_array($question['type'] ?? '', ['radio', 'select', 'checkbox'], true);
+
+            if ($parts === null || (! $isStructuredGrid && ! $isInferredGrid)) {
+                $grouped[] = $question;
+                $openGroupIndex = null;
+
+                continue;
+            }
+
+            [$baseLabel, $rowLabel] = $parts;
+            $gridType = $isStructuredGrid ? $question['type'] : (($question['type'] ?? '') === 'checkbox' ? 'checkbox_grid' : 'multiple_grid');
+            $columns = $isStructuredGrid
+                ? array_column($config['grid_columns'] ?? [], 'label')
+                : array_values(array_map('strval', $question['options'] ?? []));
+
+            $previous = $openGroupIndex !== null ? $grouped[$openGroupIndex] : null;
+            if ($previous !== null && $previous['label'] === $baseLabel && $previous['type'] === $gridType) {
+                $grouped[$openGroupIndex]['config']['grid_rows'][] = ['label' => $rowLabel];
+                $existingColumns = array_column($grouped[$openGroupIndex]['config']['grid_columns'], 'label');
+                foreach ($columns as $column) {
+                    if (! in_array($column, $existingColumns, true)) {
+                        $grouped[$openGroupIndex]['config']['grid_columns'][] = ['label' => $column];
+                    }
+                }
+                $grouped[$openGroupIndex]['is_required'] = $grouped[$openGroupIndex]['is_required'] || (bool) ($question['is_required'] ?? false);
+
+                continue;
+            }
+
+            unset($config['grid_rows'], $config['grid_columns']);
+            $grouped[] = array_merge($question, [
+                'label' => $baseLabel,
+                'type' => $gridType,
+                'options' => [],
+                'config' => $config + [
+                    'grid_rows' => [['label' => $rowLabel]],
+                    'grid_columns' => array_map(static fn (string $column): array => ['label' => $column], $columns),
+                ],
+            ]);
+            $openGroupIndex = array_key_last($grouped);
+        }
+
+        return $grouped;
+    }
+
+    /**
+     * @return array{0: string, 1: string}|null
+     */
+    private static function splitGridHeader(string $header): ?array
+    {
+        if (preg_match('/^(.+?)\s*\[([^\[\]]+)\]\s*$/u', trim($header), $matches) !== 1) {
+            return null;
+        }
+
+        return [trim($matches[1]), trim($matches[2])];
+    }
+
+    /**
+     * Placeholder bawaan untuk jawaban singkat, paragraf, dan angka bila file tidak menentukannya.
+     *
+     * @param  array<string, mixed>  $question
+     * @return array<string, mixed>
+     */
+    private static function withSuggestedPlaceholder(array $question): array
+    {
+        $type = (string) ($question['type'] ?? 'text');
+        $config = is_array($question['config'] ?? null) ? $question['config'] : [];
+        if (! in_array($type, ['text', 'textarea', 'number'], true) || filled($config['placeholder'] ?? null)) {
+            return $question;
+        }
+
+        $config['placeholder'] = self::suggestedPlaceholder((string) ($question['label'] ?? ''), $type);
+        $question['config'] = $config;
+
+        return $question;
+    }
+
+    public static function suggestedPlaceholder(string $label, string $type): string
+    {
+        $normalized = Str::lower(trim(strip_tags($label)));
+
+        return match (true) {
+            str_contains($normalized, 'nik') || str_contains($normalized, 'nip') => 'Contoh: 3201xxxxxxxxxxxx (NIK 16 digit) atau NIP 18 digit',
+            str_contains($normalized, 'usia') || str_contains($normalized, 'umur') => 'Contoh: 35',
+            str_contains($normalized, 'nama lengkap') || $normalized === 'nama' => 'Tulis nama lengkap tanpa gelar',
+            str_contains($normalized, 'pengawas') => 'Tulis nama pengawas ujian',
+            str_contains($normalized, 'fasilitator') || str_contains($normalized, 'pengajar') => 'Tulis nama pengajar/fasilitator pelatihan',
+            str_contains($normalized, 'pelaksana uji kompetensi') || $normalized === 'pelaksana' => 'Tulis nama lembaga pelaksana uji kompetensi',
+            str_contains($normalized, 'lokasi') || str_contains($normalized, 'tempat') => 'Contoh: nama gedung/ruang ujian dan kota',
+            str_contains($normalized, 'instansi') => 'Tulis nama instansi asal Anda',
+            str_contains($normalized, 'masukan') || str_contains($normalized, 'saran') => 'Tuliskan masukan atau saran Anda untuk perbaikan layanan…',
+            str_contains($normalized, 'email') || str_contains($normalized, 'surel') => 'Contoh: nama@instansi.go.id',
+            $type === 'number' => 'Masukkan angka…',
+            $type === 'textarea' => 'Tulis jawaban Anda di sini…',
+            default => 'Ketik jawaban singkat Anda…',
+        };
+    }
+
+    private static function structureKey(string $label): string
+    {
+        return Str::lower(trim((string) preg_replace('/\s+/u', ' ', $label)));
+    }
+
+    private static function isTruthy(string $value): bool
+    {
+        return in_array(Str::lower(trim($value)), ['ya', 'iya', 'yes', 'y', 'true', '1', 'wajib'], true);
     }
 
     public static function readData(string $path, string $disk = 'local'): array
@@ -118,19 +414,54 @@ class SurveyFormImportService
                 'is_required' => (bool) ($question['is_required'] ?? false),
                 'config' => is_array($question['config'] ?? null) ? $question['config'] : [],
                 'options' => array_values(array_filter(array_map(static fn ($label): array => ['label' => self::toString(is_array($label) && array_key_exists('label', $label) ? $label['label'] : $label)], is_array($question['options'] ?? null) ? $question['options'] : []), static fn (array $option): bool => $option['label'] !== '')),
+                'section' => self::toNullableString($question['section'] ?? null),
+                'section_description' => self::toNullableString($question['section_description'] ?? null),
             ];
         }, $questions));
 
-        $sections = self::groupQuestionsIntoSections(
-            $normalizedQuestions,
-            $audience,
-            self::toString($data['section_title'] ?? null, 'Pertanyaan hasil import'),
-            'Diimpor dari file '.self::toString($data['filename'] ?? null, 'Excel/CSV').'.',
-        );
+        $defaultSectionTitle = self::toString($data['section_title'] ?? null, 'Pertanyaan hasil import');
+        $defaultSectionDescription = 'Diimpor dari file '.self::toString($data['filename'] ?? null, 'Excel/CSV').'.';
+        $hasExplicitSections = collect($normalizedQuestions)->contains(static fn (array $question): bool => $question['section'] !== null);
+
+        $sections = $hasExplicitSections
+            ? self::sectionsFromExplicitTitles($normalizedQuestions, $defaultSectionTitle, $defaultSectionDescription)
+            : self::groupQuestionsIntoSections(
+                array_map(static fn (array $question): array => array_diff_key($question, ['section' => true, 'section_description' => true]), $normalizedQuestions),
+                $audience,
+                $defaultSectionTitle,
+                $defaultSectionDescription,
+            );
 
         SurveyFormBuilder::saveSections($form, $sections, recordActivity: true);
 
         return $form;
+    }
+
+    /**
+     * Susun bagian sesuai urutan nama bagian yang ditulis pada file (sheet Struktur Form).
+     *
+     * @param  array<int, array<string, mixed>>  $questions
+     * @return array<int, array{title: string, description: string, questions: array<int, array<string, mixed>>}>
+     */
+    private static function sectionsFromExplicitTitles(array $questions, string $defaultTitle, string $defaultDescription): array
+    {
+        $sections = [];
+        foreach ($questions as $question) {
+            $title = $question['section'] ?? $defaultTitle;
+            $description = $question['section_description'] ?? ($question['section'] === null ? $defaultDescription : '');
+            unset($question['section'], $question['section_description']);
+
+            $lastIndex = array_key_last($sections);
+            if ($lastIndex !== null && $sections[$lastIndex]['title'] === $title) {
+                $sections[$lastIndex]['questions'][] = $question;
+
+                continue;
+            }
+
+            $sections[] = ['title' => $title, 'description' => $description, 'questions' => [$question]];
+        }
+
+        return $sections;
     }
 
     /**
@@ -498,6 +829,15 @@ class SurveyFormImportService
             $options = $displayValues;
         }
 
+        if ($type === 'text') {
+            $longestAnswer = $displayValues === [] ? 0 : max(array_map('mb_strlen', $displayValues));
+            if (str_contains($headerLower, 'diisi dengan angka') || (($effectiveValues === []) && (str_starts_with($headerLower, 'usia') || str_starts_with($headerLower, 'umur')))) {
+                $type = 'number';
+            } elseif (str_contains($headerLower, 'masukan') || str_contains($headerLower, 'saran') || str_contains($headerLower, 'uraian') || $longestAnswer > 120) {
+                $type = 'textarea';
+            }
+        }
+
         return [
             'label' => $header,
             'type' => $type,
@@ -592,9 +932,46 @@ class SurveyFormImportService
         return $rows;
     }
 
-    private static function readXlsx(string $path): array
+    /**
+     * Cari berkas XML sheet berdasarkan nama tab (misalnya "Struktur Form").
+     */
+    private static function xlsxSheetEntry(string $path, string $sheetName): ?string
     {
-        $sheetXml = self::readZipEntry($path, 'xl/worksheets/sheet1.xml');
+        $workbookXml = self::readZipEntry($path, 'xl/workbook.xml');
+        $relsXml = self::readZipEntry($path, 'xl/_rels/workbook.xml.rels');
+        if ($workbookXml === null || $relsXml === null) {
+            return null;
+        }
+
+        preg_match_all('/<sheet\b[^>]*\bname="([^"]*)"[^>]*\br:id="([^"]+)"/', $workbookXml, $sheets, PREG_SET_ORDER);
+        $relationId = null;
+        foreach ($sheets as $sheet) {
+            $name = html_entity_decode($sheet[1], ENT_QUOTES | ENT_XML1, 'UTF-8');
+            if (Str::lower(trim($name)) === Str::lower($sheetName)) {
+                $relationId = $sheet[2];
+
+                break;
+            }
+        }
+        if ($relationId === null) {
+            return null;
+        }
+
+        preg_match_all('/<Relationship\b([^>]*)\/?>/', $relsXml, $relations);
+        foreach ($relations[1] as $attributes) {
+            if (preg_match('/\bId="'.preg_quote($relationId, '/').'"/', $attributes) === 1 && preg_match('/\bTarget="([^"]+)"/', $attributes, $target) === 1) {
+                $targetPath = ltrim($target[1], '/');
+
+                return str_starts_with($targetPath, 'xl/') ? $targetPath : 'xl/'.$targetPath;
+            }
+        }
+
+        return null;
+    }
+
+    private static function readXlsx(string $path, string $sheetEntry = 'xl/worksheets/sheet1.xml'): array
+    {
+        $sheetXml = self::readZipEntry($path, $sheetEntry);
         if ($sheetXml === null) {
             throw new RuntimeException('Sheet pertama XLSX tidak ditemukan atau file tidak dapat dibaca.');
         }

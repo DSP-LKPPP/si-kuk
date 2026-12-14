@@ -88,3 +88,15 @@ test('treats dashes and n/a as blank or skipped nullable answers', function () {
         ->and(SurveyResultImportService::cleanImportedValue('Komentar Tambahan', 'N/A', $rules))->toBeNull()
         ->and(SurveyResultImportService::cleanImportedValue('Komentar Tambahan', 'Sudah bagus', $rules))->toBe('Sudah bagus');
 });
+
+test('accepts free text answers for choice questions that allow an other option', function () {
+    $options = ['Iya', 'Tidak'];
+    $allowsOther = ['allow_other' => true];
+
+    expect(SurveyResultImportService::isValidImportedAnswer('radio', 'Kadang-kadang', $options))->toBeFalse()
+        ->and(SurveyResultImportService::isValidImportedAnswer('radio', 'Kadang-kadang', $options, $allowsOther))->toBeTrue()
+        ->and(SurveyResultImportService::normalizeImportedAnswer('radio', 'iya', $options, $allowsOther))->toBe('Iya')
+        ->and(SurveyResultImportService::normalizeImportedAnswer('radio', 'Kadang-kadang', $options, $allowsOther))->toBe('Kadang-kadang')
+        ->and(SurveyResultImportService::isValidImportedAnswer('checkbox', 'Iya, Hanya sebagian', $options))->toBeFalse()
+        ->and(SurveyResultImportService::normalizeImportedAnswer('checkbox', 'iya, Hanya sebagian', $options, $allowsOther))->toBe('Iya, Hanya sebagian');
+});

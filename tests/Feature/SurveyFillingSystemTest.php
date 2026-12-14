@@ -54,6 +54,16 @@ function createOpenAssessmentSession(array $overrides = []): AssessmentSession
     ], $overrides));
 }
 
+function rosterParticipant(AssessmentSession $session, User $user): void
+{
+    $session->sessionMembers()->create([
+        'user_id' => $user->id,
+        'full_name' => $user->name,
+        'email' => $user->email,
+        'role' => 'peserta',
+    ]);
+}
+
 test('unauthenticated users must log in before accessing the questionnaire', function (): void {
     $session = createOpenAssessmentSession();
 
@@ -148,6 +158,10 @@ test('only open sessions within starts_at and ends_at window can be accessed or 
         'ends_at' => now()->subMinute(),
     ]);
 
+    foreach ([$openSession, $draftSession, $closedSession, $futureSession, $expiredSession] as $rosteredSession) {
+        rosterParticipant($rosteredSession, $user);
+    }
+
     $this->actingAs($user)
         ->get(route('home', ['tab' => 'survei']))
         ->assertOk()
@@ -200,16 +214,12 @@ test('peserta added to an onsite session sees it in the portal and can open its 
     $proctor->assignRole('pengawas');
 
     $onsiteSession = createOpenAssessmentSession(['name' => 'Ujian Daerah Peserta Terdaftar']);
-    createOpenAssessmentSession([
+    $onlineSession = createOpenAssessmentSession([
         'name' => 'Ujian Online Khusus Peserta',
         'delivery_mode' => 'online',
     ]);
-    $onsiteSession->sessionMembers()->create([
-        'user_id' => $participant->id,
-        'full_name' => $participant->name,
-        'email' => $participant->email,
-        'role' => 'peserta',
-    ]);
+    rosterParticipant($onsiteSession, $participant);
+    rosterParticipant($onlineSession, $participant);
 
     $this->actingAs($participant)
         ->get(route('home', ['tab' => 'survei']))
@@ -229,6 +239,82 @@ test('peserta added to an onsite session sees it in the portal and can open its 
         ->assertOk()
         ->assertSee('Ujian Daerah Peserta Terdaftar')
         ->assertDontSee('Ujian Online Khusus Peserta');
+});
+
+test('peserta cannot see, open, or submit a session they are not registered in', function (string $deliveryMode): void {
+    $participant = User::create([
+        'name' => 'Peserta Lain',
+        'email' => 'peserta.lain@example.com',
+        'password' => 'password123',
+        'account_status' => 'approved',
+        'approved_at' => now(),
+    ]);
+    $participant->assignRole('peserta');
+    $otherParticipant = User::create([
+        'name' => 'Peserta Terdaftar',
+        'email' => 'peserta.terdaftar@example.com',
+        'password' => 'password123',
+        'account_status' => 'approved',
+        'approved_at' => now(),
+    ]);
+    $otherParticipant->assignRole('peserta');
+
+    $session = createOpenAssessmentSession([
+        'name' => 'Data Pelaksanaan Ujian A',
+        'delivery_mode' => $deliveryMode,
+    ]);
+    rosterParticipant($session, $otherParticipant);
+
+    $this->actingAs($participant)
+        ->get(route('home', ['tab' => 'survei']))
+        ->assertOk()
+        ->assertDontSee('Data Pelaksanaan Ujian A');
+
+    $this->actingAs($participant)
+        ->get(route('portal.program.open', $session))
+        ->assertRedirect(route('home', ['tab' => 'survei']))
+        ->assertSessionHasErrors('survey');
+
+    $this->actingAs($participant)
+        ->post(route('portal.program.submit', $session), [
+            'respondent_name' => 'Peserta Lain',
+            'institution' => 'LKPP',
+            'has_issue' => '0',
+        ])
+        ->assertRedirect(route('home', ['tab' => 'survei']))
+        ->assertSessionHasErrors('survey');
+
+    expect(SurveySubmission::count())->toBe(0);
+})->with([
+    'onsite' => ['ujian_daerah'],
+    'online' => ['online'],
+]);
+
+test('peserta added manually by email without an account link can fill the questionnaire', function (): void {
+    $participant = User::create([
+        'name' => 'Peserta Manual',
+        'email' => 'peserta.manual@example.com',
+        'password' => 'password123',
+        'account_status' => 'approved',
+        'approved_at' => now(),
+    ]);
+    $participant->assignRole('peserta');
+
+    $session = createOpenAssessmentSession(['name' => 'Ujian Daftar Manual']);
+    $session->sessionMembers()->create([
+        'full_name' => 'Peserta Manual',
+        'email' => 'Peserta.Manual@example.com',
+        'role' => 'peserta',
+    ]);
+
+    $this->actingAs($participant)
+        ->get(route('home', ['tab' => 'survei']))
+        ->assertOk()
+        ->assertSee('Ujian Daftar Manual');
+
+    $this->actingAs($participant)
+        ->get(route('portal.program.open', $session))
+        ->assertOk();
 });
 
 test('peserta and pengawas can submit questionnaires with structured attributes, answers, issues, and attendance cross-check', function (): void {
@@ -300,6 +386,7 @@ test('peserta and pengawas can submit questionnaires with structured attributes,
         'approved_at' => now(),
     ]);
     $peserta->assignRole('peserta');
+    rosterParticipant($session, $peserta);
 
     // Mencoba mengirim nama pengawas di luar dropdown yang diatur pengelola harus ditolak
     $this->actingAs($peserta)->post(route('portal.program.submit', $session), [
@@ -411,6 +498,8 @@ test('online session separates pengawas breakoutroom and tim kendala, and regist
 
     expect($onlineSession->availableProctorOptions())->toBe(['BreakoutRoom 1 - Dani'])
         ->and($onlineSession->availableIssueHandlerOptions())->toBe(['Tim Kendala 1 - Fajar', 'Tim Kendala 2 - Sinta']);
+
+    rosterParticipant($onlineSession, $user);
 
     $openView = $this->actingAs($user)->get(route('portal.program.open', $onlineSession));
     $openView->assertOk()

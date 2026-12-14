@@ -15,8 +15,10 @@ use App\Models\SurveyQuestion;
 use App\Models\SurveySubmission;
 use App\Models\SurveySubmissionIssue;
 use App\Models\User;
+use App\Support\OtherChoiceAnswer;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -307,9 +309,14 @@ class SurveySubmissionService
                 $rules[$key] = $question->is_required ? ['required', 'string', 'max:10000'] : ['nullable', 'string', 'max:10000'];
                 $messages["{$key}.required"] = "Pertanyaan \"{$label}\" wajib diisi.";
             }
+
+            if (OtherChoiceAnswer::isEnabled((string) $question->type, (array) ($question->config ?? []))) {
+                $rules["answers_other.{$question->id}"] = ['nullable', 'string', 'max:'.OtherChoiceAnswer::MAX_LENGTH];
+            }
         }
 
         $validated = $request->validate($rules, $messages);
+        $this->ensureOtherAnswersAreFilled($validated, $activeQuestions);
 
         if ($this->findExistingSubmission($session, $user, $audience)) {
             throw ValidationException::withMessages([
@@ -384,11 +391,21 @@ class SurveySubmissionService
             }
 
             $rawAnswers = (array) ($validated['answers'] ?? []);
+            $otherAnswers = (array) ($validated['answers_other'] ?? []);
 
             foreach ($activeQuestions as $question) {
                 $rawValue = $request->hasFile("answers.{$question->id}")
                     ? $request->file("answers.{$question->id}")
                     : ($rawAnswers[$question->id] ?? null);
+
+                if (in_array($question->type, OtherChoiceAnswer::CHOICE_TYPES, true)) {
+                    $rawValue = OtherChoiceAnswer::resolve(
+                        $rawValue,
+                        OtherChoiceAnswer::isEnabled((string) $question->type, (array) ($question->config ?? []))
+                            ? (string) ($otherAnswers[$question->id] ?? '')
+                            : null,
+                    );
+                }
 
                 if ($rawValue === null || $rawValue === '' || $rawValue === []) {
                     continue;
@@ -432,6 +449,37 @@ class SurveySubmissionService
 
             return $submission;
         });
+    }
+
+    /**
+     * Opsi "Lainnya" yang dipilih wajib disertai jawaban tertulis.
+     *
+     * @param  array<string, mixed>  $validated
+     * @param  Collection<int, SurveyQuestion>  $questions
+     *
+     * @throws ValidationException
+     */
+    private function ensureOtherAnswersAreFilled(array $validated, Collection $questions): void
+    {
+        $errors = [];
+
+        foreach ($questions as $question) {
+            if (! OtherChoiceAnswer::isEnabled((string) $question->type, (array) ($question->config ?? []))) {
+                continue;
+            }
+
+            $rawValue = $validated['answers'][$question->id] ?? null;
+            $otherText = trim((string) ($validated['answers_other'][$question->id] ?? ''));
+
+            if (OtherChoiceAnswer::isSelected($rawValue) && $otherText === '') {
+                $label = trim(strip_tags((string) $question->label)) ?: 'Pertanyaan';
+                $errors["answers_other.{$question->id}"] = 'Tuliskan jawaban "'.OtherChoiceAnswer::label((array) $question->config)."\" untuk pertanyaan \"{$label}\".";
+            }
+        }
+
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
     }
 
     private function storeQuestionAnswer(SurveySubmission $submission, SurveyQuestion $question, mixed $rawValue): void

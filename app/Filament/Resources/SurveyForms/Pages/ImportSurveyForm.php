@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace App\Filament\Resources\SurveyForms\Pages;
 
 use App\Filament\Resources\SurveyForms\SurveyFormResource;
+use App\Models\AssessmentSession;
 use App\Services\SurveyFormImportService;
+use App\Services\SurveyResultImportService;
+use App\Support\OtherChoiceAnswer;
 use Filament\Actions\Action;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Hidden;
@@ -18,10 +21,12 @@ use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\Page;
+use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Throwable;
 
 class ImportSurveyForm extends Page implements HasForms
@@ -32,7 +37,17 @@ class ImportSurveyForm extends Page implements HasForms
 
     protected string $view = 'filament.resources.survey-forms.pages.import-survey-form';
 
-    protected static ?string $title = 'Import form dari Excel';
+    protected static ?string $title = 'Import Template Form dari Excel';
+
+    /**
+     * @var array<string, string>
+     */
+    private const QUESTION_TYPES = [
+        'text' => 'Jawaban singkat', 'textarea' => 'Paragraf', 'radio' => 'Pilihan ganda',
+        'checkbox' => 'Kotak centang', 'select' => 'Drop-down', 'linear_scale' => 'Skala linier',
+        'rating' => 'Rating', 'multiple_grid' => 'Kisi pilihan ganda', 'checkbox_grid' => 'Kisi kotak centang',
+        'date' => 'Tanggal', 'time' => 'Waktu', 'number' => 'Angka',
+    ];
 
     public ?array $data = [];
 
@@ -40,36 +55,52 @@ class ImportSurveyForm extends Page implements HasForms
 
     public bool $hasPreview = false;
 
+    public static function canAccess(array $parameters = []): bool
+    {
+        return SurveyFormResource::canCreate();
+    }
+
     public function mount(): void
     {
-        $this->form->fill(['audience' => 'pengawas']);
+        $this->form->fill(['section_title' => 'Pertanyaan hasil import']);
     }
 
     public function form(Schema $schema): Schema
     {
         return $schema->statePath('data')->components([
-            Section::make('1. Pilih file')->description('Gunakan .xlsx atau .csv. Baris pertama dianggap sebagai judul kolom; baris berikutnya hanya dipakai untuk mengenali tipe jawaban.')->schema([
+            Section::make('1. Pilih file template')->description('Gunakan .xlsx atau .csv. Baris pertama sheet pertama berisi judul kolom (seperti ekspor respons Google Form). Bila file .xlsx memiliki sheet "'.SurveyFormImportService::STRUCTURE_SHEET.'", jenis pertanyaan, pilihan, opsi "Lainnya", skala, placeholder, dan bagian dibaca dari sheet tersebut.')->schema([
                 FileUpload::make('file')->label('File Excel / CSV')->disk('local')->directory('survey-imports')->acceptedFileTypes([
                     'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'text/csv', 'application/csv',
-                ])->maxSize(20480)->required()->helperText('Maksimal 20 MB.'),
+                ])->storeFileNamesIn('file_name')->maxSize(20480)->required()->helperText('Maksimal 20 MB. Setelah memilih file, klik "Preview data".'),
             ])->columns(1),
-            Section::make('2. Informasi form')->schema([
-                TextInput::make('name')->label('Nama form')->placeholder('Contoh: Kuesioner Pengawas Ujian')->required()->maxLength(255),
-                Select::make('audience')->label('Diisi oleh')->options(['peserta' => 'Peserta', 'pengawas' => 'Pengawas', 'pelaksana' => 'Pelaksana'])->native(false)->required(),
-                Textarea::make('description')->label('Deskripsi')->rows(3)->autosize()->maxLength(5000),
-                TextInput::make('section_title')->label('Nama bagian')->default('Pertanyaan hasil import')->maxLength(255)->required(),
+            Section::make('2. Informasi template')->description('Terisi otomatis dari file setelah preview; ubah bila perlu.')->schema([
+                TextInput::make('name')->label('Nama template form')->placeholder('Contoh: Kuesioner Peserta Level-1')->required(fn (): bool => $this->hasPreview)->maxLength(255),
+                Select::make('audience')->label('Diisi oleh')->options(['peserta' => 'Peserta', 'pengawas' => 'Pengawas', 'pelaksana' => 'Penyelenggara / Pelaksana'])->native(false)->required(fn (): bool => $this->hasPreview),
+                Select::make('assessment_session_id')->label('Data Pelaksana Ujian terkait (Opsional)')->options(fn (): array => AssessmentSession::query()->orderByDesc('starts_at')->orderByDesc('id')->pluck('name', 'id')->all())->searchable()->native(false)->helperText('Kosongkan jika form ini dipakai sebagai Template Umum lintas Pelaksana Uji Kompetensi.'),
+                Textarea::make('description')->label('Petunjuk untuk pengisi')->rows(3)->autosize()->maxLength(5000),
+                TextInput::make('section_title')->label('Nama bagian bawaan')->helperText('Dipakai untuk pertanyaan yang tidak memiliki nama bagian.')->maxLength(255)->required(fn (): bool => $this->hasPreview),
             ])->columns(1),
             Section::make('3. Penyesuaian pertanyaan')->description('Koreksi tipe jawaban, judul, pilihan, atau matikan kolom yang tidak ingin dijadikan pertanyaan.')->schema([
                 Repeater::make('questions')->label('Pertanyaan')->schema([
-                    Toggle::make('include')->label('Import kolom ini')->default(true),
+                    Toggle::make('include')->label('Import kolom ini')->default(true)->helperText('Kolom identitas (nama, NIK/NIP, instansi, tanggal, lokasi, pengawas) sudah tersedia sebagai isian bawaan sistem, jadi tidak dicentang secara default.'),
+                    TextInput::make('section')->label('Bagian')->placeholder('Kosongkan untuk dikelompokkan otomatis')->maxLength(255),
+                    Hidden::make('section_description'),
                     TextInput::make('label')->label('Pertanyaan')->required()->maxLength(5000),
-                    Select::make('type')->label('Tipe jawaban')->options([
-                        'text' => 'Jawaban singkat', 'textarea' => 'Paragraf', 'radio' => 'Pilihan ganda',
-                        'checkbox' => 'Kotak centang', 'select' => 'Drop-down', 'date' => 'Tanggal', 'time' => 'Waktu', 'number' => 'Angka',
-                    ])->native(false)->required(),
+                    Select::make('type')->label('Tipe jawaban')->options(self::QUESTION_TYPES)->native(false)->live()->required(),
                     Toggle::make('is_required')->label('Wajib diisi')->default(false),
-                    TextInput::make('options_text')->label('Pilihan jawaban')->placeholder('Ya | Tidak | Belum tahu')->helperText('Pisahkan pilihan dengan tanda |.')->visible(fn (Get $get): bool => in_array($get('type'), ['radio', 'checkbox', 'select'], true)),
-                    Hidden::make('config'),
+                    Textarea::make('help_text')->label('Deskripsi / keterangan')->rows(1)->autosize()->maxLength(5000),
+                    TextInput::make('placeholder')->label('Placeholder (contoh teks di kolom jawaban)')->maxLength(255)->visible(fn (Get $get): bool => in_array($get('type'), ['text', 'textarea', 'number'], true)),
+                    TextInput::make('options_text')->label('Pilihan jawaban')->placeholder('Ya | Tidak | Belum tahu')->helperText('Pisahkan pilihan dengan tanda |.')->visible(fn (Get $get): bool => in_array($get('type'), OtherChoiceAnswer::CHOICE_TYPES, true)),
+                    Toggle::make('allow_other')->label('Tambahkan opsi "Lainnya" dengan isian singkat')->live()->default(false)->visible(fn (Get $get): bool => in_array($get('type'), OtherChoiceAnswer::CHOICE_TYPES, true)),
+                    TextInput::make('other_placeholder')->label('Placeholder isian "Lainnya"')->placeholder(OtherChoiceAnswer::DEFAULT_PLACEHOLDER)->maxLength(255)->visible(fn (Get $get): bool => in_array($get('type'), OtherChoiceAnswer::CHOICE_TYPES, true) && (bool) $get('allow_other')),
+                    Grid::make(4)->schema([
+                        TextInput::make('scale_min')->label('Nilai minimum')->numeric()->minValue(0)->maxValue(1)->default(1),
+                        TextInput::make('scale_max')->label('Nilai maksimum')->numeric()->minValue(2)->maxValue(10)->default(5),
+                        TextInput::make('min_label')->label('Label minimum')->maxLength(100),
+                        TextInput::make('max_label')->label('Label maksimum')->maxLength(100),
+                    ])->visible(fn (Get $get): bool => $get('type') === 'linear_scale'),
+                    TextInput::make('grid_rows_text')->label('Baris kisi')->helperText('Pisahkan baris dengan tanda |.')->visible(fn (Get $get): bool => in_array($get('type'), ['multiple_grid', 'checkbox_grid'], true)),
+                    TextInput::make('grid_columns_text')->label('Kolom / pilihan kisi')->helperText('Pisahkan pilihan dengan tanda |.')->visible(fn (Get $get): bool => in_array($get('type'), ['multiple_grid', 'checkbox_grid'], true)),
                 ])->columns(1)->reorderable()->collapsible()->itemLabel(fn (array $state): ?string => filled($state['label'] ?? null) ? Str::limit((string) $state['label'], 100) : 'Pertanyaan baru')->columnSpanFull(),
             ])->visible(fn (): bool => $this->hasPreview),
         ]);
@@ -84,50 +115,140 @@ class ImportSurveyForm extends Page implements HasForms
             }
             $this->preview = SurveyFormImportService::inspect($state['file'], 'local');
             $this->hasPreview = true;
-            $questions = collect($this->preview['questions'])->map(fn (array $question): array => [
-                'label' => $question['label'],
-                'include' => ! in_array(Str::lower(trim($question['label'])), ['timestamp', 'stempel waktu', 'waktu'], true),
-                'type' => $question['type'],
-                'is_required' => $question['is_required'],
-                'options_text' => collect(is_array($question['options'] ?? null) ? $question['options'] : [])->map(fn ($option): string => is_array($option) ? (string) ($option['label'] ?? '') : (string) $option)->filter()->implode(' | '),
-                'config' => $question['config'] ?? [],
-            ])->all();
-            $this->form->fill(array_merge($state, ['questions' => $questions]));
-            Notification::make()->title('Preview berhasil dibuat')->body('Periksa kolom dan pertanyaan sebelum import.')->success()->send();
+            $questions = collect($this->preview['questions'])->map(fn (array $question): array => self::questionToFormState($question))->all();
+            $originalName = self::originalFileName($state);
+            $this->form->fill(array_merge($state, [
+                'name' => filled($state['name'] ?? null) ? $state['name'] : self::suggestedFormName($originalName),
+                'audience' => filled($state['audience'] ?? null)
+                    ? $state['audience']
+                    : (SurveyResultImportService::detectAudienceFromHeaders($this->preview['headers'] ?? [], $originalName) ?? 'peserta'),
+                'questions' => $questions,
+            ]));
+            Notification::make()
+                ->title('Preview berhasil dibuat')
+                ->body(($this->preview['uses_structure_sheet'] ?? false)
+                    ? 'Jenis pertanyaan, pilihan, skala, opsi "Lainnya", dan placeholder dibaca dari sheet "'.SurveyFormImportService::STRUCTURE_SHEET.'". Periksa sebelum import.'
+                    : 'Jenis pertanyaan ditebak dari judul kolom dan isinya. Periksa kolom dan pertanyaan sebelum import.')
+                ->success()
+                ->send();
+        } catch (ValidationException $e) {
+            throw $e;
         } catch (Throwable $e) {
             Notification::make()->title('Gagal membaca file')->body($e->getMessage())->danger()->send();
         }
     }
 
-    private static function fileNameFromState(mixed $file): string
+    /**
+     * @param  array<string, mixed>  $question
+     * @return array<string, mixed>
+     */
+    private static function questionToFormState(array $question): array
     {
-        if (is_array($file)) {
-            $file = $file[0] ?? null;
-            if (is_array($file)) {
-                $file = $file['name'] ?? $file['path'] ?? null;
-            }
+        $config = is_array($question['config'] ?? null) ? $question['config'] : [];
+        $joinLabels = static fn (mixed $items): string => collect(is_array($items) ? $items : [])
+            ->map(fn ($item): string => is_array($item) ? (string) ($item['label'] ?? '') : (string) $item)
+            ->filter()
+            ->implode(' | ');
+
+        return [
+            'include' => (bool) ($question['include'] ?? true),
+            'section' => $question['section'] ?? null,
+            'section_description' => $question['section_description'] ?? null,
+            'label' => $question['label'],
+            'type' => $question['type'],
+            'is_required' => (bool) ($question['is_required'] ?? false),
+            'help_text' => $question['help_text'] ?? null,
+            'placeholder' => $config['placeholder'] ?? null,
+            'options_text' => $joinLabels($question['options'] ?? []),
+            'allow_other' => OtherChoiceAnswer::isEnabled((string) $question['type'], $config),
+            'other_placeholder' => $config['other_placeholder'] ?? null,
+            'scale_min' => $config['scale_min'] ?? 1,
+            'scale_max' => $config['scale_max'] ?? 5,
+            'min_label' => $config['min_label'] ?? null,
+            'max_label' => $config['max_label'] ?? null,
+            'grid_rows_text' => $joinLabels($config['grid_rows'] ?? []),
+            'grid_columns_text' => $joinLabels($config['grid_columns'] ?? []),
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $state
+     * @return array<string, mixed>
+     */
+    private static function formStateToQuestion(array $state): array
+    {
+        $type = (string) ($state['type'] ?? 'text');
+        $splitLabels = static fn (mixed $text): array => collect(preg_split('/\s*\|\s*/', trim((string) $text), -1, PREG_SPLIT_NO_EMPTY) ?: [])
+            ->map(fn (string $label): array => ['label' => trim($label)])
+            ->values()
+            ->all();
+
+        $config = match (true) {
+            in_array($type, ['text', 'textarea', 'number'], true) => ['placeholder' => (string) ($state['placeholder'] ?? '')],
+            in_array($type, OtherChoiceAnswer::CHOICE_TYPES, true) && (bool) ($state['allow_other'] ?? false) => [
+                'allow_other' => true,
+                'other_placeholder' => (string) ($state['other_placeholder'] ?? ''),
+            ],
+            $type === 'linear_scale' => [
+                'scale_min' => (int) ($state['scale_min'] ?? 1),
+                'scale_max' => max((int) ($state['scale_max'] ?? 5), (int) ($state['scale_min'] ?? 1) + 1),
+                'min_label' => (string) ($state['min_label'] ?? ''),
+                'max_label' => (string) ($state['max_label'] ?? ''),
+            ],
+            in_array($type, ['multiple_grid', 'checkbox_grid'], true) => [
+                'grid_rows' => $splitLabels($state['grid_rows_text'] ?? ''),
+                'grid_columns' => $splitLabels($state['grid_columns_text'] ?? ''),
+            ],
+            default => [],
+        };
+
+        return [
+            'label' => $state['label'] ?? '',
+            'type' => $type,
+            'is_required' => (bool) ($state['is_required'] ?? false),
+            'help_text' => $state['help_text'] ?? null,
+            'section' => $state['section'] ?? null,
+            'section_description' => $state['section_description'] ?? null,
+            'config' => $config,
+            'options' => in_array($type, OtherChoiceAnswer::CHOICE_TYPES, true) ? $splitLabels($state['options_text'] ?? '') : [],
+        ];
+    }
+
+    /**
+     * Nama asli file yang diunggah (FileUpload menyimpannya di "file_name").
+     *
+     * @param  array<string, mixed>  $state
+     */
+    private static function originalFileName(array $state): string
+    {
+        $names = $state['file_name'] ?? null;
+        $name = is_array($names) ? (string) (array_values($names)[0] ?? '') : (string) $names;
+        if ($name === '') {
+            $file = $state['file'] ?? null;
+            $name = (string) (is_array($file) ? (array_values($file)[0] ?? '') : $file);
         }
 
-        return basename((string) ($file ?: 'file.xlsx'));
+        return basename($name !== '' ? $name : 'file.xlsx');
+    }
+
+    private static function suggestedFormName(string $fileName): string
+    {
+        $name = trim((string) preg_replace('/^(import|template)\s+/i', '', pathinfo($fileName, PATHINFO_FILENAME)));
+
+        return $name !== '' ? $name : 'Form hasil import';
     }
 
     public function importForm(): void
     {
         try {
             $state = $this->form->getState();
-            $questions = array_values(array_filter(array_map(static function (array $question): ?array {
-                if (! ($question['include'] ?? true)) {
-                    return null;
-                }
-
-                return [
-                    'label' => $question['label'] ?? '',
-                    'type' => $question['type'] ?? 'text',
-                    'is_required' => (bool) ($question['is_required'] ?? false),
-                    'config' => $question['config'] ?? [],
-                    'options' => collect(preg_split('/\s*\|\s*/', (string) ($question['options_text'] ?? ''), -1, PREG_SPLIT_NO_EMPTY))->map(fn ($v) => ['label' => trim($v)])->values()->all(),
-                ];
-            }, $state['questions'] ?? []), static fn ($question): bool => is_array($question)));
+            $questions = array_values(array_filter(array_map(
+                static fn (array $question): ?array => ($question['include'] ?? true) ? self::formStateToQuestion($question) : null,
+                $state['questions'] ?? [],
+            ), static fn ($question): bool => is_array($question)));
+            if ($questions === []) {
+                throw new \RuntimeException('Tidak ada kolom yang dipilih untuk dijadikan pertanyaan.');
+            }
 
             $form = SurveyFormImportService::createFormFromImport([
                 'name' => $state['name'] ?? 'Form hasil import',
@@ -135,11 +256,14 @@ class ImportSurveyForm extends Page implements HasForms
                 'audience' => $state['audience'] ?? 'pengawas',
                 'section_title' => $state['section_title'] ?? 'Pertanyaan hasil import',
                 'questions' => $questions,
-                'filename' => self::fileNameFromState($state['file'] ?? null),
+                'filename' => self::originalFileName($state),
+                'assessment_session_id' => filled($state['assessment_session_id'] ?? null) ? (int) $state['assessment_session_id'] : null,
             ], auth()->id());
 
-            Notification::make()->title('Form berhasil diimport')->body('Pertanyaan sudah dibuat dan siap diperiksa.')->success()->send();
+            Notification::make()->title('Template form berhasil diimport')->body('Pertanyaan sudah dibuat sebagai draf. Periksa lalu publikasikan template.')->success()->send();
             $this->redirect(SurveyFormResource::getUrl('edit', ['record' => $form]));
+        } catch (ValidationException $e) {
+            throw $e;
         } catch (Throwable $e) {
             Notification::make()->title('Import gagal')->body($e->getMessage())->danger()->send();
         }

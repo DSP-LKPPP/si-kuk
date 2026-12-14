@@ -7,6 +7,7 @@ namespace App\Http\Controllers;
 use App\Models\AssessmentSession;
 use App\Models\SurveyFormActivityLog;
 use App\Models\SurveySubmission;
+use App\Models\User;
 use App\Services\AccountLinkingService;
 use App\Services\SurveySubmissionService;
 use Illuminate\Database\Eloquent\Builder;
@@ -58,7 +59,7 @@ class PortalHomeController extends Controller
         $now = now();
 
         $programQuery = AssessmentSession::query()->openAndWithinSchedule($now)
-            ->where(fn (Builder $query) => $this->constrainToAllowedAudiences($query, $respondentTypes));
+            ->where(fn (Builder $query) => $this->constrainToAllowedAudiences($query, $user, $respondentTypes));
         $activeProgramCount = $programQuery->count();
         $programs = $programQuery->with(['questionnaireType', 'questionnaireLevel'])->limit(4)->get();
 
@@ -94,7 +95,7 @@ class PortalHomeController extends Controller
         $surveyQuery = AssessmentSession::query()
             ->with(['questionnaireType', 'questionnaireLevel'])
             ->openAndWithinSchedule($now)
-            ->where(fn (Builder $query) => $this->constrainToAllowedAudiences($query, $respondentTypes))
+            ->where(fn (Builder $query) => $this->constrainToAllowedAudiences($query, $user, $respondentTypes))
             ->when($completedProgramIds, fn ($query) => $query->whereNotIn('id', $completedProgramIds))
             ->latest('starts_at');
         $availableCount = $surveyQuery->count();
@@ -148,7 +149,7 @@ class PortalHomeController extends Controller
         if (! $audience) {
             return redirect()
                 ->route('home', ['tab' => 'survei'])
-                ->withErrors(['survey' => 'Peran akun Anda tidak dapat mengisi kuesioner pada mode pelaksanaan ini.']);
+                ->withErrors(['survey' => 'Anda tidak terdaftar pada pelaksanaan ujian ini, atau peran akun Anda tidak dapat mengisi kuesioner pada mode pelaksanaan ini.']);
         }
 
         if ($submissionService->findExistingSubmission($assessmentSession, $user, $audience)) {
@@ -199,7 +200,7 @@ class PortalHomeController extends Controller
         if (! $audience) {
             return redirect()
                 ->route('home', ['tab' => 'survei'])
-                ->withErrors(['survey' => 'Peran akun Anda tidak dapat mengisi kuesioner pada mode pelaksanaan ini.']);
+                ->withErrors(['survey' => 'Anda tidak terdaftar pada pelaksanaan ujian ini, atau peran akun Anda tidak dapat mengisi kuesioner pada mode pelaksanaan ini.']);
         }
 
         $link = $assessmentSession->accessLinks()
@@ -229,29 +230,29 @@ class PortalHomeController extends Controller
     }
 
     /**
-     * Keep the portal session list in line with AssessmentSession::allowsAudience():
-     * peserta may fill both online and onsite (ujian daerah) sessions, while
-     * pengawas and pelaksana only take part in onsite sessions.
+     * Keep the portal session list in line with resolveUserAudienceForSession():
+     * peserta only see sessions (online or onsite) whose roster lists them, while
+     * pengawas and pelaksana see onsite (ujian daerah) sessions.
      *
      * @param  Builder<AssessmentSession>  $query
      * @param  list<string>  $respondentTypes
      */
-    private function constrainToAllowedAudiences(Builder $query, array $respondentTypes): void
+    private function constrainToAllowedAudiences(Builder $query, User $user, array $respondentTypes): void
     {
-        if (in_array('peserta', $respondentTypes, true)) {
-            return;
-        }
+        $query->where(function (Builder $visible) use ($user, $respondentTypes): void {
+            $visible->whereRaw('1 = 0');
 
-        if (array_intersect(['pengawas', 'pelaksana'], $respondentTypes)) {
-            $query->where('delivery_mode', '!=', 'online');
+            if (in_array('peserta', $respondentTypes, true)) {
+                $visible->orWhere(fn (Builder $rostered): Builder => $rostered->whereRostered($user, 'peserta'));
+            }
 
-            return;
-        }
-
-        $query->whereRaw('1 = 0');
+            if (array_intersect(['pengawas', 'pelaksana'], $respondentTypes)) {
+                $visible->orWhere('delivery_mode', '!=', 'online');
+            }
+        });
     }
 
-    private function resolveUserAudienceForSession($user, AssessmentSession $session, string $preferredRole = ''): ?string
+    private function resolveUserAudienceForSession(User $user, AssessmentSession $session, string $preferredRole = ''): ?string
     {
         $roles = $user->getRoleNames()->all();
         $candidateRoles = array_values(array_intersect(['peserta', 'pengawas', 'pelaksana'], $roles));
@@ -262,6 +263,7 @@ class PortalHomeController extends Controller
         $allowedRoles = array_values(array_filter(
             $candidateRoles,
             fn (string $role): bool => $session->allowsAudience($role)
+                && ($role !== 'peserta' || $session->hasRosteredMember($user, 'peserta'))
         ));
 
         if ($allowedRoles === []) {

@@ -44,7 +44,11 @@
         @else
             @include('filament.pages.survey-report.charts')
 
-            @include('filament.pages.survey-report.sections-detail')
+            @if(! empty($report['level_one_detail']))
+                @include('filament.pages.survey-report.level-one-detail')
+            @else
+                @include('filament.pages.survey-report.sections-detail')
+            @endif
         @endif
 
         @include('filament.pages.survey-report.floating-menus')

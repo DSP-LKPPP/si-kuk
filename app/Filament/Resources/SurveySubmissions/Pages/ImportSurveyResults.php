@@ -1954,12 +1954,12 @@ class ImportSurveyResults extends Page implements HasForms
             return null;
         }
         if ($action === 'keep') {
-            $normalized = SurveyResultImportService::normalizeImportedAnswer($profile['type'] ?? 'radio', $sourceValue, $profile['options'] ?? []);
+            $normalized = SurveyResultImportService::normalizeImportedAnswer($profile['type'] ?? 'radio', $sourceValue, $profile['options'] ?? [], $profile['config'] ?? []);
 
             return $normalized ?? trim($sourceValue);
         }
         if ($action === 'replace') {
-            return SurveyResultImportService::normalizeImportedAnswer($profile['type'] ?? 'radio', $replacement, $profile['options'] ?? []);
+            return SurveyResultImportService::normalizeImportedAnswer($profile['type'] ?? 'radio', $replacement, $profile['options'] ?? [], $profile['config'] ?? []);
         }
         if (preg_match('/^map:(\d+)$/', $action, $matches) === 1
             && array_key_exists((int) $matches[1], $profile['options'] ?? [])) {

@@ -277,6 +277,10 @@
         .choice-item:active{transform:scale(.99)}
         .choice-item:has(input:checked){border-color:var(--brand);background:var(--brand-soft);color:var(--ink)}
         .choice-item input{width:18px;height:18px;accent-color:var(--brand);cursor:pointer;flex:none}
+        .choice-other{flex-wrap:wrap;cursor:default}
+        .choice-other > label{cursor:pointer;flex:none}
+        .choice-item .other-input{flex:1 1 220px;width:auto;min-width:0;height:auto;padding:8px 12px;font-weight:500;accent-color:initial;cursor:text}
+        .select + .other-input{margin-top:10px}
         .ripple{position:absolute;border-radius:50%;background:rgba(21,94,239,.22);transform:scale(0);animation:ripple .5s ease-out;pointer-events:none}
         @keyframes ripple{to{transform:scale(4);opacity:0}}
 
@@ -948,6 +952,12 @@
                             $qName = "answers[{$qId}]";
                             $oldVal = old("answers.{$qId}");
                             $config = (array) ($question->config ?? []);
+                            $answerPlaceholder = filled($config['placeholder'] ?? null) ? (string) $config['placeholder'] : null;
+                            $allowOther = \App\Support\OtherChoiceAnswer::isEnabled((string) $question->type, $config);
+                            $otherLabel = \App\Support\OtherChoiceAnswer::label($config);
+                            $otherOld = old("answers_other.{$qId}");
+                            $otherChosen = \App\Support\OtherChoiceAnswer::isSelected($oldVal);
+                            $otherPlaceholder = filled($config['other_placeholder'] ?? null) ? (string) $config['other_placeholder'] : \App\Support\OtherChoiceAnswer::DEFAULT_PLACEHOLDER;
                             $qTitleText = trim(strip_tags((string) $question->label));
                             $currentQNo = $questionCounter++;
                         @endphp
@@ -977,9 +987,9 @@
                                 @endif
 
                                 @if($question->type === 'textarea')
-                                    <textarea class="textarea" name="{{ $qName }}" placeholder="{{ $config['placeholder'] ?? 'Tulis jawaban Anda di sini…' }}" @required($question->is_required)>{{ is_scalar($oldVal) ? $oldVal : '' }}</textarea>
+                                    <textarea class="textarea" name="{{ $qName }}" placeholder="{{ $answerPlaceholder ?? 'Tulis jawaban Anda di sini…' }}" @required($question->is_required)>{{ is_scalar($oldVal) ? $oldVal : '' }}</textarea>
                                 @elseif($question->type === 'number')
-                                    <input class="input" type="number" step="any" name="{{ $qName }}" value="{{ is_scalar($oldVal) ? $oldVal : '' }}" placeholder="{{ $config['placeholder'] ?? 'Masukkan angka…' }}" @required($question->is_required)>
+                                    <input class="input" type="number" step="any" name="{{ $qName }}" value="{{ is_scalar($oldVal) ? $oldVal : '' }}" placeholder="{{ $answerPlaceholder ?? 'Masukkan angka…' }}" @required($question->is_required)>
                                 @elseif($question->type === 'date')
                                     <input class="input" type="date" name="{{ $qName }}" value="{{ is_scalar($oldVal) ? $oldVal : '' }}" @required($question->is_required)>
                                 @elseif($question->type === 'time')
@@ -987,12 +997,18 @@
                                 @elseif($question->type === 'file')
                                     <input class="input" type="file" name="{{ $qName }}" @required($question->is_required)>
                                 @elseif($question->type === 'select')
-                                    <select class="select" name="{{ $qName }}" @required($question->is_required)>
+                                    <select class="select" name="{{ $qName }}" @if($allowOther) data-other-select="{{ $qId }}" @endif @required($question->is_required)>
                                         <option value="">— Pilih jawaban —</option>
                                         @foreach($question->options->where('is_active', true)->sortBy('sort_order') as $option)
                                             <option value="{{ $option->id }}" @selected((string) $oldVal === (string) $option->id || (string) $oldVal === (string) $option->label)>{{ $option->label }}</option>
                                         @endforeach
+                                        @if($allowOther)
+                                            <option value="{{ \App\Support\OtherChoiceAnswer::VALUE }}" @selected($otherChosen)>{{ $otherLabel }}…</option>
+                                        @endif
                                     </select>
+                                    @if($allowOther)
+                                        <input class="input other-input" type="text" name="answers_other[{{ $qId }}]" value="{{ is_scalar($otherOld) ? $otherOld : '' }}" placeholder="{{ $otherPlaceholder }}" maxlength="{{ \App\Support\OtherChoiceAnswer::MAX_LENGTH }}" aria-label="{{ $otherLabel }}" data-other-input="{{ $qId }}" @required($otherChosen)>
+                                    @endif
                                 @elseif($question->type === 'radio')
                                     <div class="choice-list">
                                         @foreach($question->options->where('is_active', true)->sortBy('sort_order') as $option)
@@ -1001,6 +1017,13 @@
                                                 <span>{{ $option->label }}</span>
                                             </label>
                                         @endforeach
+                                        @if($allowOther)
+                                            <div class="choice-item choice-other">
+                                                <input type="radio" name="{{ $qName }}" value="{{ \App\Support\OtherChoiceAnswer::VALUE }}" id="other-toggle-{{ $qId }}" data-other-toggle="{{ $qId }}" @checked($otherChosen)>
+                                                <label for="other-toggle-{{ $qId }}">{{ $otherLabel }}:</label>
+                                                <input class="input other-input" type="text" name="answers_other[{{ $qId }}]" value="{{ is_scalar($otherOld) ? $otherOld : '' }}" placeholder="{{ $otherPlaceholder }}" maxlength="{{ \App\Support\OtherChoiceAnswer::MAX_LENGTH }}" aria-label="{{ $otherLabel }}" data-other-input="{{ $qId }}" @required($otherChosen)>
+                                            </div>
+                                        @endif
                                     </div>
                                 @elseif($question->type === 'checkbox')
                                     @php $checkedList = is_array($oldVal) ? array_map('strval', $oldVal) : []; @endphp
@@ -1011,6 +1034,13 @@
                                                 <span>{{ $option->label }}</span>
                                             </label>
                                         @endforeach
+                                        @if($allowOther)
+                                            <div class="choice-item choice-other">
+                                                <input type="checkbox" name="{{ $qName }}[]" value="{{ \App\Support\OtherChoiceAnswer::VALUE }}" id="other-toggle-{{ $qId }}" data-other-toggle="{{ $qId }}" @checked($otherChosen)>
+                                                <label for="other-toggle-{{ $qId }}">{{ $otherLabel }}:</label>
+                                                <input class="input other-input" type="text" name="answers_other[{{ $qId }}]" value="{{ is_scalar($otherOld) ? $otherOld : '' }}" placeholder="{{ $otherPlaceholder }}" maxlength="{{ \App\Support\OtherChoiceAnswer::MAX_LENGTH }}" aria-label="{{ $otherLabel }}" data-other-input="{{ $qId }}" @required($otherChosen)>
+                                            </div>
+                                        @endif
                                     </div>
                                 @elseif($question->type === 'linear_scale' || $question->type === 'rating')
                                     @php
@@ -1067,7 +1097,7 @@
                                         </table>
                                     </div>
                                 @else
-                                    <input class="input" type="text" name="{{ $qName }}" value="{{ is_scalar($oldVal) ? $oldVal : '' }}" placeholder="{{ $config['placeholder'] ?? 'Ketik jawaban Anda…' }}" @required($question->is_required)>
+                                    <input class="input" type="text" name="{{ $qName }}" value="{{ is_scalar($oldVal) ? $oldVal : '' }}" placeholder="{{ $answerPlaceholder ?? 'Ketik jawaban Anda…' }}" @required($question->is_required)>
                                 @endif
                                 <div class="q-error">Pertanyaan ini wajib diisi dengan benar sebelum melanjutkan.</div>
                             </div>
@@ -1648,9 +1678,44 @@
             }
         });
 
+        /* Opsi "Lainnya": isian teks wajib saat opsinya dipilih, dan mengetik otomatis memilih opsinya */
+        const otherSelectedFor = (questionId) => {
+            const select = form.querySelector(`[data-other-select="${questionId}"]`);
+            if (select) return select.value === @json(\App\Support\OtherChoiceAnswer::VALUE);
+            return form.querySelector(`[data-other-toggle="${questionId}"]`)?.checked ?? false;
+        };
+
+        const syncOtherInput = (questionId) => {
+            const input = form.querySelector(`[data-other-input="${questionId}"]`);
+            if (!input) return;
+            input.required = otherSelectedFor(questionId);
+            if (!input.required) input.classList.remove('is-invalid');
+        };
+
+        const syncOtherFromTarget = (target) => {
+            const otherInputId = target.dataset?.otherInput;
+            if (otherInputId && target.value.trim() !== '') {
+                const select = form.querySelector(`[data-other-select="${otherInputId}"]`);
+                const toggle = form.querySelector(`[data-other-toggle="${otherInputId}"]`);
+                if (select) select.value = @json(\App\Support\OtherChoiceAnswer::VALUE);
+                if (toggle) toggle.checked = true;
+            }
+            const questionId = otherInputId ?? target.dataset?.otherSelect ?? target.dataset?.otherToggle
+                ?? form.querySelector(`[data-other-toggle][name="${CSS.escape(target.name || '')}"]`)?.dataset.otherToggle;
+            if (questionId) {
+                syncOtherInput(questionId);
+                if (otherSelectedFor(questionId) && (target.dataset?.otherToggle || target.dataset?.otherSelect)) {
+                    form.querySelector(`[data-other-input="${questionId}"]`)?.focus();
+                }
+            }
+        };
+
+        form.querySelectorAll('[data-other-input]').forEach((input) => syncOtherInput(input.dataset.otherInput));
+
         const onFieldChange = (target) => {
             const page = target.closest('[data-page]');
             if (!page) return;
+            syncOtherFromTarget(target);
             target.classList.remove('is-invalid');
             if (firstInvalid(page) === null && isPageAnswered(page)) {
                 page.classList.remove('has-error');
@@ -1660,7 +1725,7 @@
             refresh();
 
             // Auto-advance ke soal berikutnya setelah memilih opsi pilihan ganda
-            if (target.type === 'radio' && page.dataset.kind === 'question' && current < pages.length - 1) {
+            if (target.type === 'radio' && !target.dataset.otherToggle && page.dataset.kind === 'question' && current < pages.length - 1) {
                 setTimeout(() => {
                     if (Number(page.dataset.index) === current && validateCurrent()) {
                         go(current + 1);

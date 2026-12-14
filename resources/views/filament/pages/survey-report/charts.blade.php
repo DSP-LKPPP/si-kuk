@@ -24,16 +24,19 @@
         <div class="panel-heading">
             <div class="drilldown-heading-wrap">
                 <div class="drilldown-trail">
-                    <span class="panel-overline" id="rp-sec-overline"><span class="overline-dot green"></span> INDEKS & RASIO RESPONS ASPEK</span>
+                    <span class="panel-overline" id="rp-sec-overline"><span class="overline-dot green"></span> {{ $report['section_grouping_meta']['overline'] ?? 'INDEKS & RASIO RESPONS ASPEK' }}</span>
                     <span class="drilldown-crumb" id="rp-sec-crumb" style="display:none;">
                         <x-filament::icon icon="heroicon-m-chevron-right" class="h-3 w-3 inline text-slate-400" />
                         <span class="drilldown-crumb-text" id="rp-sec-crumb-text"></span>
                     </span>
                 </div>
-                <h2 id="rp-sec-title">Indeks & rasio respons tiap bagian</h2>
+                <h2 id="rp-sec-title">{{ $report['section_grouping_meta']['title'] ?? 'Indeks & rasio respons tiap bagian' }}</h2>
                 <p id="rp-sec-subtitle" class="drilldown-subtitle">
                     Klik bagian pada Pie/Batang untuk drilldown ke butir pertanyaan & indeks terendah pada aspek tersebut.
                 </p>
+                @if(filled($report['section_grouping_meta']['scope_note'] ?? null))
+                    <p class="excel-scope-note">{{ $report['section_grouping_meta']['scope_note'] }}</p>
+                @endif
             </div>
             <div class="panel-header-actions">
                 @if(count($report['section_chart']['index_values']) || count($report['section_chart']['count_values']))

@@ -3140,6 +3140,14 @@
                 activeSectionTitle: null
             };
             const sectionPiePalette = ['#10b981', '#3b82f6', '#8b5cf6', '#f59e0b', '#06b6d4', '#ec4899', '#84cc16'];
+            const clusterMeta = report.section_grouping_meta || null;
+            const isClusterGrouping = clusterMeta !== null;
+            const sectionGroupNoun = isClusterGrouping ? 'kluster' : 'bagian';
+            const formatClusterDistribution = (question) => (Array.isArray(question?.distribution) ? question.distribution : [])
+                .map(d => question.kind === 'yes_no'
+                    ? `${escapeHtml(String(d.label))}: <b>${Number(d.count) || 0}</b> (${Highcharts.numberFormat(Number(d.pct) || 0, 1, ',', '.')}%)`
+                    : `${escapeHtml(String(d.label))}: <b>${Number(d.count) || 0}</b>`)
+                .join(' · ');
 
             const buildUnifiedSectionItems = () => {
                 const rawSections = Array.isArray(report.sections) ? report.sections : [];
@@ -3153,6 +3161,7 @@
                         return {
                             title: String(sec.title || `Bagian ${idx + 1}`),
                             index: idxVal,
+                            averageScore: sec.average_score ?? null,
                             yVal: idxVal !== null ? idxVal : ansCount,
                             answerCount: ansCount,
                             answerRatio: ansRatio,
@@ -3208,6 +3217,9 @@
                 if (mode === 'section_drilldown' && targetSectionTitle) {
                     const secObj = sectionItems.find(s => s.title === targetSectionTitle) || sectionItems[0];
                     const questions = [...(secObj.questions || [])].sort((a, b) => {
+                        if (isClusterGrouping) {
+                            return (Number(a.number) || 0) - (Number(b.number) || 0);
+                        }
                         const ia = a.index !== null && a.index !== undefined ? Number(a.index) : 999;
                         const ib = b.index !== null && b.index !== undefined ? Number(b.index) : 999;
                         return ia - ib;
@@ -3215,7 +3227,9 @@
 
                     if (titleEl) titleEl.textContent = secObj.title;
                     if (subtitleEl) {
-                        subtitleEl.innerHTML = `Rincian <strong>${questions.length} butir</strong> pada aspek ini (diurutkan dari indeks terendah · total <strong>${secObj.answerCount}</strong> jawaban / <strong>${secObj.answerRatio}%</strong>)`;
+                        subtitleEl.innerHTML = isClusterGrouping
+                            ? `Rincian <strong>${questions.length} butir</strong> pada kluster ini sesuai urutan sheet ${escapeHtml(clusterMeta.sheet)} · ${escapeHtml(clusterMeta.cluster_metric.toLowerCase())} <strong>${Highcharts.numberFormat(Number(secObj.index) || 0, 1, ',', '.')}</strong> (${escapeHtml(clusterMeta.cluster_formula)}${secObj.averageScore !== null && secObj.averageScore !== undefined ? ` · rata-rata ${Highcharts.numberFormat(Number(secObj.averageScore) || 0, 2, ',', '.')}` : ''}) · <strong>${secObj.answerCount}</strong> jawaban`
+                            : `Rincian <strong>${questions.length} butir</strong> pada aspek ini (diurutkan dari indeks terendah · total <strong>${secObj.answerCount}</strong> jawaban / <strong>${secObj.answerRatio}%</strong>)`;
                     }
                     if (crumbEl && crumbTextEl) {
                         crumbTextEl.textContent = secObj.title;
@@ -3241,6 +3255,11 @@
                             hasIdx,
                             answerCount: Number(q.answer_count) || 0,
                             avgScore: q.average_score,
+                            totalScore: q.total_score ?? null,
+                            expectedAnswer: q.expected_answer ?? null,
+                            kind: q.kind ?? null,
+                            aspect: q.aspect ?? null,
+                            distributionHtml: isClusterGrouping ? formatClusterDistribution(q) : '',
                             qType: q.type || 'Butir',
                             color
                         };
@@ -3265,11 +3284,23 @@
                             formatter: function() {
                                 const pt = this.point;
                                 const metricLine = pt.hasIdx
-                                    ? `Indeks butir: <b style="color:#10b981">${Highcharts.numberFormat(pt.y, 1, ',', '.')}</b> / 100`
+                                    ? (pt.kind === 'yes_no'
+                                        ? `Simpulan (% ${escapeHtml(String(pt.expectedAnswer || ''))}): <b style="color:#10b981">${Highcharts.numberFormat(pt.y, 1, ',', '.')}%</b>`
+                                        : `Indeks butir: <b style="color:#10b981">${Highcharts.numberFormat(pt.y, 1, ',', '.')}</b> / 100`)
                                     : `Total jawaban: <b>${pt.answerCount}</b>`;
-                                return `<div style="font-size:10px;font-weight:700;color:#2563eb;text-transform:uppercase;margin-bottom:2px;">${escapeHtml(secObj.title)}</div>` +
+                                const excelLineStyle = `font-size:10.5px;color:${dark ? '#cbd5e1' : '#334155'}`;
+                                let excelLines = '';
+                                if (pt.kind === 'scale' && pt.distributionHtml) {
+                                    excelLines = `<div style="margin-top:4px;${excelLineStyle}">Kuantitas per bobot · ${pt.distributionHtml}</div>` +
+                                        `<div style="${excelLineStyle}">Total: <b>${Highcharts.numberFormat(Number(pt.totalScore) || 0, 0, ',', '.')}</b> · Rata-rata: <b>${Highcharts.numberFormat(Number(pt.avgScore) || 0, 2, ',', '.')}</b></div>`;
+                                } else if (pt.kind === 'yes_no' && pt.distributionHtml) {
+                                    excelLines = `<div style="margin-top:4px;${excelLineStyle}">Jumlah respon · ${pt.distributionHtml}</div>`;
+                                }
+                                const headerText = pt.aspect ? `${secObj.title} · ${pt.aspect}` : secObj.title;
+                                return `<div style="font-size:10px;font-weight:700;color:#2563eb;text-transform:uppercase;margin-bottom:2px;">${escapeHtml(headerText)}</div>` +
                                     `<div style="font-weight:750;font-size:11.5px;margin-bottom:5px;max-width:360px;white-space:normal;line-height:1.4;color:${dark ? '#ffffff' : '#000000'}">${escapeHtml(pt.name)}</div>` +
-                                    `<div style="font-size:11px;color:${dark ? '#f8fafc' : '#0f172a'}">${metricLine} · <b>${pt.answerCount}</b> respons</div>`;
+                                    `<div style="font-size:11px;color:${dark ? '#f8fafc' : '#0f172a'}">${metricLine} · <b>${pt.answerCount}</b> respons</div>` +
+                                    excelLines;
                             }
                         },
                         plotOptions: {
@@ -3337,8 +3368,10 @@
                 }
 
                 // C. MODE UTAMA (PIE + RASIO ATAU BATANG): MENAMPILKAN INDEKS SEKALIGUS RASIO RESPONS PER ASPEK
-                if (titleEl) titleEl.textContent = 'Indeks & rasio respons tiap bagian';
-                if (subtitleEl) subtitleEl.textContent = 'Klik bagian untuk drilldown ke rincian butir pertanyaan & indeks terendah pada aspek tersebut.';
+                if (titleEl) titleEl.textContent = isClusterGrouping ? clusterMeta.title : 'Indeks & rasio respons tiap bagian';
+                if (subtitleEl) subtitleEl.textContent = isClusterGrouping
+                    ? clusterMeta.subtitle
+                    : 'Klik bagian untuk drilldown ke rincian butir pertanyaan & indeks terendah pada aspek tersebut.';
 
                 if (mode === 'pie') {
                     const pieData = sectionItems.map(item => ({
@@ -3364,13 +3397,13 @@
                             formatter: function() {
                                 const pt = this.point;
                                 const idxLine = pt.indexScore !== null && pt.indexScore !== undefined
-                                    ? `<div>Indeks penilaian: <b style="color:#10b981">${Highcharts.numberFormat(pt.indexScore, 1, ',', '.')}</b> / 100</div>`
+                                    ? `<div>${isClusterGrouping ? escapeHtml(clusterMeta.cluster_metric) : 'Indeks penilaian'}: <b style="color:#10b981">${Highcharts.numberFormat(pt.indexScore, 1, ',', '.')}</b> / 100</div>`
                                     : '';
                                 return `<div style="font-weight:750;font-size:12px;margin-bottom:4px;max-width:320px;white-space:normal;color:${dark ? '#ffffff' : '#000000'}">${escapeHtml(pt.name)}</div>` +
                                     `<div style="font-size:11px;line-height:1.5;color:${dark ? '#f8fafc' : '#0f172a'}">` +
                                     idxLine +
                                     `<div>Volume & rasio aspek: <b>${pt.answerCount} jawaban</b> (${pt.answerRatio}%)</div>` +
-                                    `<div style="margin-top:5px;padding-top:4px;border-top:1px dashed ${dark ? 'rgba(255,255,255,0.15)' : '#cbd5e1'};font-size:10px;font-weight:700;color:#2563eb;">👉 Klik untuk drilldown butir aspek ini</div>` +
+                                    `<div style="margin-top:5px;padding-top:4px;border-top:1px dashed ${dark ? 'rgba(255,255,255,0.15)' : '#cbd5e1'};font-size:10px;font-weight:700;color:#2563eb;">👉 Klik untuk drilldown butir ${sectionGroupNoun} ini</div>` +
                                     `</div>`;
                             }
                         },
@@ -3440,9 +3473,9 @@
                                 const pt = this.point;
                                 return `<div style="font-weight:750;font-size:12px;margin-bottom:4px;max-width:340px;white-space:normal;color:${dark ? '#ffffff' : '#000000'}">${escapeHtml(pt.name)}</div>` +
                                     `<div style="font-size:11px;line-height:1.5;color:${dark ? '#f8fafc' : '#0f172a'}">` +
-                                    `<div>Indeks penilaian: <b style="color:#10b981">${Highcharts.numberFormat(pt.y, 1, ',', '.')}</b> / 100</div>` +
+                                    `<div>${isClusterGrouping ? escapeHtml(clusterMeta.cluster_metric) : 'Indeks penilaian'}: <b style="color:#10b981">${Highcharts.numberFormat(pt.y, 1, ',', '.')}</b> / 100</div>` +
                                     `<div>Volume & rasio aspek: <b>${pt.answerCount} jawaban</b> (${pt.answerRatio}%)</div>` +
-                                    `<div style="margin-top:5px;padding-top:4px;border-top:1px dashed ${dark ? 'rgba(255,255,255,0.15)' : '#cbd5e1'};font-size:10px;font-weight:700;color:#2563eb;">👉 Klik untuk drilldown butir aspek ini</div>` +
+                                    `<div style="margin-top:5px;padding-top:4px;border-top:1px dashed ${dark ? 'rgba(255,255,255,0.15)' : '#cbd5e1'};font-size:10px;font-weight:700;color:#2563eb;">👉 Klik untuk drilldown butir ${sectionGroupNoun} ini</div>` +
                                     `</div>`;
                             }
                         },

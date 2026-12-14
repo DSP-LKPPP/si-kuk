@@ -18,6 +18,7 @@ use App\Models\SurveySubmission;
 use App\Models\SurveySubmissionIssue;
 use App\Models\User;
 use App\Services\SurveyReportAnalytics;
+use App\Support\PesertaLevelOneClusters;
 use Filament\Support\Facades\FilamentView;
 use Filament\View\PanelsRenderHook;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -493,4 +494,335 @@ test('organizer report provides execution locations drilldown data and renders u
         ->assertSee('showEagerLoadingProgress', false)
         ->assertSee('switchToExecutionDrilldown', false)
         ->assertDontSee('Semua TUK', false);
+});
+
+test('organizer report for level 1 groups scale questions into PUK clusters like the excel recap', function (): void {
+    $type = QuestionnaireType::firstOrCreate(['code' => 'uji_kompetensi'], ['name' => 'Kuesioner Uji Kompetensi', 'is_active' => true]);
+    $level1 = QuestionnaireLevel::firstOrCreate(['code' => 'level_1'], ['name' => 'PBJP Level 1', 'sort_order' => 1, 'is_active' => true]);
+    $level3 = QuestionnaireLevel::firstOrCreate(['code' => 'pbjp_level_3'], ['name' => 'PBJP Level 3', 'sort_order' => 2, 'is_active' => true]);
+    $session = AssessmentSession::create([
+        'questionnaire_type_id' => $type->id, 'questionnaire_level_id' => $level1->id,
+        'name' => 'PUK Level 1', 'delivery_mode' => 'ujian_daerah', 'status' => 'open',
+        'starts_at' => now(), 'ends_at' => now()->addHour(),
+    ]);
+
+    $form = SurveyForm::create(['code' => 'FRM-PUK-L1', 'name' => 'Form PUK Level 1', 'audience' => 'pelaksana', 'is_active' => true]);
+    $version = SurveyFormVersion::create(['survey_form_id' => $form->id, 'version' => 1, 'status' => 'published']);
+    $section = SurveySection::create(['survey_form_version_id' => $version->id, 'code' => 'SEC-PUK', 'title' => 'Pendapat', 'sort_order' => 1]);
+    $scaleConfig = ['scale_min' => 1, 'scale_max' => 5];
+    $questionScores = [
+        ['Pengawas Ujian melakukan koordinasi dengan panitia dari Pelaksana Uji Kompetensi untuk persiapan pelaksanaan Uji Kompetensi Level-1 PBJ', [5, 4]],
+        ['Pengawas Ujian melakukan pemeriksaan TUK paling lambat 1 (satu) hari sebelum pelaksanaan Uji Kompetensi Level-1 PBJ.', [5, 5]],
+        ['Proses pengajuaan permohonan Uji Kompetensi Level-1 dan approval Peserta Sertifikasi melalui portal ppsdm.lkpp.go.id berfungsi dengan baik', [3, 4]],
+        ['Sarana siap digunakan', [1, 1]],
+    ];
+
+    $submissions = collect([0, 1])->map(fn (int $i): SurveySubmission => SurveySubmission::create([
+        'survey_form_version_id' => $version->id,
+        'assessment_session_id' => $session->id,
+        'respondent_type' => 'pelaksana',
+        'respondent_name' => 'PUK '.$i,
+        'status' => 'submitted',
+        'completion_percentage' => 100,
+        'submitted_at' => now(),
+    ]));
+
+    foreach ($questionScores as $order => [$label, $scores]) {
+        $question = SurveyQuestion::create([
+            'survey_section_id' => $section->id, 'code' => 'Q-'.$order, 'type' => 'linear_scale', 'label' => $label,
+            'is_required' => true, 'is_active' => true, 'sort_order' => $order + 1, 'config' => $scaleConfig,
+        ]);
+
+        foreach ($scores as $i => $score) {
+            SurveyAnswer::create(['survey_submission_id' => $submissions[$i]->id, 'survey_question_id' => $question->id, 'value_number' => $score]);
+        }
+    }
+
+    $buildReport = fn (array $levels): array => (new SurveyReportAnalytics('pelaksana', [
+        'mode' => 'all', 'levels' => $levels, 'level' => $levels === [] ? 'all' : $levels,
+        'programs' => [], 'program' => 'all', 'from' => null, 'to' => null,
+    ]))->build();
+
+    $report = $buildReport([(string) $level1->id]);
+
+    expect($report['section_grouping'])->toBe('puk_cluster')
+        ->and(array_column($report['sections'], 'title'))->toBe(['Pengawas Ujian', 'Sistem'])
+        ->and($report['section_chart']['index_labels'])->toBe(['Pengawas Ujian', 'Sistem'])
+        ->and($report['section_chart']['index_values'])->toBe([95.0, 70.0]);
+
+    $pengawas = $report['sections'][0];
+    expect($pengawas['average_score'])->toBe(4.75)
+        ->and(array_column($pengawas['questions'], 'number'))->toBe([1, 2])
+        ->and($pengawas['questions'][0]['average_score'])->toBe(4.5)
+        ->and($pengawas['questions'][0]['total_score'])->toBe(9.0)
+        ->and(array_column($pengawas['questions'][0]['distribution'], 'count'))->toBe([0, 0, 0, 1, 1]);
+
+    expect($report['section_grouping_meta']['scope_note'])->toBeNull();
+
+    $detail = $report['level_one_detail'];
+    $firstRow = $detail['tables'][0]['rows'][0];
+    expect($detail['sheet'])->toBe('PUK')
+        ->and(array_column($detail['tables'], 'title'))->toBe(['Pendapat'])
+        ->and($detail['tables'][0]['has_scale'])->toBeTrue()
+        ->and(array_column($detail['tables'][0]['rows'], 'number'))->toBe(['1', '2', '12'])
+        ->and(array_column($detail['tables'][0]['rows'], 'cluster'))->toBe(['Pengawas Ujian', 'Pengawas Ujian', 'Sistem'])
+        ->and($firstRow['label'])->toStartWith('Pengawas Ujian melakukan koordinasi')
+        ->and(array_column($firstRow['weights'], 'label'))->toBe(['1', '2', '3', '4', '5'])
+        ->and(array_column($firstRow['weights'], 'quantity'))->toBe([0, 0, 0, 1, 1])
+        ->and(array_column($firstRow['weights'], 'total'))->toBe([0, 0, 0, 4, 5])
+        ->and($firstRow['answer_count'])->toBe(2)
+        ->and($firstRow['score_total'])->toBe(9.0)
+        ->and($firstRow['average'])->toBe(4.5)
+        ->and(array_column($detail['clusters'], 'title'))->toBe(['Pengawas Ujian', 'Sistem'])
+        ->and(array_column($detail['clusters'], 'value'))->toBe([95.0, 70.0]);
+
+    // Data level lain tidak ikut dihitung saat kluster ditampilkan tanpa filter level.
+    $level3Session = AssessmentSession::create([
+        'questionnaire_type_id' => $type->id, 'questionnaire_level_id' => $level3->id,
+        'name' => 'PUK Level 3', 'delivery_mode' => 'ujian_daerah', 'status' => 'open',
+        'starts_at' => now(), 'ends_at' => now()->addHour(),
+    ]);
+    $level3Submission = SurveySubmission::create([
+        'survey_form_version_id' => $version->id, 'assessment_session_id' => $level3Session->id,
+        'respondent_type' => 'pelaksana', 'respondent_name' => 'PUK Level 3', 'status' => 'submitted',
+        'completion_percentage' => 100, 'submitted_at' => now(),
+    ]);
+    SurveyQuestion::query()->where('survey_section_id', $section->id)->get()->each(
+        fn (SurveyQuestion $question) => SurveyAnswer::create(['survey_submission_id' => $level3Submission->id, 'survey_question_id' => $question->id, 'value_number' => 1]),
+    );
+
+    $defaultReport = $buildReport([]);
+    expect($defaultReport['section_grouping'])->toBe('puk_cluster')
+        ->and($defaultReport['section_chart']['index_values'])->toBe([95.0, 70.0])
+        ->and($defaultReport['section_grouping_meta']['scope_note'])->toContain('Level 1')
+        ->and($defaultReport['kpis']['responses'])->toBe(3)
+        ->and($buildReport([(string) $level1->id, (string) $level3->id])['section_grouping'])->toBe('section')
+        ->and($buildReport([(string) $level3->id])['section_grouping'])->toBe('section')
+        ->and((new SurveyReportAnalytics('peserta', [
+            'mode' => 'all', 'levels' => [(string) $level1->id], 'level' => [(string) $level1->id],
+            'programs' => [], 'program' => 'all', 'from' => null, 'to' => null,
+        ]))->build()['section_grouping'])->toBe('section');
+
+    Gate::before(fn (): bool => true);
+    $admin = User::create(['name' => 'Admin PUK', 'email' => 'admin.puk@example.com', 'password' => 'Password123!', 'account_status' => 'approved', 'approved_at' => now()]);
+
+    Livewire::actingAs($admin)
+        ->test(OrganizerSurveyReport::class)
+        ->assertOk()
+        ->assertSee('KLUSTER PUK LEVEL 1')
+        ->assertSee('FORMAT REKAP EXCEL PUK')
+        ->assertSeeInOrder(['No', 'Pertanyaan', 'Bobot', 'Kuantitas', 'Total', 'Rata-rata', 'Kluster'])
+        ->assertSee('Ringkasan nilai kluster')
+        ->assertDontSee('data-label="Subpertanyaan"', false);
+});
+
+test('supervisor report for level 1 groups yes/no questions into pengawas clusters like the excel recap', function (): void {
+    $type = QuestionnaireType::firstOrCreate(['code' => 'uji_kompetensi'], ['name' => 'Kuesioner Uji Kompetensi', 'is_active' => true]);
+    $level1 = QuestionnaireLevel::firstOrCreate(['code' => 'level_1'], ['name' => 'PBJP Level 1', 'sort_order' => 1, 'is_active' => true]);
+    $session = AssessmentSession::create([
+        'questionnaire_type_id' => $type->id, 'questionnaire_level_id' => $level1->id,
+        'name' => 'Pengawas Level 1', 'delivery_mode' => 'ujian_daerah', 'status' => 'open',
+        'starts_at' => now(), 'ends_at' => now()->addHour(),
+    ]);
+
+    $form = SurveyForm::create(['code' => 'FRM-PENGAWAS-L1', 'name' => 'Form Pengawas Level 1', 'audience' => 'pengawas', 'is_active' => true]);
+    $version = SurveyFormVersion::create(['survey_form_id' => $form->id, 'version' => 1, 'status' => 'published']);
+    $section = SurveySection::create(['survey_form_version_id' => $version->id, 'code' => 'SEC-PENGAWAS', 'title' => 'Evaluasi', 'sort_order' => 1]);
+
+    $submissions = collect([0, 1, 2])->map(fn (int $i): SurveySubmission => SurveySubmission::create([
+        'survey_form_version_id' => $version->id,
+        'assessment_session_id' => $session->id,
+        'respondent_type' => 'pengawas',
+        'respondent_name' => 'Pengawas '.$i,
+        'status' => 'submitted',
+        'completion_percentage' => 100,
+        'submitted_at' => now(),
+    ]));
+
+    $yesNoQuestions = [
+        ['Pelaksana Uji Kompetensi komunikatif dan kooperatif dalam berkoordinasi terkait persiapan dan penyelenggaraan Uji Kompetensi Level-1 PBJ.', ['Iya', 'Iya', 'Tidak']],
+        ['Terdapat kesalahan Nama, NIK, NIP/NRP atau Instansi pada Daftar Hadir.', ['Tidak', 'Tidak', 'Tidak']],
+        ['User Tambahan Waktu digunakan.', ['Iya', 'Tidak', 'Tidak']],
+        ['Peserta Sertifikasi membawa Identitas Diri Asli berupa KTP/Paspor/SIM/Kartu Tanda Pengenal Pegawai.', ['Ya', 'Ya', 'Ya']],
+    ];
+
+    foreach ($yesNoQuestions as $order => [$label, $answers]) {
+        $question = SurveyQuestion::create([
+            'survey_section_id' => $section->id, 'code' => 'Q-YN-'.$order, 'type' => 'radio', 'label' => $label,
+            'is_required' => true, 'is_active' => true, 'sort_order' => $order + 1,
+        ]);
+        $options = collect(['Iya', 'Ya', 'Tidak'])->mapWithKeys(fn (string $optionLabel, int $i): array => [
+            $optionLabel => SurveyOption::create(['survey_question_id' => $question->id, 'value' => strtolower($optionLabel), 'label' => $optionLabel, 'sort_order' => $i + 1, 'is_active' => true]),
+        ]);
+
+        foreach ($answers as $i => $answerLabel) {
+            $answer = SurveyAnswer::create(['survey_submission_id' => $submissions[$i]->id, 'survey_question_id' => $question->id, 'value_text' => $answerLabel]);
+            $answer->options()->attach($options[$answerLabel]->id);
+        }
+    }
+
+    $scaleQuestion = SurveyQuestion::create([
+        'survey_section_id' => $section->id, 'code' => 'Q-SCALE', 'type' => 'linear_scale',
+        'label' => 'Spesifikasi sarana dan prasarana telah sesuai dengan Lembar Kesiapan Sarana dan Prasarana yang terlampir dalam portal ppsdm.lkpp.go.id.',
+        'is_required' => true, 'is_active' => true, 'sort_order' => 10, 'config' => ['scale_min' => 1, 'scale_max' => 4],
+    ]);
+    foreach ([4, 3, 1] as $i => $score) {
+        SurveyAnswer::create(['survey_submission_id' => $submissions[$i]->id, 'survey_question_id' => $scaleQuestion->id, 'value_number' => $score]);
+    }
+
+    $report = (new SurveyReportAnalytics('pengawas', [
+        'mode' => 'all', 'levels' => [(string) $level1->id], 'level' => [(string) $level1->id],
+        'programs' => [], 'program' => 'all', 'from' => null, 'to' => null,
+    ]))->build();
+
+    expect($report['section_grouping'])->toBe('pengawas_cluster')
+        ->and($report['section_grouping_meta']['sheet'])->toBe('PENGAWAS')
+        ->and($report['section_chart']['index_labels'])->toBe(['Pelaksana Uji Kompetensi', 'Level-1'])
+        ->and($report['section_chart']['index_values'])->toBe([77.8, 66.7]);
+
+    $pelaksana = $report['sections'][0];
+    expect(array_column($pelaksana['questions'], 'number'))->toBe([1, 2, 5])
+        ->and(array_column($pelaksana['questions'], 'expected_answer'))->toBe(['Ya', 'Ya', 'Tidak'])
+        ->and(array_column($pelaksana['questions'], 'index'))->toBe([66.7, 66.7, 100.0])
+        ->and($pelaksana['questions'][0]['distribution'])->toBe([
+            ['label' => 'Ya', 'count' => 2, 'pct' => 66.7],
+            ['label' => 'Tidak', 'count' => 1, 'pct' => 33.3],
+        ]);
+
+    $detail = $report['level_one_detail'];
+    $rows = $detail['tables'][0]['rows'];
+    expect($detail['sheet'])->toBe('PENGAWAS')
+        ->and($detail['tables'][0]['has_scale'])->toBeFalse()
+        ->and(array_column($rows, 'number'))->toBe(['1', '5', '8', '2'])
+        ->and(array_column($rows, 'cluster'))->toBe(['Pelaksana Uji Kompetensi', 'Pelaksana Uji Kompetensi', 'Level-1', 'Pelaksana Uji Kompetensi'])
+        ->and(array_column($rows, 'conclusion'))->toBe([66.7, 100.0, 66.7, 66.7])
+        ->and(array_column($rows, 'expected_answer'))->toBe(['Ya', 'Tidak', 'Tidak', 'Ya'])
+        ->and($rows[0]['responses'])->toBe([
+            ['label' => 'Ya', 'count' => 2, 'pct' => 66.7],
+            ['label' => 'Tidak', 'count' => 1, 'pct' => 33.3],
+        ])
+        ->and($rows[0]['answer_count'])->toBe(3);
+
+    expect((new SurveyReportAnalytics('pengawas', [
+        'mode' => 'all', 'levels' => [], 'level' => 'all',
+        'programs' => [], 'program' => 'all', 'from' => null, 'to' => null,
+    ]))->build()['section_grouping'])->toBe('pengawas_cluster');
+});
+
+test('participant report for level 1 groups yes/no, scale, and grid questions into peserta clusters like the excel recap', function (): void {
+    $type = QuestionnaireType::firstOrCreate(['code' => 'uji_kompetensi'], ['name' => 'Kuesioner Uji Kompetensi', 'is_active' => true]);
+    $level1 = QuestionnaireLevel::firstOrCreate(['code' => 'level_1'], ['name' => 'PBJP Level 1', 'sort_order' => 1, 'is_active' => true]);
+    $session = AssessmentSession::create([
+        'questionnaire_type_id' => $type->id, 'questionnaire_level_id' => $level1->id,
+        'name' => 'Peserta Level 1', 'delivery_mode' => 'ujian_daerah', 'status' => 'open',
+        'starts_at' => now(), 'ends_at' => now()->addHour(),
+    ]);
+
+    $form = SurveyForm::create(['code' => 'FRM-PESERTA-L1', 'name' => 'Form Peserta Level 1', 'audience' => 'peserta', 'is_active' => true]);
+    $version = SurveyFormVersion::create(['survey_form_id' => $form->id, 'version' => 1, 'status' => 'published']);
+    $section = SurveySection::create(['survey_form_version_id' => $version->id, 'code' => 'SEC-PESERTA', 'title' => 'Penilaian', 'sort_order' => 1]);
+
+    $submissions = collect([0, 1])->map(fn (int $i): SurveySubmission => SurveySubmission::create([
+        'survey_form_version_id' => $version->id,
+        'assessment_session_id' => $session->id,
+        'respondent_type' => 'peserta',
+        'respondent_name' => 'Peserta '.$i,
+        'status' => 'submitted',
+        'completion_percentage' => 100,
+        'submitted_at' => now(),
+    ]));
+
+    $sortOrder = 0;
+    $choiceQuestion = function (string $questionType, string $label, array $optionLabels, array $answers) use ($section, $submissions, &$sortOrder): void {
+        $sortOrder++;
+        $question = SurveyQuestion::create([
+            'survey_section_id' => $section->id, 'code' => 'Q-'.$sortOrder, 'type' => $questionType, 'label' => $label,
+            'is_required' => true, 'is_active' => true, 'sort_order' => $sortOrder,
+        ]);
+        $options = collect($optionLabels)->mapWithKeys(fn (string $optionLabel, int $i): array => [
+            $optionLabel => SurveyOption::create(['survey_question_id' => $question->id, 'value' => 'opt-'.$i, 'label' => $optionLabel, 'sort_order' => $i + 1, 'is_active' => true]),
+        ]);
+
+        foreach ($answers as $i => $answerLabel) {
+            $answer = SurveyAnswer::create(['survey_submission_id' => $submissions[$i]->id, 'survey_question_id' => $question->id, 'value_text' => $answerLabel]);
+            $answer->options()->attach($options[$answerLabel]->id);
+        }
+    };
+
+    $choiceQuestion('select', 'Peserta membuat akun dan mendaftar Ujian pada portal ppsdm.lkpp.go.id secara mandiri', ['Iya', 'Tidak'], ['Iya', 'Tidak']);
+    $choiceQuestion('select', 'Peserta mengalami kendala saat membuat akun dan mendaftar Ujian', ['Iya', 'Tidak'], ['Tidak', 'Tidak']);
+    $choiceQuestion('checkbox', 'Pengawas ujian sering memainkan gadget pada saat ujian berlangsung (selama 2 jam pelaksanaan ujian).', ['Iya', 'Tidak'], ['Iya', 'Tidak']);
+    $choiceQuestion('radio', 'Apakah Anda lulus dalam uji kompetensi sertifikasi PBJP Level-1?', ['Lulus', 'Belum Lulus'], ['Lulus', 'Belum Lulus']);
+    $choiceQuestion('radio', 'Menurut saya, waktu ideal untuk menyelesaikan keseluruhan soal maksimal: [90 Menit]', ['Sangat Tidak Setuju', 'Tidak Setuju', 'Setuju', 'Sangat Setuju'], ['Tidak Setuju', 'Sangat Tidak Setuju']);
+    $choiceQuestion('select', 'Pekerjaan', ['ASN', 'Lainnya'], ['ASN', 'Lainnya']);
+    $choiceQuestion('checkbox', 'Menurut saya, faktor yang paling penting dalam menentukan kelulusan yaitu', ['Motivasi', 'Fokus'], ['Motivasi', 'Fokus']);
+
+    $scale = SurveyQuestion::create([
+        'survey_section_id' => $section->id, 'code' => 'Q-SCALE', 'type' => 'linear_scale',
+        'label' => 'Membawa modul/regulasi membantu saya dalam menjawab soal-soal ujian.',
+        'is_required' => true, 'is_active' => true, 'sort_order' => 50, 'config' => ['scale_min' => 1, 'scale_max' => 4],
+    ]);
+    foreach ([4, 2] as $i => $score) {
+        SurveyAnswer::create(['survey_submission_id' => $submissions[$i]->id, 'survey_question_id' => $scale->id, 'value_number' => $score]);
+    }
+
+    $grid = SurveyQuestion::create([
+        'survey_section_id' => $section->id, 'code' => 'Q-GRID', 'type' => 'multiple_grid', 'label' => 'Saya sudah optimal dalam:',
+        'is_required' => false, 'is_active' => true, 'sort_order' => 60,
+        'config' => [
+            'grid_rows' => ['Persiapan Ujian', 'Mempelajari Modul/ Bahan ajar pelatihan PBJP', 'Mempelajari Peraturan / Regulasi PBJP'],
+            'grid_columns' => ['Sangat Tidak Setuju', 'Tidak Setuju', 'Setuju', 'Sangat Setuju'],
+        ],
+    ]);
+    SurveyAnswer::create(['survey_submission_id' => $submissions[0]->id, 'survey_question_id' => $grid->id, 'value_json' => ['Persiapan Ujian' => 'Setuju', 'Mempelajari Modul/ Bahan ajar pelatihan PBJP' => 'Sangat Setuju']]);
+    SurveyAnswer::create(['survey_submission_id' => $submissions[1]->id, 'survey_question_id' => $grid->id, 'value_json' => ['Persiapan Ujian' => 'Sangat Setuju']]);
+
+    $report = (new SurveyReportAnalytics('peserta', [
+        'mode' => 'all', 'levels' => [(string) $level1->id], 'level' => [(string) $level1->id],
+        'programs' => [], 'program' => 'all', 'from' => null, 'to' => null,
+    ]))->build();
+
+    expect($report['section_grouping'])->toBe('peserta_cluster')
+        ->and($report['section_grouping_meta']['sheet'])->toBe('PESERTA')
+        ->and($report['section_chart']['index_labels'])->toBe(['Sistem', 'Pengawas Ujian', 'Level-1', 'Materi Uji Kompetensi'])
+        ->and($report['section_chart']['index_values'])->toBe([75.0, 50.0, 50.0, 75.0]);
+
+    $sections = collect($report['sections'])->keyBy('title');
+
+    expect(array_column($sections['Sistem']['questions'], 'expected_answer'))->toBe(['Ya', 'Tidak'])
+        ->and(array_column($sections['Sistem']['questions'], 'index'))->toBe([50.0, 100.0])
+        ->and($sections['Sistem']['questions'][0]['label'])->toStartWith('A1. ')
+        ->and($sections['Pengawas Ujian']['questions'][0]['label'])->toStartWith('C5. ')
+        ->and($sections['Pengawas Ujian']['questions'][0]['expected_answer'])->toBe('Tidak');
+
+    // Seperti kolom Kluster di Excel, butir "Peserta yang tidak lulus" termasuk kluster Materi Uji Kompetensi.
+    $materi = $sections['Materi Uji Kompetensi'];
+    expect(array_column($materi['questions'], 'label'))->toBe([
+        'E4. Saya sudah optimal dalam: [Persiapan Ujian]',
+        'E5. Saya sudah optimal dalam: [Mempelajari Modul/ Bahan ajar pelatihan PBJP]',
+        'F1. Membawa modul/regulasi membantu saya dalam menjawab soal-soal ujian.',
+        'F5. Menurut saya, waktu ideal untuk menyelesaikan keseluruhan soal maksimal: [90 Menit]',
+    ])
+        ->and(array_column($materi['questions'], 'average_score'))->toBe([3.5, 4.0, 3.0, 1.5])
+        ->and($materi['average_score'])->toBe(3.0)
+        ->and(array_column($materi['questions'][0]['distribution'], 'count'))->toBe([0, 0, 1, 1]);
+
+    $rows = $report['level_one_detail']['tables'][0]['rows'];
+    $rowsByNumber = collect($rows)->keyBy('number');
+    expect($report['level_one_detail']['sheet'])->toBe('PESERTA')
+        ->and(array_column($rows, 'number'))->toBe(['1', '2', '3', '4', '5', '6', '7', '8.1', '8.2'])
+        ->and(array_column($rows, 'kind'))->toBe(['yes_no', 'yes_no', 'yes_no', 'yes_no', 'scale', 'choice', 'scale', 'scale', 'scale'])
+        ->and($rowsByNumber['6']['cluster'])->toBe('Materi Uji Kompetensi')
+        ->and(array_column($rowsByNumber['6']['responses'], 'label'))->toBe(['Motivasi', 'Fokus'])
+        ->and($rowsByNumber['8.1']['label'])->toBe('Saya sudah optimal dalam: [Persiapan Ujian]')
+        ->and($rowsByNumber['8.1']['cluster'])->toBe('Materi Uji Kompetensi')
+        ->and(array_column($rowsByNumber['8.1']['weights'], 'quantity'))->toBe([0, 0, 1, 1])
+        ->and($rowsByNumber['8.1']['average'])->toBe(3.5)
+        ->and(PesertaLevelOneClusters::match('Peserta telah menyimpan informasi akun (username dan password) ppsdm.lkpp.go.id')['cluster_label'])
+        ->toBe('Sistem/ Pengawas Ujian/ Pelaksana Uji Kompetensi');
+
+    expect((new SurveyReportAnalytics('peserta', [
+        'mode' => 'all', 'levels' => [], 'level' => 'all',
+        'programs' => [], 'program' => 'all', 'from' => null, 'to' => null,
+    ]))->build()['section_grouping'])->toBe('peserta_cluster');
 });

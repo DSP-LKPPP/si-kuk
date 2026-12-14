@@ -197,6 +197,58 @@ class AssessmentSession extends Model
             });
     }
 
+    /**
+     * Sessions whose roster lists the user under the given role.
+     */
+    public function scopeWhereRostered(Builder $query, User $user, string $role): Builder
+    {
+        return $query->whereHas(
+            'sessionMembers',
+            fn (Builder $members): Builder => self::constrainMembersToUser($members, $user)->where('role', $role),
+        );
+    }
+
+    public function hasRosteredMember(User $user, string $role): bool
+    {
+        return self::constrainMembersToUser($this->sessionMembers()->getQuery(), $user)
+            ->where('role', $role)
+            ->exists();
+    }
+
+    /**
+     * A roster entry belongs to the user when it is linked to the account, or when it was
+     * added manually (no account yet) with the user's email or NIK/NIP.
+     *
+     * @param  Builder<AssessmentSessionMember>  $members
+     * @return Builder<AssessmentSessionMember>
+     */
+    private static function constrainMembersToUser(Builder $members, User $user): Builder
+    {
+        $email = mb_strtolower(trim((string) $user->email));
+        $identityNumber = trim((string) $user->identity_number);
+
+        return $members->where(function (Builder $query) use ($user, $email, $identityNumber): void {
+            $query->where('user_id', $user->getKey());
+
+            if ($email === '' && $identityNumber === '') {
+                return;
+            }
+
+            $query->orWhere(function (Builder $unlinked) use ($email, $identityNumber): void {
+                $unlinked->whereNull('user_id')
+                    ->where(function (Builder $identity) use ($email, $identityNumber): void {
+                        if ($email !== '') {
+                            $identity->orWhereRaw('LOWER(TRIM(email)) = ?', [$email]);
+                        }
+
+                        if ($identityNumber !== '') {
+                            $identity->orWhere('identity_number', $identityNumber);
+                        }
+                    });
+            });
+        });
+    }
+
     public function isCurrentlyOpen(?CarbonInterface $now = null): bool
     {
         $now ??= now();

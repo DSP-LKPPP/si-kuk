@@ -6,6 +6,7 @@ namespace App\Filament\Resources\SurveyForms;
 
 use App\Filament\Resources\SurveyForms\Pages\CreateSurveyForm;
 use App\Filament\Resources\SurveyForms\Pages\EditSurveyForm;
+use App\Filament\Resources\SurveyForms\Pages\ImportSurveyForm;
 use App\Filament\Resources\SurveyForms\Pages\ListSurveyForms;
 use App\Filament\Resources\SurveyForms\Pages\ViewSurveyForm;
 use App\Filament\Resources\SurveyForms\RelationManagers\ActivityLogsRelationManager;
@@ -54,6 +55,7 @@ class SurveyFormResource extends Resource
         return [
             'index' => ListSurveyForms::route('/'),
             'create' => CreateSurveyForm::route('/create'),
+            'import' => ImportSurveyForm::route('/import'),
             'view' => ViewSurveyForm::route('/{record}'),
             'edit' => EditSurveyForm::route('/{record}/edit'),
         ];

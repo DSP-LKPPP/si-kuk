@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\SurveyForms\Schemas;
 
+use App\Support\OtherChoiceAnswer;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Placeholder;
@@ -88,6 +89,8 @@ class SurveyFormForm
                                 default => 'Contoh: Ketik nama atau jawaban singkat Anda…',
                             })->visible(fn (Get $get): bool => in_array($get('type'), ['text', 'textarea', 'number'], true) && (bool) $get('config._ui_placeholder'))->columnSpanFull(),
                             Repeater::make('options')->label('Pilihan jawaban')->schema([Hidden::make('id'), TextInput::make('label')->label('Teks pilihan')->placeholder('Contoh: Sangat Baik')->required()->maxLength(255)])->defaultItems(2)->minItems(2)->addActionLabel('Tambah pilihan')->reorderable()->visible(fn (Get $get): bool => in_array($get('type'), ['radio', 'checkbox', 'select'], true))->columnSpanFull(),
+                            Toggle::make('config.allow_other')->label('Tambahkan opsi "Lainnya" dengan isian singkat')->helperText('Responden dapat memilih "Lainnya" lalu menuliskan jawabannya sendiri, seperti opsi "Lainnya:" di Google Form.')->live()->default(false)->visible(fn (Get $get): bool => in_array($get('type'), OtherChoiceAnswer::CHOICE_TYPES, true))->columnSpanFull(),
+                            TextInput::make('config.other_placeholder')->label('Placeholder isian "Lainnya"')->placeholder(OtherChoiceAnswer::DEFAULT_PLACEHOLDER)->maxLength(255)->visible(fn (Get $get): bool => in_array($get('type'), OtherChoiceAnswer::CHOICE_TYPES, true) && (bool) $get('config.allow_other'))->columnSpanFull(),
                             Section::make('Pengaturan skala')->schema([
                                 Select::make('config.scale_min')->label('Nilai minimum')->options([0 => '0', 1 => '1'])->default(1)->required(),
                                 Select::make('config.scale_max')->label('Nilai maksimum')->options([3 => '3', 4 => '4', 5 => '5', 7 => '7', 10 => '10'])->default(5)->required(),

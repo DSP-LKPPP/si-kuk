@@ -86,6 +86,12 @@ class ListSurveyForms extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
+            Action::make('importTemplate')
+                ->label('Import Template dari Excel')
+                ->icon('heroicon-o-arrow-up-tray')
+                ->color('gray')
+                ->url(SurveyFormResource::getUrl('import'))
+                ->visible(fn (): bool => SurveyFormResource::canCreate()),
             Action::make('createTemplate')
                 ->label('Buat Template Form')
                 ->icon('heroicon-o-plus')

@@ -1128,6 +1128,109 @@
         font-size: 9px;
         white-space: nowrap;
     }
+    /* Rincian Level 1 format rekap Excel (sel gabung; tetap tabel & bisa digeser di layar kecil) */
+    .excel-scope-note {
+        margin-top: 6px;
+        color: #8a5a00;
+        font-size: 11px;
+    }
+    .excel-table-wrap {
+        overflow-x: auto;
+        border: 1px solid #e5ebf4;
+        border-radius: 12px;
+        background: var(--filament-card-bg, #fff);
+        -webkit-overflow-scrolling: touch;
+    }
+    .excel-table {
+        width: 100%;
+        min-width: 780px;
+        border-collapse: collapse;
+    }
+    .excel-table caption {
+        padding: 13px 16px;
+        text-align: left;
+        color: #263b59;
+        font-size: 12px;
+        font-weight: 750;
+    }
+    .excel-table th, .excel-table td {
+        padding: 8px 12px;
+        border: 1px solid #e9eef5;
+        font-size: 11px;
+        color: #52647d;
+        vertical-align: top;
+        text-align: left;
+    }
+    .excel-table th {
+        background: #f6f8fc;
+        color: #7c8ba0;
+        text-transform: uppercase;
+        letter-spacing: .06em;
+        font-size: 9px;
+        font-weight: 800;
+    }
+    .excel-table .num {
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+    }
+    .excel-table .excel-no {
+        width: 48px;
+        color: #7185a8;
+        font-weight: 800;
+    }
+    .excel-table .excel-question {
+        min-width: 260px;
+        max-width: 420px;
+        color: #263b59;
+        line-height: 1.6;
+    }
+    .excel-table .excel-summary strong {
+        display: block;
+        color: #263b59;
+        font-size: 12px;
+    }
+    .excel-table .excel-summary small {
+        color: #8a97aa;
+        font-size: 9px;
+    }
+    .excel-table .excel-cluster {
+        min-width: 150px;
+        color: #263b59;
+        font-weight: 650;
+    }
+    .excel-table .excel-total td {
+        background: #f6f8fc;
+        font-weight: 750;
+        color: #263b59;
+    }
+    .excel-table tbody.excel-item:hover td {
+        background: #f0f5ff;
+    }
+    .excel-cluster-summary {
+        margin-top: 18px;
+    }
+    .excel-cluster-summary h3 {
+        margin-bottom: 10px;
+        color: #263b59;
+        font-size: 13px;
+        font-weight: 750;
+    }
+    .dark .excel-table-wrap {
+        border-color: rgba(255, 255, 255, .1);
+        background: transparent;
+    }
+    .dark .excel-table th, .dark .excel-table .excel-total td {
+        background: rgba(255, 255, 255, .04);
+    }
+    .dark .excel-table th, .dark .excel-table td {
+        border-color: rgba(255, 255, 255, .08);
+        color: #b6c2d3;
+    }
+    .dark .excel-table .excel-question, .dark .excel-table .excel-summary strong, .dark .excel-table .excel-cluster, .dark .excel-cluster-summary h3 {
+        color: #e6edf7;
+    }
+
     .dist-chip {
         display: inline-flex;
         margin: 0 4px 4px 0;

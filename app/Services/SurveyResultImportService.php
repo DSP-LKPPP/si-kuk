@@ -14,6 +14,7 @@ use App\Models\SurveyImportBatch;
 use App\Models\SurveyQuestion;
 use App\Models\SurveySubmission;
 use App\Models\SurveySubmissionIssue;
+use App\Support\OtherChoiceAnswer;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -26,6 +27,10 @@ class SurveyResultImportService
     public static function inspect(string $path, string $disk = 'local'): array
     {
         $data = SurveyFormImportService::readData($path, $disk);
+        $absolutePath = Storage::disk($disk)->path($path);
+        $structure = Str::lower(pathinfo($absolutePath, PATHINFO_EXTENSION)) === 'xlsx'
+            ? SurveyFormImportService::readStructure($absolutePath)
+            : [];
         $questions = [];
         $scoreColumns = [];
         $metadataColumns = [];
@@ -35,7 +40,11 @@ class SurveyResultImportService
 
         foreach ($data['headers'] as $index => $header) {
             $values = array_values(array_filter(array_map(fn ($row) => trim((string) ($row[$index] ?? '')), $data['rows']), fn ($v) => $v !== ''));
-            $inferred = SurveyFormImportService::inferForResult($header, $values);
+            $inferred = SurveyFormImportService::applyStructureToColumn(
+                $header,
+                SurveyFormImportService::inferForResult($header, $values),
+                $structure,
+            );
             $questions[] = $inferred;
             $valueCounts = [];
             foreach ($values as $value) {
@@ -345,12 +354,14 @@ class SurveyResultImportService
             return false;
         }
 
+        $allowsOther = OtherChoiceAnswer::isEnabled($type, $config);
+
         if (in_array($type, ['radio', 'select', 'multiple_grid'], true)) {
-            return self::suggestedChoiceIndex($value, $options) !== null;
+            return $allowsOther || self::suggestedChoiceIndex($value, $options) !== null;
         }
 
         if (in_array($type, ['checkbox', 'checkbox_grid'], true)) {
-            return self::canonicalChoiceValues($value, $options) !== null;
+            return self::canonicalChoiceValues($value, $options, $allowsOther) !== null;
         }
 
         if (in_array($type, ['number', 'linear_scale', 'rating'], true)) {
@@ -394,16 +405,26 @@ class SurveyResultImportService
         return true;
     }
 
-    public static function normalizeImportedAnswer(string $type, string $value, array $options = []): ?string
+    /**
+     * @param  array<int, string>  $options
+     * @param  array<string, mixed>  $config
+     */
+    public static function normalizeImportedAnswer(string $type, string $value, array $options = [], array $config = []): ?string
     {
+        $allowsOther = OtherChoiceAnswer::isEnabled($type, $config);
+
         if (in_array($type, ['radio', 'select', 'multiple_grid'], true)) {
             $optionIndex = self::suggestedChoiceIndex($value, $options);
 
-            return $optionIndex === null ? null : (string) $options[$optionIndex];
+            if ($optionIndex === null) {
+                return $allowsOther && trim($value) !== '' ? trim($value) : null;
+            }
+
+            return (string) $options[$optionIndex];
         }
 
         if (in_array($type, ['checkbox', 'checkbox_grid'], true)) {
-            $canonicalValues = self::canonicalChoiceValues($value, $options);
+            $canonicalValues = self::canonicalChoiceValues($value, $options, $allowsOther);
 
             return $canonicalValues === null ? null : implode(', ', $canonicalValues);
         }
@@ -411,7 +432,14 @@ class SurveyResultImportService
         return trim($value);
     }
 
-    private static function canonicalChoiceValues(string $value, array $options): ?array
+    /**
+     * Pisahkan jawaban kotak centang lalu seragamkan dengan teks pilihan. Bila opsi
+     * "Lainnya" diizinkan, bagian yang tidak cocok dengan pilihan disimpan apa adanya.
+     *
+     * @param  array<int, string>  $options
+     * @return array<int, string>|null
+     */
+    private static function canonicalChoiceValues(string $value, array $options, bool $allowsOther = false): ?array
     {
         $parts = array_values(array_filter(
             array_map('trim', preg_split('/\s*(?:,|;|\n)\s*/', $value) ?: []),
@@ -425,7 +453,13 @@ class SurveyResultImportService
         foreach ($parts as $part) {
             $optionIndex = self::suggestedChoiceIndex($part, $options);
             if ($optionIndex === null) {
-                return null;
+                if (! $allowsOther) {
+                    return null;
+                }
+
+                $canonicalValues[] = $part;
+
+                continue;
             }
 
             $canonicalValues[] = (string) $options[$optionIndex];
@@ -2722,7 +2756,7 @@ class SurveyResultImportService
             $choiceOptions = $question->type === 'checkbox'
                 ? $question->options->pluck('label')->all()
                 : collect($question->config['grid_columns'] ?? [])->pluck('label')->all();
-            $normalizedValue = self::normalizeImportedAnswer($question->type, $value, $choiceOptions);
+            $normalizedValue = self::normalizeImportedAnswer($question->type, $value, $choiceOptions, (array) ($question->config ?? []));
             $parts = array_values(array_filter(array_map('trim', preg_split('/\s*(?:,|;|\n)\s*/', $normalizedValue ?? $value) ?: [])));
             $answer['value_json'] = $parts;
             $answer['value_text'] = implode(', ', $parts);
