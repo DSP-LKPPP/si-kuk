@@ -10,6 +10,7 @@ use App\Models\QuestionnaireLevel;
 use App\Models\QuestionnaireType;
 use App\Models\SurveyImportBatch;
 use App\Services\SurveyResultImportService;
+use App\Support\RespondentType;
 use Carbon\Carbon;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
@@ -99,12 +100,7 @@ class SurveyImportBatchTable
                     ->label('Responden')
                     ->badge()
                     ->color('info')
-                    ->formatStateUsing(fn (?string $state): string => match ($state) {
-                        'peserta' => 'Peserta',
-                        'pengawas' => 'Pengawas',
-                        'pelaksana' => 'Pelaksana',
-                        default => '—',
-                    })
+                    ->formatStateUsing(fn (?string $state): string => RespondentType::isValid($state) ? RespondentType::label($state) : '—')
                     ->width('10rem')
                     ->toggleable(),
                 TextColumn::make('status')
@@ -186,11 +182,7 @@ class SurveyImportBatchTable
                     ->preload(),
                 SelectFilter::make('audience')
                     ->label('Responden')
-                    ->options([
-                        'peserta' => 'Peserta',
-                        'pengawas' => 'Pengawas',
-                        'pelaksana' => 'Pelaksana',
-                    ])
+                    ->options(RespondentType::LABELS)
                     ->query(fn (Builder $query, array $data): Builder => filled($data['value'] ?? null)
                         ? $query->where('options->audience', $data['value'])
                         : $query),

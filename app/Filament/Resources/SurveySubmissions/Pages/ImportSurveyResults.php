@@ -12,6 +12,7 @@ use App\Models\SurveyForm;
 use App\Models\SurveyImportBatch;
 use App\Services\SurveyFormImportService;
 use App\Services\SurveyResultImportService;
+use App\Support\RespondentType;
 use Filament\Actions\Action;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
@@ -122,7 +123,7 @@ class ImportSurveyResults extends Page implements HasForms
     {
         $sessionId = request()->integer('assessment_session_id') ?: null;
         $audience = (string) request()->query('audience', 'peserta');
-        if (! in_array($audience, ['peserta', 'pelaksana', 'pengawas'], true)) {
+        if (! RespondentType::isValid($audience)) {
             $audience = 'peserta';
         }
         $defaultTypeId = QuestionnaireType::query()->where('is_active', true)->orderBy('id')->value('id');
@@ -178,11 +179,7 @@ class ImportSurveyResults extends Page implements HasForms
                 ->description('Unggah file hasil kuesioner. Sistem otomatis mengelompokkan dan menghubungkan file Peserta, Pengawas, dan Penyelenggara berdasarkan kombinasi Pelaksana Uji Kompetensi + Tanggal Pelaksanaan + Nama Pengawas + Lokasi. Ketiga file boleh diunggah terpisah (satu per satu, urutan bebas).')
                 ->schema([
                     FileUpload::make('file')
-                        ->label(fn (Get $get): string => 'File '.match ($get('audience')) {
-                            'pengawas' => 'Pengawas',
-                            'pelaksana' => 'Penyelenggara',
-                            default => 'Peserta',
-                        }.' (Wajib)')
+                        ->label(fn (Get $get): string => 'File '.RespondentType::label($get('audience') ?: 'peserta').' (Wajib)')
                         ->disk('local')
                         ->directory(fn (Get $get): string => 'riwayat-import-excel/'.now()->format('Y-m').'/'.now()->format('Y-m-d').'/peserta')
                         ->storeFileNamesIn('original_client_filename')
@@ -279,7 +276,7 @@ class ImportSurveyResults extends Page implements HasForms
                         ->maxSize(20480)
                         ->visible(fn (Get $get): bool => ($get('delivery_mode') ?? 'online') === 'ujian_daerah')
                         ->helperText('Opsional. Isi bila ingin digabung pada import yang sama. Jika dikosongkan, unggah terpisah lalu klik "Sinkronkan & Hubungkan Relasi Ujian" untuk menautkannya.'),
-                    Select::make('audience')->label('Template responden')->live()->options(['peserta' => 'Peserta', 'pengawas' => 'Pengawas (Khusus Onsite/Daerah)', 'pelaksana' => 'Penyelenggara / Pelaksana (Khusus Onsite/Daerah)'])->native(false)->required(),
+                    Select::make('audience')->label('Template responden')->live()->options(['peserta' => 'Peserta', 'pengawas' => 'Pengawas', 'pelaksana' => 'Penyelenggara / Pelaksana (PUK)', 'asesor' => 'Asesor (Non Level 1)', 'tim_layanan' => 'Tim Layanan (Non Level 1)'])->native(false)->required(),
                     Select::make('session_mode')
                         ->label('Penempatan Sesi Ujian')
                         ->options([
@@ -409,15 +406,18 @@ class ImportSurveyResults extends Page implements HasForms
             ) ?? ($inspected['analysis']['audience_hint'] ?? null);
 
             $userSelectedAudience = (string) ($state['audience'] ?? 'peserta');
-            if (in_array($detectedAudience, ['pengawas', 'pelaksana'], true)) {
+            $isNonLevelOneFile = SurveyResultImportService::isNonLevelOneHeaders($this->preview['headers']);
+            if (in_array($detectedAudience, SurveyResultImportService::NON_PESERTA_AUDIENCES, true)) {
                 $state['audience'] = $detectedAudience;
-                $state['delivery_mode'] = 'ujian_daerah';
+                if (! $isNonLevelOneFile) {
+                    $state['delivery_mode'] = 'ujian_daerah';
+                }
             } elseif ($detectedAudience === 'peserta' && $userSelectedAudience === 'peserta') {
                 $state['audience'] = 'peserta';
             }
 
             $detectedDeliveryMode = $inspected['analysis']['delivery_mode_hint'] ?? null;
-            if (in_array($state['audience'] ?? 'peserta', ['pengawas', 'pelaksana'], true)) {
+            if (! $isNonLevelOneFile && in_array($state['audience'] ?? 'peserta', ['pengawas', 'pelaksana'], true)) {
                 $state['delivery_mode'] = 'ujian_daerah';
             } elseif (in_array($detectedDeliveryMode, ['online', 'ujian_daerah'], true)) {
                 $state['delivery_mode'] = $detectedDeliveryMode;
@@ -427,11 +427,7 @@ class ImportSurveyResults extends Page implements HasForms
                 $state['new_session_name'] = $suggestedProgramName;
             }
             if (empty($state['name'])) {
-                $audienceLabel = match ($state['audience'] ?? 'peserta') {
-                    'pengawas' => 'Pengawas',
-                    'pelaksana' => 'Penyelenggara',
-                    default => 'Peserta',
-                };
+                $audienceLabel = RespondentType::label($state['audience'] ?? 'peserta');
                 $modeSuffix = ($state['delivery_mode'] ?? 'online') === 'online' ? ' Ujian Online' : ' Ujian Daerah';
                 $state['name'] = "Instrumen Evaluasi {$audienceLabel}{$modeSuffix}";
             }
@@ -602,9 +598,11 @@ class ImportSurveyResults extends Page implements HasForms
                 $this->preview['headers'],
                 ($state['name'] ?? '').' '.self::fileNameFromState($state['file'] ?? null)
             );
-            if (in_array($detectedImportAudience, ['pengawas', 'pelaksana'], true) && ($state['audience'] ?? 'peserta') === 'peserta') {
+            if (in_array($detectedImportAudience, SurveyResultImportService::NON_PESERTA_AUDIENCES, true) && ($state['audience'] ?? 'peserta') === 'peserta') {
                 $state['audience'] = $detectedImportAudience;
-                $state['delivery_mode'] = 'ujian_daerah';
+                if (! SurveyResultImportService::isNonLevelOneHeaders($this->preview['headers'])) {
+                    $state['delivery_mode'] = 'ujian_daerah';
+                }
             }
 
             $sessionMode = (string) ($state['session_mode'] ?? 'existing');

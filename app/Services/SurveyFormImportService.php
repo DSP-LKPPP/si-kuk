@@ -438,7 +438,7 @@ class SurveyFormImportService
         $hasClusterColumn = collect($questions)->contains(static fn ($question): bool => is_array($question) && filled($question['cluster'] ?? null));
         $clusterScheme = filled($data['survey_cluster_scheme_id'] ?? null)
             ? SurveyClusterScheme::query()->with('clusters')->find((int) $data['survey_cluster_scheme_id'])
-            : ($hasClusterColumn ? app(SurveyClusterAssigner::class)->defaultSchemeFor($form) : null);
+            : ($hasClusterColumn ? self::schemeMatchingClusterColumn($questions, $form) : null);
         if ($clusterScheme) {
             $form->forceFill(['survey_cluster_scheme_id' => $clusterScheme->id])->saveQuietly();
             $clusterScheme->loadMissing('clusters');
@@ -473,6 +473,39 @@ class SurveyFormImportService
         SurveyFormBuilder::saveSections($form, $sections, recordActivity: true);
 
         return $form;
+    }
+
+    /**
+     * Skema untuk kolom "Kluster" bila skema tidak dipilih: skema jenis responden ini yang paling banyak
+     * mengenali isian kluster (kode atau nama), mis. template Non Level 1 tidak jatuh ke skema Level 1.
+     * Bila sama banyak, dipakai skema bawaan template.
+     *
+     * @param  array<int, mixed>  $questions
+     */
+    private static function schemeMatchingClusterColumn(array $questions, SurveyForm $form): ?SurveyClusterScheme
+    {
+        $defaultScheme = app(SurveyClusterAssigner::class)->defaultSchemeFor($form);
+        $clusterTexts = collect($questions)
+            ->map(static fn ($question): string => is_array($question) ? Str::lower(trim((string) ($question['cluster'] ?? ''))) : '')
+            ->filter(static fn (string $text): bool => $text !== '' && $text !== '-')
+            ->unique();
+        if ($clusterTexts->isEmpty()) {
+            return $defaultScheme;
+        }
+
+        $scores = SurveyClusterScheme::query()->active()->forAudience((string) $form->audience)->with('clusters')->orderBy('id')->get()
+            ->mapWithKeys(static fn (SurveyClusterScheme $scheme): array => [$scheme->id => [
+                'scheme' => $scheme,
+                'score' => $clusterTexts->filter(static fn (string $text): bool => $scheme->clusters->contains(
+                    static fn (SurveyCluster $cluster): bool => Str::lower($cluster->code) === $text || Str::lower($cluster->name) === $text,
+                ))->count(),
+            ]]);
+        $bestScore = (int) $scores->max('score');
+        if ($bestScore === 0 || ($defaultScheme && ($scores[$defaultScheme->id]['score'] ?? 0) === $bestScore)) {
+            return $defaultScheme;
+        }
+
+        return $scores->first(static fn (array $entry): bool => $entry['score'] === $bestScore)['scheme'];
     }
 
     /**

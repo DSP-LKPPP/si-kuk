@@ -11,6 +11,7 @@ use App\Models\SurveyForm;
 use App\Models\SurveyFormActivityLog;
 use App\Models\SurveyQuestion;
 use App\Support\LevelOneClusterCatalog;
+use App\Support\NonLevelOneClusterCatalog;
 use App\Support\QuestionLabelMatcher;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
@@ -28,14 +29,26 @@ class SurveyClusterAssigner
     private array $candidateCache = [];
 
     /**
-     * Membuat skema kluster bawaan Level 1 bila belum ada. Skema yang sudah ada tidak diubah.
+     * Membuat skema kluster bawaan Level 1 dan Non Level 1 bila belum ada. Skema yang sudah ada tidak
+     * diubah. Skema Non Level 1 hanya dibuat bila level Non Level 1 sudah ada di master level.
      */
     public function installDefaultSchemes(): int
     {
-        $levelId = QuestionnaireLevel::query()->where('code', LevelOneClusterCatalog::LEVEL_CODE)->value('id');
+        $levelIds = QuestionnaireLevel::query()
+            ->whereIn('code', [LevelOneClusterCatalog::LEVEL_CODE, NonLevelOneClusterCatalog::LEVEL_CODE])
+            ->pluck('id', 'code');
+        $definitions = [
+            ...array_map(fn (array $definition): array => [...$definition, 'level_code' => LevelOneClusterCatalog::LEVEL_CODE], LevelOneClusterCatalog::schemes()),
+            ...array_map(fn (array $definition): array => [...$definition, 'level_code' => NonLevelOneClusterCatalog::LEVEL_CODE], NonLevelOneClusterCatalog::schemes()),
+        ];
         $created = 0;
 
-        foreach (LevelOneClusterCatalog::schemes() as $definition) {
+        foreach ($definitions as $definition) {
+            $levelId = $levelIds[$definition['level_code']] ?? null;
+            if ($definition['level_code'] === NonLevelOneClusterCatalog::LEVEL_CODE && $levelId === null) {
+                continue;
+            }
+
             $scheme = SurveyClusterScheme::query()->firstOrCreate(['code' => $definition['code']], [
                 'name' => $definition['name'],
                 'audience' => $definition['audience'],

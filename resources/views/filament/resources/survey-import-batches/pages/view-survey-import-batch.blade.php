@@ -14,6 +14,8 @@
             'peserta' => 'Peserta',
             'pengawas' => 'Pengawas Ujian',
             'pelaksana' => 'Penyelenggara / Pelaksana',
+            'asesor' => 'Asesor Kompetensi',
+            'tim_layanan' => 'Tim Layanan LKPP',
             default => 'Responden',
         };
         $statusBadge = match ($record->status) {

@@ -21,6 +21,8 @@
         $heroText = match ($audience) {
             'pengawas' => 'Ringkasan penilaian pengawas atas kesiapan TUK, ketertiban ujian, dan kehadiran peserta. Bandingkan antar mode, level, program, dan periode.',
             'pelaksana' => 'Ringkasan evaluasi penyelenggara / pelaksana uji kompetensi onsite, termasuk kesiapan sarana, koordinasi, dan kendala yang dilaporkan.',
+            'asesor' => 'Ringkasan penilaian asesor kompetensi (Non Level 1) atas pelaksanaan ujian, sarana & prasarana, Materi Uji Kompetensi, serta self declare asesor.',
+            'tim_layanan' => 'Ringkasan penilaian Tim Layanan LKPP (Non Level 1) atas pendaftaran, pelaksanaan ujian, Materi Uji Kompetensi, asesor, dan pengawas ujian.',
             default => 'Ringkasan hasil evaluasi peserta Uji Kompetensi PBJP: kepuasan per aspek, profil responden, asal instansi, dan kendala yang dialami.',
         };
     @endphp

@@ -36,6 +36,8 @@ class SurveyClusterScheme extends Model
         'peserta' => 'Peserta',
         'pengawas' => 'Pengawas',
         'pelaksana' => 'Penyelenggara (PUK)',
+        'asesor' => 'Asesor',
+        'tim_layanan' => 'Tim Layanan',
     ];
 
     /**

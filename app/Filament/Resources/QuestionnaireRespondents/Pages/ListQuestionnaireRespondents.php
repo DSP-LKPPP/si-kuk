@@ -16,6 +16,8 @@ class ListQuestionnaireRespondents extends ListRecords
         'peserta' => 'Peserta',
         'pengawas' => 'Pengawas',
         'penyelenggara' => 'Penyelenggara',
+        'asesor' => 'Asesor',
+        'tim_layanan' => 'Tim Layanan',
     ];
 
     protected static string $resource = QuestionnaireRespondentResource::class;
@@ -42,6 +44,14 @@ class ListQuestionnaireRespondents extends ListRecords
                 ->badge((int) ($respondentCounts['pelaksana'] ?? 0))
                 ->badgeColor('success')
                 ->modifyQueryUsing(fn (Builder $query): Builder => $query->where('survey_submissions.respondent_type', 'pelaksana')),
+            'asesor' => Tab::make('Asesor')
+                ->badge((int) ($respondentCounts['asesor'] ?? 0))
+                ->badgeColor('info')
+                ->modifyQueryUsing(fn (Builder $query): Builder => $query->where('survey_submissions.respondent_type', 'asesor')),
+            'tim_layanan' => Tab::make('Tim Layanan')
+                ->badge((int) ($respondentCounts['tim_layanan'] ?? 0))
+                ->badgeColor('danger')
+                ->modifyQueryUsing(fn (Builder $query): Builder => $query->where('survey_submissions.respondent_type', 'tim_layanan')),
         ];
     }
 

@@ -56,7 +56,7 @@ class EditAssessmentSession extends EditRecord
         $this->syncAccountMembers($session, 'pelaksana', $pelaksanaIds);
         $this->syncAccountMembers($session, 'pengawas', $pengawasIds);
 
-        $this->record->forms()->whereNotIn('audience', $session->delivery_mode === 'online' ? ['peserta'] : ['peserta', 'pelaksana', 'pengawas'])->update(['is_active' => false]);
+        $this->record->forms()->whereNotIn('audience', $session->allowedAudiences())->update(['is_active' => false]);
     }
 
     /**

@@ -6,7 +6,9 @@ namespace App\Filament\Resources\AssessmentSessions\Pages;
 
 use App\Filament\Resources\AssessmentSessions\AssessmentSessionResource;
 use App\Models\SurveyForm;
+use App\Support\RespondentType;
 use Filament\Resources\Pages\CreateRecord;
+use Illuminate\Support\Str;
 
 class CreateAssessmentSession extends CreateRecord
 {
@@ -37,14 +39,13 @@ class CreateAssessmentSession extends CreateRecord
             $session->members()->syncWithoutDetaching([(int) $userId => ['role' => 'pengawas', 'assigned_by' => auth()->id()]]);
         }
 
-        $audiences = $session->delivery_mode === 'online' ? ['peserta'] : ['peserta', 'pelaksana', 'pengawas'];
-        foreach ($audiences as $audience) {
+        foreach ($session->allowedAudiences() as $audience) {
             SurveyForm::firstOrCreate(
                 ['assessment_session_id' => $session->id, 'audience' => $audience],
                 [
                     'code' => strtoupper(substr($session->code, 0, 50)).'-'.$audience,
-                    'name' => $session->name.' · '.ucfirst($audience),
-                    'description' => 'Template form untuk '.$audience.' pada program '.$session->name.'.',
+                    'name' => $session->name.' · '.RespondentType::label($audience),
+                    'description' => 'Template form untuk '.Str::lower(RespondentType::label($audience)).' pada program '.$session->name.'.',
                     'allow_guest' => false,
                     'is_active' => true,
                 ],

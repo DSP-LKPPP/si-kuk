@@ -6,6 +6,7 @@ namespace App\Filament\Resources\AssessmentSessions\RelationManagers;
 
 use App\Models\SurveySubmissionIssue;
 use App\Support\IdentityNumberDisplay;
+use App\Support\RespondentType;
 use Filament\Actions\Action;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Schema;
@@ -56,14 +57,11 @@ class IssuesRelationManager extends RelationManager
                         'peserta' => 'primary',
                         'pengawas' => 'warning',
                         'pelaksana' => 'success',
+                        'asesor' => 'info',
+                        'tim_layanan' => 'danger',
                         default => 'gray',
                     })
-                    ->formatStateUsing(fn (?string $state): string => match ($state) {
-                        'peserta' => 'Peserta',
-                        'pengawas' => 'Pengawas',
-                        'pelaksana' => 'Penyelenggara',
-                        default => ucfirst((string) $state),
-                    })
+                    ->formatStateUsing(fn (?string $state): string => RespondentType::isValid($state) ? RespondentType::label($state) : ucfirst((string) $state))
                     ->toggleable()
                     ->sortable(),
                 TextColumn::make('submission.respondent_name')
@@ -123,11 +121,7 @@ class IssuesRelationManager extends RelationManager
             ->filters([
                 SelectFilter::make('respondent_type')
                     ->label('Peran Pelapor')
-                    ->options([
-                        'peserta' => 'Peserta',
-                        'pengawas' => 'Pengawas',
-                        'pelaksana' => 'Penyelenggara',
-                    ]),
+                    ->options(RespondentType::LABELS),
                 SelectFilter::make('has_issue')
                     ->label('Status Kendala')
                     ->options([

@@ -3,6 +3,8 @@
     $audienceLabel = match ($audience) {
         'pengawas' => 'Pengawas Ujian',
         'pelaksana' => 'Penyelenggara / Pelaksana',
+        'asesor' => 'Asesor Kompetensi',
+        'tim_layanan' => 'Tim Layanan LKPP',
         default => 'Peserta Ujian',
     };
 

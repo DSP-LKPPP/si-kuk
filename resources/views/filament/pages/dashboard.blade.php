@@ -112,6 +112,28 @@
                                     <span class="mt-0.5 block text-[11px] text-slate-300">Kesiapan dan pelaksanaan kegiatan</span>
                                 </span>
                             </a>
+                            <a
+                                href="{{ route('filament.admin.pages.assessor-survey-report') }}"
+                                @click="analyticsMenuOpen = false"
+                                class="flex items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs text-white/90 transition hover:bg-white/10 focus:bg-white/10 focus:outline-none"
+                            >
+                                <x-filament::icon icon="heroicon-o-academic-cap" class="h-4 w-4 shrink-0 text-amber-300" />
+                                <span>
+                                    <span class="block font-semibold">Analisis Asesor</span>
+                                    <span class="mt-0.5 block text-[11px] text-slate-300">Asesmen dan self declare (Non Level 1)</span>
+                                </span>
+                            </a>
+                            <a
+                                href="{{ route('filament.admin.pages.service-team-survey-report') }}"
+                                @click="analyticsMenuOpen = false"
+                                class="flex items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs text-white/90 transition hover:bg-white/10 focus:bg-white/10 focus:outline-none"
+                            >
+                                <x-filament::icon icon="heroicon-o-lifebuoy" class="h-4 w-4 shrink-0 text-rose-300" />
+                                <span>
+                                    <span class="block font-semibold">Analisis Tim Layanan</span>
+                                    <span class="mt-0.5 block text-[11px] text-slate-300">Layanan LKPP (Non Level 1)</span>
+                                </span>
+                            </a>
                         </div>
                     </div>
                 </div>

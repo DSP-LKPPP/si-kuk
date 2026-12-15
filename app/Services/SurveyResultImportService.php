@@ -15,6 +15,7 @@ use App\Models\SurveyQuestion;
 use App\Models\SurveySubmission;
 use App\Models\SurveySubmissionIssue;
 use App\Support\OtherChoiceAnswer;
+use App\Support\RespondentType;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -24,6 +25,13 @@ use Throwable;
 
 class SurveyResultImportService
 {
+    /**
+     * Jenis responden selain Peserta yang dapat dikenali dari judul kolom file hasil.
+     *
+     * @var list<string>
+     */
+    public const NON_PESERTA_AUDIENCES = ['pengawas', 'pelaksana', 'asesor', 'tim_layanan'];
+
     public static function inspect(string $path, string $disk = 'local'): array
     {
         $data = SurveyFormImportService::readData($path, $disk);
@@ -254,6 +262,11 @@ class SurveyResultImportService
     {
         $normalizedHeaders = array_map(fn (string $header): string => self::normalize($header), $headers);
 
+        $nonLevelOneAudience = self::detectNonLevelOneAudience($normalizedHeaders, $contextHint);
+        if ($nonLevelOneAudience !== null) {
+            return $nonLevelOneAudience;
+        }
+
         if ($contextHint !== null) {
             $lowerCtx = Str::lower($contextHint);
             if (str_contains($lowerCtx, 'penyelenggara') || str_contains($lowerCtx, 'pelaksana')) {
@@ -302,6 +315,44 @@ class SurveyResultImportService
         }
 
         return null;
+    }
+
+    /**
+     * Ekspor Google Form Non Level 1 selalu memuat kolom "Skema Uji Kompetensi" dan "Periode/Batch Pelaksanaan Ujian".
+     *
+     * @param  list<string>  $headers
+     */
+    public static function isNonLevelOneHeaders(array $headers): bool
+    {
+        $normalizedHeaders = array_map(fn (string $header): string => self::normalize($header), $headers);
+
+        return in_array('skema uji kompetensi', $normalizedHeaders, true)
+            && in_array('periode batch pelaksanaan ujian', $normalizedHeaders, true);
+    }
+
+    /**
+     * Jenis responden kuesioner Non Level 1 dari kolom khas tiap formulir.
+     *
+     * @param  list<string>  $normalizedHeaders
+     */
+    private static function detectNonLevelOneAudience(array $normalizedHeaders, ?string $contextHint): ?string
+    {
+        if (! in_array('skema uji kompetensi', $normalizedHeaders, true) || ! in_array('periode batch pelaksanaan ujian', $normalizedHeaders, true)) {
+            return null;
+        }
+
+        $hasHeader = static fn (string $needle): bool => in_array($needle, $normalizedHeaders, true);
+        $hasHeaderStartingWith = static fn (string $prefix): bool => array_filter($normalizedHeaders, static fn (string $header): bool => str_starts_with($header, $prefix)) !== [];
+
+        return match (true) {
+            $hasHeader('nama puk') => RespondentType::PELAKSANA,
+            $hasHeader('tanggal mulai asesmen') || $hasHeaderStartingWith('saya menghadiri pelaksanaan asesmen') => RespondentType::ASESOR,
+            $hasHeader('tanggal uji tes tertulis') || $hasHeader('unit kerja') => RespondentType::PENGAWAS,
+            $hasHeader('nip nrp') || $hasHeader('latar belakang pelatihan') => RespondentType::PESERTA,
+            $hasHeaderStartingWith('apakah pada periode uji kompetensi ini terdapat lebih dari satu asesor') => RespondentType::TIM_LAYANAN,
+            $contextHint !== null && str_contains(Str::lower($contextHint), 'tim layanan') => RespondentType::TIM_LAYANAN,
+            default => null,
+        };
     }
 
     public static function isNonQuestionHeader(string $header): bool
@@ -441,10 +492,7 @@ class SurveyResultImportService
      */
     private static function canonicalChoiceValues(string $value, array $options, bool $allowsOther = false): ?array
     {
-        $parts = array_values(array_filter(
-            array_map('trim', preg_split('/\s*(?:,|;|\n)\s*/', $value) ?: []),
-            static fn (string $part): bool => $part !== '',
-        ));
+        $parts = self::splitChoiceValue($value, $options);
         if ($parts === []) {
             return null;
         }
@@ -491,11 +539,23 @@ class SurveyResultImportService
     {
         $normalized = self::normalize($header);
 
-        if (in_array($normalized, ['data pelaksanaan ujian', 'data pelaksanaan uji', 'jenis pelaksanaan ujian', 'skema pelaksanaan ujian'], true)) {
+        if (in_array($normalized, ['data pelaksanaan ujian', 'data pelaksanaan uji', 'jenis pelaksanaan ujian', 'skema pelaksanaan ujian', 'skema uji kompetensi'], true)) {
             return 'metadata:execution_type';
         }
-        if (in_array($normalized, ['tanggal pelaksanaan uji', 'tanggal pelaksanaan ujian', 'tanggal pelaksanaan', 'tanggal ujian'], true)) {
+        if (in_array($normalized, ['tanggal pelaksanaan uji', 'tanggal pelaksanaan ujian', 'tanggal pelaksanaan', 'tanggal ujian', 'tanggal mulai pelaksanaan ujian', 'tanggal mulai asesmen', 'tanggal uji tes tertulis'], true)) {
             return 'metadata:assessment_date';
+        }
+        if (in_array($normalized, ['nama puk'], true) || str_starts_with($normalized, 'nama pelaksana uji kompetensi')) {
+            return 'metadata:pelaksana';
+        }
+        if ($normalized === 'nip nrp') {
+            return 'metadata:identity_number';
+        }
+        if ($normalized === 'unit kerja') {
+            return 'metadata:institution';
+        }
+        if (str_starts_with($normalized, 'nama pengawas ujian ')) {
+            return 'metadata:main_proctor';
         }
         if (in_array($normalized, ['lokasi pelaksanaan uji', 'lokasi pelaksanaan ujian', 'lokasi pelaksanaan', 'lokasi ujian'], true)) {
             return 'metadata:location';
@@ -559,8 +619,16 @@ class SurveyResultImportService
             $baseHeader = (string) preg_replace('/\s*\(\d+\)$/', '', $header);
             $normalizedBase = self::normalize($baseHeader);
             $target = 'ignore';
+            // Pertanyaan penilaian/pilihan yang judulnya sama persis dengan kolom (mis. rating "Pengawas Ujian"
+            // pada kuesioner Non Level 1) didahulukan dari kolom identitas berjudul sama pada Level 1.
+            $scoredQuestion = $questions->first(fn (SurveyQuestion $q): bool => ! isset($usedQuestionIds[$q->id])
+                && in_array($q->type, ['linear_scale', 'rating', 'checkbox'], true)
+                && self::normalize($q->label) === $normalized);
             if (self::isTimestampHeader($normalized)) {
                 $target = 'timestamp';
+            } elseif ($scoredQuestion) {
+                $usedQuestionIds[$scoredQuestion->id] = true;
+                $target = 'question:'.$scoredQuestion->id;
             } elseif (self::metadataTargetForHeader($header, $resolvedAudience) !== null) {
                 $target = self::metadataTargetForHeader($header, $resolvedAudience);
             } elseif (self::isNameHeader($normalized, $resolvedAudience)) {
@@ -623,7 +691,7 @@ class SurveyResultImportService
         ?string $originalFilename = null,
         ?string $contextName = null,
     ): array {
-        $audience = in_array($audience, ['peserta', 'pengawas', 'pelaksana'], true) ? $audience : 'peserta';
+        $audience = RespondentType::isValid($audience) ? $audience : 'peserta';
         $ext = strtolower(pathinfo($originalFilename ?: $path, PATHINFO_EXTENSION)) ?: 'xlsx';
         if (! in_array($ext, ['xlsx', 'csv'], true)) {
             $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION)) ?: 'xlsx';
@@ -632,11 +700,7 @@ class SurveyResultImportService
         $candidateOriginal = trim((string) ($originalFilename ?: basename($path)));
         $candidateBase = pathinfo($candidateOriginal, PATHINFO_FILENAME);
 
-        $audienceLabel = match ($audience) {
-            'pengawas' => 'Pengawas',
-            'pelaksana' => 'Penyelenggara',
-            default => 'Peserta',
-        };
+        $audienceLabel = RespondentType::label($audience);
 
         if ($candidateBase === '' || self::isRandomHashFilename($candidateOriginal)) {
             $contextClean = trim((string) $contextName);
@@ -646,11 +710,11 @@ class SurveyResultImportService
             $cleanOriginalFilename = $readableBase.'.'.$ext;
         } else {
             // Jika sudah diawali timestamp YYYYMMDD_HHmmss_audience_, ambil bagian nama aslinya agar tidak berulang
-            $strippedBase = (string) preg_replace('/^\d{8}_\d{6}_(?:peserta|pengawas|pelaksana)_/i', '', $candidateBase);
+            $strippedBase = (string) preg_replace('/^\d{8}_\d{6}_(?:peserta|pengawas|pelaksana|asesor|tim_layanan)_/i', '', $candidateBase);
             $cleanOriginalFilename = ($strippedBase !== '' ? $strippedBase : $candidateBase).'.'.$ext;
         }
 
-        $slugSource = (string) preg_replace('/^\d{8}_\d{6}_(?:peserta|pengawas|pelaksana)_/i', '', pathinfo($cleanOriginalFilename, PATHINFO_FILENAME));
+        $slugSource = (string) preg_replace('/^\d{8}_\d{6}_(?:peserta|pengawas|pelaksana|asesor|tim_layanan)_/i', '', pathinfo($cleanOriginalFilename, PATHINFO_FILENAME));
         $slug = Str::limit(Str::slug($slugSource) ?: ('kuesioner-'.$audience), 70, '');
 
         $dateFolder = now()->format('Y-m').'/'.now()->format('Y-m-d');
@@ -720,11 +784,7 @@ class SurveyResultImportService
         }
 
         $audience = (string) ($options['audience'] ?? 'peserta');
-        $audienceLabel = match ($audience) {
-            'pengawas' => 'Pengawas',
-            'pelaksana' => 'Penyelenggara',
-            default => 'Peserta',
-        };
+        $audienceLabel = RespondentType::label($audience);
         $ext = strtolower(pathinfo($rawFilename ?: $fullPath, PATHINFO_EXTENSION)) ?: 'xlsx';
         $dateStr = $batch->created_at?->format('d M Y, H:i') ?? now()->format('d M Y');
 
@@ -1119,10 +1179,10 @@ class SurveyResultImportService
             ->where('is_active', true)->keyBy('id');
 
         $detectedAudience = self::detectAudienceFromHeaders($source['headers'], $form->name.' '.($batch->original_filename ?? ''));
-        if ($detectedAudience && in_array($detectedAudience, ['pengawas', 'pelaksana'], true) && $audience === 'peserta') {
+        if ($detectedAudience && in_array($detectedAudience, self::NON_PESERTA_AUDIENCES, true) && $audience === 'peserta') {
             $audience = $detectedAudience;
         }
-        if (in_array($audience, ['pengawas', 'pelaksana'], true) && $form->audience !== $audience) {
+        if (in_array($audience, self::NON_PESERTA_AUDIENCES, true) && $form->audience !== $audience) {
             $form->update(['audience' => $audience]);
         }
         $sessionMode = (string) ($batchOptions['session_mode'] ?? 'existing');
@@ -1373,10 +1433,10 @@ class SurveyResultImportService
             ->where('is_active', true)->keyBy('id');
 
         $detectedAudience = self::detectAudienceFromHeaders($pesertaData['headers'], $form->name.' '.($batch->original_filename ?? ''));
-        if ($detectedAudience && in_array($detectedAudience, ['pengawas', 'pelaksana'], true) && $audience === 'peserta') {
+        if ($detectedAudience && in_array($detectedAudience, self::NON_PESERTA_AUDIENCES, true) && $audience === 'peserta') {
             $audience = $detectedAudience;
         }
-        if (in_array($audience, ['pengawas', 'pelaksana'], true) && $form->audience !== $audience) {
+        if (in_array($audience, self::NON_PESERTA_AUDIENCES, true) && $form->audience !== $audience) {
             $form->update(['audience' => $audience]);
         }
         $sessionMode = (string) ($batchOptions['session_mode'] ?? 'existing');
@@ -1758,10 +1818,10 @@ class SurveyResultImportService
 
                     $resolvedAudience = (string) ($data['audience'] ?? $version->form->audience);
                     $detectedAudience = self::detectAudienceFromHeaders($source['headers'], $version->form->name.' '.($data['filename'] ?? ''));
-                    if ($detectedAudience && in_array($detectedAudience, ['pengawas', 'pelaksana'], true) && $resolvedAudience === 'peserta') {
+                    if ($detectedAudience && in_array($detectedAudience, self::NON_PESERTA_AUDIENCES, true) && $resolvedAudience === 'peserta') {
                         $resolvedAudience = $detectedAudience;
                     }
-                    if (in_array($resolvedAudience, ['pengawas', 'pelaksana'], true) && $version->form->audience !== $resolvedAudience) {
+                    if (in_array($resolvedAudience, self::NON_PESERTA_AUDIENCES, true) && $version->form->audience !== $resolvedAudience) {
                         $version->form->update(['audience' => $resolvedAudience]);
                     }
                     if ($resolvedAudience === 'pengawas') {
@@ -2757,7 +2817,7 @@ class SurveyResultImportService
                 ? $question->options->pluck('label')->all()
                 : collect($question->config['grid_columns'] ?? [])->pluck('label')->all();
             $normalizedValue = self::normalizeImportedAnswer($question->type, $value, $choiceOptions, (array) ($question->config ?? []));
-            $parts = array_values(array_filter(array_map('trim', preg_split('/\s*(?:,|;|\n)\s*/', $normalizedValue ?? $value) ?: [])));
+            $parts = self::splitChoiceValue($normalizedValue ?? $value, $choiceOptions);
             $answer['value_json'] = $parts;
             $answer['value_text'] = implode(', ', $parts);
         } elseif ($question->type === 'multiple_grid') {
@@ -2792,6 +2852,42 @@ class SurveyResultImportService
             $optionIds = $question->options->filter(fn ($option) => in_array(self::normalize($option->label), $parts, true))->pluck('id')->all();
             $answerModel->options()->sync($optionIds);
         }
+    }
+
+    /**
+     * Pecah jawaban kotak centang Google Form ("A, B, C"). Pilihan yang dikenal dicocokkan lebih dulu
+     * (terpanjang dahulu) agar pilihan yang mengandung koma tidak terpotong; sisa teks dipecah per koma.
+     *
+     * @param  list<string>  $options
+     * @return list<string>
+     */
+    public static function splitChoiceValue(string $value, array $options): array
+    {
+        $collapse = static fn (string $text): string => trim((string) preg_replace('/\s+/u', ' ', $text));
+        $remaining = $collapse($value);
+        $found = [];
+
+        $candidates = array_values(array_filter(array_map(static fn ($option): string => trim((string) $option), $options), static fn (string $option): bool => $option !== ''));
+        usort($candidates, static fn (string $a, string $b): int => mb_strlen($b) <=> mb_strlen($a));
+
+        foreach ($candidates as $option) {
+            $needle = $collapse($option);
+            $position = mb_stripos($remaining, $needle);
+            if ($position === false) {
+                continue;
+            }
+
+            $found[$position] = $option;
+            $remaining = mb_substr($remaining, 0, $position).str_repeat("\n", mb_strlen($needle)).mb_substr($remaining, $position + mb_strlen($needle));
+        }
+        ksort($found);
+
+        $leftovers = array_filter(
+            array_map('trim', preg_split('/\s*(?:,|;|\n)\s*/u', $remaining) ?: []),
+            static fn (string $part): bool => $part !== '' && preg_match('/[\pL\pN]/u', $part) === 1,
+        );
+
+        return array_values([...array_values($found), ...array_values($leftovers)]);
     }
 
     public static function cleanImportedValue(string $source, string $value, array $cleaningRules): ?string

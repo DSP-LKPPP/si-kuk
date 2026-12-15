@@ -8,6 +8,7 @@ use App\Filament\Resources\SurveyForms\SurveyFormResource;
 use App\Models\SurveyClusterScheme;
 use App\Models\SurveyForm;
 use App\Services\SurveyFormBuilder;
+use App\Support\RespondentType;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -94,7 +95,7 @@ class AdminSurveyFormController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:5000'],
             'assessment_session_id' => ['nullable', 'integer', 'exists:assessment_sessions,id'],
-            'audience' => ['required', 'in:peserta,pengawas,pelaksana'],
+            'audience' => ['required', RespondentType::rule()],
             'survey_cluster_scheme_id' => ['nullable', 'integer', 'exists:survey_cluster_schemes,id'],
             'sections' => ['required', 'string'],
         ], [

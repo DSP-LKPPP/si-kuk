@@ -7,6 +7,7 @@ namespace App\Filament\Resources\SurveyForms\Tables;
 use App\Filament\Resources\SurveyForms\Pages\ListSurveyForms;
 use App\Filament\Resources\SurveyForms\SurveyFormResource;
 use App\Models\SurveyForm;
+use App\Support\RespondentType;
 use Carbon\Carbon;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
@@ -51,13 +52,7 @@ class SurveyFormTable
                 TextColumn::make('audience')
                     ->label('Pengisi / Akses')
                     ->width('8rem')
-                    ->formatStateUsing(fn (?string $state): string => match ($state) {
-                        'peserta' => 'Peserta',
-                        'pengawas' => 'Pengawas',
-                        'pelaksana' => 'Penyelenggara',
-
-                        default => ucfirst((string) $state),
-                    })
+                    ->formatStateUsing(fn (?string $state): string => RespondentType::isValid($state) ? RespondentType::label($state) : ucfirst((string) $state))
                     ->badge()
                     ->description(fn (SurveyForm $record): string => $record->is_active ? 'Akses aktif' : 'Akses nonaktif')
                     ->toggleable(),
@@ -120,11 +115,7 @@ class SurveyFormTable
             ->filters([
                 SelectFilter::make('audience')
                     ->label('Pengisi')
-                    ->options([
-                        'peserta' => 'Peserta',
-                        'pengawas' => 'Pengawas',
-                        'pelaksana' => 'Penyelenggara',
-                    ]),
+                    ->options(RespondentType::LABELS),
                 TernaryFilter::make('is_active')
                     ->label('Akses responden')
                     ->placeholder('Semua status')

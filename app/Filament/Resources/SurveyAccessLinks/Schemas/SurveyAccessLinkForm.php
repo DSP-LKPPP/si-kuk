@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\SurveyAccessLinks\Schemas;
 
+use App\Support\RespondentType;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -17,7 +18,7 @@ class SurveyAccessLinkForm
         return $schema->components([
             Select::make('survey_form_version_id')->label('Form yang digunakan')->relationship('formVersion', 'version')->getOptionLabelFromRecordUsing(fn ($record): string => ($record->form?->name ?? 'Form').' — versi '.$record->version.' ('.$record->status.')')->searchable()->preload()->required(),
             Select::make('assessment_session_id')->label('Program Ujian')->relationship('assessmentSession', 'name')->searchable()->preload(),
-            Select::make('respondent_type')->label('Dibagikan kepada')->options(['peserta' => 'Peserta', 'pengawas' => 'Pengawas', 'pelaksana' => 'Pelaksana'])->native(false)->required(),
+            Select::make('respondent_type')->label('Dibagikan kepada')->options(RespondentType::LABELS)->native(false)->required(),
             TextInput::make('label')->label('Nama link')->placeholder('Contoh: Evaluasi peserta — sesi Oktober')->maxLength(255)->required(),
             // Token dibuat otomatis oleh sistem; prefix tidak perlu diisi manual.
 

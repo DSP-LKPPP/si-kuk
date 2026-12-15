@@ -6,6 +6,7 @@ namespace Database\Seeders;
 
 use App\Models\QuestionnaireLevel;
 use App\Models\QuestionnaireType;
+use App\Support\NonLevelOneClusterCatalog;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
@@ -30,6 +31,7 @@ class QuestionnaireMasterSeeder extends Seeder
                 ['code' => 'pbjp_level_3', 'name' => 'Pengadaan Barang/Jasa Pemerintah (PBJP) Level 3', 'sort_order' => 2],
                 ['code' => 'pbjp_level_4', 'name' => 'Pengadaan Barang/Jasa Pemerintah (PBJP) Level 4', 'sort_order' => 3],
                 ['code' => 'jffpbj', 'name' => 'JFFPBJ', 'sort_order' => 4],
+                ['code' => NonLevelOneClusterCatalog::LEVEL_CODE, 'name' => NonLevelOneClusterCatalog::LEVEL_NAME, 'sort_order' => 5],
             ];
 
             foreach ($levels as $level) {

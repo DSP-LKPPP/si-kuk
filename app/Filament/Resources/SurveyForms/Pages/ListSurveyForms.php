@@ -6,17 +6,14 @@ namespace App\Filament\Resources\SurveyForms\Pages;
 
 use App\Filament\Resources\SurveyForms\SurveyFormResource;
 use App\Models\AssessmentSession;
+use App\Support\RespondentType;
 use Carbon\Carbon;
 use Filament\Actions\Action;
 use Filament\Resources\Pages\ListRecords;
 
 class ListSurveyForms extends ListRecords
 {
-    private const array AUDIENCE_LABELS = [
-        'peserta' => 'Peserta',
-        'pengawas' => 'Pengawas',
-        'pelaksana' => 'Penyelenggara',
-    ];
+    private const array AUDIENCE_LABELS = RespondentType::LABELS;
 
     protected static string $resource = SurveyFormResource::class;
 

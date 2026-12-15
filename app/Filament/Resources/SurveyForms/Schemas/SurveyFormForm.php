@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Resources\SurveyForms\Schemas;
 
 use App\Support\OtherChoiceAnswer;
+use App\Support\RespondentType;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Placeholder;
@@ -28,7 +29,7 @@ class SurveyFormForm
                 ->schema([
                     TextInput::make('name')->label('Nama form')->placeholder('Contoh: Evaluasi Uji Kompetensi')->required()->maxLength(255)->columnSpanFull(),
                     Select::make('assessment_session_id')->label('Data Pelaksana Ujian terkait (Opsional)')->relationship('assessmentSession', 'name')->searchable()->preload()->helperText('Kosongkan jika form ini dipakai sebagai Template Umum lintas Pelaksana Uji Kompetensi.'),
-                    Select::make('audience')->label('Diisi oleh')->options(['peserta' => 'Peserta', 'pengawas' => 'Pengawas', 'pelaksana' => 'Penyelenggara / Pelaksana'])->live()->native(false)->required()->helperText('Pilih siapa yang akan mengisi form ini.'),
+                    Select::make('audience')->label('Diisi oleh')->options(RespondentType::FORM_LABELS)->live()->native(false)->required()->helperText('Pilih siapa yang akan mengisi form ini.'),
                     RichEditor::make('description')->label('Petunjuk untuk pengisi')->placeholder('Jelaskan tujuan form atau cara mengisinya…')->toolbarButtons([['bold', 'italic', 'underline', 'strike', 'link'], ['bulletList', 'orderedList'], ['attachFiles'], ['undo', 'redo']])->fileAttachmentsDisk('public')->fileAttachmentsDirectory('survey-form-content')->columnSpanFull(),
                 ])->columns(1),
 
@@ -40,6 +41,8 @@ class SurveyFormForm
                         ->content(fn (Get $get): string => match ($get('audience')) {
                             'pengawas' => 'Timestamp Mengisi · Tanggal Pelaksanaan · Nama Pengawas Ujian · Pelaksana Uji Kompetensi · Lokasi Pelaksanaan (TUK)',
                             'pelaksana' => 'Timestamp Mengisi · Pelaksana Uji Kompetensi · Tanggal Pelaksanaan · Pengawas Ujian · Pengajar/Fasilitator Pelatihan · Lokasi Pelaksanaan (TUK)',
+                            'asesor' => 'Timestamp Mengisi · Email · Nama Asesor · Asal Instansi · Skema Uji Kompetensi · Periode/Batch · Lokasi Pelaksanaan Ujian · Tanggal Mulai & Selesai Asesmen',
+                            'tim_layanan' => 'Timestamp Mengisi · Email · Skema Uji Kompetensi · Periode/Batch · Lokasi Pelaksanaan Ujian · Tanggal Mulai & Selesai Pelaksanaan Ujian',
                             default => 'Timestamp Mengisi · Email · Nama Lengkap · NIK/NIP · Tanggal Pelaksanaan · Lokasi Ujian/TUK · Pelaksana / Data Pelaksanaan Ujian · Asal Instansi · Usia · Pekerjaan · Pendidikan Terakhir · Nama Pengawas Ujian/BreakoutRoom',
                         }),
                     Placeholder::make('normalized_issue_table')

@@ -16,6 +16,8 @@
         'peserta' => 'Peserta',
         'pengawas' => 'Pengawas',
         'pelaksana' => 'Penyelenggara',
+        'asesor' => 'Asesor',
+        'tim_layanan' => 'Tim Layanan',
         default => ucfirst((string) $submission->respondent_type ?: 'Responden'),
     };
     $statusLabel = match ($submission->status) {

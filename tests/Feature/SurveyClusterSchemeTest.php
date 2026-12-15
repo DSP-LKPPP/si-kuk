@@ -90,7 +90,7 @@ function publishedPukTemplate(string $questionLabel): array
 
 test('the level 1 cluster schemes are installed with their clusters', function (): void {
     $levelOneId = QuestionnaireLevel::query()->where('code', 'level_1')->value('id');
-    $schemes = SurveyClusterScheme::query()->with('clusters')->get()->keyBy('code');
+    $schemes = SurveyClusterScheme::query()->where('code', 'like', 'level_1_%')->with('clusters')->get()->keyBy('code');
 
     expect($schemes->keys()->sort()->values()->all())->toBe(['level_1_pelaksana', 'level_1_pengawas', 'level_1_peserta'])
         ->and($schemes['level_1_pelaksana']->questionnaire_level_id)->toBe($levelOneId)

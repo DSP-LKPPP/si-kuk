@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Support\NonLevelOneClusterCatalog;
+use App\Support\RespondentType;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -289,11 +291,24 @@ class AssessmentSession extends Model
 
     public function allowsAudience(string $audience): bool
     {
-        if ($this->delivery_mode === 'online') {
-            return $audience === 'peserta';
+        return in_array($audience, $this->allowedAudiences(), true);
+    }
+
+    /**
+     * Jenis responden yang mengisi kuesioner sesi ini. Non Level 1 memakai kelima jenis responden
+     * (online maupun offline); level lain: ujian online hanya Peserta, ujian daerah Peserta, Penyelenggara, dan Pengawas.
+     *
+     * @return list<string>
+     */
+    public function allowedAudiences(): array
+    {
+        if ($this->questionnaireLevel?->code === NonLevelOneClusterCatalog::LEVEL_CODE) {
+            return RespondentType::values();
         }
 
-        return in_array($audience, ['peserta', 'pengawas', 'pelaksana'], true);
+        return $this->delivery_mode === 'online'
+            ? [RespondentType::PESERTA]
+            : [RespondentType::PESERTA, RespondentType::PELAKSANA, RespondentType::PENGAWAS];
     }
 
     public function resolveActiveFormVersion(string $audience): ?SurveyFormVersion

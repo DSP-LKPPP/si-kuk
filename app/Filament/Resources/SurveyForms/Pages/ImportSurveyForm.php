@@ -8,9 +8,12 @@ use App\Filament\Resources\SurveyForms\SurveyFormResource;
 use App\Models\AssessmentSession;
 use App\Models\SurveyCluster;
 use App\Models\SurveyClusterScheme;
+use App\Services\NonLevelOneTemplateWriter;
 use App\Services\SurveyFormImportService;
 use App\Services\SurveyResultImportService;
+use App\Support\NonLevelOneForms;
 use App\Support\OtherChoiceAnswer;
+use App\Support\RespondentType;
 use Filament\Actions\Action;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Hidden;
@@ -29,6 +32,7 @@ use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Throwable;
 
 class ImportSurveyForm extends Page implements HasForms
@@ -77,7 +81,7 @@ class ImportSurveyForm extends Page implements HasForms
             ])->columns(1),
             Section::make('2. Informasi template')->description('Terisi otomatis dari file setelah preview; ubah bila perlu.')->schema([
                 TextInput::make('name')->label('Nama template form')->placeholder('Contoh: Kuesioner Peserta Level-1')->required(fn (): bool => $this->hasPreview)->maxLength(255),
-                Select::make('audience')->label('Diisi oleh')->options(['peserta' => 'Peserta', 'pengawas' => 'Pengawas', 'pelaksana' => 'Penyelenggara / Pelaksana'])->native(false)->required(fn (): bool => $this->hasPreview),
+                Select::make('audience')->label('Diisi oleh')->options(RespondentType::FORM_LABELS)->native(false)->required(fn (): bool => $this->hasPreview),
                 Select::make('assessment_session_id')->label('Data Pelaksana Ujian terkait (Opsional)')->options(fn (): array => AssessmentSession::query()->orderByDesc('starts_at')->orderByDesc('id')->pluck('name', 'id')->all())->searchable()->native(false)->helperText('Kosongkan jika form ini dipakai sebagai Template Umum lintas Pelaksana Uji Kompetensi.'),
                 Select::make('survey_cluster_scheme_id')
                     ->label('Skema kluster laporan')
@@ -302,6 +306,31 @@ class ImportSurveyForm extends Page implements HasForms
 
     protected function getHeaderActions(): array
     {
-        return [Action::make('back')->label('Kembali')->url(SurveyFormResource::getUrl('index'))->color('gray')];
+        return [
+            Action::make('downloadNonLevelOneTemplate')
+                ->label('Unduh template Non Level 1')
+                ->icon('heroicon-o-arrow-down-tray')
+                ->color('gray')
+                ->modalHeading('Unduh template impor kuesioner Non Level 1')
+                ->modalDescription('Template berisi pertanyaan sesuai Google Form Non Level 1 beserta sheet "'.SurveyFormImportService::STRUCTURE_SHEET.'" (jenis, pilihan, bagian, dan kluster). Unggah kembali file ini di halaman ini untuk membuat template form.')
+                ->modalSubmitActionLabel('Unduh')
+                ->schema([
+                    Select::make('audience')
+                        ->label('Kuesioner untuk')
+                        ->options(collect(NonLevelOneForms::definitions())->mapWithKeys(fn (array $definition, string $audience): array => [$audience => RespondentType::FORM_LABELS[$audience]])->all())
+                        ->native(false)
+                        ->required(),
+                ])
+                ->action(fn (array $data): BinaryFileResponse => $this->downloadNonLevelOneTemplate((string) $data['audience'])),
+            Action::make('back')->label('Kembali')->url(SurveyFormResource::getUrl('index'))->color('gray'),
+        ];
+    }
+
+    private function downloadNonLevelOneTemplate(string $audience): BinaryFileResponse
+    {
+        $path = tempnam(sys_get_temp_dir(), 'nl1').'.xlsx';
+        (new NonLevelOneTemplateWriter)->write($audience, $path);
+
+        return response()->download($path, NonLevelOneTemplateWriter::fileName($audience))->deleteFileAfterSend();
     }
 }

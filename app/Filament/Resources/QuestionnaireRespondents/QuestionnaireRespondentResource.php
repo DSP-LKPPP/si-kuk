@@ -7,6 +7,7 @@ namespace App\Filament\Resources\QuestionnaireRespondents;
 use App\Filament\Resources\QuestionnaireRespondents\Pages\ListQuestionnaireRespondents;
 use App\Filament\Resources\QuestionnaireRespondents\Tables\QuestionnaireRespondentsTable;
 use App\Models\SurveySubmission;
+use App\Support\RespondentType;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables\Table;
@@ -62,7 +63,7 @@ class QuestionnaireRespondentResource extends Resource
 
         $identifiedRespondents = parent::getEloquentQuery()
             ->whereIn('survey_submissions.status', ['submitted', 'completed'])
-            ->whereIn('survey_submissions.respondent_type', ['peserta', 'pengawas', 'pelaksana'])
+            ->whereIn('survey_submissions.respondent_type', RespondentType::values())
             ->where(function (Builder $query): void {
                 $query->whereNotNull('survey_submissions.user_id')
                     ->orWhereRaw("NULLIF(TRIM(survey_submissions.identity_number), '') IS NOT NULL")

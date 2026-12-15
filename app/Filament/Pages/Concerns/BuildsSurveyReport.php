@@ -7,6 +7,7 @@ namespace App\Filament\Pages\Concerns;
 use App\Models\AssessmentSession;
 use App\Models\QuestionnaireLevel;
 use App\Services\SurveyReportAnalytics;
+use App\Support\RespondentType;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Livewire\Attributes\Renderless;
@@ -128,11 +129,7 @@ trait BuildsSurveyReport
                 'period' => $this->period,
             ]))->build(),
             'audience' => $this->audience(),
-            'audienceLabel' => match ($this->audience()) {
-                'pengawas' => 'Pengawas',
-                'pelaksana' => 'Penyelenggara',
-                default => 'Peserta',
-            },
+            'audienceLabel' => RespondentType::label($this->audience()),
         ];
     }
 
