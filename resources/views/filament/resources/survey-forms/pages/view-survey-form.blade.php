@@ -113,6 +113,9 @@
                     </div>
                     <div class="kv-actions">
                         <a class="kv-action kv-action-primary" href="{{ \App\Filament\Resources\SurveyForms\SurveyFormResource::getUrl('edit',['record'=>$form]) }}">Ubah template</a>
+                        @if($latestVersion)
+                            <a class="kv-action kv-action-secondary" href="{{ route('admin.survey-forms.demo', ['surveyForm' => $form, 'version' => $latestVersion->id]) }}" target="_blank" rel="noopener">Coba isi (Demo) — jawaban tidak disimpan</a>
+                        @endif
                         <a class="kv-action kv-action-secondary" href="{{ \App\Filament\Resources\SurveyForms\SurveyFormResource::getUrl('index') }}">Kembali ke daftar</a>
                     </div>
                 </div>

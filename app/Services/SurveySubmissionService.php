@@ -213,14 +213,16 @@ class SurveySubmissionService
             ->first();
     }
 
-    public function validateAndSubmit(
-        Request $request,
-        AssessmentSession $session,
-        SurveyFormVersion $version,
-        User $user,
-        string $audience,
-        ?SurveyAccessLink $accessLink = null,
-    ): SurveySubmission {
+    /**
+     * Validasi isian kuesioner (identitas, kendala, dan seluruh jawaban) tanpa menyimpan apa pun.
+     * Dipakai saat responden mengirim jawaban maupun pada mode demo template.
+     *
+     * @return array{validated: array<string, mixed>, questions: Collection<int, SurveyQuestion>, proctor_options: array<int, string>, issue_handler_options: array<int, string>}
+     *
+     * @throws ValidationException
+     */
+    public function validateSubmission(Request $request, AssessmentSession $session, SurveyFormVersion $version, string $audience): array
+    {
         $version->loadMissing(['form', 'sections.questions.options']);
 
         $proctorOptions = $session->availableProctorOptions();
@@ -317,6 +319,29 @@ class SurveySubmissionService
 
         $validated = $request->validate($rules, $messages);
         $this->ensureOtherAnswersAreFilled($validated, $activeQuestions);
+
+        return [
+            'validated' => $validated,
+            'questions' => $activeQuestions,
+            'proctor_options' => $proctorOptions,
+            'issue_handler_options' => $issueHandlerOptions,
+        ];
+    }
+
+    public function validateAndSubmit(
+        Request $request,
+        AssessmentSession $session,
+        SurveyFormVersion $version,
+        User $user,
+        string $audience,
+        ?SurveyAccessLink $accessLink = null,
+    ): SurveySubmission {
+        [
+            'validated' => $validated,
+            'questions' => $activeQuestions,
+            'proctor_options' => $proctorOptions,
+            'issue_handler_options' => $issueHandlerOptions,
+        ] = $this->validateSubmission($request, $session, $version, $audience);
 
         if ($this->findExistingSubmission($session, $user, $audience)) {
             throw ValidationException::withMessages([

@@ -23,6 +23,10 @@
     $defaultProctor = old('main_proctor_name', count($proctorOptions) === 1 ? $proctorOptions[0] : '');
     $defaultIssueHandler = old('issue_handler_name', count($issueHandlerOptions) === 1 ? $issueHandlerOptions[0] : '');
     $hasIssueOld = (string) old('has_issue', '0');
+
+    $isDemo = (bool) ($isDemo ?? false);
+    $demoInfo = $demoInfo ?? [];
+    $portalUrl = $isDemo ? ($demoExitUrl ?? url('/admin')) : route('home', ['tab' => 'survei']);
 @endphp
 <!doctype html>
 <html lang="id">
@@ -54,6 +58,27 @@
         }
         a{color:var(--brand);text-decoration:none;font-weight:700}
         a:hover{text-decoration:underline}
+
+        /* Banner Mode Demo (pratinjau pengelola, jawaban tidak disimpan) */
+        .demo-bar{
+            flex:none;z-index:41;background:#fff7e6;border-bottom:1px solid #f5c26b;color:#7a4b00;
+            font-size:12px;line-height:1.35;
+        }
+        .demo-bar-inner{
+            width:min(1360px,100% - 24px);margin-inline:auto;padding:7px 0;
+            display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+        }
+        .demo-bar strong{font-weight:850;letter-spacing:.02em}
+        .demo-bar .demo-meta{color:#946200}
+        .demo-bar-actions{display:flex;gap:6px;flex-wrap:wrap}
+        .demo-bar-actions a{
+            display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;
+            border:1px solid #f5c26b;background:#fff;color:#7a4b00;font-weight:750;font-size:11.5px;
+        }
+        .demo-bar-actions a:hover{text-decoration:none;background:#ffefcc}
+        :root[data-theme="dark"] .demo-bar{background:#3a2a0a;border-color:#7a5a1a;color:#ffd58a}
+        :root[data-theme="dark"] .demo-bar .demo-meta{color:#e8b860}
+        :root[data-theme="dark"] .demo-bar-actions a{background:#2a1f08;border-color:#7a5a1a;color:#ffd58a}
 
         /* Topbar Header */
         .topbar{
@@ -641,6 +666,29 @@
     </div>
 </div>
 
+@if($isDemo)
+    <div class="demo-bar" role="status">
+        <div class="demo-bar-inner">
+            <span>
+                <strong>MODE DEMO</strong> — jawaban hanya divalidasi, <b>tidak disimpan</b> dan tidak masuk laporan.
+                <span class="demo-meta">
+                    {{ $demoInfo['version_label'] ?? '' }}
+                    @if($demoInfo['uses_sample_program'] ?? false)
+                        · memakai contoh data pelaksanaan ({{ ($demoInfo['delivery_mode'] ?? '') === 'online' ? 'Online' : 'Ujian Daerah' }})
+                    @endif
+                </span>
+            </span>
+            <span class="demo-bar-actions">
+                @if(filled($demoInfo['alternate_mode_url'] ?? null))
+                    <a href="{{ $demoInfo['alternate_mode_url'] }}">Coba mode {{ ($demoInfo['delivery_mode'] ?? '') === 'online' ? 'Ujian Daerah' : 'Online' }}</a>
+                @endif
+                <a href="{{ request()->fullUrl() }}">Ulangi dari awal</a>
+                <a href="{{ $portalUrl }}">Keluar demo</a>
+            </span>
+        </div>
+    </div>
+@endif
+
 <header class="topbar">
     <div class="topbar-inner">
         <a href="{{ route('home') }}" class="brand">
@@ -656,9 +704,9 @@
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/></svg>
                 <span id="mobileProgressLabel" style="font-weight:800;color:var(--brand)">0%</span>
             </button>
-            <a href="{{ route('home', ['tab' => 'survei']) }}" class="btn-topbar">
+            <a href="{{ $portalUrl }}" class="btn-topbar">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
-                <span>Portal</span>
+                <span>{{ $isDemo ? 'Template' : 'Portal' }}</span>
             </a>
         </div>
     </div>
@@ -1587,7 +1635,7 @@
             nextBtn.classList.toggle('success', isLast);
             nextBtn.classList.toggle('primary', !isLast);
             nextBtn.innerHTML = isLast
-                ? '<span class="lbl">Kirim Jawaban</span> <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>'
+                ? '<span class="lbl">{{ $isDemo ? 'Selesai (Demo)' : 'Kirim Jawaban' }}</span> <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>'
                 : '<span class="lbl">Berikutnya</span> <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m9 18 6-6-6-6"/></svg>';
         };
 

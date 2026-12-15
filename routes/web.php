@@ -6,6 +6,7 @@ use App\Http\Controllers\AdminSurveyFormController;
 use App\Http\Controllers\PortalAuthController;
 use App\Http\Controllers\PortalHomeController;
 use App\Http\Controllers\SurveyAccessController;
+use App\Http\Controllers\SurveyFormDemoController;
 use App\Http\Middleware\EnsureAdminPanelAccess;
 use App\Models\SurveyImportBatch;
 use App\Services\SurveyResultImportService;
@@ -34,6 +35,10 @@ Route::middleware('auth')->group(function (): void {
 Route::middleware(['auth', EnsureAdminPanelAccess::class])->prefix('admin')->group(function (): void {
     Route::post('/survey-forms/custom-store', [AdminSurveyFormController::class, 'store'])->name('admin.survey-forms.store');
     Route::put('/survey-forms/{surveyForm}/custom-update', [AdminSurveyFormController::class, 'update'])->name('admin.survey-forms.update');
+
+    Route::get('/survey-forms/{surveyForm}/demo', [SurveyFormDemoController::class, 'show'])->name('admin.survey-forms.demo');
+    Route::post('/survey-forms/{surveyForm}/demo', [SurveyFormDemoController::class, 'submit'])->name('admin.survey-forms.demo.submit');
+    Route::get('/survey-forms/{surveyForm}/demo/selesai', [SurveyFormDemoController::class, 'result'])->name('admin.survey-forms.demo.result');
 
     Route::get('/import-batches/{batch}/progress', function (SurveyImportBatch $batch): JsonResponse {
         $batch = SurveyResultImportService::advanceBatchIfStalled($batch, 60);

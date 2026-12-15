@@ -34,6 +34,14 @@ class EditSurveyForm extends Page
     protected function getHeaderActions(): array
     {
         return [
+            Action::make('demoForm')
+                ->label('Coba isi (Demo)')
+                ->icon('heroicon-o-play')
+                ->color('gray')
+                ->tooltip('Isi kuesioner seperti responden sampai selesai. Jawaban tidak disimpan. Simpan draf terlebih dahulu agar perubahan ikut tampil.')
+                ->url(fn (): string => route('admin.survey-forms.demo', ['surveyForm' => $this->record]))
+                ->openUrlInNewTab()
+                ->visible(fn (): bool => $this->record->versions()->exists()),
             Action::make('publishForm')
                 ->label(fn (): string => 'Publikasikan Versi #'.($this->record->versions()->orderByDesc('version')->value('version') ?? 1))
                 ->icon('heroicon-o-paper-airplane')

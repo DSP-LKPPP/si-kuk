@@ -197,6 +197,13 @@ class SurveyFormTable
                     ->action(fn () => null),
             ])
             ->recordActions([
+                Action::make('demo')
+                    ->label('Demo')
+                    ->icon('heroicon-o-play')
+                    ->color('gray')
+                    ->tooltip('Coba isi kuesioner seperti responden. Jawaban tidak disimpan.')
+                    ->url(fn (SurveyForm $record): string => route('admin.survey-forms.demo', ['surveyForm' => $record]))
+                    ->openUrlInNewTab(),
                 EditAction::make()->label('Ubah'),
             ]);
     }
