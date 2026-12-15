@@ -1,0 +1,169 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Filament\Pages\Dashboard;
+use App\Filament\Pages\IpsPbjReport;
+use App\Models\SurveyAnswer;
+use App\Models\SurveyCluster;
+use App\Models\SurveyClusterScheme;
+use App\Models\SurveyForm;
+use App\Models\SurveyFormVersion;
+use App\Models\SurveyQuestion;
+use App\Models\SurveySection;
+use App\Models\SurveySubmission;
+use App\Models\User;
+use App\Services\IpsPbjAnalytics;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Livewire\Livewire;
+use Spatie\Permission\Models\Role;
+
+uses(RefreshDatabase::class);
+
+/**
+ * Template Level 1 dengan butir berkluster. Setiap butir: [kode butir, kode kluster, tipe, jawaban diharapkan|null].
+ *
+ * @param  list<array{0: string, 1: string, 2: string, 3: string|null}>  $items
+ * @return array{version: SurveyFormVersion, questions: array<string, SurveyQuestion>}
+ */
+function ipsTemplate(string $audience, string $schemeCode, array $items): array
+{
+    $scheme = SurveyClusterScheme::query()->where('code', $schemeCode)->with('clusters')->sole();
+    $form = SurveyForm::create(['code' => 'FRM-IPS-'.$audience, 'name' => 'IPS '.$audience, 'audience' => $audience, 'is_active' => true, 'survey_cluster_scheme_id' => $scheme->id]);
+    $version = SurveyFormVersion::create(['survey_form_id' => $form->id, 'version' => 1, 'status' => 'published', 'published_at' => now()]);
+    $section = SurveySection::create(['survey_form_version_id' => $version->id, 'code' => 'SEC-1', 'title' => 'Penilaian', 'sort_order' => 1]);
+
+    $questions = [];
+    foreach ($items as $position => [$itemCode, $clusterCode, $type, $expected]) {
+        $questions[$itemCode] = SurveyQuestion::create([
+            'survey_section_id' => $section->id,
+            'survey_cluster_id' => $scheme->clusters->firstWhere('code', $clusterCode)->id,
+            'code' => 'Q-'.$itemCode,
+            'type' => $type,
+            'label' => 'Butir '.$itemCode,
+            'is_required' => true,
+            'is_active' => true,
+            'sort_order' => $position + 1,
+            'config' => array_filter([
+                'scale_min' => 1,
+                'scale_max' => $schemeCode === 'level_1_peserta' ? 4 : 5,
+                SurveyCluster::CONFIG_ITEM => $itemCode,
+                SurveyCluster::CONFIG_SCORING => $expected === null ? SurveyCluster::SCORING_SCALE : SurveyCluster::SCORING_YES_NO,
+                SurveyCluster::CONFIG_EXPECTED => $expected,
+            ]),
+        ]);
+    }
+
+    return compact('version', 'questions');
+}
+
+/**
+ * @param  array<string, SurveyQuestion>  $questions
+ * @param  array<string, int|string>  $answers  kode butir => skor atau teks jawaban
+ */
+function ipsSubmit(SurveyFormVersion $version, array $questions, string $audience, array $answers, string $date): void
+{
+    $submission = SurveySubmission::create([
+        'survey_form_version_id' => $version->id,
+        'respondent_type' => $audience,
+        'respondent_name' => 'Responden IPS',
+        'assessment_date' => $date,
+        'status' => 'submitted',
+        'completion_percentage' => 100,
+        'submitted_at' => $date.' 10:00:00',
+    ]);
+
+    foreach ($answers as $itemCode => $value) {
+        SurveyAnswer::create([
+            'survey_submission_id' => $submission->id,
+            'survey_question_id' => $questions[$itemCode]->id,
+            is_int($value) ? 'value_number' : 'value_text' => $value,
+        ]);
+    }
+}
+
+function seedPukForIps(string $date = '2026-11-10'): void
+{
+    ['version' => $version, 'questions' => $questions] = ipsTemplate('pelaksana', 'level_1_pelaksana', [
+        ['1', 'pengawas', 'linear_scale', null],
+        ['8', 'tata_kelola', 'linear_scale', null],
+        ['13', 'sistem', 'linear_scale', null],
+    ]);
+
+    ipsSubmit($version, $questions, 'pelaksana', ['1' => 5, '8' => 4, '13' => 3], $date);
+    ipsSubmit($version, $questions, 'pelaksana', ['1' => 4, '8' => 4, '13' => 3], $date);
+}
+
+test('IPS PBJ is calculated only from respondent groups that have data and names the missing groups', function (): void {
+    seedPukForIps();
+
+    $ips = (new IpsPbjAnalytics)->build();
+    $puk = collect($ips['parties'])->firstWhere('audience', 'pelaksana');
+
+    expect(array_column($puk['elements'], 'value'))->toBe([90.0, 80.0, 60.0])
+        ->and($puk['value'])->toBe(76.7)
+        ->and($ips['value'])->toBe(76.7)
+        ->and($ips['counted_labels'])->toBe(['PUK (Penyelenggara)'])
+        ->and($ips['missing_labels'])->toBe(['Peserta', 'Pengawas'])
+        ->and(collect($ips['parties'])->firstWhere('audience', 'peserta')['status'])->toBe('no_data');
+});
+
+test('the Pengawas element uses every Pelaksana Uji Kompetensi item and leaves out the Level-1 item', function (): void {
+    ['version' => $version, 'questions' => $questions] = ipsTemplate('pengawas', 'level_1_pengawas', [
+        ['1', 'pelaksana', 'radio', 'ya'],
+        ['5', 'pelaksana', 'radio', 'tidak'],
+        ['8', 'level_1', 'radio', 'tidak'],
+    ]);
+    ipsSubmit($version, $questions, 'pengawas', ['1' => 'Ya', '5' => 'Ya', '8' => 'Ya'], '2026-11-10');
+    ipsSubmit($version, $questions, 'pengawas', ['1' => 'Ya', '5' => 'Tidak', '8' => 'Ya'], '2026-11-10');
+
+    $pengawas = collect((new IpsPbjAnalytics)->build()['parties'])->firstWhere('audience', 'pengawas');
+
+    expect($pengawas['elements'])->toBe([['label' => 'Kinerja Pelaksana Uji Kompetensi', 'value' => 75.0, 'item_count' => 2]])
+        ->and($pengawas['value'])->toBe(75.0);
+});
+
+test('the Peserta elements follow the questionnaire aspects without the failed participant aspect or the pass question', function (): void {
+    ['version' => $version, 'questions' => $questions] = ipsTemplate('peserta', 'level_1_peserta', [
+        ['A1', 'sistem', 'radio', 'ya'],
+        ['D4', 'level_1', 'radio', 'ya'],
+        ['E1', 'materi', 'linear_scale', null],
+        ['F1', 'materi', 'linear_scale', null],
+    ]);
+    ipsSubmit($version, $questions, 'peserta', ['A1' => 'Ya', 'D4' => 'Tidak', 'E1' => 1, 'F1' => 3], '2026-11-10');
+
+    $peserta = collect((new IpsPbjAnalytics)->build()['parties'])->firstWhere('audience', 'peserta');
+    $elements = collect($peserta['elements'])->pluck('value', 'label');
+
+    expect($elements->keys()->all())->not->toContain('Penilaian terhadap Peserta yang Tidak Lulus Ujian')
+        ->and($elements['Penilaian terhadap Pendaftaran Ujian'])->toBe(100.0)
+        ->and($elements['Penilaian terhadap Sarana dan Prasarana Ujian'])->toBeNull()
+        ->and($elements['Penilaian terhadap Materi Uji Kompetensi'])->toBe(75.0)
+        ->and($peserta['value'])->toBe(87.5);
+});
+
+test('the IPS page shows the selected month next to the cumulative value', function (): void {
+    Role::findOrCreate('admin', 'web');
+    $admin = User::create(['name' => 'Admin IPS', 'email' => 'admin.ips@example.com', 'password' => 'Password123!', 'account_status' => 'approved', 'approved_at' => now()]);
+    $admin->assignRole('admin');
+    seedPukForIps('2026-11-10');
+
+    expect(IpsPbjAnalytics::availableMonths())->toBe(['2026-11'])
+        ->and((new IpsPbjAnalytics(Carbon::parse('2026-10-01'), Carbon::parse('2026-10-31')))->build()['value'])->toBeNull();
+
+    Livewire::actingAs($admin)
+        ->test(IpsPbjReport::class)
+        ->assertSuccessful()
+        ->assertSet('month', '2026-11')
+        ->assertSee('Periode November 2026')
+        ->assertSee('76,7')
+        ->assertSee('belum ada data sehingga tidak dihitung');
+
+    Livewire::actingAs($admin)
+        ->test(Dashboard::class)
+        ->assertSuccessful()
+        ->assertSee('IPS PBJ Level 1')
+        ->assertSee('76,7')
+        ->assertSee(IpsPbjReport::getUrl(), false);
+});

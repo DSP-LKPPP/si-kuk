@@ -537,15 +537,7 @@ class SurveyReportAnalytics
         }
 
         if ($scope === self::CLUSTER_SCOPE_DEFAULT && $scheme->questionnaire_level_id !== null) {
-            $levelId = (int) $scheme->questionnaire_level_id;
-            $levelIds = (clone $base)
-                ->where(fn (Builder $query) => $query
-                    ->whereNull('assessment_session_id')
-                    ->orWhereHas('assessmentSession', fn (Builder $session) => $session
-                        ->whereNull('questionnaire_level_id')
-                        ->orWhere('questionnaire_level_id', $levelId)))
-                ->select('survey_submissions.id');
-            $questionStats = $this->collectQuestionStats($levelIds);
+            $questionStats = $this->collectQuestionStats($this->scopeToSchemeLevel($base, $scheme)->select('survey_submissions.id'));
         }
 
         [$sections, $infoRows] = $this->clusterSectionsForScheme($scheme, $questionStats);
@@ -557,6 +549,46 @@ class SurveyReportAnalytics
         }
 
         return ['cluster', $sections, $scope, $infoRows, $scheme];
+    }
+
+    /**
+     * Ringkasan kluster saja (tanpa grafik, profil, dan kendala) untuk indeks lintas jenis responden
+     * seperti IPS PBJ. Cakupan data sama dengan panel kluster pada laporan per jenis responden.
+     *
+     * @return array{scheme_code: string|null, responses: int, sections: list<array<string, mixed>>}
+     */
+    public function clusterSummary(): array
+    {
+        [$scheme, $scope] = $this->resolveClusterScheme();
+        if ($scheme === null) {
+            return ['scheme_code' => null, 'responses' => 0, 'sections' => []];
+        }
+
+        $base = $this->submissionQuery();
+        if ($scope === self::CLUSTER_SCOPE_DEFAULT && $scheme->questionnaire_level_id !== null) {
+            $base = $this->scopeToSchemeLevel($base, $scheme);
+        }
+
+        $responses = (clone $base)->count();
+        $sections = $responses > 0
+            ? $this->clusterSectionsForScheme($scheme, $this->collectQuestionStats((clone $base)->select('survey_submissions.id')))[0]
+            : [];
+
+        return ['scheme_code' => $scheme->code, 'responses' => $responses, 'sections' => $sections];
+    }
+
+    /**
+     * Membatasi data ke level skema (termasuk data yang levelnya belum diisi) saat filter level kosong.
+     */
+    private function scopeToSchemeLevel(Builder $base, SurveyClusterScheme $scheme): Builder
+    {
+        $levelId = (int) $scheme->questionnaire_level_id;
+
+        return (clone $base)->where(fn (Builder $query) => $query
+            ->whereNull('assessment_session_id')
+            ->orWhereHas('assessmentSession', fn (Builder $session) => $session
+                ->whereNull('questionnaire_level_id')
+                ->orWhere('questionnaire_level_id', $levelId)));
     }
 
     /**
@@ -677,6 +709,7 @@ class SurveyReportAnalytics
             $entries[$key] = [
                 ...$q,
                 'cluster_id' => (int) $cluster->id,
+                'cluster_code' => (string) $cluster->code,
                 'scoring' => (string) ($config[SurveyCluster::CONFIG_SCORING] ?? SurveyCluster::defaultScoringFor((string) $q['type'])),
                 'expected' => (string) ($config[SurveyCluster::CONFIG_EXPECTED] ?? YesNoAnswer::YES),
                 'item_code' => $code,
@@ -692,6 +725,7 @@ class SurveyReportAnalytics
             $context = [
                 ...$this->clusterDetailContext($entry, $entry['cluster_label']),
                 'item_code' => $entry['item_code'],
+                'cluster_code' => $entry['cluster_code'],
             ];
             if ($scheme->numbering === SurveyClusterScheme::NUMBERING_SECTION) {
                 $context['aspect'] = $entry['section'];

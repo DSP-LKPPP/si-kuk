@@ -208,6 +208,10 @@
                     </div>
                 </div>
 
+                @if($ipsPbj)
+                    @include('filament.pages.partials.ips-pbj-card', ['ips' => $ipsPbj])
+                @endif
+
                 {{-- 3. KALENDER PELAKSANAAN UJIAN (DENGAN FILTER MODE, JENIS & LEVEL) --}}
                 @include('filament.pages.partials.assessment-calendar')
 
@@ -453,6 +457,10 @@
                         </div>
                     </div>
                 </div>
+
+                @if($ipsPbj)
+                    @include('filament.pages.partials.ips-pbj-card', ['ips' => $ipsPbj])
+                @endif
 
                 {{-- 3. KALENDER PELAKSANAAN UJIAN (DENGAN FILTER MODE, JENIS & LEVEL) --}}
                 @include('filament.pages.partials.assessment-calendar')
