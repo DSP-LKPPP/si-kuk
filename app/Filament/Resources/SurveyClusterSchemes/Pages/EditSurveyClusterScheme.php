@@ -1,0 +1,39 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Filament\Resources\SurveyClusterSchemes\Pages;
+
+use App\Filament\Resources\SurveyClusterSchemes\SurveyClusterSchemeResource;
+use Filament\Actions\DeleteAction;
+use Filament\Resources\Pages\EditRecord;
+
+class EditSurveyClusterScheme extends EditRecord
+{
+    protected static string $resource = SurveyClusterSchemeResource::class;
+
+    /**
+     * Pengaturan yang tidak tampil di formulir (mis. katalog butir rujukan) tetap dipertahankan.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    protected function mutateFormDataBeforeSave(array $data): array
+    {
+        $existing = is_array($this->getRecord()->settings) ? $this->getRecord()->settings : [];
+        $incoming = is_array($data['settings'] ?? null) ? $data['settings'] : [];
+
+        $data['settings'] = array_replace($existing, $incoming);
+
+        return $data;
+    }
+
+    protected function getHeaderActions(): array
+    {
+        return [
+            DeleteAction::make()
+                ->label('Hapus skema')
+                ->modalDescription('Template yang memakai skema ini akan kembali tanpa skema, dan pertanyaannya kehilangan kluster. Laporan kembali dikelompokkan per bagian pertanyaan.'),
+        ];
+    }
+}

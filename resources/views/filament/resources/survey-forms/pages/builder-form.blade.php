@@ -7,6 +7,9 @@
     $publishedVersion = $publishedVersion ?? null;
     $draftDiff = $draftDiff ?? null;
     $versionHistory = $versionHistory ?? [];
+    $clusterSchemes = $clusterSchemes ?? [];
+    $selectedSchemeId = (string) old('survey_cluster_scheme_id', $form?->survey_cluster_scheme_id ?? '');
+    $audienceLabels = \App\Models\SurveyClusterScheme::AUDIENCES;
 @endphp
 
 <style>
@@ -120,6 +123,16 @@
                     <div class="kb-field"><label>Nama template <b style="color:#ef4444">*</b></label><input class="kb-input" id="kbName" name="name" form="kbForm" value="{{ old('name', $form?->name) }}" placeholder="Contoh: Kuesioner Pelaksana Ujian Daerah" required></div>
                     <div class="kb-field"><label>Diisi oleh <b style="color:#ef4444">*</b></label><select class="kb-select" id="kbAudience" name="audience" form="kbForm" required><option value="peserta" @selected(old('audience',$form?->audience ?? 'peserta')==='peserta')>Peserta</option><option value="pengawas" @selected(old('audience',$form?->audience)==='pengawas')>Pengawas</option><option value="pelaksana" @selected(old('audience',$form?->audience)==='pelaksana')>Penyelenggara</option></select></div>
                     <div class="kb-field full"><label>Program Ujian <span class="kb-help" style="display:inline">opsional · kosongkan jika template master</span></label><select class="kb-select" name="assessment_session_id" form="kbForm"><option value="">Template master — tidak terikat program</option>@foreach($programs as $program)<option value="{{ $program['id'] }}" @selected((string)old('assessment_session_id',$form?->assessment_session_id)===(string)$program['id'])>{{ $program['name'] }} · {{ $program['code'] }}{{ $program['type'] ? ' · '.$program['type'] : '' }}{{ $program['level'] ? ' · '.$program['level'] : '' }}</option>@endforeach</select></div>
+                    <div class="kb-field full">
+                        <label>Skema kluster laporan <span class="kb-help" style="display:inline">opsional · menentukan kluster yang dapat dipilih tiap pertanyaan</span></label>
+                        <select class="kb-select" id="kbScheme" name="survey_cluster_scheme_id" form="kbForm" data-touched="{{ $isEdit ? '1' : '0' }}">
+                            <option value="">Tanpa kluster — laporan dikelompokkan per bagian pertanyaan</option>
+                            @foreach($clusterSchemes as $scheme)
+                                <option value="{{ $scheme['id'] }}" data-audience="{{ $scheme['audience'] }}" data-default="{{ $scheme['is_default_level'] ? '1' : '0' }}" @selected($selectedSchemeId === (string) $scheme['id'])>{{ $scheme['name'] }} · {{ $audienceLabels[$scheme['audience']] ?? $scheme['audience'] }}{{ $scheme['level'] ? ' · '.$scheme['level'] : ' · semua level' }}</option>
+                            @endforeach
+                        </select>
+                        <div class="kb-help">Kelola daftar kluster di menu <b>Kuesioner → Skema Kluster</b>. Mengganti skema membuat kluster pertanyaan dari skema lama dikosongkan saat disimpan.</div>
+                    </div>
                     <div class="kb-field full"><label>Deskripsi</label><textarea class="kb-textarea" name="description" form="kbForm" placeholder="Tujuan, konteks, atau catatan internal template.">{{ old('description',$form?->description) }}</textarea></div>
                 </div>
             </div>
@@ -127,7 +140,8 @@
 
         <section class="kb-card" style="margin-top:16px">
             <div class="kb-body">
-                <div class="kb-builder-top"><div><div class="kb-title">Pembuat pertanyaan</div><div class="kb-sub">Susun bagian dan pertanyaan tanpa schema Form Filament.</div></div><button class="kb-btn kb-btn-primary" type="button" onclick="kbAddSection()">＋ Tambah bagian</button></div>
+                <div class="kb-builder-top"><div><div class="kb-title">Pembuat pertanyaan</div><div class="kb-sub">Susun bagian dan pertanyaan tanpa schema Form Filament.</div></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="kb-btn kb-btn-soft" type="button" id="kbUseAllSuggestions" onclick="kbUseAllSuggestions()" style="display:none">Pakai semua saran kluster</button><button class="kb-btn kb-btn-primary" type="button" onclick="kbAddSection()">＋ Tambah bagian</button></div></div>
+                <div class="kb-help" id="kbClusterSummary" style="margin:-4px 0 12px"></div>
                 <div id="kbSections"></div>
             </div>
         </section>
@@ -209,14 +223,63 @@
     let state = structuredClone(initial || []);
     const types = [['text','Jawaban singkat'],['textarea','Paragraf'],['radio','Pilihan ganda'],['checkbox','Kotak centang'],['select','Dropdown'],['linear_scale','Skala linear'],['rating','Rating'],['multiple_grid','Pilihan ganda grid'],['checkbox_grid','Kotak centang grid'],['date','Tanggal'],['time','Waktu'],['number','Angka'],['file','Upload file']];
     const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-    const defQ = () => ({label:'',type:'text',help_text:'',is_required:false,options:[{label:''},{label:''}],config:{placeholder:'',scale_min:1,scale_max:5,min_label:'',max_label:'',rating_max:5,grid_rows_text:'',grid_columns_text:'',file_kind:'any',max_file_size:5,image:'',video_url:''}});
+    const defQ = () => ({label:'',type:'text',help_text:'',is_required:false,cluster_id:null,options:[{label:''},{label:''}],config:{placeholder:'',scale_min:1,scale_max:5,min_label:'',max_label:'',rating_max:5,grid_rows_text:'',grid_columns_text:'',file_kind:'any',max_file_size:5,image:'',video_url:''}});
     const defS = () => ({title:'Bagian baru',description:'',questions:[defQ()]});
     function render(){
         el('kbSections').innerHTML = state.map((s,si) => { const sid=`kbs-${si}`; return `<div class="kb-section"><div class="kb-section-head"><div class="kb-section-fields"><div class="kb-section-kicker">Bagian ${si+1}</div><input class="kb-section-title-input" value="${esc(s.title)}" oninput="kbSet(${si},'title',this.value)" placeholder="Contoh: Informasi Umum"><div class="kb-section-description-label">Deskripsi bagian <span>Opsional · jelaskan konteks atau panduan untuk bagian ini</span></div><div class="kb-rich-wrap kb-section-rich">${richToolbar(sid)}<div id="${sid}" class="kb-rich-editor" contenteditable="true" role="textbox" aria-multiline="true" data-placeholder="Jelaskan tujuan bagian ini dan apa yang perlu diperhatikan pengisi. Contoh: Pada bagian ini, berikan penilaian berdasarkan pengalaman Anda selama mengikuti kegiatan." oninput="kbSetSectionRich(${si},this)">${safeRich(s.description||'')}</div></div><div class="kb-section-description-help">Gunakan paragraf, tebal/miring, atau daftar agar instruksi mudah dibaca. Deskripsi akan ditampilkan di bawah nama bagian.</div><div class="kb-section-preview" id="${sid}-preview">${safeRich(s.description||'')}</div></div><div class="kb-section-tools"><button class="kb-icon" type="button" onclick="kbMoveS(${si},-1)" title="Pindah ke atas" aria-label="Pindah bagian ke atas">↑</button><button class="kb-icon" type="button" onclick="kbMoveS(${si},1)" title="Pindah ke bawah" aria-label="Pindah bagian ke bawah">↓</button><button class="kb-icon" type="button" onclick="kbDupS(${si})" title="Duplikasi bagian" aria-label="Duplikasi bagian">⧉</button><button class="kb-icon" type="button" onclick="kbDelS(${si})" title="Hapus bagian" aria-label="Hapus bagian">×</button></div></div>${(s.questions||[]).map((q,qi)=>questionHtml(q,si,qi)).join('')}<div class="kb-addrow"><button class="kb-btn kb-btn-soft" type="button" onclick="kbAddQ(${si})">＋ Pertanyaan</button></div></div>`; }).join('');
         el('kbOutline').innerHTML = state.length ? state.map((s,si)=>`<div class="kb-outline-item"><span class="kb-num">${si+1}</span><div><b style="color:inherit">${esc(s.title||'Bagian baru')}</b><div>${(s.questions||[]).length} pertanyaan</div></div></div>`).join('') : '<div class="kb-empty">Belum ada bagian.</div>';
         el('kbCount').textContent = state.reduce((n,s)=>n+(s.questions||[]).length,0)+' pertanyaan';
         el('kbSectionsInput').value = JSON.stringify(state);
+        refreshClusterSummary();
     }
+
+    /* Kluster laporan: skema dipilih di pengaturan template, kluster dipilih per pertanyaan. */
+    const clusterSchemes = @json($clusterSchemes);
+    const scoringLabels = @json(\App\Models\SurveyCluster::SCORING_LABELS);
+    const expectedLabels = @json(\App\Models\SurveyCluster::EXPECTED_LABELS);
+    const clusterKeys = ['cluster_item','cluster_order','cluster_scoring','cluster_expected','cluster_label'];
+    const currentScheme = () => clusterSchemes.find(s => String(s.id) === String(el('kbScheme')?.value || ''));
+    const defaultScoring = type => ['radio','checkbox','select'].includes(type) ? 'yes_no' : 'scale';
+    function clusterHtml(q,si,qi){
+        const scheme=currentScheme();
+        if(!scheme) return '';
+        const cfg=q.config||{}, cid=q.cluster_id ? String(q.cluster_id) : '';
+        const known=scheme.clusters.some(c=>String(c.id)===cid);
+        const scoring=cfg.cluster_scoring||defaultScoring(q.type);
+        const suggestion=(!cid && q.suggested_cluster) ? q.suggested_cluster : null;
+        const field=(label,input)=>`<div class="kb-field"><label>${label}</label>${input}</div>`;
+        let details='';
+        if(cid && known){
+            details=field('Kode butir',`<input class="kb-input" value="${esc(cfg.cluster_item||'')}" oninput="kbCfg(${si},${qi},'cluster_item',this.value)" placeholder="Contoh: A5 atau 12">`)
+                +field('Urutan dalam kluster',`<input class="kb-input" type="number" min="0" value="${esc(cfg.cluster_order??'')}" oninput="kbCfg(${si},${qi},'cluster_order',this.value)" placeholder="Kosong = urutan pertanyaan">`)
+                +field('Cara hitung',`<select class="kb-select" onchange="kbCfgRender(${si},${qi},'cluster_scoring',this.value)"><option value="">Otomatis · ${esc(scoringLabels[defaultScoring(q.type)])}</option>${Object.entries(scoringLabels).map(([v,l])=>`<option value="${v}" ${cfg.cluster_scoring===v?'selected':''}>${esc(l)}</option>`).join('')}</select>`)
+                +(scoring==='yes_no'?field('Jawaban yang diharapkan',`<select class="kb-select" onchange="kbCfg(${si},${qi},'cluster_expected',this.value)">${Object.entries(expectedLabels).map(([v,l])=>`<option value="${v}" ${(cfg.cluster_expected||'ya')===v?'selected':''}>${esc(l)}${v==='tidak'?' (butir temuan/pelanggaran)':''}</option>`).join('')}</select>`):'')
+                +field('Teks kolom Kluster <span class="kb-help" style="display:inline">opsional</span>',`<input class="kb-input" value="${esc(cfg.cluster_label||'')}" oninput="kbCfg(${si},${qi},'cluster_label',this.value)" placeholder="Kosong = nama kluster">`);
+        }
+        const warning=(cid && !known)?'<div class="kb-type-help" style="color:#b45309">Kluster sebelumnya tidak ada di skema terpilih dan akan dikosongkan saat disimpan.</div>':'';
+        const hint=suggestion?`<div class="kb-type-help">Saran: <b>${esc(suggestion.cluster_name)}</b>${suggestion.config?.cluster_item?' · butir '+esc(suggestion.config.cluster_item):''} <button class="kb-add" type="button" onclick="kbUseSuggestion(${si},${qi})">Pakai saran</button></div>`:'';
+        return `<div class="kb-options kb-cluster"><div class="kb-preview-title">Kluster laporan · ${esc(scheme.name)}</div><div class="kb-grid">${field('Kluster',`<select class="kb-select" onchange="kbSetCluster(${si},${qi},this.value)"><option value="">Tanpa kluster</option>${scheme.clusters.map(c=>`<option value="${c.id}" ${String(c.id)===cid?'selected':''}>${esc(c.name)}</option>`).join('')}</select>`)}${details}</div>${warning}${hint}</div>`;
+    }
+    function refreshClusterSummary(){
+        const summary=el('kbClusterSummary'), button=el('kbUseAllSuggestions');
+        if(!summary||!button) return;
+        const scheme=currentScheme();
+        const questions=state.flatMap(s=>s.questions||[]);
+        if(!scheme){summary.textContent='';button.style.display='none';return;}
+        const known=new Set(scheme.clusters.map(c=>String(c.id)));
+        const unclustered=questions.filter(q=>!q.cluster_id||!known.has(String(q.cluster_id))).length;
+        const suggestions=questions.filter(q=>!q.cluster_id&&q.suggested_cluster).length;
+        summary.textContent=unclustered===0?'Semua pertanyaan sudah masuk kluster.':`${unclustered} pertanyaan belum masuk kluster${suggestions?` · ${suggestions} punya saran otomatis`:''}. Pertanyaan tanpa kluster tidak ikut dihitung pada nilai kluster laporan.`;
+        button.style.display=suggestions?'':'none';
+    }
+    const applySuggestion=q=>{if(!q.suggested_cluster)return;q.cluster_id=q.suggested_cluster.cluster_id;q.config=Object.assign({},q.config||{},q.suggested_cluster.config||{});delete q.suggested_cluster;};
+    window.kbSetCluster=(si,qi,v)=>{const q=state[si].questions[qi];q.cluster_id=v?Number(v):null;if(!v){q.config=q.config||{};clusterKeys.forEach(k=>delete q.config[k]);}render();};
+    window.kbCfgRender=(si,qi,k,v)=>{const q=state[si].questions[qi];q.config=q.config||{};if(v===''){delete q.config[k];}else{q.config[k]=v;}render();};
+    window.kbUseSuggestion=(si,qi)=>{applySuggestion(state[si].questions[qi]);render();};
+    window.kbUseAllSuggestions=()=>{state.forEach(s=>(s.questions||[]).forEach(applySuggestion));render();};
+    el('kbScheme')?.addEventListener('change',e=>{e.target.dataset.touched='1';render();});
+    el('kbAudience')?.addEventListener('change',()=>{const select=el('kbScheme');if(!select)return;filterSchemeOptions();if(select.dataset.touched!=='1'){const match=[...select.options].find(o=>o.dataset.audience===el('kbAudience').value&&o.dataset.default==='1');select.value=match?match.value:'';}render();});
+    function filterSchemeOptions(){const select=el('kbScheme'),audience=el('kbAudience')?.value;if(!select)return;[...select.options].forEach(o=>{if(o.dataset.audience){o.hidden=o.dataset.audience!==audience&&o.value!==select.value;}});}
     function safeRich(value){
         const root=document.createElement('div'); root.innerHTML=String(value??'');
         root.querySelectorAll('div').forEach(node=>{const paragraph=document.createElement('p');while(node.firstChild)paragraph.appendChild(node.firstChild);node.replaceWith(paragraph);});
@@ -260,6 +323,7 @@
           <div class="kb-qrow"><div class="kb-field"><label>Pertanyaan ${qi+1} <span style="color:#ef4444">*</span></label>${richField(qid,q.label,'Tuliskan pertanyaan dengan jelas…',`kbSetRich(${si},${qi},'label',this)`)}<div class="kb-help">Teks pertanyaan mendukung tebal, miring, garis bawah, dan daftar.</div><div style="margin-top:13px"><label>Perintah / instruksi untuk pengisi</label>${richField(iid,q.help_text,'Contoh: Pilih satu jawaban yang paling sesuai dengan pengalaman Anda.',`kbSetRich(${si},${qi},'help_text',this)`,'kb-rich-editor-instruction')}<div class="kb-help">Instruksi bersifat opsional dan akan tampil di bawah teks pertanyaan.</div></div></div>
           <div class="kb-field"><label>Tipe jawaban</label><select class="kb-select" onchange="kbSetQ(${si},${qi},'type',this.value)">${types.map(t=>`<option value="${t[0]}" ${q.type===t[0]?'selected':''}>${t[1]}</option>`).join('')}</select><div class="kb-type-help">${typeHelp[q.type]||'Pilih format jawaban yang paling sesuai.'}</div><div class="kb-chip" style="margin-top:9px">${q.type==='text'?'Input pendek · ±2 baris':q.type==='textarea'?'Input paragraf · 4–5 baris':types.find(t=>t[0]===q.type)?.[1]||'Jawaban'}</div></div></div>
           ${settings}
+          ${clusterHtml(q,si,qi)}
           <div class="kb-preview"><div class="kb-preview-title">Pratinjau tampilan pengisi</div><div class="kb-preview-rich">${safeRich(q.label)||'<span style="color:var(--kb-muted)">Pertanyaan Anda akan tampil di sini.</span>'}</div><div class="kb-preview-rich kb-preview-instruction" style="${q.help_text?'':'display:none'}">${safeRich(q.help_text)||'<span style="color:var(--kb-muted)">Instruksi untuk pengisi akan tampil di sini.</span>'}</div><div class="kb-preview-answer">${answer}</div></div>
           <div class="kb-qtools"><label class="kb-switch"><input type="checkbox" ${q.is_required?'checked':''} onchange="kbSetQ(${si},${qi},'is_required',this.checked)"> Wajib diisi</label><div style="display:flex;gap:5px"><button class="kb-icon" type="button" onclick="kbMoveQ(${si},${qi},-1)" aria-label="Pindah ke atas">↑</button><button class="kb-icon" type="button" onclick="kbMoveQ(${si},${qi},1)" aria-label="Pindah ke bawah">↓</button><button class="kb-icon" type="button" onclick="kbDupQ(${si},${qi})" aria-label="Duplikasi pertanyaan">⧉</button><button class="kb-icon" type="button" onclick="kbDelQ(${si},${qi})" aria-label="Hapus pertanyaan">×</button></div></div></div>`;
     }
@@ -321,6 +385,8 @@
     window.kbAddO=(si,qi)=>{state[si].questions[qi].options.push({label:''});render()};
     window.kbDelO=(si,qi,oi)=>{state[si].questions[qi].options.splice(oi,1);render()};
     el('kbForm').addEventListener('submit',e=>{el('kbSectionsInput').value=JSON.stringify(state);});
+    filterSchemeOptions();
+    if(el('kbScheme')&&el('kbScheme').dataset.touched!=='1'&&!el('kbScheme').value){const match=[...el('kbScheme').options].find(o=>o.dataset.audience===el('kbAudience')?.value&&o.dataset.default==='1');if(match)el('kbScheme').value=match.value;}
     render();
 })();
 </script>

@@ -68,12 +68,18 @@ class EditSurveyForm extends Page
 
                     $isFirstVersion = ($latestVersion?->version ?? 1) <= 1;
 
+                    $unclusteredCount = (int) SurveyFormBuilder::unclusteredQuestionCount($this->record, $latestVersion);
+
                     return [
                         Placeholder::make('diff_review')
                             ->hiddenLabel()
                             ->content(view('filament.resources.survey-forms.partials.publish-review-summary', [
                                 'diff' => $diff,
                             ])),
+                        Placeholder::make('cluster_review')
+                            ->label('Kluster laporan')
+                            ->content(fn (): string => "⚠ {$unclusteredCount} pertanyaan belum masuk kluster, sehingga tidak ikut dihitung pada nilai kluster laporan. Anda tetap dapat mempublikasikan, atau batalkan lalu pilih kluster di editor (tombol \"Pakai semua saran kluster\").")
+                            ->visible($unclusteredCount > 0),
                         Textarea::make('change_summary')
                             ->label($isFirstVersion ? 'Catatan Publikasi Perdana' : 'Alasan Edit / Catatan Perubahan Versi')
                             ->placeholder($isFirstVersion
@@ -135,7 +141,8 @@ class EditSurveyForm extends Page
                     'delivery_mode' => $program->delivery_mode, 'status' => $program->status,
                     'type' => $program->questionnaireType?->name, 'level' => $program->questionnaireLevel?->name,
                 ])->all(),
-            'initialSections' => SurveyFormBuilder::loadSections($this->record, $latestVersion),
+            'initialSections' => SurveyFormBuilder::withClusterSuggestions($this->record, SurveyFormBuilder::loadSections($this->record, $latestVersion)),
+            'clusterSchemes' => SurveyFormBuilder::clusterSchemeOptions($this->record),
             'form' => $this->record,
             'mode' => 'edit',
             'latestVersion' => $latestVersion,

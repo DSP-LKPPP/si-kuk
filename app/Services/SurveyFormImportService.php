@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Models\SurveyCluster;
+use App\Models\SurveyClusterScheme;
 use App\Models\SurveyForm;
 use App\Support\OtherChoiceAnswer;
+use App\Support\YesNoAnswer;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -190,7 +193,7 @@ class SurveyFormImportService
             static fn (string $option): bool => $option !== '',
         ));
 
-        $config = [];
+        $config = self::structureClusterConfig($entry);
         if (in_array($type, ['text', 'textarea', 'number'], true) && ($entry['placeholder'] ?? '') !== '') {
             $config['placeholder'] = $entry['placeholder'];
         }
@@ -229,7 +232,33 @@ class SurveyFormImportService
             'section' => ($entry['bagian'] ?? '') !== '' && $entry['bagian'] !== '-' ? $entry['bagian'] : null,
             'section_description' => ($entry['keterangan bagian'] ?? '') !== '' ? $entry['keterangan bagian'] : null,
             'include' => ! $isIgnored,
+            'cluster' => ($entry['kluster'] ?? '') !== '' ? $entry['kluster'] : null,
         ];
+    }
+
+    /**
+     * Rincian kluster dari kolom "No. Butir", "Cara Hitung", dan "Jawaban Diharapkan" sheet Struktur Form.
+     *
+     * @param  array<string, string>  $entry
+     * @return array<string, mixed>
+     */
+    private static function structureClusterConfig(array $entry): array
+    {
+        $scoring = match (Str::lower(trim($entry['cara hitung'] ?? ''))) {
+            'skala', 'scale' => SurveyCluster::SCORING_SCALE,
+            'ya/tidak', 'ya / tidak', 'ya-tidak', 'yes_no' => SurveyCluster::SCORING_YES_NO,
+            'informasi', 'info', 'tidak dinilai' => SurveyCluster::SCORING_INFO,
+            default => null,
+        };
+        $expected = YesNoAnswer::normalize((string) ($entry['jawaban diharapkan'] ?? ''));
+        $item = trim((string) ($entry['no. butir'] ?? $entry['no butir'] ?? ''));
+
+        return array_filter([
+            SurveyCluster::CONFIG_ITEM => $item !== '' && $item !== '-' ? $item : null,
+            SurveyCluster::CONFIG_ORDER => is_numeric($entry['urutan kluster'] ?? null) ? (int) $entry['urutan kluster'] : null,
+            SurveyCluster::CONFIG_SCORING => $scoring,
+            SurveyCluster::CONFIG_EXPECTED => $expected,
+        ], fn ($value): bool => $value !== null);
     }
 
     /**
@@ -406,8 +435,17 @@ class SurveyFormImportService
         ]);
         $form->save();
 
-        $normalizedQuestions = array_values(array_map(static function (array $question): array {
-            return [
+        $hasClusterColumn = collect($questions)->contains(static fn ($question): bool => is_array($question) && filled($question['cluster'] ?? null));
+        $clusterScheme = filled($data['survey_cluster_scheme_id'] ?? null)
+            ? SurveyClusterScheme::query()->with('clusters')->find((int) $data['survey_cluster_scheme_id'])
+            : ($hasClusterColumn ? app(SurveyClusterAssigner::class)->defaultSchemeFor($form) : null);
+        if ($clusterScheme) {
+            $form->forceFill(['survey_cluster_scheme_id' => $clusterScheme->id])->saveQuietly();
+            $clusterScheme->loadMissing('clusters');
+        }
+
+        $normalizedQuestions = array_values(array_map(static function (array $question) use ($clusterScheme): array {
+            return self::withImportedCluster($question, $clusterScheme) + [
                 'label' => self::toString($question['label'] ?? null),
                 'type' => self::toString($question['type'] ?? null, 'text'),
                 'help_text' => self::toNullableString($question['help_text'] ?? null),
@@ -435,6 +473,29 @@ class SurveyFormImportService
         SurveyFormBuilder::saveSections($form, $sections, recordActivity: true);
 
         return $form;
+    }
+
+    /**
+     * Kluster dari kolom "Kluster" (nama atau kode kluster). "-" berarti tanpa kluster; nama yang
+     * tidak dikenal atau kosong membiarkan sistem memberi saran otomatis.
+     *
+     * @param  array<string, mixed>  $question
+     * @return array{cluster_id?: int|null}
+     */
+    private static function withImportedCluster(array $question, ?SurveyClusterScheme $clusterScheme): array
+    {
+        $clusterText = trim((string) ($question['cluster'] ?? ''));
+        if ($clusterText === '' || ! $clusterScheme) {
+            return [];
+        }
+        if ($clusterText === '-') {
+            return ['cluster_id' => null];
+        }
+
+        $needle = Str::lower($clusterText);
+        $cluster = $clusterScheme->clusters->first(fn (SurveyCluster $cluster): bool => Str::lower($cluster->code) === $needle || Str::lower($cluster->name) === $needle);
+
+        return $cluster ? ['cluster_id' => (int) $cluster->id] : [];
     }
 
     /**

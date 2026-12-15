@@ -538,6 +538,8 @@ test('organizer report for level 1 groups scale questions into PUK clusters like
         }
     }
 
+    $this->artisan('survey:assign-clusters')->assertSuccessful();
+
     $buildReport = fn (array $levels): array => (new SurveyReportAnalytics('pelaksana', [
         'mode' => 'all', 'levels' => $levels, 'level' => $levels === [] ? 'all' : $levels,
         'programs' => [], 'program' => 'all', 'from' => null, 'to' => null,
@@ -545,7 +547,7 @@ test('organizer report for level 1 groups scale questions into PUK clusters like
 
     $report = $buildReport([(string) $level1->id]);
 
-    expect($report['section_grouping'])->toBe('puk_cluster')
+    expect($report['section_grouping'])->toBe('cluster')
         ->and(array_column($report['sections'], 'title'))->toBe(['Pengawas Ujian', 'Sistem'])
         ->and($report['section_chart']['index_labels'])->toBe(['Pengawas Ujian', 'Sistem'])
         ->and($report['section_chart']['index_values'])->toBe([95.0, 70.0]);
@@ -592,7 +594,7 @@ test('organizer report for level 1 groups scale questions into PUK clusters like
     );
 
     $defaultReport = $buildReport([]);
-    expect($defaultReport['section_grouping'])->toBe('puk_cluster')
+    expect($defaultReport['section_grouping'])->toBe('cluster')
         ->and($defaultReport['section_chart']['index_values'])->toBe([95.0, 70.0])
         ->and($defaultReport['section_grouping_meta']['scope_note'])->toContain('Level 1')
         ->and($defaultReport['kpis']['responses'])->toBe(3)
@@ -670,12 +672,14 @@ test('supervisor report for level 1 groups yes/no questions into pengawas cluste
         SurveyAnswer::create(['survey_submission_id' => $submissions[$i]->id, 'survey_question_id' => $scaleQuestion->id, 'value_number' => $score]);
     }
 
+    $this->artisan('survey:assign-clusters')->assertSuccessful();
+
     $report = (new SurveyReportAnalytics('pengawas', [
         'mode' => 'all', 'levels' => [(string) $level1->id], 'level' => [(string) $level1->id],
         'programs' => [], 'program' => 'all', 'from' => null, 'to' => null,
     ]))->build();
 
-    expect($report['section_grouping'])->toBe('pengawas_cluster')
+    expect($report['section_grouping'])->toBe('cluster')
         ->and($report['section_grouping_meta']['sheet'])->toBe('PENGAWAS')
         ->and($report['section_chart']['index_labels'])->toBe(['Pelaksana Uji Kompetensi', 'Level-1'])
         ->and($report['section_chart']['index_values'])->toBe([77.8, 66.7]);
@@ -706,7 +710,7 @@ test('supervisor report for level 1 groups yes/no questions into pengawas cluste
     expect((new SurveyReportAnalytics('pengawas', [
         'mode' => 'all', 'levels' => [], 'level' => 'all',
         'programs' => [], 'program' => 'all', 'from' => null, 'to' => null,
-    ]))->build()['section_grouping'])->toBe('pengawas_cluster');
+    ]))->build()['section_grouping'])->toBe('cluster');
 });
 
 test('participant report for level 1 groups yes/no, scale, and grid questions into peserta clusters like the excel recap', function (): void {
@@ -777,12 +781,14 @@ test('participant report for level 1 groups yes/no, scale, and grid questions in
     SurveyAnswer::create(['survey_submission_id' => $submissions[0]->id, 'survey_question_id' => $grid->id, 'value_json' => ['Persiapan Ujian' => 'Setuju', 'Mempelajari Modul/ Bahan ajar pelatihan PBJP' => 'Sangat Setuju']]);
     SurveyAnswer::create(['survey_submission_id' => $submissions[1]->id, 'survey_question_id' => $grid->id, 'value_json' => ['Persiapan Ujian' => 'Sangat Setuju']]);
 
+    $this->artisan('survey:assign-clusters')->assertSuccessful();
+
     $report = (new SurveyReportAnalytics('peserta', [
         'mode' => 'all', 'levels' => [(string) $level1->id], 'level' => [(string) $level1->id],
         'programs' => [], 'program' => 'all', 'from' => null, 'to' => null,
     ]))->build();
 
-    expect($report['section_grouping'])->toBe('peserta_cluster')
+    expect($report['section_grouping'])->toBe('cluster')
         ->and($report['section_grouping_meta']['sheet'])->toBe('PESERTA')
         ->and($report['section_chart']['index_labels'])->toBe(['Sistem', 'Pengawas Ujian', 'Level-1', 'Materi Uji Kompetensi'])
         ->and($report['section_chart']['index_values'])->toBe([75.0, 50.0, 50.0, 75.0]);
@@ -824,5 +830,5 @@ test('participant report for level 1 groups yes/no, scale, and grid questions in
     expect((new SurveyReportAnalytics('peserta', [
         'mode' => 'all', 'levels' => [], 'level' => 'all',
         'programs' => [], 'program' => 'all', 'from' => null, 'to' => null,
-    ]))->build()['section_grouping'])->toBe('peserta_cluster');
+    ]))->build()['section_grouping'])->toBe('cluster');
 });

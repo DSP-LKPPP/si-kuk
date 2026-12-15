@@ -5,14 +5,11 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Models\AssessmentSession;
-use App\Models\QuestionnaireLevel;
 use App\Models\SurveyAnswer;
+use App\Models\SurveyCluster;
+use App\Models\SurveyClusterScheme;
 use App\Models\SurveySubmission;
 use App\Models\SurveySubmissionIssue;
-use App\Support\PengawasLevelOneClusters;
-use App\Support\PesertaLevelOneClusters;
-use App\Support\PukLevelOneClusters;
-use App\Support\QuestionLabelMatcher;
 use App\Support\YesNoAnswer;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
@@ -36,9 +33,12 @@ class SurveyReportAnalytics
 
     private const GRID_TYPES = ['multiple_grid', 'checkbox_grid'];
 
-    private const LEVEL_ONE_SCOPE_FILTERED = 'filtered';
+    private const CLUSTER_SCOPE_FILTERED = 'filtered';
 
-    private const LEVEL_ONE_SCOPE_DEFAULT = 'default';
+    private const CLUSTER_SCOPE_DEFAULT = 'default';
+
+    /** Jumlah pertanyaan pilihan/skala pada data laporan yang belum masuk kluster skema terpilih. */
+    private int $unclusteredQuestionCount = 0;
 
     /**
      * @param  array{mode: string, level?: string|array, levels?: array, program?: string|array, programs?: array, from: ?Carbon, to: ?Carbon, period?: string}  $filters
@@ -58,7 +58,7 @@ class SurveyReportAnalytics
         $issueCount = (clone $base)->where('has_issue', true)->count();
 
         $questionStats = $responseCount > 0 ? $this->collectQuestionStats($ids) : [];
-        [$sectionGrouping, $clusterSections, $levelOneScope, $unscoredDetailRows] = $this->buildLevelOneClusterSections($questionStats, $base);
+        [$sectionGrouping, $clusterSections, $clusterScope, $unscoredDetailRows, $clusterScheme] = $this->buildClusterSections($questionStats, $base);
         $sections = $clusterSections !== [] ? $clusterSections : $this->buildSections($questionStats);
         $scaleQuestions = $this->scaleQuestions($questionStats);
 
@@ -91,8 +91,9 @@ class SurveyReportAnalytics
             'attendance' => $this->attendance($programIds, $base),
             'sections' => $sections,
             'section_grouping' => $sectionGrouping,
-            'section_grouping_meta' => $this->sectionGroupingMeta($sectionGrouping, $levelOneScope),
-            'level_one_detail' => $this->levelOneDetail($sectionGrouping, $clusterSections, $unscoredDetailRows),
+            'section_cluster_scheme' => $clusterScheme?->code,
+            'section_grouping_meta' => $this->sectionGroupingMeta($clusterScheme, $clusterScope),
+            'level_one_detail' => $this->levelOneDetail($clusterScheme, $clusterSections, $unscoredDetailRows),
             'section_chart' => [
                 'count_labels' => array_column($sections, 'title'),
                 'count_values' => array_column($sections, 'answer_count'),
@@ -421,6 +422,9 @@ class SurveyReportAnalytics
                             'max' => (float) ($type === 'rating' ? ($config['rating_max'] ?? 5) : ($config['scale_max'] ?? 5)),
                             'dist' => [],
                             'grid' => [],
+                            'grid_rows' => SurveyClusterAssigner::gridRowLabels($config),
+                            'cluster_id' => $question->survey_cluster_id ? (int) $question->survey_cluster_id : null,
+                            'cluster_config' => SurveyClusterAssigner::clusterConfig($config),
                         ];
                     }
 
@@ -517,53 +521,81 @@ class SurveyReportAnalytics
     }
 
     /**
-     * Laporan Penyelenggara, Pengawas, dan Peserta Level 1 dikelompokkan per kluster sesuai rekap
-     * Excel (sheet "PUK", "PENGAWAS", dan "PESERTA"). Berlaku saat filter level hanya Level 1, dan
-     * juga secara bawaan saat filter level belum dipilih: kluster lalu dihitung dari data
-     * pelaksanaan Level 1 (termasuk data yang levelnya belum diisi), tanpa data level lain.
+     * Laporan dikelompokkan per kluster menurut skema kluster jenis responden ini (menu Skema Kluster).
+     * Skema dipilih dari filter level: satu level → skema level tersebut (atau skema tanpa level);
+     * tanpa filter level → skema berlevel dengan urutan level terendah (mis. Level 1), dan data
+     * dibatasi ke level tersebut (termasuk data yang levelnya belum diisi).
      *
      * @param  array<int, array<string, mixed>>  $questionStats
-     * @return array{0: string, 1: list<array<string, mixed>>, 2: string|null, 3: list<array<string, mixed>>}
+     * @return array{0: string, 1: list<array<string, mixed>>, 2: string|null, 3: list<array<string, mixed>>, 4: SurveyClusterScheme|null}
      */
-    private function buildLevelOneClusterSections(array $questionStats, Builder $base): array
+    private function buildClusterSections(array $questionStats, Builder $base): array
     {
-        $grouping = match ($this->audience) {
-            'pelaksana' => 'puk_cluster',
-            'pengawas' => 'pengawas_cluster',
-            'peserta' => 'peserta_cluster',
-            default => null,
-        };
-
-        $scope = $grouping === null ? null : $this->levelOneClusterScope();
-        if ($scope === null || $questionStats === []) {
-            return ['section', [], null, []];
+        [$scheme, $scope] = $this->resolveClusterScheme();
+        if ($scheme === null || $questionStats === []) {
+            return ['section', [], null, [], null];
         }
 
-        if ($scope === self::LEVEL_ONE_SCOPE_DEFAULT) {
-            $levelOneId = (int) QuestionnaireLevel::query()->where('code', PukLevelOneClusters::LEVEL_CODE)->value('id');
-            $levelOneIds = (clone $base)
+        if ($scope === self::CLUSTER_SCOPE_DEFAULT && $scheme->questionnaire_level_id !== null) {
+            $levelId = (int) $scheme->questionnaire_level_id;
+            $levelIds = (clone $base)
                 ->where(fn (Builder $query) => $query
                     ->whereNull('assessment_session_id')
                     ->orWhereHas('assessmentSession', fn (Builder $session) => $session
                         ->whereNull('questionnaire_level_id')
-                        ->orWhere('questionnaire_level_id', $levelOneId)))
+                        ->orWhere('questionnaire_level_id', $levelId)))
                 ->select('survey_submissions.id');
-            $questionStats = $this->collectQuestionStats($levelOneIds);
+            $questionStats = $this->collectQuestionStats($levelIds);
         }
 
-        $sections = match ($grouping) {
-            'puk_cluster' => $this->buildPukClusterSections($questionStats),
-            'pengawas_cluster' => $this->buildPengawasClusterSections($questionStats),
-            'peserta_cluster' => $this->buildPesertaClusterSections($questionStats),
-        };
-
+        [$sections, $infoRows] = $this->clusterSectionsForScheme($scheme, $questionStats);
+        $schemeClusterIds = $scheme->clusters->pluck('id')->map(fn ($id): int => (int) $id)->all();
+        $this->unclusteredQuestionCount = count(array_filter($questionStats, fn (array $q): bool => in_array($q['type'], [...self::CHOICE_TYPES, ...self::SCALE_TYPES, ...self::GRID_TYPES], true)
+            && ! in_array((int) ($q['cluster_id'] ?? 0), $schemeClusterIds, true)));
         if ($sections === []) {
-            return ['section', [], null, []];
+            return ['section', [], null, [], null];
         }
 
-        $unscoredRows = $grouping === 'peserta_cluster' ? $this->pesertaUnscoredDetailRows($questionStats) : [];
+        return ['cluster', $sections, $scope, $infoRows, $scheme];
+    }
 
-        return [$grouping, $sections, $scope, $unscoredRows];
+    /**
+     * @return array{0: SurveyClusterScheme|null, 1: string|null}
+     */
+    private function resolveClusterScheme(): array
+    {
+        $levels = $this->filters['levels'] ?? $this->filters['level'] ?? 'all';
+        if (is_string($levels)) {
+            $levels = $levels === 'all' ? [] : [$levels];
+        }
+        $levelIds = array_values(array_unique(array_filter(array_map('intval', (array) $levels), fn (int $id): bool => $id > 0)));
+
+        $schemes = SurveyClusterScheme::query()
+            ->active()
+            ->forAudience($this->audience)
+            ->with(['level', 'clusters'])
+            ->orderBy('id')
+            ->get();
+        if ($schemes->isEmpty()) {
+            return [null, null];
+        }
+
+        $generalScheme = $schemes->firstWhere('questionnaire_level_id', null);
+
+        if ($levelIds === []) {
+            $defaultScheme = $schemes
+                ->filter(fn (SurveyClusterScheme $scheme): bool => $scheme->questionnaire_level_id !== null && $scheme->level !== null)
+                ->sortBy(fn (SurveyClusterScheme $scheme): string => sprintf('%010d-%010d', (int) $scheme->level->sort_order, $scheme->id))
+                ->first() ?? $generalScheme;
+
+            return [$defaultScheme, $defaultScheme ? self::CLUSTER_SCOPE_DEFAULT : null];
+        }
+
+        $scheme = count($levelIds) === 1
+            ? ($schemes->firstWhere('questionnaire_level_id', $levelIds[0]) ?? $generalScheme)
+            : $generalScheme;
+
+        return [$scheme, $scheme ? self::CLUSTER_SCOPE_FILTERED : null];
     }
 
     /**
@@ -571,42 +603,18 @@ class SurveyReportAnalytics
      *
      * @return array{overline: string, title: string, subtitle: string, sheet: string, cluster_metric: string, cluster_formula: string, scope_note: string|null}|null
      */
-    private function sectionGroupingMeta(string $sectionGrouping, ?string $scope = null): ?array
+    private function sectionGroupingMeta(?SurveyClusterScheme $scheme, ?string $scope = null): ?array
     {
-        $meta = match ($sectionGrouping) {
-            'puk_cluster' => [
-                'overline' => 'KLUSTER PUK LEVEL 1',
-                'title' => 'Nilai tiap kluster PUK Level 1',
-                'subtitle' => 'Kluster Pengawas Ujian, Tata Kelola, dan Sistem sesuai rekap Excel PUK (rata-rata butir ÷ 5). Klik kluster untuk melihat rincian butir.',
-                'sheet' => 'PUK',
-                'cluster_metric' => 'Nilai kluster',
-                'cluster_formula' => 'rata-rata butir ÷ 5',
-            ],
-            'pengawas_cluster' => [
-                'overline' => 'KLUSTER PENGAWAS LEVEL 1',
-                'title' => 'Simpulan tiap kluster Pengawas Level 1',
-                'subtitle' => 'Kluster Pelaksana Uji Kompetensi dan Level-1 sesuai rekap Excel PENGAWAS. Simpulan butir = % jawaban sesuai harapan (Ya untuk butir 1–4, Tidak untuk butir temuan 5–11). Klik kluster untuk melihat rincian butir.',
-                'sheet' => 'PENGAWAS',
-                'cluster_metric' => 'Simpulan kluster',
-                'cluster_formula' => 'rata-rata simpulan butir',
-            ],
-            'peserta_cluster' => [
-                'overline' => 'KLUSTER PESERTA LEVEL 1',
-                'title' => 'Nilai tiap kluster Peserta Level 1',
-                'subtitle' => 'Kluster sesuai rekap Excel PESERTA. Butir Ya/Tidak (Pendaftaran, Pelaksana, Pengawas, Sarana & Prasarana) memakai simpulan % jawaban sesuai harapan; butir skala 1–4 (Peserta Tidak Lulus dan Materi) memakai rata-rata ÷ 4. Klik kluster untuk melihat rincian butir.',
-                'sheet' => 'PESERTA',
-                'cluster_metric' => 'Nilai kluster',
-                'cluster_formula' => 'Ya/Tidak: rata-rata simpulan · skala: rata-rata butir ÷ 4',
-            ],
-            default => null,
-        };
-
-        if ($meta === null) {
+        if ($scheme === null) {
             return null;
         }
 
-        $meta['scope_note'] = $scope === self::LEVEL_ONE_SCOPE_DEFAULT
-            ? 'Filter level belum dipilih: kluster dihitung dari data pelaksanaan Level 1 (termasuk data tanpa level).'
+        $meta = $scheme->reportMeta();
+        $meta['scope_note'] = $scope === self::CLUSTER_SCOPE_DEFAULT && $scheme->level !== null
+            ? "Filter level belum dipilih: kluster dihitung dari data pelaksanaan {$scheme->level->name} (termasuk data tanpa level)."
+            : null;
+        $meta['unclustered_note'] = $this->unclusteredQuestionCount > 0
+            ? "{$this->unclusteredQuestionCount} pertanyaan pilihan/skala belum masuk kluster skema \"{$scheme->name}\" sehingga tidak ikut dihitung. Atur kluster di editor template."
             : null;
 
         return $meta;
@@ -631,41 +639,150 @@ class SurveyReportAnalytics
     }
 
     /**
-     * Butir Peserta yang ditampilkan di rincian tanpa dinilai (sebaran "faktor kelulusan").
+     * Butir per kluster pada skema. Pertanyaan yang sama dari beberapa versi template (kode butir
+     * sama) digabung. Butir "informasi" hanya tampil di rincian (sebaran jawaban) tanpa dinilai.
      *
      * @param  array<int, array<string, mixed>>  $stats
-     * @return list<array<string, mixed>>
+     * @return array{0: list<array<string, mixed>>, 1: list<array<string, mixed>>}
      */
-    private function pesertaUnscoredDetailRows(array $stats): array
+    private function clusterSectionsForScheme(SurveyClusterScheme $scheme, array $stats): array
     {
-        $rows = [];
-        foreach ($stats as $q) {
-            if (! in_array($q['type'], self::CHOICE_TYPES, true)
-                || QuestionLabelMatcher::match((string) $q['label'], [['label' => PesertaLevelOneClusters::FACTOR_QUESTION]]) === null) {
+        $clusters = $scheme->clusters->keyBy('id');
+        $entries = [];
+
+        foreach ($this->expandGridRows($stats) as $q) {
+            $cluster = $clusters->get((int) ($q['cluster_id'] ?? 0));
+            if (! $cluster) {
                 continue;
             }
 
-            $total = (int) $q['n'];
-            $responses = [];
-            arsort($q['dist']);
-            foreach ($q['dist'] as $label => $count) {
-                $responses[] = ['label' => (string) $label, 'count' => (int) $count, 'pct' => $total > 0 ? round($count / $total * 100, 1) : 0.0];
+            $config = $q['cluster_config'] ?? [];
+            $rowOffset = (int) ($q['grid_row_offset'] ?? 0);
+            $code = filled($config[SurveyCluster::CONFIG_ITEM] ?? null)
+                ? SurveyClusterAssigner::offsetItemCode((string) $config[SurveyCluster::CONFIG_ITEM], $rowOffset)
+                : '';
+            $key = $cluster->id.'|'.($code !== '' ? $code : Str::lower((string) $q['label']));
+
+            if (isset($entries[$key])) {
+                $entries[$key]['n'] += (int) $q['n'];
+                $entries[$key]['sum'] += (float) $q['sum'];
+                $entries[$key]['count'] += (int) $q['count'];
+                foreach ($q['dist'] as $label => $count) {
+                    $entries[$key]['dist'][$label] = ($entries[$key]['dist'][$label] ?? 0) + (int) $count;
+                }
+
+                continue;
             }
 
-            $rows[] = [
-                'number' => null,
-                'kind' => 'choice',
-                'answer_count' => $total,
-                'distribution' => $responses,
-                ...$this->clusterDetailContext($q, PesertaLevelOneClusters::clusters()[PesertaLevelOneClusters::FACTOR_CLUSTER]),
+            $entries[$key] = [
+                ...$q,
+                'cluster_id' => (int) $cluster->id,
+                'scoring' => (string) ($config[SurveyCluster::CONFIG_SCORING] ?? SurveyCluster::defaultScoringFor((string) $q['type'])),
+                'expected' => (string) ($config[SurveyCluster::CONFIG_EXPECTED] ?? YesNoAnswer::YES),
+                'item_code' => $code,
+                'item_order' => isset($config[SurveyCluster::CONFIG_ORDER]) ? (int) $config[SurveyCluster::CONFIG_ORDER] + $rowOffset : null,
+                'cluster_label' => (string) ($config[SurveyCluster::CONFIG_LABEL] ?? $cluster->name),
             ];
         }
 
-        return $rows;
+        $clusterItems = [];
+        $infoRows = [];
+
+        foreach ($entries as $entry) {
+            $context = [
+                ...$this->clusterDetailContext($entry, $entry['cluster_label']),
+                'item_code' => $entry['item_code'],
+            ];
+            if ($scheme->numbering === SurveyClusterScheme::NUMBERING_SECTION) {
+                $context['aspect'] = $entry['section'];
+            }
+
+            if ($entry['scoring'] === SurveyCluster::SCORING_INFO) {
+                if (in_array($entry['type'], self::CHOICE_TYPES, true)) {
+                    $infoRows[] = [...$this->choiceDetailRow($entry), ...$context];
+                }
+
+                continue;
+            }
+
+            $number = is_numeric($entry['item_code']) ? (int) $entry['item_code'] : $entry['item_order'];
+            $displayLabel = $entry['item_code'] !== '' ? $entry['item_code'].'. '.$entry['label'] : (string) $entry['label'];
+
+            $question = $entry['scoring'] === SurveyCluster::SCORING_YES_NO
+                ? $this->yesNoClusterQuestion($number, $displayLabel, $entry, $entry['expected'])
+                : $this->scaleClusterQuestionFor($scheme, $entry, $number, $displayLabel);
+
+            if ($question === null) {
+                continue;
+            }
+
+            $sortKey = $entry['item_order'] !== null
+                ? sprintf('0|%010d|%04d', $entry['item_order'], (int) ($entry['grid_row_index'] ?? 0))
+                : sprintf('1|%06d|%06d|%04d', (int) $entry['section_order'], (int) $entry['order'], (int) ($entry['grid_row_index'] ?? 0));
+
+            $clusterItems[$entry['cluster_id']][$sortKey] = [...$question, ...$context];
+        }
+
+        $clusterTitles = $scheme->clusters->mapWithKeys(fn (SurveyCluster $cluster): array => [$cluster->id => $cluster->name])->all();
+
+        return [$this->assembleClusterSections($clusterTitles, $clusterItems), $infoRows];
     }
 
     /**
-     * Rincian "Hasil berdasarkan bagian pertanyaan" dengan format rekap Excel Level 1:
+     * Butir skala: skala linier/rating memakai nilai angkanya; pilihan/kisi memakai bobot jawaban
+     * berlabel pada skema (mis. "Setuju" = 3).
+     *
+     * @param  array<string, mixed>  $entry
+     * @return array<string, mixed>|null
+     */
+    private function scaleClusterQuestionFor(SurveyClusterScheme $scheme, array $entry, ?int $number, string $displayLabel): ?array
+    {
+        $isNumericScale = in_array($entry['type'], self::SCALE_TYPES, true);
+        $scaleMax = $isNumericScale && (int) $entry['max'] > 0 ? (int) $entry['max'] : (int) $scheme->scale_max;
+        if ($scaleMax <= 0) {
+            return null;
+        }
+
+        $quantities = array_fill(1, $scaleMax, 0);
+        foreach ($entry['dist'] as $answerLabel => $count) {
+            $weight = $isNumericScale
+                ? (is_numeric($answerLabel) ? (int) round((float) $answerLabel) : null)
+                : $scheme->answerWeight((string) $answerLabel);
+
+            if ($weight !== null && $weight >= 1 && $weight <= $scaleMax) {
+                $quantities[$weight] += (int) $count;
+            }
+        }
+
+        return $this->scaleClusterQuestion($number, $displayLabel, (string) $entry['type'], $quantities, $scaleMax);
+    }
+
+    /**
+     * Sebaran jawaban butir pilihan yang ditampilkan di rincian tanpa dinilai.
+     *
+     * @param  array<string, mixed>  $q
+     * @return array<string, mixed>
+     */
+    private function choiceDetailRow(array $q): array
+    {
+        $total = (int) $q['n'];
+        $responses = [];
+        $dist = $q['dist'];
+        arsort($dist);
+        foreach ($dist as $label => $count) {
+            $responses[] = ['label' => (string) $label, 'count' => (int) $count, 'pct' => $total > 0 ? round($count / $total * 100, 1) : 0.0];
+        }
+
+        return [
+            'number' => null,
+            'kind' => 'choice',
+            'answer_count' => $total,
+            'distribution' => $responses,
+        ];
+    }
+
+    /**
+     * Rincian "Hasil berdasarkan bagian pertanyaan" dengan format rekap Excel:
      * butir skala → Bobot, Kuantitas, Total, Rata2; butir Ya/Tidak → Respon, Jumlah, %, Simpulan;
      * keduanya disertai kolom Kluster, lalu ringkasan nilai tiap kluster.
      *
@@ -673,10 +790,9 @@ class SurveyReportAnalytics
      * @param  list<array<string, mixed>>  $unscoredRows
      * @return array{sheet: string, tables: list<array{title: string, has_scale: bool, rows: list<array<string, mixed>>}>, clusters: list<array<string, mixed>>}|null
      */
-    private function levelOneDetail(string $sectionGrouping, array $clusterSections, array $unscoredRows = []): ?array
+    private function levelOneDetail(?SurveyClusterScheme $scheme, array $clusterSections, array $unscoredRows = []): ?array
     {
-        $meta = $this->sectionGroupingMeta($sectionGrouping);
-        if ($meta === null || $clusterSections === []) {
+        if ($scheme === null || $clusterSections === []) {
             return null;
         }
 
@@ -684,7 +800,7 @@ class SurveyReportAnalytics
         usort($rows, fn (array $a, array $b): int => [$a['section_order'], $a['order'], $a['grid_row_index'] ?? 0]
             <=> [$b['section_order'], $b['order'], $b['grid_row_index'] ?? 0]);
 
-        $numberPerSection = $sectionGrouping === 'peserta_cluster';
+        $numberPerSection = $scheme->numbering === SurveyClusterScheme::NUMBERING_SECTION;
         $tables = [];
         $questionCounter = 0;
         $lastQuestionKey = null;
@@ -704,10 +820,9 @@ class SurveyReportAnalytics
                 $lastQuestionKey = $questionKey;
             }
 
-            $number = $numberPerSection || $row['number'] === null
-                ? (string) $questionCounter
-                : (string) $row['number'];
-            if ($row['grid_row_index'] !== null) {
+            $useCounter = $numberPerSection || ($row['item_code'] ?? '') === '';
+            $number = $useCounter ? (string) $questionCounter : (string) $row['item_code'];
+            if ($useCounter && $row['grid_row_index'] !== null) {
                 $number .= '.'.$row['grid_row_index'];
             }
 
@@ -716,7 +831,7 @@ class SurveyReportAnalytics
         }
 
         return [
-            'sheet' => $meta['sheet'],
+            'sheet' => $scheme->reportMeta()['sheet'],
             'tables' => array_values($tables),
             'clusters' => array_map(fn (array $cluster): array => [
                 'title' => $cluster['title'],
@@ -764,142 +879,6 @@ class SurveyReportAnalytics
     }
 
     /**
-     * "filtered" bila filter level hanya Level 1, "default" bila filter level belum dipilih
-     * (dan Level 1 tersedia), null bila filter memilih level lain.
-     */
-    private function levelOneClusterScope(): ?string
-    {
-        $levels = $this->filters['levels'] ?? $this->filters['level'] ?? 'all';
-        if (is_string($levels)) {
-            $levels = $levels === 'all' ? [] : [$levels];
-        }
-
-        $levelIds = array_values(array_unique(array_filter(array_map('intval', (array) $levels), fn (int $id): bool => $id > 0)));
-        $levelOneQuery = QuestionnaireLevel::query()->where('code', PukLevelOneClusters::LEVEL_CODE);
-
-        if ($levelIds === []) {
-            return $levelOneQuery->exists() ? self::LEVEL_ONE_SCOPE_DEFAULT : null;
-        }
-
-        if (count($levelIds) === 1 && $levelOneQuery->whereKey($levelIds[0])->exists()) {
-            return self::LEVEL_ONE_SCOPE_FILTERED;
-        }
-
-        return null;
-    }
-
-    /**
-     * Kluster PUK Level 1 seperti sheet "PUK": tiap butir memuat kuantitas per bobot 1–5 dan
-     * rata-rata (Rata2); nilai kluster = rata-rata dari rata-rata butir ÷ 5 (disajikan 0–100).
-     *
-     * @param  array<int, array<string, mixed>>  $stats
-     * @return list<array<string, mixed>>
-     */
-    private function buildPukClusterSections(array $stats): array
-    {
-        $clusterItems = [];
-
-        foreach ($stats as $q) {
-            if (! in_array($q['type'], self::SCALE_TYPES, true) || $q['count'] === 0) {
-                continue;
-            }
-
-            $item = PukLevelOneClusters::match((string) $q['label']);
-            if ($item === null) {
-                continue;
-            }
-
-            $scaleMax = (int) $q['max'] > 0 ? (int) $q['max'] : PukLevelOneClusters::SCALE_MAX;
-            $quantities = [];
-            for ($weight = 1; $weight <= $scaleMax; $weight++) {
-                $quantities[$weight] = (int) ($q['dist'][(string) $weight] ?? 0);
-            }
-
-            $question = $this->scaleClusterQuestion($item['number'], $item['number'].'. '.$q['label'], (string) $q['type'], $quantities, $scaleMax);
-            if ($question !== null) {
-                $clusterItems[$item['cluster']][$item['number']] = [...$question, ...$this->clusterDetailContext($q, PukLevelOneClusters::clusters()[$item['cluster']])];
-            }
-        }
-
-        return $this->assembleClusterSections(PukLevelOneClusters::clusters(), $clusterItems);
-    }
-
-    /**
-     * Kluster Pengawas Level 1 seperti sheet "PENGAWAS": tiap butir memuat jumlah & persentase
-     * Ya/Tidak serta simpulan (% jawaban yang diharapkan); nilai kluster = rata-rata simpulan butir.
-     *
-     * @param  array<int, array<string, mixed>>  $stats
-     * @return list<array<string, mixed>>
-     */
-    private function buildPengawasClusterSections(array $stats): array
-    {
-        $clusterItems = [];
-
-        foreach ($stats as $q) {
-            if (! in_array($q['type'], [...self::CHOICE_TYPES, ...self::SCALE_TYPES], true)) {
-                continue;
-            }
-
-            $item = PengawasLevelOneClusters::match((string) $q['label']);
-            if ($item === null) {
-                continue;
-            }
-
-            $question = $this->yesNoClusterQuestion($item['number'], $item['number'].'. '.$q['label'], $q, $item['expected']);
-            if ($question !== null) {
-                $clusterItems[$item['cluster']][$item['number']] = [...$question, ...$this->clusterDetailContext($q, PengawasLevelOneClusters::clusters()[$item['cluster']])];
-            }
-        }
-
-        return $this->assembleClusterSections(PengawasLevelOneClusters::clusters(), $clusterItems);
-    }
-
-    /**
-     * Kluster Peserta Level 1 seperti sheet "PESERTA". Butir kisi (grid) Google Form, mis.
-     * "Saya sudah optimal dalam: [Persiapan Ujian]", dipecah per baris kisi.
-     *
-     * @param  array<int, array<string, mixed>>  $stats
-     * @return list<array<string, mixed>>
-     */
-    private function buildPesertaClusterSections(array $stats): array
-    {
-        $clusterItems = [];
-
-        foreach ($this->expandGridRows($stats) as $q) {
-            $item = PesertaLevelOneClusters::match((string) $q['label']);
-            if ($item === null) {
-                continue;
-            }
-
-            $displayLabel = $item['code'].'. '.$q['label'];
-
-            if ($item['kind'] === PesertaLevelOneClusters::KIND_YES_NO) {
-                $question = $this->yesNoClusterQuestion($item['number'], $displayLabel, $q, $item['expected'] ?? YesNoAnswer::YES);
-            } else {
-                $quantities = array_fill(1, PesertaLevelOneClusters::SCALE_MAX, 0);
-                foreach ($q['dist'] as $answerLabel => $count) {
-                    $weight = PesertaLevelOneClusters::agreementWeight((string) $answerLabel);
-                    if ($weight !== null) {
-                        $quantities[$weight] += (int) $count;
-                    }
-                }
-
-                $question = $this->scaleClusterQuestion($item['number'], $displayLabel, (string) $q['type'], $quantities, PesertaLevelOneClusters::SCALE_MAX);
-            }
-
-            if ($question !== null) {
-                $clusterItems[$item['cluster']][$item['number']] = [
-                    ...$question,
-                    'aspect' => $item['aspect'],
-                    ...$this->clusterDetailContext($q, $item['cluster_label'] ?? PesertaLevelOneClusters::clusters()[$item['cluster']]),
-                ];
-            }
-        }
-
-        return $this->assembleClusterSections(PesertaLevelOneClusters::clusters(), $clusterItems);
-    }
-
-    /**
      * Statistik pertanyaan pilihan/skala apa adanya, ditambah satu entri per baris kisi
      * dengan label "{pertanyaan} [{baris}]" seperti judul kolom hasil Google Form.
      *
@@ -912,11 +891,23 @@ class SurveyReportAnalytics
 
         foreach ($stats as $q) {
             if (in_array($q['type'], self::GRID_TYPES, true)) {
-                foreach (array_keys($q['grid']) as $rowIndex => $rowLabel) {
+                // Urutan baris mengikuti pengaturan kisi pada template (baris tak dikenal di akhir).
+                $configuredRows = array_map(fn (string $row): string => Str::lower($row), $q['grid_rows'] ?? []);
+                $rowLabels = array_keys($q['grid']);
+                $positionOf = function (string $rowLabel) use ($configuredRows): ?int {
+                    $position = array_search(Str::lower(trim($rowLabel)), $configuredRows, true);
+
+                    return $position === false ? null : (int) $position;
+                };
+                usort($rowLabels, fn ($a, $b): int => [$positionOf((string) $a) ?? PHP_INT_MAX, array_search($a, array_keys($q['grid']), true)]
+                    <=> [$positionOf((string) $b) ?? PHP_INT_MAX, array_search($b, array_keys($q['grid']), true)]);
+
+                foreach ($rowLabels as $rowIndex => $rowLabel) {
                     $choices = $q['grid'][$rowLabel];
                     $entries[] = [
                         ...$q,
                         'grid_row_index' => $rowIndex + 1,
+                        'grid_row_offset' => $positionOf((string) $rowLabel) ?? $rowIndex,
                         'label' => rtrim((string) $q['label']).' ['.$rowLabel.']',
                         'dist' => $choices,
                         'n' => (int) array_sum($choices),
@@ -940,7 +931,7 @@ class SurveyReportAnalytics
      * @param  array<int, int>  $quantities  bobot => kuantitas
      * @return array<string, mixed>|null
      */
-    private function scaleClusterQuestion(int $number, string $label, string $type, array $quantities, int $scaleMax): ?array
+    private function scaleClusterQuestion(?int $number, string $label, string $type, array $quantities, int $scaleMax): ?array
     {
         $answerCount = (int) array_sum($quantities);
         if ($answerCount === 0 || $scaleMax <= 0) {
@@ -982,7 +973,7 @@ class SurveyReportAnalytics
      * @param  array<string, mixed>  $q
      * @return array<string, mixed>|null
      */
-    private function yesNoClusterQuestion(int $number, string $label, array $q, string $expectedAnswer): ?array
+    private function yesNoClusterQuestion(?int $number, string $label, array $q, string $expectedAnswer): ?array
     {
         $isScale = in_array($q['type'], self::SCALE_TYPES, true);
         $midpoint = ($q['min'] + $q['max']) / 2;
@@ -1030,8 +1021,8 @@ class SurveyReportAnalytics
      * Menyusun kluster sesuai urutan definisi. Kluster butir skala: rata-rata dari rata-rata butir
      * ÷ bobot maksimum; kluster butir Ya/Tidak: rata-rata simpulan butir.
      *
-     * @param  array<string, string>  $clusters
-     * @param  array<string, array<int, array<string, mixed>>>  $clusterItems
+     * @param  array<int|string, string>  $clusters  kunci kluster => nama
+     * @param  array<int|string, array<string, array<string, mixed>>>  $clusterItems
      * @return list<array<string, mixed>>
      */
     private function assembleClusterSections(array $clusters, array $clusterItems): array

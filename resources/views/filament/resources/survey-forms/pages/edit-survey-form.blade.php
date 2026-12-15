@@ -4,6 +4,7 @@
         'form' => $form,
         'initialSections' => $initialSections,
         'programs' => $programs,
+        'clusterSchemes' => $clusterSchemes ?? [],
         'latestVersion' => $latestVersion ?? null,
         'publishedVersion' => $publishedVersion ?? null,
         'draftDiff' => $draftDiff ?? null,

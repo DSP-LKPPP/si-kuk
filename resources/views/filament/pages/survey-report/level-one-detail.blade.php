@@ -12,6 +12,9 @@
             @if($scopeNote)
                 <p class="excel-scope-note">{{ $scopeNote }}</p>
             @endif
+            @if(filled($report['section_grouping_meta']['unclustered_note'] ?? null))
+                <p class="excel-scope-note">{{ $report['section_grouping_meta']['unclustered_note'] }}</p>
+            @endif
         </div>
         <span class="detail-count">{{ count($detail['tables']) }} bagian</span>
     </div>

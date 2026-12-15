@@ -15,7 +15,7 @@ class SurveyForm extends Model
     use HasFactory, SoftDeletes;
 
     protected $fillable = [
-        'assessment_session_id', 'code', 'name', 'description', 'audience',
+        'assessment_session_id', 'survey_cluster_scheme_id', 'code', 'name', 'description', 'audience',
         'allow_guest', 'is_active',
     ];
 
@@ -30,6 +30,11 @@ class SurveyForm extends Model
     public function assessmentSession(): BelongsTo
     {
         return $this->belongsTo(AssessmentSession::class);
+    }
+
+    public function clusterScheme(): BelongsTo
+    {
+        return $this->belongsTo(SurveyClusterScheme::class, 'survey_cluster_scheme_id');
     }
 
     public function versions(): HasMany

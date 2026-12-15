@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Filament\Resources\SurveyForms\SurveyFormResource;
+use App\Models\SurveyClusterScheme;
 use App\Models\SurveyForm;
 use App\Services\SurveyFormBuilder;
 use Illuminate\Http\RedirectResponse;
@@ -26,6 +27,7 @@ class AdminSurveyFormController extends Controller
         $form = DB::transaction(function () use ($payload, $sections): SurveyForm {
             $form = SurveyForm::create([
                 'assessment_session_id' => filled($payload['assessment_session_id'] ?? null) ? (int) $payload['assessment_session_id'] : null,
+                'survey_cluster_scheme_id' => $payload['survey_cluster_scheme_id'],
                 'code' => 'FORM-'.Str::upper(Str::random(10)),
                 'name' => trim($payload['name']),
                 'description' => filled($payload['description'] ?? null) ? trim($payload['description']) : null,
@@ -55,8 +57,10 @@ class AdminSurveyFormController extends Controller
             $newName = trim($payload['name']);
             $newDescription = filled($payload['description'] ?? null) ? trim($payload['description']) : null;
             $newAudience = $payload['audience'];
+            $newSchemeId = $payload['survey_cluster_scheme_id'];
 
             $metadataChanged = (int) ($surveyForm->assessment_session_id ?? 0) !== (int) ($newSessionId ?? 0)
+                || (int) ($surveyForm->survey_cluster_scheme_id ?? 0) !== (int) ($newSchemeId ?? 0)
                 || $surveyForm->name !== $newName
                 || ($surveyForm->description ?? null) !== $newDescription
                 || $surveyForm->audience !== $newAudience;
@@ -66,6 +70,7 @@ class AdminSurveyFormController extends Controller
                 'name' => $newName,
                 'description' => $newDescription,
                 'audience' => $newAudience,
+                'survey_cluster_scheme_id' => $newSchemeId,
             ]);
 
             return SurveyFormBuilder::saveSections($surveyForm->fresh(), $sections, $metadataChanged);
@@ -80,19 +85,35 @@ class AdminSurveyFormController extends Controller
             ->with('success', $message);
     }
 
+    /**
+     * @return array{name: string, description: ?string, assessment_session_id: ?int, audience: string, survey_cluster_scheme_id: ?int, sections: string}
+     */
     private function validated(Request $request): array
     {
-        return $request->validate([
+        $payload = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:5000'],
             'assessment_session_id' => ['nullable', 'integer', 'exists:assessment_sessions,id'],
             'audience' => ['required', 'in:peserta,pengawas,pelaksana'],
+            'survey_cluster_scheme_id' => ['nullable', 'integer', 'exists:survey_cluster_schemes,id'],
             'sections' => ['required', 'string'],
         ], [
             'name.required' => 'Nama template wajib diisi.',
             'assessment_session_id.exists' => 'Program yang dipilih tidak ditemukan.',
+            'survey_cluster_scheme_id.exists' => 'Skema kluster yang dipilih tidak ditemukan.',
             'sections.required' => 'Struktur pertanyaan wajib dikirim.',
         ]);
+
+        $payload['survey_cluster_scheme_id'] = filled($payload['survey_cluster_scheme_id'] ?? null) ? (int) $payload['survey_cluster_scheme_id'] : null;
+
+        if ($payload['survey_cluster_scheme_id'] !== null
+            && SurveyClusterScheme::query()->whereKey($payload['survey_cluster_scheme_id'])->value('audience') !== $payload['audience']) {
+            throw ValidationException::withMessages([
+                'survey_cluster_scheme_id' => 'Skema kluster harus untuk jenis responden yang sama dengan template.',
+            ]);
+        }
+
+        return $payload;
     }
 
     private function decodeSections(string $json): array
@@ -131,6 +152,7 @@ class AdminSurveyFormController extends Controller
                     'type' => in_array($type, $allowedTypes, true) ? $type : 'text',
                     'help_text' => filled($question['help_text'] ?? null) ? self::cleanRichText((string) $question['help_text']) : null,
                     'config' => is_array($question['config'] ?? null) ? $question['config'] : [],
+                    'cluster_id' => filled($question['cluster_id'] ?? null) ? (int) $question['cluster_id'] : null,
                     'is_required' => (bool) ($question['is_required'] ?? false),
                     'options' => array_values(array_filter(array_map(static fn (mixed $option): ?array => is_array($option) && trim((string) ($option['label'] ?? '')) !== '' ? ['id' => isset($option['id']) ? (int) $option['id'] : null, 'label' => trim((string) $option['label'])] : null, is_array($question['options'] ?? null) ? $question['options'] : []))),
                 ];

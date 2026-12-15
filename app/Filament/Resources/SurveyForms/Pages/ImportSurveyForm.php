@@ -6,6 +6,8 @@ namespace App\Filament\Resources\SurveyForms\Pages;
 
 use App\Filament\Resources\SurveyForms\SurveyFormResource;
 use App\Models\AssessmentSession;
+use App\Models\SurveyCluster;
+use App\Models\SurveyClusterScheme;
 use App\Services\SurveyFormImportService;
 use App\Services\SurveyResultImportService;
 use App\Support\OtherChoiceAnswer;
@@ -77,6 +79,14 @@ class ImportSurveyForm extends Page implements HasForms
                 TextInput::make('name')->label('Nama template form')->placeholder('Contoh: Kuesioner Peserta Level-1')->required(fn (): bool => $this->hasPreview)->maxLength(255),
                 Select::make('audience')->label('Diisi oleh')->options(['peserta' => 'Peserta', 'pengawas' => 'Pengawas', 'pelaksana' => 'Penyelenggara / Pelaksana'])->native(false)->required(fn (): bool => $this->hasPreview),
                 Select::make('assessment_session_id')->label('Data Pelaksana Ujian terkait (Opsional)')->options(fn (): array => AssessmentSession::query()->orderByDesc('starts_at')->orderByDesc('id')->pluck('name', 'id')->all())->searchable()->native(false)->helperText('Kosongkan jika form ini dipakai sebagai Template Umum lintas Pelaksana Uji Kompetensi.'),
+                Select::make('survey_cluster_scheme_id')
+                    ->label('Skema kluster laporan')
+                    ->placeholder('Otomatis sesuai jenis responden & level')
+                    ->options(fn (Get $get): array => SurveyClusterScheme::query()->active()
+                        ->when(filled($get('audience')), fn ($query) => $query->forAudience((string) $get('audience')))
+                        ->orderBy('name')->pluck('name', 'id')->all())
+                    ->native(false)
+                    ->helperText('Kolom "Kluster" pada sheet Struktur Form diisi nama atau kode kluster skema ini. Pertanyaan tanpa isian kluster diberi saran otomatis.'),
                 Textarea::make('description')->label('Petunjuk untuk pengisi')->rows(3)->autosize()->maxLength(5000),
                 TextInput::make('section_title')->label('Nama bagian bawaan')->helperText('Dipakai untuk pertanyaan yang tidak memiliki nama bagian.')->maxLength(255)->required(fn (): bool => $this->hasPreview),
             ])->columns(1),
@@ -101,6 +111,13 @@ class ImportSurveyForm extends Page implements HasForms
                     ])->visible(fn (Get $get): bool => $get('type') === 'linear_scale'),
                     TextInput::make('grid_rows_text')->label('Baris kisi')->helperText('Pisahkan baris dengan tanda |.')->visible(fn (Get $get): bool => in_array($get('type'), ['multiple_grid', 'checkbox_grid'], true)),
                     TextInput::make('grid_columns_text')->label('Kolom / pilihan kisi')->helperText('Pisahkan pilihan dengan tanda |.')->visible(fn (Get $get): bool => in_array($get('type'), ['multiple_grid', 'checkbox_grid'], true)),
+                    Grid::make(3)->schema([
+                        TextInput::make('cluster')->label('Kluster laporan')->placeholder('Kosong = saran otomatis · "-" = tanpa kluster')->maxLength(255),
+                        TextInput::make('cluster_item')->label('Kode butir')->placeholder('Contoh: A5')->maxLength(40),
+                        Select::make('cluster_expected')->label('Jawaban diharapkan (Ya/Tidak)')->options(SurveyCluster::EXPECTED_LABELS)->placeholder('Ya (bawaan)')->native(false),
+                    ]),
+                    Hidden::make('cluster_scoring'),
+                    Hidden::make('cluster_order'),
                 ])->columns(1)->reorderable()->collapsible()->itemLabel(fn (array $state): ?string => filled($state['label'] ?? null) ? Str::limit((string) $state['label'], 100) : 'Pertanyaan baru')->columnSpanFull(),
             ])->visible(fn (): bool => $this->hasPreview),
         ]);
@@ -168,6 +185,11 @@ class ImportSurveyForm extends Page implements HasForms
             'max_label' => $config['max_label'] ?? null,
             'grid_rows_text' => $joinLabels($config['grid_rows'] ?? []),
             'grid_columns_text' => $joinLabels($config['grid_columns'] ?? []),
+            'cluster' => $question['cluster'] ?? null,
+            'cluster_item' => $config[SurveyCluster::CONFIG_ITEM] ?? null,
+            'cluster_expected' => $config[SurveyCluster::CONFIG_EXPECTED] ?? null,
+            'cluster_scoring' => $config[SurveyCluster::CONFIG_SCORING] ?? null,
+            'cluster_order' => $config[SurveyCluster::CONFIG_ORDER] ?? null,
         ];
     }
 
@@ -202,7 +224,15 @@ class ImportSurveyForm extends Page implements HasForms
             default => [],
         };
 
+        $config += array_filter([
+            SurveyCluster::CONFIG_ITEM => trim((string) ($state['cluster_item'] ?? '')),
+            SurveyCluster::CONFIG_EXPECTED => (string) ($state['cluster_expected'] ?? ''),
+            SurveyCluster::CONFIG_SCORING => (string) ($state['cluster_scoring'] ?? ''),
+            SurveyCluster::CONFIG_ORDER => (string) ($state['cluster_order'] ?? ''),
+        ], fn (string $value): bool => $value !== '');
+
         return [
+            'cluster' => filled($state['cluster'] ?? null) ? trim((string) $state['cluster']) : null,
             'label' => $state['label'] ?? '',
             'type' => $type,
             'is_required' => (bool) ($state['is_required'] ?? false),
@@ -258,6 +288,7 @@ class ImportSurveyForm extends Page implements HasForms
                 'questions' => $questions,
                 'filename' => self::originalFileName($state),
                 'assessment_session_id' => filled($state['assessment_session_id'] ?? null) ? (int) $state['assessment_session_id'] : null,
+                'survey_cluster_scheme_id' => filled($state['survey_cluster_scheme_id'] ?? null) ? (int) $state['survey_cluster_scheme_id'] : null,
             ], auth()->id());
 
             Notification::make()->title('Template form berhasil diimport')->body('Pertanyaan sudah dibuat sebagai draf. Periksa lalu publikasikan template.')->success()->send();

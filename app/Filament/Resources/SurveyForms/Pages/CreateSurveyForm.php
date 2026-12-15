@@ -6,6 +6,7 @@ namespace App\Filament\Resources\SurveyForms\Pages;
 
 use App\Filament\Resources\SurveyForms\SurveyFormResource;
 use App\Models\AssessmentSession;
+use App\Services\SurveyFormBuilder;
 use Filament\Resources\Pages\Page;
 
 class CreateSurveyForm extends Page
@@ -20,11 +21,12 @@ class CreateSurveyForm extends Page
     {
         return [
             'programs' => $this->programs(),
+            'clusterSchemes' => SurveyFormBuilder::clusterSchemeOptions(),
             'initialSections' => [[
                 'title' => 'Bagian pertanyaan',
                 'description' => '',
                 'questions' => [[
-                    'label' => '', 'type' => 'text', 'help_text' => '', 'is_required' => true,
+                    'label' => '', 'type' => 'text', 'help_text' => '', 'is_required' => true, 'cluster_id' => null,
                     'options' => [['label' => ''], ['label' => '']],
                     'config' => ['placeholder' => '', 'scale_min' => 1, 'scale_max' => 5, 'min_label' => '', 'max_label' => '', 'rating_max' => 5, 'grid_rows_text' => '', 'grid_columns_text' => '', 'file_kind' => 'any', 'max_file_size' => 5, 'image' => '', 'video_url' => ''],
                 ]],

@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Models\SurveyAccessLink;
+use App\Models\SurveyCluster;
+use App\Models\SurveyClusterScheme;
 use App\Models\SurveyForm;
 use App\Models\SurveyFormActivityLog;
 use App\Models\SurveyFormVersion;
 use App\Models\SurveyQuestion;
 use App\Models\SurveySection;
+use App\Support\LevelOneClusterCatalog;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -63,6 +66,7 @@ class SurveyFormBuilder
                         'type' => $question->type,
                         'help_text' => self::cleanRichText((string) ($question->help_text ?? '')),
                         'config' => $question->config ?? [],
+                        'cluster_id' => $question->survey_cluster_id ? (int) $question->survey_cluster_id : null,
                         'is_required' => $question->is_required,
                         'options' => $question->options
                             ->where('is_active', true)
@@ -76,14 +80,98 @@ class SurveyFormBuilder
             ])->all();
     }
 
+    /**
+     * Skema kluster yang dapat dipilih di editor template (aktif, ditambah skema template saat ini).
+     *
+     * @return list<array{id: int, name: string, audience: string, level: string|null, is_default_level: bool, clusters: list<array{id: int, name: string}>}>
+     */
+    public static function clusterSchemeOptions(?SurveyForm $form = null): array
+    {
+        return SurveyClusterScheme::query()
+            ->with(['clusters', 'level'])
+            ->where(fn ($query) => $query
+                ->where('is_active', true)
+                ->when($form?->survey_cluster_scheme_id, fn ($inner) => $inner->orWhere('id', $form->survey_cluster_scheme_id)))
+            ->orderBy('audience')
+            ->orderBy('name')
+            ->get()
+            ->map(fn (SurveyClusterScheme $scheme): array => [
+                'id' => (int) $scheme->id,
+                'name' => $scheme->name,
+                'audience' => $scheme->audience,
+                'level' => $scheme->level?->name,
+                'is_default_level' => $scheme->level?->code === LevelOneClusterCatalog::LEVEL_CODE,
+                'clusters' => $scheme->clusters->map(fn (SurveyCluster $cluster): array => [
+                    'id' => (int) $cluster->id,
+                    'name' => $cluster->name,
+                ])->values()->all(),
+            ])
+            ->all();
+    }
+
+    /**
+     * Menambahkan saran kluster ("suggested_cluster") pada pertanyaan yang belum berkluster,
+     * untuk ditampilkan di editor template sebagai tombol "Pakai saran".
+     *
+     * @param  list<array<string, mixed>>  $sections
+     * @return list<array<string, mixed>>
+     */
+    public static function withClusterSuggestions(SurveyForm $form, array $sections): array
+    {
+        $scheme = $form->clusterScheme()->with('clusters')->first();
+        if (! $scheme) {
+            return $sections;
+        }
+
+        $assigner = app(SurveyClusterAssigner::class);
+        $clusterNames = $scheme->clusters->pluck('name', 'id');
+
+        foreach ($sections as $sectionIndex => $section) {
+            foreach ($section['questions'] ?? [] as $questionIndex => $question) {
+                if (! empty($question['cluster_id'])) {
+                    continue;
+                }
+
+                $suggestion = $assigner->suggest($scheme, (string) $question['label'], (string) $question['type'], (array) ($question['config'] ?? []));
+                if ($suggestion !== null) {
+                    $sections[$sectionIndex]['questions'][$questionIndex]['suggested_cluster'] = [
+                        'cluster_id' => $suggestion['cluster_id'],
+                        'cluster_name' => (string) ($clusterNames[$suggestion['cluster_id']] ?? ''),
+                        'config' => $suggestion['config'],
+                    ];
+                }
+            }
+        }
+
+        return $sections;
+    }
+
+    /**
+     * Jumlah pertanyaan aktif pada versi yang belum masuk kluster (null bila template tanpa skema).
+     */
+    public static function unclusteredQuestionCount(SurveyForm $form, ?SurveyFormVersion $version): ?int
+    {
+        if (! $form->survey_cluster_scheme_id || ! $version) {
+            return null;
+        }
+
+        return SurveyQuestion::query()
+            ->whereHas('section', fn ($query) => $query->where('survey_form_version_id', $version->id))
+            ->where('is_active', true)
+            ->whereNull('survey_cluster_id')
+            ->count();
+    }
+
     public static function saveSections(
         SurveyForm $form,
         array $sections,
         bool $forceNewDraft = false,
         bool $recordActivity = true,
     ): SurveyFormVersion {
-        return SurveyFormActivityLog::withoutRecording(function () use ($form, $sections, $forceNewDraft, $recordActivity): SurveyFormVersion {
-            return DB::transaction(function () use ($form, $sections, $forceNewDraft, $recordActivity): SurveyFormVersion {
+        $clusterAssigner = app(SurveyClusterAssigner::class);
+
+        return SurveyFormActivityLog::withoutRecording(function () use ($form, $sections, $forceNewDraft, $recordActivity, $clusterAssigner): SurveyFormVersion {
+            return DB::transaction(function () use ($form, $sections, $forceNewDraft, $recordActivity, $clusterAssigner): SurveyFormVersion {
                 $latestVersion = $form->versions()->orderByDesc('version')->first();
                 $previousVersion = $latestVersion?->load(['sections.questions.options']);
                 $createNewVersion = ! $latestVersion || $latestVersion->status !== 'draft';
@@ -115,6 +203,9 @@ class SurveyFormBuilder
                 }
 
                 $version = $latestVersion;
+                $clusterScheme = $form->clusterScheme()->with('clusters')->first();
+                $suggestionScheme = $clusterScheme ?? $clusterAssigner->defaultSchemeFor($form);
+                $hasSuggestedCluster = false;
                 $existingSections = $createNewVersion
                     ? collect()
                     : $version->sections()->with(['questions.options'])->get();
@@ -171,11 +262,23 @@ class SurveyFormBuilder
                         }
 
                         $questionType = (string) ($questionData['type'] ?? 'text');
+                        [$clusterId, $questionConfig] = self::resolveQuestionCluster(
+                            $questionData,
+                            $questionType,
+                            self::cleanConfig($questionData['config'] ?? []),
+                            $clusterScheme,
+                            $suggestionScheme,
+                            $clusterAssigner,
+                        );
+                        if ($clusterId !== null && ! $clusterScheme && ! array_key_exists('cluster_id', $questionData)) {
+                            $hasSuggestedCluster = true;
+                        }
                         $questionAttributes = [
                             'label' => self::cleanRichText((string) ($questionData['label'] ?? '')),
                             'type' => $questionType,
                             'help_text' => self::nullableString(self::cleanRichText((string) ($questionData['help_text'] ?? ''))),
-                            'config' => self::cleanConfig($questionData['config'] ?? []),
+                            'config' => self::cleanConfig($questionConfig),
+                            'survey_cluster_id' => $clusterId,
                             'is_required' => (bool) ($questionData['is_required'] ?? false),
                             'is_active' => true,
                             'sort_order' => $questionIndex + 1,
@@ -236,6 +339,10 @@ class SurveyFormBuilder
                     } else {
                         $oldSection->delete();
                     }
+                }
+
+                if ($hasSuggestedCluster && $suggestionScheme && ! $form->survey_cluster_scheme_id) {
+                    $form->forceFill(['survey_cluster_scheme_id' => $suggestionScheme->id])->saveQuietly();
                 }
 
                 $savedVersion = $version->fresh(['sections.questions.options']);
@@ -344,7 +451,7 @@ class SurveyFormBuilder
      */
     public static function compareVersions(?SurveyFormVersion $previous, SurveyFormVersion $current): array
     {
-        $current->loadMissing(['sections.questions.options']);
+        $current->loadMissing(['sections.questions.options', 'sections.questions.cluster']);
         $currentSections = $current->sections->sortBy('sort_order')->values();
         $currentQuestionsFlat = self::flattenVersionQuestions($current);
 
@@ -388,7 +495,7 @@ class SurveyFormBuilder
             ];
         }
 
-        $previous->loadMissing(['sections.questions.options']);
+        $previous->loadMissing(['sections.questions.options', 'sections.questions.cluster']);
         $previousSections = $previous->sections->sortBy('sort_order')->values();
         $previousQuestionsFlat = self::flattenVersionQuestions($previous);
 
@@ -632,6 +739,7 @@ class SurveyFormBuilder
                         'help_text' => self::nullableString(self::cleanRichText((string) ($question['help_text'] ?? ''))),
                         'is_required' => (bool) ($question['is_required'] ?? false),
                         'config' => self::cleanConfig($question['config'] ?? []),
+                        'cluster_id' => isset($question['cluster_id']) && $question['cluster_id'] !== '' ? (int) $question['cluster_id'] : null,
                         'options' => $options,
                     ];
                 }, is_array($section['questions'] ?? null) ? $section['questions'] : [])),
@@ -674,7 +782,8 @@ class SurveyFormBuilder
                     'type' => (string) $question->type,
                     'help_text' => self::plainText((string) ($question->help_text ?? '')),
                     'is_required' => (bool) $question->is_required,
-                    'config' => self::cleanConfig($question->config ?? []),
+                    'config' => SurveyClusterAssigner::withoutClusterConfig(self::cleanConfig($question->config ?? [])),
+                    'cluster' => self::clusterDescription($question),
                     'options' => $options,
                     'section_title' => (string) $section->title,
                 ];
@@ -726,6 +835,10 @@ class SurveyFormBuilder
 
         if ($prevQ['config'] !== $currQ['config']) {
             $changes[] = 'Pengaturan / skala jawaban diperbarui';
+        }
+
+        if (($prevQ['cluster'] ?? '') !== ($currQ['cluster'] ?? '')) {
+            $changes[] = 'Kluster laporan diubah dari "'.(($prevQ['cluster'] ?? '') ?: 'tanpa kluster').'" menjadi "'.(($currQ['cluster'] ?? '') ?: 'tanpa kluster').'"';
         }
 
         if ($prevQ['section_title'] !== $currQ['section_title']) {
@@ -805,6 +918,98 @@ class SurveyFormBuilder
                 $oldOption->delete();
             }
         }
+    }
+
+    /**
+     * Kluster pertanyaan yang akan disimpan. Bila data pertanyaan memuat "cluster_id" (editor
+     * template), pilihan itu dipakai apa adanya selama kluster ada di skema template. Bila tidak
+     * (import/template bawaan), kluster disarankan otomatis dari skema template.
+     *
+     * @param  array<string, mixed>  $questionData
+     * @param  array<string, mixed>  $config
+     * @return array{0: int|null, 1: array<string, mixed>}
+     */
+    private static function resolveQuestionCluster(
+        array $questionData,
+        string $questionType,
+        array $config,
+        ?SurveyClusterScheme $clusterScheme,
+        ?SurveyClusterScheme $suggestionScheme,
+        SurveyClusterAssigner $clusterAssigner,
+    ): array {
+        if (array_key_exists('cluster_id', $questionData)) {
+            $clusterId = filled($questionData['cluster_id']) ? (int) $questionData['cluster_id'] : null;
+            $isInScheme = $clusterId !== null && $clusterScheme?->clusters->contains('id', $clusterId);
+
+            return $isInScheme
+                ? [$clusterId, SurveyClusterAssigner::withClusterConfig($config, self::sanitizeClusterConfig($config))]
+                : [null, SurveyClusterAssigner::withoutClusterConfig($config)];
+        }
+
+        if (! $suggestionScheme) {
+            return [null, SurveyClusterAssigner::withoutClusterConfig($config)];
+        }
+
+        $suggestion = $clusterAssigner->suggest($suggestionScheme, (string) ($questionData['label'] ?? ''), $questionType, $config);
+        if ($suggestion === null) {
+            return [null, SurveyClusterAssigner::withoutClusterConfig($config)];
+        }
+
+        // Rincian butir yang ditulis pada file import (mis. No. Butir) didahulukan dari saran.
+        return [$suggestion['cluster_id'], SurveyClusterAssigner::withClusterConfig($config, array_merge($suggestion['config'], self::sanitizeClusterConfig($config)))];
+    }
+
+    /**
+     * @param  array<string, mixed>  $config
+     * @return array<string, mixed>
+     */
+    private static function sanitizeClusterConfig(array $config): array
+    {
+        $clusterConfig = SurveyClusterAssigner::clusterConfig($config);
+
+        if (! array_key_exists((string) ($clusterConfig[SurveyCluster::CONFIG_SCORING] ?? ''), SurveyCluster::SCORING_LABELS)) {
+            unset($clusterConfig[SurveyCluster::CONFIG_SCORING]);
+        }
+        if (! array_key_exists((string) ($clusterConfig[SurveyCluster::CONFIG_EXPECTED] ?? ''), SurveyCluster::EXPECTED_LABELS)) {
+            unset($clusterConfig[SurveyCluster::CONFIG_EXPECTED]);
+        }
+        if (isset($clusterConfig[SurveyCluster::CONFIG_ORDER]) && ! is_numeric($clusterConfig[SurveyCluster::CONFIG_ORDER])) {
+            unset($clusterConfig[SurveyCluster::CONFIG_ORDER]);
+        }
+        foreach ([SurveyCluster::CONFIG_ITEM, SurveyCluster::CONFIG_LABEL] as $textKey) {
+            if (isset($clusterConfig[$textKey])) {
+                $clusterConfig[$textKey] = Str::limit(trim((string) $clusterConfig[$textKey]), 120, '');
+            }
+        }
+
+        return $clusterConfig;
+    }
+
+    /**
+     * Ringkasan kluster pertanyaan untuk riwayat versi, mis. "Materi Uji Kompetensi · F1 · Skala".
+     */
+    private static function clusterDescription(SurveyQuestion $question): string
+    {
+        if (! $question->survey_cluster_id) {
+            return '';
+        }
+
+        $config = is_array($question->config) ? $question->config : [];
+        $parts = [(string) ($question->cluster?->name ?? 'Kluster #'.$question->survey_cluster_id)];
+        if (filled($config[SurveyCluster::CONFIG_ITEM] ?? null)) {
+            $parts[] = (string) $config[SurveyCluster::CONFIG_ITEM];
+        }
+        if (filled($config[SurveyCluster::CONFIG_SCORING] ?? null)) {
+            $parts[] = SurveyCluster::SCORING_LABELS[$config[SurveyCluster::CONFIG_SCORING]] ?? (string) $config[SurveyCluster::CONFIG_SCORING];
+        }
+        if (filled($config[SurveyCluster::CONFIG_EXPECTED] ?? null)) {
+            $parts[] = 'harapan '.(SurveyCluster::EXPECTED_LABELS[$config[SurveyCluster::CONFIG_EXPECTED]] ?? (string) $config[SurveyCluster::CONFIG_EXPECTED]);
+        }
+        if (filled($config[SurveyCluster::CONFIG_LABEL] ?? null)) {
+            $parts[] = 'kolom "'.$config[SurveyCluster::CONFIG_LABEL].'"';
+        }
+
+        return implode(' · ', $parts);
     }
 
     private static function internalCode(string $prefix): string
