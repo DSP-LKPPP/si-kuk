@@ -1,4 +1,5 @@
 import '../css/landing-hero.css';
+import './landing-story.js';
 
 const stage = document.querySelector('[data-hero-laptop-stage]');
 
