@@ -3,17 +3,21 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\AdminSurveyFormController;
+use App\Http\Controllers\LegalController;
 use App\Http\Controllers\PortalAuthController;
 use App\Http\Controllers\PortalHomeController;
 use App\Http\Controllers\SurveyAccessController;
 use App\Http\Controllers\SurveyFormDemoController;
 use App\Http\Middleware\EnsureAdminPanelAccess;
+use App\Http\Middleware\EnsureTermsAccepted;
 use App\Models\SurveyImportBatch;
 use App\Services\SurveyResultImportService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', [PortalHomeController::class, 'index'])->name('home');
+Route::get('/', [PortalHomeController::class, 'index'])->middleware(EnsureTermsAccepted::class)->name('home');
+Route::get('/syarat-ketentuan', [LegalController::class, 'terms'])->name('legal.terms');
+Route::get('/kebijakan-privasi', [LegalController::class, 'privacy'])->name('legal.privacy');
 
 Route::middleware('guest')->group(function (): void {
     Route::get('/masuk', [PortalAuthController::class, 'showLogin'])->name('portal.login');
@@ -25,11 +29,16 @@ Route::middleware('guest')->group(function (): void {
 });
 
 Route::middleware('auth')->group(function (): void {
+    Route::get('/persetujuan', [LegalController::class, 'showConsent'])->name('portal.consent');
+    Route::post('/persetujuan', [LegalController::class, 'acceptConsent'])->name('portal.consent.store');
+    Route::post('/keluar', [PortalAuthController::class, 'logout'])->name('portal.logout');
+});
+
+Route::middleware(['auth', EnsureTermsAccepted::class])->group(function (): void {
     Route::put('/profil', [PortalAuthController::class, 'updateProfile'])->name('portal.profile.update');
     Route::post('/profil/sinkron-data-lama', [PortalAuthController::class, 'syncLegacyAccount'])->name('portal.profile.sync-legacy');
     Route::get('/program/{assessmentSession:code}/kuesioner', [PortalHomeController::class, 'openProgram'])->name('portal.program.open');
     Route::post('/program/{assessmentSession:code}/kuesioner', [PortalHomeController::class, 'submitProgram'])->name('portal.program.submit');
-    Route::post('/keluar', [PortalAuthController::class, 'logout'])->name('portal.logout');
 });
 
 Route::middleware(['auth', EnsureAdminPanelAccess::class])->prefix('admin')->group(function (): void {

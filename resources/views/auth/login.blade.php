@@ -9,7 +9,7 @@
         :root{--ink:#172b4d;--muted:#66758b;--line:#e4eaf2;--paper:#fff;--canvas:#f6f8fc;--brand:#155eef;--brand-dark:#1248b8;--brand-soft:#edf4ff;--green:#087443;--green-soft:#eaf8f0;--shadow:0 12px 32px rgba(25,48,85,.055);--radius:20px}
         *{box-sizing:border-box;margin:0}html{scroll-behavior:smooth}body{background:var(--canvas);color:var(--ink);font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:14px;line-height:1.55;-webkit-font-smoothing:antialiased;min-height:100vh;display:flex;flex-direction:column}a{color:var(--brand);text-decoration:none;font-weight:700}a:hover{text-decoration:underline}
         .topbar{position:sticky;top:0;z-index:30;background:rgba(255,255,255,.94);border-bottom:1px solid rgba(222,230,240,.9);backdrop-filter:blur(16px)}.topbar-inner{min-height:68px;display:flex;align-items:center;justify-content:space-between;gap:16px;width:min(1160px,100% - 32px);margin-inline:auto}.brand{display:inline-flex;align-items:center;gap:11px;text-decoration:none;color:inherit}.brand-mark{width:40px;height:40px;border-radius:13px;display:grid;place-items:center;background:linear-gradient(145deg,#2168e9,#0d3c9e);color:white;box-shadow:0 6px 15px #155eef2b;font-weight:850;letter-spacing:-1.5px;font-size:12px}.brand-copy{display:flex;flex-direction:column;line-height:1.15}.brand-copy strong{font-size:14px;letter-spacing:.01em}.brand-copy span{margin-top:3px;font-size:10px;color:var(--muted)}.header-actions{display:flex;gap:10px}.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:0 15px;border:1px solid transparent;border-radius:11px;font-weight:700;font-size:13px;text-decoration:none;transition:transform .15s,background .15s}.btn:hover{text-decoration:none;transform:scale(.98)}.btn-primary{background:var(--brand);color:#fff;box-shadow:0 5px 12px #155eef20}.btn-primary:hover{background:var(--brand-dark)}.btn-secondary{background:#fff;border-color:var(--line);color:var(--ink)}.btn-secondary:hover{border-color:#b6c7e0}
-        .auth-main{flex:1;display:grid;place-items:center;padding:32px 16px}.auth-card{width:min(440px,100%);background:var(--paper);border:1px solid var(--line);border-radius:22px;padding:clamp(28px,5vw,40px);box-shadow:var(--shadow)}.auth-header{margin-bottom:28px}.auth-icon{width:48px;height:48px;border-radius:15px;display:grid;place-items:center;background:var(--brand-soft);color:var(--brand);margin-bottom:18px}.auth-header h1{font-size:26px;letter-spacing:-.04em;line-height:1.2;margin-bottom:8px}.auth-header p{color:var(--muted);font-size:13px;line-height:1.6}
+        .auth-main{flex:1;display:grid;place-items:center;padding:32px 16px}.auth-card{width:min(480px,100%);background:var(--paper);border:1px solid var(--line);border-radius:22px;padding:clamp(28px,5vw,40px);box-shadow:var(--shadow)}.auth-header{margin-bottom:28px}.auth-icon{width:48px;height:48px;border-radius:15px;display:grid;place-items:center;background:var(--brand-soft);color:var(--brand);margin-bottom:18px}.auth-header h1{font-size:26px;letter-spacing:-.04em;line-height:1.2;margin-bottom:8px}.auth-header p{color:var(--muted);font-size:13px;line-height:1.6}
         .auth-status{padding:12px 14px;background:var(--green-soft);border:1px solid #9ed8b5;color:var(--green);border-radius:12px;font-size:13px;font-weight:700;margin-bottom:18px}.auth-error{padding:12px 14px;background:#fff1f1;border:1px solid #f1b4b4;color:#a11b1b;border-radius:12px;font-size:13px;font-weight:600;margin-bottom:18px}
         .auth-form{display:grid;gap:16px}.field{display:grid;gap:6px}.field-label{font-size:12px;font-weight:750;color:var(--ink)}.field-input{width:100%;height:46px;border:1px solid var(--line);border-radius:12px;background:var(--canvas);color:var(--ink);padding:0 14px;font:inherit;font-size:13px;transition:border-color .15s,outline .15s}.field-input:focus{outline:2px solid #8bb5ff;border-color:#8bb5ff}.remember{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);cursor:pointer}.remember input{width:16px;height:16px;accent-color:var(--brand);cursor:pointer}.auth-submit{width:100%;min-height:46px;border:0;border-radius:12px;background:var(--brand);color:#fff;font-weight:750;font-size:14px;cursor:pointer;transition:background .15s,transform .15s;box-shadow:0 5px 12px #155eef20}.auth-submit:hover{background:var(--brand-dark)}.auth-submit:active{transform:scale(.98)}
         .btn-google{width:100%;min-height:46px;border:1px solid var(--line);border-radius:12px;background:var(--paper);color:var(--ink);font-weight:750;font-size:14px;display:inline-flex;align-items:center;justify-content:center;gap:10px;text-decoration:none;transition:border-color .15s,background .15s,transform .15s;box-shadow:0 2px 8px rgba(15,23,42,.04)}.btn-google:hover{text-decoration:none;border-color:#b6c7e0;background:var(--canvas);transform:scale(.99)}
@@ -20,6 +20,7 @@
         @media(prefers-color-scheme:dark){:root[data-theme="system"]{color-scheme:dark;--ink:#e6edf7;--muted:#a0aec2;--line:#2a374b;--paper:#151e2d;--canvas:#0c1422;--brand:#80aaff;--brand-dark:#a1beff;--brand-soft:#1b2d4a;--green:#68d5a0;--green-soft:#15382e;--shadow:0 12px 32px rgba(0,0,0,.25)}:root[data-theme="system"] .topbar{background:rgba(16,25,39,.96);border-color:var(--line)}:root[data-theme="system"] .btn-secondary{background:var(--paper);border-color:var(--line);color:var(--ink)}:root[data-theme="system"] .auth-error{background:#3b1f27;color:#ffc6cb;border-color:#71323d}}
         @media(max-width:500px){.auth-card{border-radius:18px;padding:24px 20px}.auth-header h1{font-size:23px}.brand-copy span{display:none}.header-actions .btn{min-height:38px;padding:0 12px;font-size:12px}}
     </style>
+    <x-auth.form-assets />
 </head>
 <body>
 <header class="topbar">
@@ -59,25 +60,25 @@
 
         <div class="auth-divider">atau gunakan akun email</div>
 
-        <form method="post" action="{{ route('portal.login.store') }}" class="auth-form">
+        <form method="post" action="{{ route('portal.login.store') }}" class="auth-form" data-auth-form>
             @csrf
             <div class="field">
                 <label class="field-label" for="email">Email</label>
-                <input class="field-input" id="email" type="email" name="email" value="{{ old('email') }}" required autofocus>
+                <div class="input-wrap">
+                    <svg class="input-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m4 7 8 6 8-6"/></svg>
+                    <input class="field-input" id="email" type="email" name="email" value="{{ old('email') }}" placeholder="nama@instansi.go.id" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" @error('email') aria-invalid="true" @enderror required autofocus>
+                </div>
             </div>
-            <div class="field">
-                <label class="field-label" for="password">Password</label>
-                <input class="field-input" id="password" type="password" name="password" required>
-            </div>
-            <label class="remember"><input type="checkbox" name="remember" value="1"> Ingat saya</label>
-            <button type="submit" class="auth-submit">Masuk <span aria-hidden="true">→</span></button>
+            <x-auth.password-field id="password" name="password" label="Password" placeholder="Masukkan password Anda" autocomplete="current-password" />
+            <label class="remember"><input type="checkbox" name="remember" value="1" @checked(old('remember'))> Ingat saya di perangkat ini</label>
+            <button type="submit" class="auth-submit" data-idle-label="Masuk" data-busy-label="Memproses…"><span class="spinner" aria-hidden="true"></span><span data-submit-label>Masuk</span> <span class="submit-arrow" aria-hidden="true">→</span></button>
         </form>
 
         <div class="auth-footer">Belum punya akun? <a href="{{ route('portal.register') }}">Daftar sekarang</a></div>
     </div>
 </main>
 
-<footer class="page-footer">© {{ now()->year }} KUK · LKPP</footer>
+<footer class="page-footer">© {{ now()->year }} KUK · LKPP · <a href="{{ route('legal.terms') }}">Syarat &amp; Ketentuan</a> · <a href="{{ route('legal.privacy') }}">Kebijakan Privasi</a></footer>
 
 <script>
     try { const t = localStorage.getItem('kuk-theme') || 'system'; document.documentElement.dataset.theme = t; } catch (_) { document.documentElement.dataset.theme = 'system'; }

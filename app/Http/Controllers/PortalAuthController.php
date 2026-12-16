@@ -67,6 +67,9 @@ class PortalAuthController extends Controller
             'institution' => ['nullable', 'string', 'max:191'],
             'phone' => ['nullable', 'string', 'max:30'],
             'password' => ['required', 'confirmed', Password::defaults()],
+            'terms' => ['accepted'],
+        ], [
+            'terms.accepted' => 'Anda perlu menyetujui Syarat & Ketentuan dan Kebijakan Privasi.',
         ]);
 
         $role = RoleName::Peserta->value;
@@ -81,6 +84,7 @@ class PortalAuthController extends Controller
             'account_status' => 'approved',
             'approved_at' => now(),
         ]);
+        $user->forceFill(['terms_accepted_at' => now()])->save();
         $user->syncRoles([$role]);
         AccountLinkingService::linkUserToLegacyData($user);
 

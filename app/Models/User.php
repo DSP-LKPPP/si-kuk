@@ -41,10 +41,20 @@ class User extends Authenticatable implements FilamentUser
         return [
             'email_verified_at' => 'datetime',
             'last_login_at' => 'datetime',
+            'terms_accepted_at' => 'datetime',
             'birth_date' => 'date',
             'approved_at' => 'datetime',
             'password' => 'hashed',
         ];
+    }
+
+    /**
+     * Akun portal wajib menyetujui Syarat & Ketentuan dan Kebijakan Privasi sekali,
+     * saat mendaftar atau saat pertama kali masuk.
+     */
+    public function needsToAcceptTerms(): bool
+    {
+        return $this->terms_accepted_at === null && ! $this->hasAdminPanelAccess();
     }
 
     /**

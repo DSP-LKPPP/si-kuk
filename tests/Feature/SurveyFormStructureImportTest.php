@@ -200,6 +200,7 @@ test('respondents can choose the other option and write their own short answer',
         'account_status' => 'approved',
         'approved_at' => now(),
     ]);
+    $participant->forceFill(['terms_accepted_at' => now()])->save();
     $participant->assignRole('peserta');
     $session->sessionMembers()->create(['user_id' => $participant->id, 'full_name' => $participant->name, 'email' => $participant->email, 'role' => 'peserta']);
 
@@ -242,6 +243,7 @@ test('template managers can import a template form from an excel file through th
         'account_status' => 'approved',
         'approved_at' => now(),
     ]);
+    $manager->forceFill(['terms_accepted_at' => now()])->save();
     $manager->assignRole('super_admin');
     $manager->givePermissionTo(
         Permission::findOrCreate('ViewAny:SurveyForm', 'web'),
@@ -299,6 +301,7 @@ test('users without permission to create templates cannot open the import page',
         'account_status' => 'approved',
         'approved_at' => now(),
     ]);
+    $viewer->forceFill(['terms_accepted_at' => now()])->save();
     $viewer->givePermissionTo(Permission::findOrCreate('ViewAny:SurveyForm', 'web'));
 
     $this->actingAs($viewer)

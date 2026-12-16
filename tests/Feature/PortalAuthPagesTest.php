@@ -1,0 +1,122 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Spatie\Permission\Models\Role;
+
+uses(RefreshDatabase::class);
+
+it('renders the login form with placeholders and a password visibility toggle', function (): void {
+    $this->get(route('portal.login'))
+        ->assertOk()
+        ->assertSee('placeholder="nama@instansi.go.id"', false)
+        ->assertSee('placeholder="Masukkan password Anda"', false)
+        ->assertSee('autocomplete="current-password"', false)
+        ->assertSee('data-password-toggle', false)
+        ->assertSee('aria-label="Tampilkan password"', false);
+});
+
+it('renders the register form with placeholders, strength meter and confirmation check', function (): void {
+    $this->get(route('portal.register'))
+        ->assertOk()
+        ->assertSee('placeholder="Nama sesuai identitas resmi"', false)
+        ->assertSee('placeholder="Minimal 8 karakter"', false)
+        ->assertSee('placeholder="Ulangi password"', false)
+        ->assertSee('data-password-meter', false)
+        ->assertSee('data-password-confirms="password"', false)
+        ->assertSee('autocomplete="new-password"', false);
+});
+
+it('shows validation errors next to the related register fields', function (): void {
+    $this->from(route('portal.register'))
+        ->followingRedirects()
+        ->post(route('portal.register.store'), [
+            'name' => 'Peserta Uji',
+            'email' => 'bukan-email',
+            'password' => 'rahasia123',
+            'password_confirmation' => 'berbeda123',
+        ])
+        ->assertSee('id="email-error"', false)
+        ->assertSee('id="password-error"', false)
+        ->assertSee('Periksa kembali isian yang ditandai merah di bawah.');
+});
+
+it('renders the public terms and privacy pages', function (): void {
+    $this->get(route('legal.terms'))
+        ->assertOk()
+        ->assertSee('Syarat &amp; Ketentuan', false)
+        ->assertSee(route('legal.privacy'), false);
+
+    $this->get(route('legal.privacy'))
+        ->assertOk()
+        ->assertSee('Kebijakan Privasi')
+        ->assertSee('Kerahasiaan jawaban');
+});
+
+it('requires accepting the terms when registering and records the acceptance time', function (): void {
+    Role::findOrCreate('peserta', 'web');
+
+    $this->post(route('portal.register.store'), [
+        'name' => 'Peserta Tanpa Centang',
+        'email' => 'tanpa.centang@example.com',
+        'password' => 'Password123!',
+        'password_confirmation' => 'Password123!',
+    ])->assertSessionHasErrors('terms');
+
+    $this->post(route('portal.register.store'), [
+        'name' => 'Peserta Setuju',
+        'email' => 'setuju@example.com',
+        'password' => 'Password123!',
+        'password_confirmation' => 'Password123!',
+        'terms' => '1',
+    ])->assertRedirect(route('home'));
+
+    expect(User::where('email', 'setuju@example.com')->firstOrFail()->terms_accepted_at)->not->toBeNull();
+});
+
+it('asks a portal user who has not accepted the terms to do so once, then returns them to their page', function (): void {
+    Role::findOrCreate('peserta', 'web');
+    $participant = User::create([
+        'name' => 'Peserta Google',
+        'email' => 'peserta.google@example.com',
+        'password' => 'Password123!',
+        'account_status' => 'approved',
+        'approved_at' => now(),
+    ]);
+    $participant->assignRole('peserta');
+
+    $this->actingAs($participant)
+        ->get(route('home'))
+        ->assertRedirect(route('portal.consent'));
+
+    $this->get(route('portal.consent'))
+        ->assertOk()
+        ->assertSee('Satu langkah lagi, Peserta');
+
+    $this->post(route('portal.consent.store'))
+        ->assertSessionHasErrors('terms');
+
+    $this->post(route('portal.consent.store'), ['terms' => '1'])
+        ->assertRedirect(route('home'));
+
+    expect($participant->refresh()->terms_accepted_at)->not->toBeNull();
+
+    $this->get(route('home'))->assertOk();
+    $this->get(route('portal.consent'))->assertRedirect(route('home'));
+});
+
+it('does not ask admin panel accounts to accept the portal terms', function (): void {
+    Role::findOrCreate('super_admin', 'web');
+    $admin = User::create([
+        'name' => 'Admin Sistem',
+        'email' => 'admin.sistem@example.com',
+        'password' => 'Password123!',
+        'account_status' => 'approved',
+        'approved_at' => now(),
+    ]);
+    $admin->assignRole('super_admin');
+
+    expect($admin->needsToAcceptTerms())->toBeFalse();
+});

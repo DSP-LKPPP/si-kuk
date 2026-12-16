@@ -142,6 +142,7 @@ test('only open sessions within starts_at and ends_at window can be accessed or 
         'account_status' => 'approved',
         'approved_at' => now(),
     ]);
+    $user->forceFill(['terms_accepted_at' => now()])->save();
     $user->assignRole('peserta');
 
     $openSession = createOpenAssessmentSession(['name' => 'Sesi Aktif']);
@@ -203,6 +204,7 @@ test('peserta added to an onsite session sees it in the portal and can open its 
         'account_status' => 'approved',
         'approved_at' => now(),
     ]);
+    $participant->forceFill(['terms_accepted_at' => now()])->save();
     $participant->assignRole('peserta');
     $proctor = User::create([
         'name' => 'Pengawas Daerah',
@@ -211,6 +213,7 @@ test('peserta added to an onsite session sees it in the portal and can open its 
         'account_status' => 'approved',
         'approved_at' => now(),
     ]);
+    $proctor->forceFill(['terms_accepted_at' => now()])->save();
     $proctor->assignRole('pengawas');
 
     $onsiteSession = createOpenAssessmentSession(['name' => 'Ujian Daerah Peserta Terdaftar']);
@@ -249,6 +252,7 @@ test('peserta cannot see, open, or submit a session they are not registered in',
         'account_status' => 'approved',
         'approved_at' => now(),
     ]);
+    $participant->forceFill(['terms_accepted_at' => now()])->save();
     $participant->assignRole('peserta');
     $otherParticipant = User::create([
         'name' => 'Peserta Terdaftar',
@@ -257,6 +261,7 @@ test('peserta cannot see, open, or submit a session they are not registered in',
         'account_status' => 'approved',
         'approved_at' => now(),
     ]);
+    $otherParticipant->forceFill(['terms_accepted_at' => now()])->save();
     $otherParticipant->assignRole('peserta');
 
     $session = createOpenAssessmentSession([
@@ -298,6 +303,7 @@ test('peserta added manually by email without an account link can fill the quest
         'account_status' => 'approved',
         'approved_at' => now(),
     ]);
+    $participant->forceFill(['terms_accepted_at' => now()])->save();
     $participant->assignRole('peserta');
 
     $session = createOpenAssessmentSession(['name' => 'Ujian Daftar Manual']);
@@ -385,6 +391,7 @@ test('peserta and pengawas can submit questionnaires with structured attributes,
         'account_status' => 'approved',
         'approved_at' => now(),
     ]);
+    $peserta->forceFill(['terms_accepted_at' => now()])->save();
     $peserta->assignRole('peserta');
     rosterParticipant($session, $peserta);
 
@@ -445,6 +452,7 @@ test('peserta and pengawas can submit questionnaires with structured attributes,
         'account_status' => 'approved',
         'approved_at' => now(),
     ]);
+    $pengawas->forceFill(['terms_accepted_at' => now()])->save();
     $pengawas->assignRole('pengawas');
 
     $pengawasVersion = app(SurveySubmissionService::class)->resolveOrCreateFormVersion($session, 'pengawas');
@@ -480,6 +488,7 @@ test('online session separates pengawas breakoutroom and tim kendala, and regist
         'email' => 'rizky.baru@example.com',
         'password' => 'Password123!',
         'password_confirmation' => 'Password123!',
+        'terms' => '1',
     ])->assertRedirect(route('home'));
 
     $user = User::where('email', 'rizky.baru@example.com')->firstOrFail();
@@ -517,6 +526,7 @@ test('survey form template supports draft vs published versioning, diff review, 
         'account_status' => 'approved',
         'approved_at' => now(),
     ]);
+    $admin->forceFill(['terms_accepted_at' => now()])->save();
     $admin->assignRole('super_admin');
     $admin->givePermissionTo(
         Permission::findOrCreate('Create:SurveyForm', 'web'),
