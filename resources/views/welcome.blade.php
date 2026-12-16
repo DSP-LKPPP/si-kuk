@@ -102,7 +102,8 @@
     </style>
     @if(!isset($user))
         @vite('resources/js/landing-hero.js')
-        @vite('resources/js/landing-guide.js')
+        {{-- Section panduan (landing.guide) sementara tidak ditampilkan; aktifkan kembali bersama komponennya. --}}
+        {{-- @vite('resources/js/landing-guide.js') --}}
     @endif
 </head>
 <body id="top">
@@ -140,7 +141,7 @@
         @if(!$isLoggedIn)
             <nav class="desktop-nav guest-nav" aria-label="Navigasi landing page">
                 <a class="nav-link" href="#cara-kerja">Cara kerja</a>
-                <a class="nav-link" href="#panduan">Panduan</a>
+                {{-- <a class="nav-link" href="#panduan">Panduan</a> --}}
                 <a class="nav-link" href="#privasi">Privasi</a>
             </nav>
         @endif
@@ -195,7 +196,8 @@
 @if(!$isLoggedIn)
     <main class="landing-page">
         <x-landing.hero />
-        <x-landing.guide />
+        {{-- Section "Tata kelola operasional terstruktur & transparan" sementara tidak ditampilkan. Komponen tetap ada di resources/views/components/landing/guide.blade.php. --}}
+        {{-- <x-landing.guide /> --}}
 
         <section class="landing-proof landing-shell reveal-item" aria-label="Manfaat platform">
             <p>DIRANCANG UNTUK PENGALAMAN YANG LEBIH BAIK</p>

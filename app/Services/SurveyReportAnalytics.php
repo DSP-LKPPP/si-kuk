@@ -268,15 +268,14 @@ class SurveyReportAnalytics
             ->groupBy($column)
             ->orderByDesc('total');
 
-        if ($limit > 0) {
-            $query->limit($limit);
-        }
-
-        $rows = $query->get();
+        $allRows = $query->get();
+        $rows = $limit > 0 ? $allRows->take($limit) : $allRows;
 
         return [
             'labels' => $rows->pluck('label')->map(fn ($label): string => (string) $label)->values()->all(),
             'values' => $rows->pluck('total')->map(fn ($total): int => (int) $total)->values()->all(),
+            'category_total' => $allRows->count(),
+            'response_total' => (int) $allRows->sum('total'),
         ];
     }
 

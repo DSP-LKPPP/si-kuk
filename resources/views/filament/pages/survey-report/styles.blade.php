@@ -1352,151 +1352,6 @@
         gap: 10px;
         margin-top: 16px;
     }
-    .report-download-card {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-        gap: 18px;
-        padding: 18px 20px;
-        border: 1px solid var(--kr-line);
-        border-radius: 18px;
-        background: var(--filament-card-bg, #fff);
-        box-shadow: 0 8px 24px #1720330b;
-    }
-    .report-download-copy {
-        flex: 1 1 250px;
-        min-width: 0;
-    }
-    .report-download-eyebrow {
-        color: #3565d9;
-        font-size: 9px;
-        font-weight: 850;
-        letter-spacing: .12em;
-    }
-    .report-download-copy h2 {
-        margin: 4px 0;
-        color: var(--kr-ink);
-        font-size: 16px;
-        font-weight: 850;
-    }
-    .report-download-copy p {
-        margin: 0;
-        color: var(--kr-muted);
-        font-size: 11px;
-        line-height: 1.55;
-    }
-    .report-download-copy .report-download-hint {
-        margin-top: 4px;
-        color: #64748b;
-    }
-    .report-download-form {
-        display: flex;
-        flex: 1 1 560px;
-        align-items: flex-end;
-        gap: 12px;
-        min-width: 0;
-    }
-    .report-download-fields {
-        display: grid;
-        flex: 1;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 8px;
-        min-width: 0;
-    }
-    .report-download-fields label {
-        display: grid;
-        gap: 5px;
-        min-width: 0;
-    }
-    .report-download-fields label span {
-        color: var(--kr-muted);
-        font-size: 10px;
-        font-weight: 750;
-    }
-    .report-download-fields select,
-    .report-download-fields input {
-        width: 100%;
-        min-width: 0;
-        min-height: 38px;
-        padding: 0 9px;
-        border: 1px solid var(--kr-line);
-        border-radius: 9px;
-        background: var(--filament-card-bg, #fff);
-        color: var(--kr-ink);
-        font-size: 11px;
-        font-weight: 650;
-    }
-    .report-download-actions {
-        display: flex;
-        flex: none;
-        flex-direction: column;
-        align-items: flex-end;
-        gap: 7px;
-    }
-    .report-period-apply-button {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        gap: 7px;
-        min-height: 38px;
-        padding: 0 12px;
-        border: 1px solid #d5e0f2;
-        border-radius: 10px;
-        background: #f4f8ff;
-        color: #173a86;
-        font-size: 11px;
-        font-weight: 800;
-        cursor: pointer;
-    }
-    .report-period-apply-button:disabled {
-        cursor: not-allowed;
-        opacity: .55;
-    }
-    .report-period-apply-button[hidden],
-    .report-document-button[hidden] {
-        display: none;
-    }
-    .report-document-button {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        gap: 8px;
-        min-height: 38px;
-        padding: 0 14px;
-        border: 1px solid #ffffff;
-        border-radius: 10px;
-        background: #ffffff;
-        color: #173a86;
-        font-size: 11px;
-        font-weight: 800;
-        cursor: pointer;
-        transition: background-color .18s ease, box-shadow .18s ease;
-    }
-    .report-document-button:hover {
-        background: #eaf1ff;
-        box-shadow: 0 4px 14px #06194640;
-    }
-    .report-document-button:focus-visible {
-        outline: 3px solid #bfdbfe;
-        outline-offset: 2px;
-    }
-    .report-document-button:disabled {
-        cursor: wait;
-        opacity: .75;
-    }
-    .report-document-status {
-        color: #15803d;
-        font-size: 11px;
-        line-height: 1.4;
-        text-align: right;
-    }
-    .report-document-status.is-error {
-        color: #b91c1c;
-    }
-    .report-document-status:empty {
-        display: none;
-    }
     .report-fullscreen-button {
         display: inline-flex;
         align-items: center;
@@ -2496,38 +2351,6 @@
             margin-top: 14px;
             width: 100%;
         }
-        .report-download-card {
-            align-items: stretch;
-            flex-direction: column;
-            gap: 14px;
-            padding: 16px;
-            border-radius: 16px;
-        }
-        .report-download-copy h2 {
-            font-size: 15px;
-        }
-        .report-download-form {
-            flex: initial;
-            flex-direction: column;
-            align-items: stretch;
-            width: 100%;
-        }
-        .report-download-fields {
-            grid-template-columns: 1fr;
-            width: 100%;
-        }
-        .report-download-actions {
-            align-items: stretch;
-            width: 100%;
-        }
-        .report-download-actions .report-document-button,
-        .report-download-actions .report-period-apply-button {
-            width: 100%;
-            min-height: 44px;
-        }
-        .report-document-status {
-            text-align: left;
-        }
         .report-fullscreen-button {
             width: 100%;
             min-height: 40px;
@@ -2821,39 +2644,13 @@
     html.dark .kuk-report:fullscreen, .dark .kuk-report:fullscreen {
         background-color: #070b12 !important;
     }
-    html.dark .report-filters, html.dark .report-panel, html.dark .report-kpi, html.dark .report-download-card,
+    html.dark .report-filters, html.dark .report-panel, html.dark .report-kpi,
     html.dark .report-empty, html.dark .section-accordion,
-    .dark .report-filters, .dark .report-panel, .dark .report-kpi, .dark .report-download-card,
+    .dark .report-filters, .dark .report-panel, .dark .report-kpi,
     .dark .report-empty, .dark .section-accordion {
         background: #0f172a;
         border-color: #334155;
         box-shadow: none;
-    }
-    html.dark .report-download-copy h2, .dark .report-download-copy h2 {
-        color: #f8fafc;
-    }
-    html.dark .report-download-copy p, .dark .report-download-copy p {
-        color: #cbd5e1;
-    }
-    html.dark .report-download-copy .report-download-hint, .dark .report-download-copy .report-download-hint {
-        color: #94a3b8;
-    }
-    html.dark .report-download-fields select, html.dark .report-download-fields input,
-    .dark .report-download-fields select, .dark .report-download-fields input {
-        border-color: #334155;
-        background: #0b0f19;
-        color: #f8fafc;
-    }
-    html.dark .report-period-apply-button, .dark .report-period-apply-button {
-        border-color: #334155;
-        background: #1e2d48;
-        color: #bfdbfe;
-    }
-    html.dark .report-document-status, .dark .report-document-status {
-        color: #86efac;
-    }
-    html.dark .report-document-status.is-error, .dark .report-document-status.is-error {
-        color: #fca5a5;
     }
     html.dark .filter-fields select, html.dark .filter-fields input[type=date],
     .dark .filter-fields select, .dark .filter-fields input[type=date] {

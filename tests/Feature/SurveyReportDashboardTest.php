@@ -120,17 +120,17 @@ test('participant, supervisor, and organizer report pages render the highcharts 
             ->assertOk()
             ->assertSee($heading)
             ->assertSee('Kesiapan TUK')
-            ->assertSee('DATA LAPORAN')
-            ->assertSee('Grafik dan Tabel Data')
-            ->assertSee('Unduh Data Laporan PDF')
+            ->assertSee('UNDUH BUKU LAPORAN')
+            ->assertSee('Siapkan &amp; unduh', false)
             ->assertSee('data-report-download-period', false)
-            ->assertSee('TW 1 · Jan–Mar')
-            ->assertSee('TW 2 · Apr–Jun')
-            ->assertSee('TW 3 · Jul–Sep')
-            ->assertSee('TW 4 · Okt–Des')
+            ->assertSee('data-report-book-progress', false)
+            ->assertSee('report-book-data', false)
+            ->assertSee('KATA PENGANTAR')
+            ->assertSee('DAFTAR ISI')
+            ->assertSee('RINGKASAN EKSEKUTIF')
+            ->assertSee('Jan–Mar')
+            ->assertSee('Okt–Des')
             ->assertSee('Tahunan')
-            ->assertSee('Tabel ${chartNumber}. Data grafik:', false)
-            ->assertSee('Halaman ${pageNumber} dari ${totalPages}', false)
             ->assertSee('rp-trend', false)
             ->assertSee('data-report-fullscreen', false)
             ->assertSee('Rincian jawaban', false)
@@ -240,7 +240,7 @@ test('calendar quarter and year reports filter event dates and group trends by m
         ->assertSet('year', 2026)
         ->assertSet('quarter', 1)
         ->assertSee('TW 1 2026')
-        ->assertSee('Unduh Data Laporan TW 1 2026 (PDF)');
+        ->assertSee('Unduh Buku Laporan TW 1 2026 (PDF)');
     $yearPage = Livewire::actingAs($admin)
         ->withQueryParams(['period' => 'year', 'year' => '2026'])
         ->test(OrganizerSurveyReport::class)
@@ -248,10 +248,86 @@ test('calendar quarter and year reports filter event dates and group trends by m
         ->assertSet('period', 'year')
         ->assertSet('year', 2026)
         ->assertSee('Tahunan 2026')
-        ->assertSee('Unduh Data Laporan Tahunan 2026 (PDF)');
+        ->assertSee('Unduh Buku Laporan Tahunan 2026 (PDF)');
 
     expect($quarterPage->html())->toMatch('/<span>Total respons masuk<\\/span>\\s*<strong>2<\\/strong>/')
         ->and($yearPage->html())->toMatch('/<span>Total respons masuk<\\/span>\\s*<strong>4<\\/strong>/');
+});
+
+test('annual report in the running year combines TW 1 through the current quarter', function (): void {
+    $type = QuestionnaireType::firstOrCreate(['code' => 'uji_kompetensi'], ['name' => 'Kuesioner Uji Kompetensi', 'is_active' => true]);
+    $level = QuestionnaireLevel::firstOrCreate(['code' => 'level_1'], ['name' => 'PBJP Level 1', 'sort_order' => 1, 'is_active' => true]);
+    $sessionDates = ['2026-02-10', '2026-05-12', '2026-08-20'];
+    foreach ($sessionDates as $index => $date) {
+        $session = AssessmentSession::create([
+            'questionnaire_type_id' => $type->id,
+            'questionnaire_level_id' => $level->id,
+            'name' => 'Pelaksana Tahunan '.($index + 1),
+            'delivery_mode' => 'ujian_daerah',
+            'status' => 'closed',
+            'starts_at' => now(),
+            'ends_at' => now()->addDay(),
+        ]);
+        seedReportDataFor('pelaksana', $session);
+        SurveySubmission::query()->where('assessment_session_id', $session->id)->update([
+            'assessment_date' => $date,
+            'submitted_at' => $date.' 10:00:00',
+        ]);
+    }
+
+    Gate::before(fn (): bool => true);
+    $admin = User::create([
+        'name' => 'Admin Annual Report',
+        'email' => 'admin.annual@example.com',
+        'password' => 'Password123!',
+        'account_status' => 'approved',
+        'approved_at' => now(),
+    ]);
+
+    $this->travelTo(Carbon::parse('2026-06-15'));
+
+    $page = Livewire::actingAs($admin)
+        ->withQueryParams(['period' => 'year', 'year' => '2026'])
+        ->test(OrganizerSurveyReport::class)
+        ->assertOk()
+        ->assertSee('Tahunan 2026 (TW 1–TW 2)')
+        ->assertSee('Unduh Buku Laporan Tahunan 2026 (PDF)');
+
+    expect($page->html())->toMatch('/<span>Total respons masuk<\\/span>\\s*<strong>4<\\/strong>/');
+
+    $summaries = $page->instance()->annualQuarterSummaries();
+    expect(array_column($summaries, 'label'))->toBe(['TW 1', 'TW 2'])
+        ->and(array_column($summaries, 'responses'))->toBe([2, 2]);
+
+    $this->travelTo(Carbon::parse('2027-01-10'));
+
+    Livewire::actingAs($admin)
+        ->withQueryParams(['period' => 'year', 'year' => '2026'])
+        ->test(OrganizerSurveyReport::class)
+        ->assertSee('Tahunan 2026 (TW 1–TW 4)');
+});
+
+test('breakdowns report the total number of categories beyond the top ten', function (): void {
+    $session = AssessmentSession::create([
+        'name' => 'Pelaksana Banyak Instansi',
+        'delivery_mode' => 'online',
+        'status' => 'closed',
+        'starts_at' => now(),
+        'ends_at' => now()->addDay(),
+    ]);
+    seedReportDataFor('peserta', $session);
+    $submission = SurveySubmission::query()->where('assessment_session_id', $session->id)->firstOrFail();
+    foreach (range(1, 12) as $number) {
+        $copy = $submission->replicate();
+        $copy->institution = 'Instansi '.$number;
+        $copy->save();
+    }
+
+    $report = (new SurveyReportAnalytics('peserta', ['mode' => 'all', 'level' => 'all', 'program' => 'all', 'from' => null, 'to' => null, 'period' => 'all']))->build();
+
+    expect($report['breakdowns']['institution']['labels'])->toHaveCount(10)
+        ->and($report['breakdowns']['institution']['category_total'])->toBeGreaterThan(10)
+        ->and($report['breakdowns']['institution']['response_total'])->toBeGreaterThanOrEqual(12);
 });
 
 test('multi-select filter aggregates programs while each report page stays on its own questionnaire level', function (): void {

@@ -296,8 +296,9 @@ trait BuildsSurveyReport
 
         if ($period === 'year') {
             $from = Carbon::createFromDate($year, 1, 1)->startOfYear();
+            $lastQuarter = $this->annualQuarterCount($year);
 
-            return [$from, $from->copy()->endOfYear()];
+            return [$from, Carbon::createFromDate($year, $lastQuarter * 3, 1)->endOfMonth()->endOfDay()];
         }
 
         if ($period === 'custom' && ($startDate || $endDate)) {
@@ -374,10 +375,59 @@ trait BuildsSurveyReport
             'last_month' => 'Bulan lalu',
             'this_year' => 'Tahun ini',
             'quarter' => 'TW '.$this->quarter.' '.$this->year,
-            'year' => 'Tahunan '.$this->year,
+            'year' => 'Tahunan '.$this->year.' ('.$this->annualQuarterRangeLabel($this->year).')',
             'all' => 'Semua periode',
             'custom' => 'Rentang khusus',
             default => '12 bulan terakhir',
         };
+    }
+
+    /**
+     * Jumlah triwulan yang tercakup laporan tahunan: tahun berjalan dihitung kumulatif sampai TW
+     * berjalan (mis. TW 3 = TW 1 + TW 2 + TW 3); tahun yang sudah lewat atau yang akan datang mencakup TW 1–TW 4.
+     */
+    public function annualQuarterCount(int $year): int
+    {
+        $now = now();
+
+        return $year === $now->year ? (int) $now->quarter : 4;
+    }
+
+    public function annualQuarterRangeLabel(int $year): string
+    {
+        $lastQuarter = $this->annualQuarterCount($year);
+
+        return $lastQuarter === 1 ? 'TW 1' : 'TW 1–TW '.$lastQuarter;
+    }
+
+    /**
+     * Ringkasan indikator per triwulan untuk buku laporan tahunan (dipanggil saat buku disiapkan).
+     *
+     * @return list<array{quarter: int, label: string, responses: int, programs: int, index: float|null, completion: float, issues: int, issue_rate: float}>
+     */
+    #[Renderless]
+    public function annualQuarterSummaries(): array
+    {
+        if (method_exists($this, 'skipRender')) {
+            $this->skipRender();
+        }
+
+        $summaries = [];
+        foreach (range(1, $this->annualQuarterCount($this->year)) as $quarterNumber) {
+            [$from, $to] = $this->resolveCustomDateRange('quarter', null, null, $this->year, $quarterNumber);
+            $kpis = (new SurveyReportAnalytics($this->audience(), $this->reportFilters($this->mode, $this->programIds, $this->skemas, $from, $to, 'quarter')))->build()['kpis'];
+            $summaries[] = [
+                'quarter' => $quarterNumber,
+                'label' => 'TW '.$quarterNumber,
+                'responses' => (int) $kpis['responses'],
+                'programs' => (int) $kpis['programs'],
+                'index' => $kpis['index'],
+                'completion' => (float) $kpis['completion'],
+                'issues' => (int) $kpis['issues'],
+                'issue_rate' => (float) $kpis['issue_rate'],
+            ];
+        }
+
+        return $summaries;
     }
 }

@@ -30,9 +30,9 @@
     <div class="kuk-report space-y-6">
         @include('filament.pages.survey-report.hero')
 
-        @include('filament.pages.survey-report.filters')
-
         @include('filament.pages.survey-report.download')
+
+        @include('filament.pages.survey-report.filters')
 
         @include('filament.pages.survey-report.kpis')
 
@@ -56,7 +56,7 @@
         @include('filament.pages.survey-report.floating-menus')
     </div>
 
-    @include('filament.pages.survey-report.full-report')
+    @include('filament.pages.survey-report.report-book')
 
     @once
         <script src="https://code.highcharts.com/highcharts.js"></script>
