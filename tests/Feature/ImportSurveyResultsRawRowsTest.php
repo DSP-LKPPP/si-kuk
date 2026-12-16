@@ -1,8 +1,14 @@
 <?php
 
 use App\Filament\Resources\SurveySubmissions\Pages\ImportSurveyResults;
+use App\Models\User;
 use App\Services\SurveyResultImportService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
+
+uses(RefreshDatabase::class);
 
 test('raw rows service flags inconsistent respondents and exposes the current page', function () {
     Storage::fake('local');
@@ -103,4 +109,28 @@ test('applyOriginalDataAll and applyOriginalDataForColumn resolve cleaning issue
         ->and($page->data['cleaning_actions'][0][0])->toBe('keep')
         ->and($page->data['cleaning_actions'][0][1])->toBe('keep')
         ->and($page->data['new_questions'][0]['type'])->toBe('radio');
+});
+
+test('import page shows the redesigned layout without the terminal commands and google form standard panel', function () {
+    Role::findOrCreate('super_admin', 'web');
+    $admin = User::create([
+        'name' => 'Admin Import',
+        'email' => 'admin.import@example.com',
+        'password' => 'Password123!',
+        'account_status' => 'approved',
+        'approved_at' => now(),
+    ]);
+    $admin->assignRole('super_admin');
+    $admin->givePermissionTo(Permission::findOrCreate('ViewAny:SurveySubmission', 'web'), Permission::findOrCreate('Create:SurveySubmission', 'web'));
+
+    $this->actingAs($admin)
+        ->get(route('filament.admin.resources.survey-submissions.import'))
+        ->assertSuccessful()
+        ->assertSee('Import hasil kuesioner')
+        ->assertSee('1. Pengaturan import')
+        ->assertSee('2. Unggah file hasil kuesioner')
+        ->assertSee('3. Form tujuan')
+        ->assertSee(route('filament.admin.resources.survey-import-batches.index'), false)
+        ->assertDontSee('Perintah terminal untuk import lama')
+        ->assertDontSee('Standar Google Form & Database');
 });

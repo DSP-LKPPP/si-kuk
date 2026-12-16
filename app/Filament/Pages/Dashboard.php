@@ -7,7 +7,6 @@ namespace App\Filament\Pages;
 use App\Models\AssessmentSession;
 use App\Models\QuestionnaireLevel;
 use App\Models\QuestionnaireType;
-use App\Models\SurveyImportBatch;
 use App\Models\SurveySubmission;
 use App\Models\User;
 use App\Services\IpsPbjAnalytics;
@@ -95,12 +94,6 @@ class Dashboard extends BaseDashboard
             ->orderByDesc('total')
             ->limit(5)
             ->get();
-
-        // Data operasional admin
-        $latestImportBatch = SurveyImportBatch::query()
-            ->with('uploader')
-            ->latest('id')
-            ->first();
 
         $recentSessions = AssessmentSession::query()
             ->latest('id')
@@ -262,7 +255,6 @@ class Dashboard extends BaseDashboard
             'issueRate' => $issueRate,
             'totalPelaksana' => $totalPelaksana,
             'topPelaksana' => $topPelaksana,
-            'latestImportBatch' => $latestImportBatch,
             'recentSessions' => $recentSessions,
             'totalUsers' => $totalUsers,
             'approvedUsers' => $approvedUsers,

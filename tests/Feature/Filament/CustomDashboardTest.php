@@ -31,9 +31,13 @@ test('admin dan super admin dapat melihat dasbor dengan tampilan pusat kendali o
         ->test(Dashboard::class)
         ->assertSuccessful()
         ->assertSee('Budi Administrator')
-        ->assertSee('Pusat Aksi Cepat Operasional')
+        ->assertSee('Buka aksi cepat')
         ->assertSee('Impor Hasil Kuesioner')
-        ->assertSee('Buat Sesi Ujian Baru');
+        ->assertSee('Buat Sesi Ujian Baru')
+        ->assertSee(route('filament.admin.resources.survey-import-batches.index'), false)
+        ->assertDontSee('Riwayat Impor Data Terakhir')
+        ->assertDontSee('Program & Sesi Ujian Terbaru')
+        ->assertDontSee('Laporan Penyelenggara');
 });
 
 test('dasbor menampilkan pilihan analisis untuk peserta pengawas dan penyelenggara', function (): void {
@@ -72,10 +76,9 @@ test('pimpinan dapat melihat dasbor dengan tampilan ringkasan eksekutif dan eval
         ->test(Dashboard::class)
         ->assertSuccessful()
         ->assertSee('Dr. Hendra Pimpinan')
-        ->assertSee('Pusat Laporan')
-        ->assertSee('Evaluasi Mutu Nasional')
         ->assertSee('Total Partisipan Survei')
-        ->assertDontSee('Pusat Aksi Cepat Operasional');
+        ->assertDontSee('Pusat Laporan & Evaluasi Mutu Nasional')
+        ->assertDontSee('Buka aksi cepat');
 });
 
 test('dasbor menampilkan kalender pelaksanaan ujian dengan jadwal mulai dan selesai', function (): void {

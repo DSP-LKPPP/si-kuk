@@ -1,33 +1,45 @@
 <x-filament-panels::page>
     <div class="kuk-import space-y-6">
         <section class="import-hero">
-            <div>
-                <span class="import-eyebrow">MIGRASI DATA LAMA</span>
+            <div class="import-hero-copy">
+                <span class="import-eyebrow"><span class="import-eyebrow-dot"></span> IMPORT DATA KUESIONER</span>
                 <h1>Import hasil kuesioner</h1>
-                <p>Unggah file Google Forms / Excel, bersihkan jawaban yang tidak konsisten, cocokkan pertanyaan, lalu tinjau hasil sebelum import. Setiap perubahan hanya diterapkan pada data yang disimpan; file sumber tetap utuh.</p>
+                <p>Unggah file Google Form / Excel, bersihkan jawaban yang tidak konsisten, cocokkan pertanyaan, lalu tinjau hasil sebelum import. Perubahan hanya diterapkan pada data yang disimpan; file sumber tetap utuh.</p>
+                <div class="import-hero-chips">
+                    <span><x-filament::icon icon="heroicon-o-document-arrow-up" class="h-3.5 w-3.5" /> XLSX / CSV · maks. 20 MB</span>
+                    <span><x-filament::icon icon="heroicon-o-link" class="h-3.5 w-3.5" /> Peserta, Pengawas &amp; Penyelenggara tertaut otomatis</span>
+                    <span><x-filament::icon icon="heroicon-o-cpu-chip" class="h-3.5 w-3.5" /> Diproses di latar belakang</span>
+                </div>
             </div>
-            <div class="import-hero-icon" aria-hidden="true">⇧</div>
+            <div class="import-hero-side">
+                <div class="import-hero-icon" aria-hidden="true">
+                    <x-filament::icon icon="heroicon-o-arrow-up-tray" class="h-9 w-9" />
+                </div>
+                <a href="{{ route('filament.admin.resources.survey-import-batches.index') }}" class="import-hero-link">
+                    <x-filament::icon icon="heroicon-o-clock" class="h-4 w-4" />
+                    <span>Riwayat import</span>
+                </a>
+            </div>
         </section>
 
-        <x-filament::section heading="Alur import" description="Ikuti urutan ini agar data lama masuk ke program dan pertanyaan yang benar.">
-            <div class="import-steps">
-                <div><span>01</span><strong>Unggah file</strong><small>XLSX atau CSV</small></div>
-                <div><span>02</span><strong>Bersihkan data</strong><small>Samakan / kosongkan nilai</small></div>
-                <div><span>03</span><strong>Persiapan data</strong><small>Cocokkan kolom dan tipe jawaban</small></div>
-                <div><span>04</span><strong>Preview & import</strong><small>Tinjau sebelum diproses</small></div>
-                <div><span>05</span><strong>Verifikasi</strong><small>Periksa hasil dan kegagalan</small></div>
-            </div>
-        </x-filament::section>
-
-        <x-filament::section heading="Perintah terminal untuk import lama" description="Import diproses di background supaya request web tidak menunggu sampai timeout. Jalankan worker di terminal terpisah.">
-            <div class="import-command-list">
-                <div><span>1</span><div><strong>Pastikan queue menggunakan database</strong><code>QUEUE_CONNECTION=database</code><small>Atur di .env: QUEUE_CONNECTION=database dan DB_QUEUE_RETRY_AFTER=3700. Jika tabel jobs belum ada, jalankan php artisan migrate.</small></div><button type="button" onclick="navigator.clipboard?.writeText('QUEUE_CONNECTION=database')" aria-label="Salin pengaturan queue">Salin</button></div>
-                <div><span>2</span><div><strong>Jalankan worker</strong><code>php artisan queue:work --timeout=3600 --tries=1</code><small>Biarkan terminal ini tetap berjalan selama import. Jangan menutup terminal sebelum selesai.</small></div><button type="button" onclick="navigator.clipboard?.writeText('php artisan queue:work --timeout=3600 --tries=1')" aria-label="Salin perintah worker">Salin</button></div>
-                <div><span>3</span><div><strong>Bersihkan cache setelah mengganti kode</strong><code>php artisan optimize:clear</code><small>Tidak perlu memasang package tambahan untuk preview ini.</small></div><button type="button" onclick="navigator.clipboard?.writeText('php artisan optimize:clear')" aria-label="Salin perintah cache">Salin</button></div>
-            </div>
-        </x-filament::section>
-
-        @include('filament.resources.survey-submissions.partials.google-form-standard')
+        <ol class="import-steps" aria-label="Alur import">
+            @foreach([
+                ['heroicon-o-adjustments-horizontal', 'Atur import', 'Template & sesi ujian'],
+                ['heroicon-o-arrow-up-tray', 'Unggah file', 'XLSX atau CSV'],
+                ['heroicon-o-sparkles', 'Bersihkan data', 'Samakan / kosongkan nilai'],
+                ['heroicon-o-eye', 'Preview & cocokkan', 'Kolom dan tipe jawaban'],
+                ['heroicon-o-check-badge', 'Import & verifikasi', 'Periksa hasil dan kegagalan'],
+            ] as $stepIndex => [$stepIcon, $stepTitle, $stepHint])
+                <li>
+                    <span class="import-step-icon"><x-filament::icon :icon="$stepIcon" class="h-4 w-4" /></span>
+                    <div>
+                        <small>LANGKAH {{ str_pad((string) ($stepIndex + 1), 2, '0', STR_PAD_LEFT) }}</small>
+                        <strong>{{ $stepTitle }}</strong>
+                        <span>{{ $stepHint }}</span>
+                    </div>
+                </li>
+            @endforeach
+        </ol>
 
         @if($importBatchId && ! $importFinished)
             <div wire:poll.2s="refreshImportProgress" aria-hidden="true" style="display:none"></div>
@@ -1376,15 +1388,7 @@
         .dark .import-inspect-row-btn{background:#172235;border-color:#344258;color:#cbd5e1}
         .dark .import-raw-modal-footer{background:#131c2d;border-color:#2d3a4d}
         .kuk-import{--ki-ink:#1c2e49;--ki-muted:#708099;--ki-line:#e3eaf3;color:var(--ki-ink)}
-        .import-hero{position:relative;display:flex;justify-content:space-between;gap:24px;align-items:center;padding:28px 30px;border:1px solid #dce7fa;border-radius:22px;background:radial-gradient(circle at 95% 0%,rgba(100,137,244,.16),transparent 33%),linear-gradient(135deg,#fff,#f4f8ff)}
         .import-eyebrow,.import-chart-heading>div>span,.import-outcome-chart-wrap>div:first-child>span{font-size:10px;letter-spacing:.13em;font-weight:850;color:#4268d5}
-        .import-hero h1{font-size:clamp(24px,3vw,34px);font-weight:800;letter-spacing:-.04em;margin:8px 0;color:#172b49}
-        .import-hero p{max-width:850px;font-size:13px;line-height:1.8;color:#61738d;margin:0}
-        .import-hero-icon{display:grid;place-items:center;flex:none;width:74px;height:74px;border-radius:22px;background:#e9efff;color:#4169e1;font-size:42px;font-weight:300}
-        .import-steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
-        .import-steps>div{display:flex;flex-direction:column;gap:5px;padding:15px;border:1px solid #e4ebf5;border-radius:13px;background:#fbfcff}
-        .import-steps span{font-size:10px;font-weight:850;color:#4268d5}.import-steps strong{font-size:12px}.import-steps small{font-size:10px;color:#7b8ba1}
-        .import-command-list{display:grid;gap:10px}.import-command-list>div{display:flex;align-items:flex-start;gap:12px;padding:13px;border:1px solid #e5ebf4;border-radius:12px}.import-command-list>div>span{display:grid;place-items:center;width:26px;height:26px;flex:none;border-radius:8px;background:#eef3ff;color:#4169e1;font-size:11px;font-weight:800}.import-command-list>div>div{display:grid;gap:5px;flex:1;min-width:0}.import-command-list strong{font-size:12px}.import-command-list code{width:fit-content;max-width:100%;padding:5px 8px;border-radius:6px;background:#f1f4f9;color:#29466d;font-size:11px;overflow-wrap:anywhere}.import-command-list small{font-size:10px;line-height:1.6;color:#77869b}.import-command-list button{padding:6px 9px;border:1px solid #dfe7f2;border-radius:7px;font-size:10px;font-weight:700;color:#49607e}
         .import-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.import-kpis article{display:flex;flex-direction:column;gap:5px;padding:16px;border:1px solid #e4eaf3;border-radius:13px;background:#fbfcff}.import-kpis span{font-size:11px;color:#71819a}.import-kpis strong{font-size:26px;line-height:1.15;font-weight:800;color:#1d3151}.import-kpis small{font-size:10px;color:#8592a6}
         .import-chart-panel{margin-top:22px;padding:18px;border:1px solid #e4eaf3;border-radius:15px;background:#fff}.import-chart-heading{display:flex;justify-content:space-between;gap:14px;align-items:flex-start}.import-chart-heading h3,.import-outcome-chart-wrap h3{font-size:15px;font-weight:800;margin:5px 0;color:#203653}.import-chart-heading p{font-size:11px;color:#7c8ba0;margin:0;line-height:1.6}.import-chart-note{padding:6px 9px;border-radius:8px;background:#eff4ff;color:#4169e1;font-size:10px;font-weight:800;white-space:nowrap}.import-chart{height:400px;margin-top:8px}.import-score-fallback{display:grid;gap:10px;margin-top:8px}.score-row{display:grid;grid-template-columns:minmax(0,2fr) minmax(70px,1fr) 40px;gap:12px;align-items:center}.score-label{font-size:10px;color:#596c85;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.score-track{height:8px;border-radius:20px;background:#edf1f7;overflow:hidden}.score-track span{display:block;height:100%;border-radius:20px;background:linear-gradient(90deg,#7d9bfa,#19a58b)}.score-row>strong{text-align:right;font-size:11px;color:#2d496b}
         .import-detected-columns{margin-top:20px}.import-detected-columns h3{font-size:12px;font-weight:800;margin-bottom:10px}.detected-chip-list{display:flex;flex-wrap:wrap;gap:8px}.detected-chip-list>span{display:inline-flex;align-items:center;gap:7px;padding:7px 10px;border:1px solid #dfe8f5;border-radius:9px;background:#f8faff;font-size:10px;color:#526680}.detected-chip-list i{width:6px;height:6px;border-radius:50%;background:#19a58b}.detected-chip-list small{color:#8190a5}.import-warning{padding:12px 14px;border:1px solid #f1d7a0;border-radius:10px;background:#fffbeb;color:#8a5a0a;font-size:11px;line-height:1.7;margin-top:12px}
@@ -1423,6 +1427,39 @@
         .import-reopen-preview.is-running-banner{background:#eff6ff;border-color:#93c5fd}
         @keyframes importSpinPulse{0%{transform:rotate(0deg)}100%{transform:rotate(360deg)}}
         .is-pulsing-icon{animation:importSpinPulse 2.2s linear infinite}
+
+        /* Hero & alur import (desain selaras dengan halaman laporan) */
+        .kuk-import .import-hero{position:relative;display:flex;align-items:center;justify-content:space-between;gap:24px;overflow:hidden;padding:28px 32px;border:0;border-radius:24px;background:linear-gradient(118deg,#122e68 0%,#244fbd 58%,#4978ef 100%);color:#fff;box-shadow:0 16px 40px #214dbb20}
+        .kuk-import .import-hero:after{content:"";position:absolute;width:380px;height:380px;right:6%;top:-265px;border:1px solid #ffffff20;border-radius:50%;box-shadow:0 0 0 34px #ffffff08,0 0 0 68px #ffffff06;pointer-events:none}
+        .kuk-import .import-hero-copy{position:relative;z-index:1;max-width:760px}
+        .kuk-import .import-hero .import-eyebrow{display:inline-flex;align-items:center;gap:8px;color:#dce8ff}
+        .kuk-import .import-eyebrow-dot{width:7px;height:7px;border-radius:50%;background:#86efac;box-shadow:0 0 0 4px #86efac22}
+        .kuk-import .import-hero h1{margin:9px 0;font-size:clamp(23px,3vw,34px);line-height:1.15;font-weight:750;letter-spacing:-.045em;color:#fff}
+        .kuk-import .import-hero p{max-width:720px;margin:0;color:#e0eaff;font-size:13px;line-height:1.75}
+        .kuk-import .import-hero-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:17px}
+        .kuk-import .import-hero-chips span{display:inline-flex;align-items:center;gap:6px;padding:7px 11px;border:1px solid #ffffff2b;border-radius:999px;background:#ffffff0e;color:#eff5ff;font-size:10px;font-weight:600}
+        .kuk-import .import-hero-side{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:14px;flex:none}
+        .kuk-import .import-hero-icon{display:grid;place-items:center;width:76px;height:76px;border:1px solid #ffffff45;border-radius:24px;background:#ffffff1c;color:#fff;backdrop-filter:blur(6px)}
+        .kuk-import .import-hero-link{display:inline-flex;align-items:center;gap:7px;padding:9px 14px;border-radius:11px;background:#fff;color:#244fbd;font-size:11px;font-weight:800;box-shadow:0 8px 18px #09245a35;transition:transform .15s ease}
+        .kuk-import .import-hero-link:hover{transform:translateY(-1px)}
+        .kuk-import .import-steps{position:relative;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin:0 0 28px;padding:0;list-style:none}
+        .kuk-import .import-steps li{position:relative;display:flex;align-items:flex-start;gap:11px;min-width:0;padding:14px;border:1px solid var(--ki-line);border-radius:16px;background:var(--filament-card-bg,#fff);box-shadow:0 3px 12px #172b4d05}
+        .kuk-import .import-steps li:not(:last-child):after{content:"";position:absolute;top:50%;right:-9px;z-index:1;width:6px;height:6px;border-top:2px solid #b8c7e6;border-right:2px solid #b8c7e6;transform:translateY(-50%) rotate(45deg)}
+        .kuk-import .import-step-icon{display:grid;place-items:center;flex:none;width:34px;height:34px;border-radius:11px;background:#edf3ff;color:#315ee7}
+        .kuk-import .import-steps li>div{display:flex;flex-direction:column;gap:2px;min-width:0}
+        .kuk-import .import-steps small{color:#6580ba;font-size:9px;font-weight:800;letter-spacing:.1em}
+        .kuk-import .import-steps strong{color:var(--ki-ink);font-size:12px;font-weight:760}
+        .kuk-import .import-steps li>div>span{color:var(--ki-muted);font-size:10px;line-height:1.45}
+        .kuk-import .fi-section{border-radius:18px}
+        .kuk-import .fi-section-header-icon{color:#315ee7}
+        html.dark .kuk-import .import-steps li,.dark .kuk-import .import-steps li{background:#0f172a;border-color:#334155;box-shadow:none}
+        html.dark .kuk-import .import-step-icon,.dark .kuk-import .import-step-icon{background:#1e2b4d;color:#93b4ff}
+        html.dark .kuk-import .import-steps small,.dark .kuk-import .import-steps small{color:#93a8d8}
+        html.dark .kuk-import .import-hero,.dark .kuk-import .import-hero{background:linear-gradient(118deg,#0b1d44 0%,#1b3a8f 58%,#3158c4 100%);border:0}
+        html.dark .kuk-import .import-hero-icon,.dark .kuk-import .import-hero-icon{background:#ffffff14;color:#fff}
+        html.dark .kuk-import .import-hero-link,.dark .kuk-import .import-hero-link{background:#0f172a;color:#bcd0ff}
+        @media(max-width:1100px){.kuk-import .import-steps{grid-template-columns:repeat(3,minmax(0,1fr))}.kuk-import .import-steps li:nth-child(3):after{display:none}}
+        @media(max-width:700px){.kuk-import .import-hero{flex-direction:column;align-items:flex-start;padding:22px 20px;border-radius:18px}.kuk-import .import-hero-side{flex-direction:row;width:100%}.kuk-import .import-hero-icon{display:none}.kuk-import .import-hero p{font-size:12px}.kuk-import .import-steps{grid-template-columns:1fr;gap:8px;margin-bottom:20px}.kuk-import .import-steps li:after{display:none}.kuk-import .import-steps li{padding:11px 12px}}
     </style>
 
     <script src="https://code.highcharts.com/highcharts.js"></script>

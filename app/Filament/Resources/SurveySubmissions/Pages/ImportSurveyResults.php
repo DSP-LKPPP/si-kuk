@@ -84,10 +84,6 @@ class ImportSurveyResults extends Page implements HasForms
 
     public bool $importFinished = false;
 
-    public bool $googleFormStandardModalOpen = false;
-
-    public string $standardSpecTab = 'peserta_online';
-
     public string $cleaningViewMode = 'spreadsheet';
 
     public int $sheetPage = 1;
@@ -175,10 +171,68 @@ class ImportSurveyResults extends Page implements HasForms
     public function form(Schema $schema): Schema
     {
         return $schema->statePath('data')->components([
-            Section::make('1. Sumber hasil & Data Pelaksana Ujian')
-                ->description('Unggah file hasil kuesioner. Sistem otomatis mengelompokkan dan menghubungkan file Peserta, Pengawas, dan Penyelenggara berdasarkan kombinasi Pelaksana Uji Kompetensi + Tanggal Pelaksanaan + Nama Pengawas + Lokasi. Ketiga file boleh diunggah terpisah (satu per satu, urutan bebas).')
+            Section::make('1. Pengaturan import')
+                ->description('Pilih template responden, mode pelaksanaan, dan cara penempatan sesi ujian. Pilihan ini menentukan file apa saja yang perlu diunggah.')
+                ->icon('heroicon-o-adjustments-horizontal')
+                ->schema([
+                    Select::make('audience')->label('Template responden')->live()->options(['peserta' => 'Peserta', 'pengawas' => 'Pengawas', 'pelaksana' => 'Penyelenggara / Pelaksana (PUK)', 'asesor' => 'Asesor (Non Level 1)', 'tim_layanan' => 'Tim Layanan (Non Level 1)'])->native(false)->required(),
+                    Select::make('session_mode')
+                        ->label('Penempatan Sesi Ujian')
+                        ->options([
+                            'split_by_execution' => 'Otomatis per Ujian (Pelaksana + Tanggal Pelaksanaan + Pengawas & Lokasi)',
+                            'existing' => 'Masukkan ke satu Sesi Ujian yang sudah ada',
+                            'create' => 'Buat satu Sesi Ujian baru secara manual',
+                        ])
+                        ->default('split_by_execution')
+                        ->live()
+                        ->native(false)
+                        ->required()
+                        ->helperText('Menentukan ke mana hasil import ditempatkan. "Otomatis per Ujian" membuat/mencocokkan Sesi Ujian dari Pelaksana + Tanggal Pelaksanaan + Pengawas + Lokasi, sehingga file Peserta/Pengawas/Penyelenggara yang datanya sama otomatis masuk ke sesi yang sama.')
+                        ->columnSpanFull(),
+                    Select::make('assessment_session_id')
+                        ->label('Data Pelaksana Ujian Tujuan')
+                        ->options(fn (): array => AssessmentSession::query()->orderByDesc('id')->pluck('name', 'id')->all())
+                        ->searchable()
+                        ->native(false)
+                        ->visible(fn (Get $get): bool => ($get('session_mode') ?: 'existing') === 'existing')
+                        ->required(fn (Get $get): bool => ($get('session_mode') ?: 'existing') === 'existing')
+                        ->helperText('Rentang tanggal dan ringkasan metadata pada Data Pelaksana ini akan otomatis diperbarui sesuai data yang diimport.')
+                        ->columnSpanFull(),
+                    TextInput::make('new_session_name')
+                        ->label('Nama Pelaksana / Pelaksanaan Baru')
+                        ->placeholder('Contoh: Balai Diklat Aparatur KKP / Ujian Khusus satu Instansi')
+                        ->visible(fn (Get $get): bool => $get('session_mode') === 'create')
+                        ->required(fn (Get $get): bool => $get('session_mode') === 'create')
+                        ->columnSpanFull(),
+                    Select::make('delivery_mode')
+                        ->label('Mode Pelaksanaan')
+                        ->options([
+                            'online' => 'Online · Daring (Hanya Peserta)',
+                            'ujian_daerah' => 'Ujian Daerah · Onsite (Peserta, Pengawas & Penyelenggara)',
+                        ])
+                        ->default('online')
+                        ->native(false)
+                        ->live()
+                        ->visible(fn (Get $get): bool => in_array($get('session_mode'), ['create', 'split_by_execution', 'split_by_exam_event'], true))
+                        ->required(fn (Get $get): bool => in_array($get('session_mode'), ['create', 'split_by_execution', 'split_by_exam_event'], true)),
+                    Select::make('questionnaire_type_id')
+                        ->label('Jenis Kuesioner')
+                        ->options(fn (): array => QuestionnaireType::query()->where('is_active', true)->orderBy('name')->pluck('name', 'id')->all())
+                        ->native(false)
+                        ->visible(fn (Get $get): bool => in_array($get('session_mode'), ['create', 'split_by_execution', 'split_by_exam_event'], true)),
+                    Select::make('questionnaire_level_id')
+                        ->label('Level Kuesioner')
+                        ->options(fn (): array => QuestionnaireLevel::query()->where('is_active', true)->orderBy('sort_order')->pluck('name', 'id')->all())
+                        ->native(false)
+                        ->visible(fn (Get $get): bool => in_array($get('session_mode'), ['create', 'split_by_execution', 'split_by_exam_event'], true)),
+                ])->columns(['default' => 1, 'md' => 2]),
+
+            Section::make('2. Unggah file hasil kuesioner')
+                ->description('File Peserta, Pengawas, dan Penyelenggara dihubungkan otomatis berdasarkan Pelaksana Uji Kompetensi + Tanggal Pelaksanaan + Nama Pengawas + Lokasi. Ketiganya boleh diunggah terpisah, urutan bebas.')
+                ->icon('heroicon-o-arrow-up-tray')
                 ->schema([
                     FileUpload::make('file')
+                        ->columnSpan(fn (Get $get): int|string => ($get('delivery_mode') ?? 'online') === 'ujian_daerah' ? 1 : 'full')
                         ->label(fn (Get $get): string => 'File '.RespondentType::label($get('audience') ?: 'peserta').' (Wajib)')
                         ->disk('local')
                         ->directory(fn (Get $get): string => 'riwayat-import-excel/'.now()->format('Y-m').'/'.now()->format('Y-m-d').'/peserta')
@@ -209,7 +263,7 @@ class ImportSurveyResults extends Page implements HasForms
                         ])
                         ->maxSize(20480)
                         ->required()
-                        ->helperText('Wajib. Isi sesuai "Template responden" yang dipilih (Peserta / Pengawas / Penyelenggara). Ketiga jenis boleh diimport satu per satu.'),
+                        ->helperText('Wajib. XLSX atau CSV, maksimal 20 MB, sesuai template responden yang dipilih.'),
 
                     FileUpload::make('file_pengawas')
                         ->label('File Pengawas (Opsional)')
@@ -242,7 +296,7 @@ class ImportSurveyResults extends Page implements HasForms
                         ])
                         ->maxSize(20480)
                         ->visible(fn (Get $get): bool => ($get('delivery_mode') ?? 'online') === 'ujian_daerah')
-                        ->helperText('Opsional. Isi bila ingin digabung pada import yang sama. Jika dikosongkan, unggah terpisah lalu klik "Sinkronkan & Hubungkan Relasi Ujian" untuk menautkannya.'),
+                        ->helperText('Opsional. Digabung otomatis ke sesi ujian yang sama.'),
 
                     FileUpload::make('file_penyelenggara')
                         ->label('File Penyelenggara (Opsional)')
@@ -275,58 +329,12 @@ class ImportSurveyResults extends Page implements HasForms
                         ])
                         ->maxSize(20480)
                         ->visible(fn (Get $get): bool => ($get('delivery_mode') ?? 'online') === 'ujian_daerah')
-                        ->helperText('Opsional. Isi bila ingin digabung pada import yang sama. Jika dikosongkan, unggah terpisah lalu klik "Sinkronkan & Hubungkan Relasi Ujian" untuk menautkannya.'),
-                    Select::make('audience')->label('Template responden')->live()->options(['peserta' => 'Peserta', 'pengawas' => 'Pengawas', 'pelaksana' => 'Penyelenggara / Pelaksana (PUK)', 'asesor' => 'Asesor (Non Level 1)', 'tim_layanan' => 'Tim Layanan (Non Level 1)'])->native(false)->required(),
-                    Select::make('session_mode')
-                        ->label('Penempatan Sesi Ujian')
-                        ->options([
-                            'split_by_execution' => 'Otomatis per Ujian (Pelaksana + Tanggal Pelaksanaan + Pengawas & Lokasi)',
-                            'existing' => 'Masukkan ke satu Sesi Ujian yang sudah ada',
-                            'create' => 'Buat satu Sesi Ujian baru secara manual',
-                        ])
-                        ->default('split_by_execution')
-                        ->live()
-                        ->native(false)
-                        ->required()
-                        ->helperText('Menentukan ke mana hasil import ditempatkan. "Otomatis per Ujian" membuat/mencocokkan Sesi Ujian dari Pelaksana + Tanggal Pelaksanaan + Pengawas + Lokasi, sehingga file Peserta/Pengawas/Penyelenggara yang datanya sama otomatis masuk ke sesi yang sama.'),
-                    Select::make('assessment_session_id')
-                        ->label('Data Pelaksana Ujian Tujuan')
-                        ->options(fn (): array => AssessmentSession::query()->orderByDesc('id')->pluck('name', 'id')->all())
-                        ->searchable()
-                        ->native(false)
-                        ->visible(fn (Get $get): bool => ($get('session_mode') ?: 'existing') === 'existing')
-                        ->required(fn (Get $get): bool => ($get('session_mode') ?: 'existing') === 'existing')
-                        ->helperText('Rentang tanggal dan ringkasan metadata pada Data Pelaksana ini akan otomatis diperbarui sesuai data yang diimport.'),
-                    TextInput::make('new_session_name')
-                        ->label('Nama Pelaksana / Pelaksanaan Baru')
-                        ->placeholder('Contoh: Balai Diklat Aparatur KKP / Ujian Khusus satu Instansi')
-                        ->visible(fn (Get $get): bool => $get('session_mode') === 'create')
-                        ->required(fn (Get $get): bool => $get('session_mode') === 'create'),
-                    Select::make('delivery_mode')
-                        ->label('Mode Pelaksanaan')
-                        ->options([
-                            'online' => 'Online · Daring (Hanya Peserta)',
-                            'ujian_daerah' => 'Ujian Daerah · Onsite (Peserta, Pengawas & Penyelenggara)',
-                        ])
-                        ->default('online')
-                        ->native(false)
-                        ->live()
-                        ->visible(fn (Get $get): bool => in_array($get('session_mode'), ['create', 'split_by_execution', 'split_by_exam_event'], true))
-                        ->required(fn (Get $get): bool => in_array($get('session_mode'), ['create', 'split_by_execution', 'split_by_exam_event'], true)),
-                    Select::make('questionnaire_type_id')
-                        ->label('Jenis Kuesioner')
-                        ->options(fn (): array => QuestionnaireType::query()->where('is_active', true)->orderBy('name')->pluck('name', 'id')->all())
-                        ->native(false)
-                        ->visible(fn (Get $get): bool => in_array($get('session_mode'), ['create', 'split_by_execution', 'split_by_exam_event'], true)),
-                    Select::make('questionnaire_level_id')
-                        ->label('Level Kuesioner')
-                        ->options(fn (): array => QuestionnaireLevel::query()->where('is_active', true)->orderBy('sort_order')->pluck('name', 'id')->all())
-                        ->native(false)
-                        ->visible(fn (Get $get): bool => in_array($get('session_mode'), ['create', 'split_by_execution', 'split_by_exam_event'], true)),
-                ])->columns(1),
+                        ->helperText('Opsional. Digabung otomatis ke sesi ujian yang sama.'),
+                ])->columns(['default' => 1, 'lg' => 3]),
 
-            Section::make('2. Form tujuan')
+            Section::make('3. Form tujuan')
                 ->description('Satu Template Form dapat digunakan bersama oleh banyak Program Ujian agar pertanyaan dan laporan tetap konsisten.')
+                ->icon('heroicon-o-document-text')
                 ->schema([
                     Select::make('mode')->label('Sumber form')->options([
                         'existing' => 'Gunakan form yang sudah ada',
@@ -348,8 +356,8 @@ class ImportSurveyResults extends Page implements HasForms
                             })->all();
                     })->searchable()->native(false)->required(fn (Get $get): bool => $get('mode') === 'existing')->visible(fn (Get $get): bool => $get('mode') === 'existing'),
                     TextInput::make('name')->label('Nama form baru')->placeholder('Contoh: Instrumen Evaluasi Peserta Ujian Online PBJP Level-1')->required(fn (Get $get): bool => $get('mode') === 'new')->visible(fn (Get $get): bool => $get('mode') === 'new'),
-                    Textarea::make('description')->label('Deskripsi form baru')->rows(3)->autosize()->visible(fn (Get $get): bool => $get('mode') === 'new'),
-                ])->columns(1),
+                    Textarea::make('description')->label('Deskripsi form baru')->rows(3)->autosize()->visible(fn (Get $get): bool => $get('mode') === 'new')->columnSpanFull(),
+                ])->columns(['default' => 1, 'md' => 2]),
 
         ]);
     }
@@ -791,82 +799,6 @@ class ImportSurveyResults extends Page implements HasForms
         $this->previewTab = 'progress';
         $this->previewDialogOpen = true;
         $this->previewDialogMinimized = false;
-    }
-
-    public function openGoogleFormStandardModal(?string $preset = null): void
-    {
-        if ($preset !== null && in_array($preset, ['peserta_online', 'peserta_daerah', 'pengawas_daerah', 'pelaksana_daerah'], true)) {
-            $this->standardSpecTab = $preset;
-        } else {
-            $audience = (string) ($this->data['audience'] ?? 'peserta');
-            $deliveryMode = (string) ($this->data['delivery_mode'] ?? 'online');
-            $this->standardSpecTab = match ($audience) {
-                'pengawas' => 'pengawas_daerah',
-                'pelaksana' => 'pelaksana_daerah',
-                default => $deliveryMode === 'ujian_daerah' ? 'peserta_daerah' : 'peserta_online',
-            };
-        }
-        $this->googleFormStandardModalOpen = true;
-    }
-
-    public function closeGoogleFormStandardModal(): void
-    {
-        $this->googleFormStandardModalOpen = false;
-    }
-
-    public function setStandardSpecTab(string $tab): void
-    {
-        if (in_array($tab, ['peserta_online', 'peserta_daerah', 'pengawas_daerah', 'pelaksana_daerah'], true)) {
-            $this->standardSpecTab = $tab;
-        }
-    }
-
-    public function currentGoogleFormSpecification(): array
-    {
-        [$audience, $deliveryMode] = match ($this->standardSpecTab) {
-            'peserta_daerah' => ['peserta', 'ujian_daerah'],
-            'pengawas_daerah' => ['pengawas', 'ujian_daerah'],
-            'pelaksana_daerah' => ['pelaksana', 'ujian_daerah'],
-            default => ['peserta', 'online'],
-        };
-
-        $targetFormId = ! empty($this->data['target_form_id']) ? (int) $this->data['target_form_id'] : null;
-        if ($targetFormId) {
-            $selectedForm = SurveyForm::find($targetFormId);
-            if ($selectedForm && $selectedForm->audience !== $audience) {
-                $targetFormId = null;
-            }
-        }
-
-        return SurveyResultImportService::googleFormStandardSpecification($audience, $deliveryMode, $targetFormId);
-    }
-
-    public function downloadGoogleFormTemplate(?string $preset = null)
-    {
-        $tab = $preset ?: $this->standardSpecTab;
-        [$audience, $deliveryMode] = match ($tab) {
-            'peserta_daerah' => ['peserta', 'ujian_daerah'],
-            'pengawas_daerah' => ['pengawas', 'ujian_daerah'],
-            'pelaksana_daerah' => ['pelaksana', 'ujian_daerah'],
-            default => ['peserta', 'online'],
-        };
-
-        $targetFormId = ! empty($this->data['target_form_id']) ? (int) $this->data['target_form_id'] : null;
-        if ($targetFormId) {
-            $selectedForm = SurveyForm::find($targetFormId);
-            if ($selectedForm && $selectedForm->audience !== $audience) {
-                $targetFormId = null;
-            }
-        }
-
-        $csv = SurveyResultImportService::generateStandardCsvTemplate($audience, $deliveryMode, $targetFormId);
-        $filename = "standar-google-form-{$tab}.csv";
-
-        return response()->streamDownload(static function () use ($csv): void {
-            echo $csv;
-        }, $filename, [
-            'Content-Type' => 'text/csv; charset=UTF-8',
-        ]);
     }
 
     public function setPreviewTab(string $tab): void
