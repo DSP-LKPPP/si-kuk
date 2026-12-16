@@ -3,13 +3,13 @@
         <div class="hero-copy reveal-item" data-hero-copy>
             <div class="landing-kicker"><span class="kicker-spark">✳</span> PLATFORM KUESIONER DIGITAL LKPP</div>
             <h1>Suara Anda membantu <span>layanan terus bertumbuh.</span></h1>
-            <p class="hero-lead">Satu ruang sederhana untuk memberi masukan, mengevaluasi kegiatan, dan membantu layanan publik menjadi lebih baik—tanpa proses yang berbelit.</p>
+            <p class="hero-lead">Satu ruang sederhana untuk memberi masukan, mengevaluasi kegiatan, dan membantu layanan publik menjadi lebih baik, tanpa proses yang berbelit.</p>
             <div class="hero-conversion">
                 <div class="hero-actions">
                     <a href="{{ route('portal.auth.google') }}" class="landing-btn landing-btn-primary">Masuk dengan Google <span aria-hidden="true">↗</span></a>
-                    <a href="{{ route('portal.login') }}" class="landing-btn landing-btn-light">Masuk Email <span aria-hidden="true">→</span></a>
+                    <a href="{{ route('portal.register') }}" class="landing-btn landing-btn-light">Buat akun baru <span aria-hidden="true">→</span></a>
                 </div>
-                <div class="hero-trust"><span class="trust-avatars" aria-hidden="true"><i>✓</i><i>◎</i><i>↗</i></span><span><strong>Singkat, terarah, dan bermakna.</strong><br>Masukan Anda menjadi bagian dari evaluasi.</span></div>
+                <div class="hero-trust"><span class="trust-avatars" aria-hidden="true"><i>✓</i><i>◎</i><i>↗</i></span><span class="trust-copy"><strong>Singkat, terarah, dan bermakna.</strong><br><span>Masukan Anda menjadi bagian dari evaluasi.</span></span></div>
             </div>
         </div>
         <div class="hero-followup-copy" data-hero-followup aria-hidden="true" inert>
