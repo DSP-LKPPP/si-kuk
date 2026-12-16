@@ -4,6 +4,8 @@
     --card-w: 340px;
     --card-h: 378px;
     --deck-delay: 5200ms;
+    --deck-move: 820ms;
+    --deck-settle: 700ms;
     --deck-ease: cubic-bezier(.22, .8, .24, 1);
     position: relative;
     display: grid;
@@ -65,7 +67,7 @@
         perspective(1000px) rotateX(var(--tilt-x)) rotateY(var(--tilt-y))
         translate(var(--x), var(--y)) rotate(calc(var(--r) + var(--j))) scale(var(--s));
     transform-origin: 50% 60%;
-    transition: transform .7s var(--deck-ease), box-shadow .5s ease, opacity .5s ease, filter .5s ease;
+    transition: transform var(--deck-settle) var(--deck-ease), box-shadow .5s ease, opacity .5s ease, filter .5s ease;
     touch-action: pan-y;
     cursor: pointer;
     will-change: transform;
@@ -133,8 +135,8 @@
         translate(var(--dx, 0px), var(--dy, 0px)) rotate(calc(-2deg + var(--j) + var(--dr, 0deg))) scale(1.02);
 }
 
-.deck-card.is-sending { animation: deck-send .82s var(--deck-ease) both; }
-.deck-card.is-returning { animation: deck-return .82s var(--deck-ease) both; }
+.deck-card.is-sending { animation: deck-send var(--deck-move) var(--deck-ease) both; }
+.deck-card.is-returning { animation: deck-return var(--deck-move) var(--deck-ease) both; }
 
 @keyframes deck-send {
     0% {
@@ -474,6 +476,9 @@
     .story-deck {
         --card-w: min(312px, calc(100vw - 96px));
         --card-h: 352px;
+        --deck-delay: 8000ms;
+        --deck-move: 1100ms;
+        --deck-settle: 950ms;
         grid-template-columns: 1fr;
         gap: 34px;
     }

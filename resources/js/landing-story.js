@@ -27,13 +27,30 @@ if (deck) {
     const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)');
 
     const total = cards.length;
-    const autoplayDelay = Number.parseFloat(getComputedStyle(deck).getPropertyValue('--deck-delay')) || 5200;
+    const callout = deck.querySelector('.deck-callout');
     const swipeThreshold = 70;
+
+    /**
+     * Durasi dibaca dari CSS agar desktop dan mobile bisa berbeda, dalam milidetik.
+     * Browser dapat menormalkan "5200ms" menjadi "5.2s", jadi satuannya wajib dibaca.
+     */
+    const readDuration = (property, fallback) => {
+        const match = getComputedStyle(deck).getPropertyValue(property).trim().match(/^(-?[\d.]+)(ms|s)$/i);
+
+        if (!match) {
+            return fallback;
+        }
+
+        const value = Number.parseFloat(match[1]) * (match[2].toLowerCase() === 's' ? 1000 : 1);
+
+        return value > 0 ? value : fallback;
+    };
 
     let activeIndex = 0;
     let isAnimating = false;
     let isAutoplayEnabled = !reducedMotion.matches;
     let isInView = false;
+    let isCalloutVisible = false;
     let isHovering = false;
     let hasFocusInside = false;
     let hasBeenDealt = false;
@@ -145,6 +162,7 @@ if (deck) {
 
     const canAutoplay = () => isAutoplayEnabled
         && isInView
+        && isCalloutVisible
         && hasBeenDealt
         && !isHovering
         && !hasFocusInside
@@ -164,7 +182,7 @@ if (deck) {
 
         void deck.offsetWidth;
         deck.classList.add('is-playing');
-        autoplayTimer = window.setTimeout(() => goTo(activeIndex + 1, 'next'), autoplayDelay);
+        autoplayTimer = window.setTimeout(() => goTo(activeIndex + 1, 'next'), readDuration('--deck-delay', 5200));
     };
 
     const clearDragOffset = (card) => {
@@ -238,11 +256,31 @@ if (deck) {
         };
 
         movingCard.addEventListener('animationend', onAnimationEnd);
-        window.setTimeout(done, 1100);
+        window.setTimeout(done, readDuration('--deck-move', 820) + 300);
     }
 
-    const next = () => goTo(activeIndex + 1, 'next');
-    const previous = () => goTo(activeIndex - 1, 'prev');
+    const setAutoplay = (isEnabled) => {
+        isAutoplayEnabled = isEnabled;
+        toggleButton?.setAttribute('aria-pressed', String(isEnabled));
+        toggleButton?.setAttribute('aria-label', isEnabled ? 'Jeda putar otomatis' : 'Putar otomatis');
+        scheduleAutoplay();
+    };
+
+    /**
+     * Begitu pengunjung berpindah kartu sendiri, putar otomatis dihentikan
+     * agar kartu yang sedang dibaca tidak tiba-tiba berganti.
+     */
+    const navigateManually = (targetIndex, direction) => {
+        if (isAnimating) {
+            return;
+        }
+
+        setAutoplay(false);
+        goTo(targetIndex, direction);
+    };
+
+    const next = () => navigateManually(activeIndex + 1, 'next');
+    const previous = () => navigateManually(activeIndex - 1, 'prev');
 
     /* ---------- Tombol & papan ketik ---------- */
 
@@ -257,16 +295,11 @@ if (deck) {
                 return;
             }
 
-            goTo(index, position === 1 ? 'next' : 'prev');
+            navigateManually(index, position === 1 ? 'next' : 'prev');
         });
     });
 
-    toggleButton?.addEventListener('click', () => {
-        isAutoplayEnabled = !isAutoplayEnabled;
-        toggleButton.setAttribute('aria-pressed', String(isAutoplayEnabled));
-        toggleButton.setAttribute('aria-label', isAutoplayEnabled ? 'Jeda putar otomatis' : 'Putar otomatis');
-        scheduleAutoplay();
-    });
+    toggleButton?.addEventListener('click', () => setAutoplay(!isAutoplayEnabled));
 
     stage.addEventListener('keydown', (event) => {
         if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
@@ -290,7 +323,7 @@ if (deck) {
             const position = positionOf(index);
 
             if (position !== 0) {
-                goTo(index, position === 1 ? 'next' : 'prev');
+                navigateManually(index, position === 1 ? 'next' : 'prev');
             }
         });
     });
@@ -367,8 +400,9 @@ if (deck) {
         window.setTimeout(() => delete card.dataset.dragged, 0);
 
         const isVertical = Math.abs(deltaY) > Math.abs(deltaX);
-        const goesNext = isVertical ? deltaY > swipeThreshold : deltaX < -swipeThreshold;
-        const goesPrevious = isVertical ? deltaY < -swipeThreshold : deltaX > swipeThreshold;
+        const isClearSwipe = event.pointerType === 'mouse' || Math.abs(deltaX) > Math.abs(deltaY) * 1.5;
+        const goesNext = isClearSwipe && (isVertical ? deltaY > swipeThreshold : deltaX < -swipeThreshold);
+        const goesPrevious = isClearSwipe && (isVertical ? deltaY < -swipeThreshold : deltaX > swipeThreshold);
 
         if (event.type !== 'pointercancel' && goesNext) {
             next();
@@ -462,16 +496,23 @@ if (deck) {
         }, { threshold: 0.35 });
 
         observer.observe(stage);
+
+        /* Di mobile keterangan berada di bawah kartu: putar otomatis baru berjalan saat keterangan terbaca. */
+        const calloutObserver = new IntersectionObserver((entries) => {
+            entries.forEach((entry) => {
+                isCalloutVisible = entry.isIntersecting;
+                scheduleAutoplay();
+            });
+        }, { threshold: 0.6 });
+
+        calloutObserver.observe(callout);
     } else {
         isInView = true;
+        isCalloutVisible = true;
         deal();
     }
 
-    reducedMotion.addEventListener('change', () => {
-        isAutoplayEnabled = !reducedMotion.matches;
-        toggleButton?.setAttribute('aria-pressed', String(isAutoplayEnabled));
-        scheduleAutoplay();
-    });
+    reducedMotion.addEventListener('change', () => setAutoplay(!reducedMotion.matches));
 
     deck.classList.add('is-ready');
     render();
