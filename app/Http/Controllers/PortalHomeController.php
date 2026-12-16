@@ -26,7 +26,7 @@ class PortalHomeController extends Controller
 
         $user = $request->user();
         if ($user->hasAdminPanelAccess()) {
-            return redirect()->to('/admin');
+            return redirect()->to($user->homeUrl());
         }
 
         if ($user->account_status !== 'approved') {

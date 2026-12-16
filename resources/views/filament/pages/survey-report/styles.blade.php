@@ -995,7 +995,15 @@
     /* Detail Accordion & Tables */
     .report-detail-section {
         display: grid;
+        grid-template-columns: minmax(0, 1fr);
         gap: 11px;
+        min-width: 0;
+    }
+    .report-detail-section > *,
+    .section-accordion,
+    .excel-cluster-summary {
+        min-width: 0;
+        max-width: 100%;
     }
     .detail-heading {
         display: flex;
@@ -1156,7 +1164,10 @@
         font-size: 11px;
     }
     .excel-table-wrap {
+        width: 100%;
+        max-width: 100%;
         overflow-x: auto;
+        overscroll-behavior-x: contain;
         border: 1px solid #e5ebf4;
         border-radius: 12px;
         background: var(--filament-card-bg, #fff);
@@ -1227,6 +1238,35 @@
     }
     .excel-table tbody.excel-item:hover td {
         background: #f0f5ff;
+    }
+    @media (max-width: 768px) {
+        .excel-table {
+            min-width: 680px;
+        }
+        .excel-table th, .excel-table td {
+            padding: 7px 9px;
+        }
+        .excel-table .excel-no {
+            width: 36px;
+        }
+        .excel-table .excel-question {
+            min-width: 200px;
+            max-width: 260px;
+            overflow-wrap: anywhere;
+        }
+        .excel-table .excel-cluster {
+            min-width: 120px;
+        }
+        .excel-table-wrap::after {
+            content: "Geser tabel ke samping →";
+            position: sticky;
+            left: 0;
+            display: block;
+            padding: 8px 12px;
+            color: #8a97aa;
+            font-size: 10px;
+            font-weight: 700;
+        }
     }
     .excel-cluster-summary {
         margin-top: 18px;

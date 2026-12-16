@@ -57,6 +57,17 @@ class User extends Authenticatable implements FilamentUser
             && $this->hasAnyRole(['super_admin', 'admin', 'pimpinan', 'stakeholder', 'pengelola']);
     }
 
+    /**
+     * URL beranda yang sesuai jenis akun: panel admin Filament untuk akun operasional,
+     * portal kuesioner untuk responden.
+     */
+    public function homeUrl(): string
+    {
+        return $this->hasAdminPanelAccess()
+            ? route('filament.admin.pages.dashboard')
+            : route('home');
+    }
+
     public function canAccessPanel(Panel $panel): bool
     {
         return $this->hasAdminPanelAccess();

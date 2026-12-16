@@ -18,7 +18,11 @@ class EnsureAdminPanelAccess
             return redirect()->guest(route('portal.login'));
         }
 
-        abort_unless($user->hasAdminPanelAccess(), 403, 'Anda tidak memiliki akses ke panel admin.');
+        if (! $user->hasAdminPanelAccess()) {
+            abort_if($request->expectsJson(), 403, 'Anda tidak memiliki akses ke panel admin.');
+
+            return redirect()->to($user->homeUrl());
+        }
 
         return $next($request);
     }

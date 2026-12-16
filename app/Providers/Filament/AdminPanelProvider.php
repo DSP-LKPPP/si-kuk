@@ -4,9 +4,9 @@ namespace App\Providers\Filament;
 
 use App\Filament\Auth\PortalRedirectLogin;
 use App\Filament\Pages\Dashboard;
+use App\Http\Middleware\AuthenticateAdminPanel;
 use App\Support\DesignTokens;
 use BezhanSalleh\FilamentShield\FilamentShieldPlugin;
-use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
@@ -77,7 +77,7 @@ class AdminPanelProvider extends PanelProvider
                     ->navigationSort(2),
             ])
             ->authMiddleware([
-                Authenticate::class,
+                AuthenticateAdminPanel::class,
             ]);
     }
 }

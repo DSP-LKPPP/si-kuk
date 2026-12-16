@@ -93,21 +93,25 @@ class PortalAuthController extends Controller
     /** Arahkan berdasarkan akses, bukan hanya URL yang diminta sebelum login. */
     private function redirectForUser(Request $request, User $user)
     {
+        $intended = $request->session()->pull('url.intended');
+        $intendedPath = is_string($intended) ? (parse_url($intended, PHP_URL_PATH) ?: '') : '';
+
         if ($user->hasAdminPanelAccess()) {
-            return redirect()->to('/admin');
+            // Akun admin hanya dikembalikan ke URL intended bila URL itu berada di dalam panel admin.
+            if ($intendedPath === '/admin' || str_starts_with($intendedPath, '/admin/')) {
+                return redirect()->to($intended);
+            }
+
+            return redirect()->to($user->homeUrl());
         }
 
         // Pertahankan deep-link kuesioner untuk pengguna portal, tetapi jangan pernah
         // mengarahkan akun portal ke panel admin berdasarkan URL intended lama.
-        $intended = $request->session()->pull('url.intended');
-        if (is_string($intended)) {
-            $path = parse_url($intended, PHP_URL_PATH) ?: '';
-            if (str_starts_with($path, '/k/') || str_starts_with($path, '/program/')) {
-                return redirect()->to($intended);
-            }
+        if (str_starts_with($intendedPath, '/k/') || str_starts_with($intendedPath, '/program/')) {
+            return redirect()->to($intended);
         }
 
-        return redirect()->route('home');
+        return redirect()->to($user->homeUrl());
     }
 
     public function updateProfile(Request $request)
