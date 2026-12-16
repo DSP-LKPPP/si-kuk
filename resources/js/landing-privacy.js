@@ -1,4 +1,5 @@
 import '../css/landing-privacy.css';
+import { observeEnterExit, splitWords } from './landing-reveal.js';
 
 /**
  * Section "Kepercayaan lebih dulu".
@@ -185,61 +186,11 @@ if (section) {
 
     /* ---------- Teks masuk & keluar ---------- */
 
-    /**
-     * Memecah judul menjadi kata (termasuk di dalam <em>) agar bisa naik satu per satu.
-     *
-     * @returns {HTMLElement[]} pembungkus tiap kata, berurutan
-     */
-    const splitHeadingWords = (heading) => {
-        const words = [];
-        const splitNode = (node) => {
-            [...node.childNodes].forEach((child) => {
-                if (child.nodeType === Node.ELEMENT_NODE) {
-                    splitNode(child);
-
-                    return;
-                }
-
-                if (child.nodeType !== Node.TEXT_NODE || !child.textContent.trim()) {
-                    return;
-                }
-
-                const fragment = document.createDocumentFragment();
-
-                child.textContent.split(/(\s+)/).forEach((part) => {
-                    if (!part) {
-                        return;
-                    }
-
-                    if (/^\s+$/.test(part)) {
-                        fragment.append(document.createTextNode(part));
-
-                        return;
-                    }
-
-                    const wrapper = document.createElement('span');
-                    const inner = document.createElement('span');
-                    wrapper.className = 'privacy-heading-word';
-                    inner.textContent = part;
-                    wrapper.append(inner);
-                    fragment.append(wrapper);
-                    words.push(wrapper);
-                });
-
-                child.replaceWith(fragment);
-            });
-        };
-
-        splitNode(heading);
-
-        return words;
-    };
-
     const copy = section.querySelector('.privacy-copy');
     const eyebrow = copy?.querySelector('.landing-eyebrow');
     const heading = copy?.querySelector('h2');
     const paragraphs = copy ? [...copy.querySelectorAll(':scope > p')] : [];
-    const headingWords = heading ? splitHeadingWords(heading) : [];
+    const headingWords = heading ? splitWords(heading, 'privacy-heading-word') : [];
     const setDelay = (element, seconds) => element?.style.setProperty('--enter-delay', `${seconds.toFixed(2)}s`);
 
     setDelay(eyebrow, 0);
@@ -251,38 +202,5 @@ if (section) {
     setDelay(paragraphs[1], afterHeading + 0.12 + (points.length * 0.1));
     setDelay(visual, 0.15);
 
-    if ('IntersectionObserver' in window && !reducedMotion.matches) {
-        section.classList.add('is-ready');
-
-        new IntersectionObserver((entries) => {
-            entries.forEach((entry) => {
-                if (entry.isIntersecting && entry.intersectionRatio >= 0.18) {
-                    section.classList.add('is-in-view');
-
-                    return;
-                }
-
-                section.dataset.exit = entry.boundingClientRect.top < 0 ? 'up' : 'down';
-                section.classList.remove('is-in-view');
-            });
-        }, { threshold: [0, 0.18] }).observe(section);
-
-        /*
-         * Lompatan scroll (tombol ke atas, tautan anchor) bisa melewati section tanpa
-         * memicu observer; arah keluar diperbarui agar teks masuk dari sisi yang benar.
-         */
-        let exitFrame = 0;
-        window.addEventListener('scroll', () => {
-            if (exitFrame || section.classList.contains('is-in-view')) {
-                return;
-            }
-
-            exitFrame = window.requestAnimationFrame(() => {
-                exitFrame = 0;
-                section.dataset.exit = section.getBoundingClientRect().top < 0 ? 'up' : 'down';
-            });
-        }, { passive: true });
-    } else {
-        section.classList.add('is-in-view');
-    }
+    observeEnterExit(section);
 }

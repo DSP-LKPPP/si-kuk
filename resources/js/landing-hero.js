@@ -2,6 +2,7 @@ import '../css/landing-hero.css';
 import '../css/landing-proof.css';
 import './landing-story.js';
 import './landing-privacy.js';
+import './landing-cta.js';
 
 const stage = document.querySelector('[data-hero-laptop-stage]');
 
