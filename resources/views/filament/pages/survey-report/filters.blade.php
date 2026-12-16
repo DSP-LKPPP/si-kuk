@@ -2,46 +2,52 @@
     <div class="filter-heading">
         <div>
             <strong>Filter laporan</strong>
-            <span>Sesuaikan data yang ingin dianalisis (dapat memilih lebih dari satu level dan program).</span>
+            <span>Sesuaikan data Google Form ini yang ingin dianalisis (dapat memilih lebih dari satu program{{ $this->isNonLevelOneReport() ? ' dan skema' : '' }}).</span>
         </div>
         <a href="{{ url()->current() }}" class="reset-filter">Reset filter</a>
     </div>
     <div class="filter-fields">
         <label>
-            <span>Mode ujian</span>
+            <span>{{ $this->isNonLevelOneReport() ? 'Lokasi ujian' : 'Mode ujian' }}</span>
             <select name="mode">
-                <option value="all" @selected($mode === 'all')>Semua mode</option>
+                <option value="all" @selected($mode === 'all')>{{ $this->isNonLevelOneReport() ? 'Semua lokasi' : 'Semua mode' }}</option>
                 <option value="online" @selected($mode === 'online')>Online</option>
-                <option value="ujian_daerah" @selected($mode === 'ujian_daerah')>Ujian Daerah (Onsite)</option>
+                <option value="ujian_daerah" @selected($mode === 'ujian_daerah')>{{ $this->isNonLevelOneReport() ? 'Offline' : 'Ujian Daerah (Onsite)' }}</option>
             </select>
         </label>
 
-        {{-- Dropdown Checkbox Level --}}
+        {{-- Level tetap per laporan (satu Google Form) --}}
+        <div class="filter-fixed-level">
+            <span class="filter-field-label">Level kuesioner</span>
+            <span class="filter-fixed-value" title="{{ $this->getLevelLabel() }}">{{ $this->getLevelLabel() }}</span>
+        </div>
+
+        @if($this->isNonLevelOneReport())
+        {{-- Dropdown Checkbox Skema Uji Kompetensi (Non Level 1) --}}
         <div class="filter-dropdown-wrap" x-data="{
             open: false,
-            selected: @js(array_values(array_map('strval', $levelIds))),
-            labels: @js($levelOptions),
+            selected: @js(array_values($skemas)),
             get label() {
-                if (this.selected.length === 0) return 'Semua level';
-                if (this.selected.length === 1) return this.labels[this.selected[0]] || '1 level terpilih';
-                return this.selected.length + ' level terpilih';
+                if (this.selected.length === 0) return 'Semua skema';
+                if (this.selected.length === 1) return this.selected[0];
+                return this.selected.length + ' skema terpilih';
             },
             selectAll() {
-                this.selected = Object.keys(this.labels).map(String);
+                this.selected = @js(array_values($skemaOptions));
             },
             clearAll() {
                 this.selected = [];
             }
         }" @click.outside="open = false" @keydown.escape.window="open = false">
-            <span class="filter-field-label">Level kuesioner</span>
-            <button type="button" class="filter-dropdown-trigger" @click="open = !open" :aria-expanded="open" :title="label" title="{{ $this->getLevelLabel() }}">
-                <span class="filter-trigger-text" x-text="label">{{ $this->getLevelLabel() }}</span>
-                <span class="filter-count-badge" x-show="selected.length > 0" x-text="selected.length" @if(count($levelIds) === 0) x-cloak style="display: none;" @endif>{{ count($levelIds) }}</span>
+            <span class="filter-field-label">Skema uji kompetensi</span>
+            <button type="button" class="filter-dropdown-trigger" @click="open = !open" :aria-expanded="open" :title="label" title="{{ $this->getSkemaLabel() }}">
+                <span class="filter-trigger-text" x-text="label">{{ $this->getSkemaLabel() }}</span>
+                <span class="filter-count-badge" x-show="selected.length > 0" x-text="selected.length" @if(count($skemas) === 0) x-cloak style="display: none;" @endif>{{ count($skemas) }}</span>
                 <x-filament::icon icon="heroicon-m-chevron-down" class="h-4 w-4 filter-chevron" ::class="open ? 'rotate-180' : ''" />
             </button>
             <div class="filter-dropdown-panel" x-show="open" x-transition.origin.top x-cloak style="display: none;">
                 <div class="filter-panel-header">
-                    <span class="panel-counter" x-text="selected.length + ' dipilih'">{{ count($levelIds) }} dipilih</span>
+                    <span class="panel-counter" x-text="selected.length + ' dipilih'">{{ count($skemas) }} dipilih</span>
                     <div class="panel-quick-actions">
                         <button type="button" class="quick-btn" @click="selectAll()">Pilih semua</button>
                         <span class="divider">·</span>
@@ -49,15 +55,18 @@
                     </div>
                 </div>
                 <div class="filter-options-list">
-                    @foreach($levelOptions as $id => $name)
-                        <label class="filter-option-item" title="{{ $name }}">
-                            <input type="checkbox" name="levels[]" value="{{ $id }}" x-model="selected" class="filter-checkbox" />
-                            <span class="filter-option-name" title="{{ $name }}">{{ $name }}</span>
+                    @forelse($skemaOptions as $skemaOption)
+                        <label class="filter-option-item" title="{{ $skemaOption }}">
+                            <input type="checkbox" name="skema[]" value="{{ $skemaOption }}" x-model="selected" class="filter-checkbox" />
+                            <span class="filter-option-name">{{ $skemaOption }}</span>
                         </label>
-                    @endforeach
+                    @empty
+                        <div class="filter-option-empty">Belum ada data skema.</div>
+                    @endforelse
                 </div>
             </div>
         </div>
+        @endif
 
         {{-- Dropdown Checkbox Program / Pelaksana --}}
         <div class="filter-dropdown-wrap" x-data="{

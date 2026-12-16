@@ -79,61 +79,35 @@
                             x-transition
                             class="mt-2 grid gap-1.5 rounded-xl border border-white/10 bg-slate-950/90 p-2 shadow-lg backdrop-blur-md sm:min-w-64"
                         >
-                            <a
-                                href="{{ route('filament.admin.pages.participant-survey-report') }}"
-                                @click="analyticsMenuOpen = false"
-                                class="flex items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs text-white/90 transition hover:bg-white/10 focus:bg-white/10 focus:outline-none"
-                            >
-                                <x-filament::icon icon="heroicon-o-user-group" class="h-4 w-4 shrink-0 text-blue-300" />
-                                <span>
-                                    <span class="block font-semibold">Analisis Peserta</span>
-                                    <span class="mt-0.5 block text-[11px] text-slate-300">Pengalaman dan partisipasi peserta</span>
-                                </span>
-                            </a>
-                            <a
-                                href="{{ route('filament.admin.pages.supervisor-survey-report') }}"
-                                @click="analyticsMenuOpen = false"
-                                class="flex items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs text-white/90 transition hover:bg-white/10 focus:bg-white/10 focus:outline-none"
-                            >
-                                <x-filament::icon icon="heroicon-o-eye" class="h-4 w-4 shrink-0 text-emerald-300" />
-                                <span>
-                                    <span class="block font-semibold">Analisis Pengawas</span>
-                                    <span class="mt-0.5 block text-[11px] text-slate-300">Pengawasan dan ketertiban ujian</span>
-                                </span>
-                            </a>
-                            <a
-                                href="{{ route('filament.admin.pages.organizer-survey-report') }}"
-                                @click="analyticsMenuOpen = false"
-                                class="flex items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs text-white/90 transition hover:bg-white/10 focus:bg-white/10 focus:outline-none"
-                            >
-                                <x-filament::icon icon="heroicon-o-building-office" class="h-4 w-4 shrink-0 text-purple-300" />
-                                <span>
-                                    <span class="block font-semibold">Analisis Penyelenggara</span>
-                                    <span class="mt-0.5 block text-[11px] text-slate-300">Kesiapan dan pelaksanaan kegiatan</span>
-                                </span>
-                            </a>
-                            <a
-                                href="{{ route('filament.admin.pages.assessor-survey-report') }}"
-                                @click="analyticsMenuOpen = false"
-                                class="flex items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs text-white/90 transition hover:bg-white/10 focus:bg-white/10 focus:outline-none"
-                            >
-                                <x-filament::icon icon="heroicon-o-academic-cap" class="h-4 w-4 shrink-0 text-amber-300" />
-                                <span>
-                                    <span class="block font-semibold">Analisis Asesor</span>
-                                    <span class="mt-0.5 block text-[11px] text-slate-300">Asesmen dan self declare (Non Level 1)</span>
-                                </span>
-                            </a>
-                            <a
-                                href="{{ route('filament.admin.pages.service-team-survey-report') }}"
-                                @click="analyticsMenuOpen = false"
-                                class="flex items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs text-white/90 transition hover:bg-white/10 focus:bg-white/10 focus:outline-none"
-                            >
-                                <x-filament::icon icon="heroicon-o-lifebuoy" class="h-4 w-4 shrink-0 text-rose-300" />
-                                <span>
-                                    <span class="block font-semibold">Analisis Tim Layanan</span>
-                                    <span class="mt-0.5 block text-[11px] text-slate-300">Layanan LKPP (Non Level 1)</span>
-                                </span>
-                            </a>
+                            @foreach([
+                                'Laporan Level 1' => [
+                                    [\App\Filament\Pages\ParticipantSurveyReport::class, 'Peserta', 'heroicon-o-user-group', 'text-blue-300'],
+                                    [\App\Filament\Pages\SupervisorSurveyReport::class, 'Pengawas', 'heroicon-o-eye', 'text-emerald-300'],
+                                    [\App\Filament\Pages\OrganizerSurveyReport::class, 'PUK / Penyelenggara', 'heroicon-o-building-office', 'text-purple-300'],
+                                ],
+                                'Laporan Non Level 1' => [
+                                    [\App\Filament\Pages\NonLevelOneParticipantSurveyReport::class, 'Peserta', 'heroicon-o-user-group', 'text-blue-300'],
+                                    [\App\Filament\Pages\AssessorSurveyReport::class, 'Asesor', 'heroicon-o-academic-cap', 'text-amber-300'],
+                                    [\App\Filament\Pages\NonLevelOneSupervisorSurveyReport::class, 'Pengawas', 'heroicon-o-eye', 'text-emerald-300'],
+                                    [\App\Filament\Pages\NonLevelOneOrganizerSurveyReport::class, 'PUK / Penyelenggara', 'heroicon-o-building-office', 'text-purple-300'],
+                                    [\App\Filament\Pages\ServiceTeamSurveyReport::class, 'Tim Layanan', 'heroicon-o-lifebuoy', 'text-rose-300'],
+                                ],
+                            ] as $groupLabel => $reports)
+                                @php($reports = array_filter($reports, fn (array $report): bool => $report[0]::canAccess()))
+                                @if($reports !== [])
+                                    <span class="px-3 pt-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">{{ $groupLabel }}</span>
+                                    @foreach($reports as [$reportPage, $reportLabel, $reportIcon, $reportColor])
+                                        <a
+                                            href="{{ $reportPage::getUrl() }}"
+                                            @click="analyticsMenuOpen = false"
+                                            class="flex items-center gap-2.5 rounded-lg px-3 py-1.5 text-left text-xs font-semibold text-white/90 transition hover:bg-white/10 focus:bg-white/10 focus:outline-none"
+                                        >
+                                            <x-filament::icon :icon="$reportIcon" class="h-4 w-4 shrink-0 {{ $reportColor }}" />
+                                            <span>{{ $reportLabel }}</span>
+                                        </a>
+                                    @endforeach
+                                @endif
+                            @endforeach
                         </div>
                     </div>
                 </div>
@@ -230,8 +204,8 @@
                     </div>
                 </div>
 
-                @if($ipsPbj)
-                    @include('filament.pages.partials.ips-pbj-card', ['ips' => $ipsPbj])
+                @if($ipsPbj !== [])
+                    @include('filament.pages.partials.ips-pbj-card', ['levels' => $ipsPbj])
                 @endif
 
                 {{-- 3. KALENDER PELAKSANAAN UJIAN (DENGAN FILTER MODE, JENIS & LEVEL) --}}
@@ -480,8 +454,8 @@
                     </div>
                 </div>
 
-                @if($ipsPbj)
-                    @include('filament.pages.partials.ips-pbj-card', ['ips' => $ipsPbj])
+                @if($ipsPbj !== [])
+                    @include('filament.pages.partials.ips-pbj-card', ['levels' => $ipsPbj])
                 @endif
 
                 {{-- 3. KALENDER PELAKSANAAN UJIAN (DENGAN FILTER MODE, JENIS & LEVEL) --}}

@@ -225,6 +225,27 @@
         font-weight: 750;
         color: #596b84;
     }
+    .filter-fixed-level {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        min-width: 0;
+    }
+    .filter-fixed-value {
+        display: flex;
+        align-items: center;
+        min-height: 42px;
+        padding: 0 11px;
+        border: 1px dashed #dce4f0;
+        border-radius: 11px;
+        background: #f6f8fc;
+        color: #273c5c;
+        font-size: 12px;
+        font-weight: 700;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
     .filter-dropdown-trigger {
         display: flex;
         align-items: center;
@@ -2802,6 +2823,11 @@
         font-weight: 600;
     }
     html.dark .filter-fields label span, .dark .filter-fields label span,
+    html.dark .filter-fixed-value, .dark .filter-fixed-value {
+        background: #0b0f19;
+        border-color: #334155;
+        color: #ffffff;
+    }
     html.dark .filter-field-label, .dark .filter-field-label {
         color: #ffffff;
         font-weight: 700;

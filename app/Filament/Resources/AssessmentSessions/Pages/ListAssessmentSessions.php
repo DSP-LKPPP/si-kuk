@@ -38,7 +38,7 @@ class ListAssessmentSessions extends ListRecords
                 ->badge(fn (): string => (string) ($this->getFilteredTabCounts()['all'] ?? 0)),
         ];
 
-        foreach (QuestionnaireLevel::query()->orderBy('sort_order')->orderBy('name')->get(['id', 'name']) as $level) {
+        foreach (QuestionnaireLevel::query()->where('is_active', true)->orderBy('sort_order')->orderBy('name')->get(['id', 'name']) as $level) {
             $levelId = (int) $level->getKey();
             $tabLabel = self::shortLevelLabel($level->name);
 

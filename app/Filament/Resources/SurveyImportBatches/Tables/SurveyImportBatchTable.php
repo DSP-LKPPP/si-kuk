@@ -194,7 +194,7 @@ class SurveyImportBatchTable
                         : $query),
                 SelectFilter::make('questionnaire_level_id')
                     ->label('Level Ujian')
-                    ->options(fn (): array => QuestionnaireLevel::query()->orderBy('sort_order')->pluck('name', 'id')->all())
+                    ->options(fn (): array => QuestionnaireLevel::query()->where('is_active', true)->orderBy('sort_order')->pluck('name', 'id')->all())
                     ->query(fn (Builder $query, array $data): Builder => filled($data['value'] ?? null)
                         ? $query->where('options->questionnaire_level_id', $data['value'])
                         : $query),

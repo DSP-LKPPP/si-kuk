@@ -10,6 +10,7 @@ use App\Models\SurveyCluster;
 use App\Models\SurveyClusterScheme;
 use App\Models\SurveySubmission;
 use App\Models\SurveySubmissionIssue;
+use App\Support\LevelOneClusterCatalog;
 use App\Support\YesNoAnswer;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
@@ -115,8 +116,18 @@ class SurveyReportAnalytics
             ->whereIn('status', ['submitted', 'completed'])
             ->whereNull('voided_at');
 
-        if (($this->filters['mode'] ?? 'all') !== 'all') {
-            $query->whereHas('assessmentSession', fn (Builder $session) => $session->where('delivery_mode', $this->filters['mode']));
+        if (in_array($this->filters['mode'] ?? 'all', ['online', 'ujian_daerah'], true)) {
+            $this->applyModeFilter($query, (string) $this->filters['mode']);
+        }
+
+        $levelCode = (string) ($this->filters['level_code'] ?? '');
+        if ($levelCode !== '') {
+            self::scopeToLevelCode($query, $levelCode);
+        }
+
+        $skemas = array_values(array_filter(array_map('strval', (array) ($this->filters['skema'] ?? [])), fn (string $skema): bool => $skema !== ''));
+        if ($skemas !== []) {
+            $query->whereIn('metadata->execution_type', $skemas);
         }
 
         // ponytail: filter level via whereIn; upgrade to taxonomy group when nested levels exist.
@@ -151,6 +162,61 @@ class SurveyReportAnalytics
         }
 
         return $query;
+    }
+
+    /**
+     * Mode pelaksanaan. Kuesioner Non Level 1 menyimpan "Lokasi Pelaksanaan Ujian" Online/Offline per
+     * jawaban; Level 1 memakai mode Data Pelaksana Ujian (online / ujian daerah).
+     */
+    private function applyModeFilter(Builder $query, string $mode): void
+    {
+        $locationValue = $mode === 'online' ? 'online' : 'offline';
+
+        $query->where(fn (Builder $scoped) => $scoped
+            ->whereRaw('LOWER(TRIM(location)) = ?', [$locationValue])
+            ->orWhere(fn (Builder $bySession) => $bySession
+                ->where(fn (Builder $location) => $location->whereNull('location')->orWhereRaw("LOWER(TRIM(location)) NOT IN ('online', 'offline')"))
+                ->whereHas('assessmentSession', fn (Builder $session) => $session->where('delivery_mode', $mode))));
+    }
+
+    /**
+     * Laporan per Google Form dikunci ke satu level. Level 1 juga memuat data lama tanpa level/sesi
+     * (hasil impor sebelum level diatur); level lain hanya data sesi berlevel tersebut.
+     */
+    public static function scopeToLevelCode(Builder $query, string $levelCode): void
+    {
+        if ($levelCode === LevelOneClusterCatalog::LEVEL_CODE) {
+            $query->where(fn (Builder $scoped) => $scoped
+                ->whereNull('assessment_session_id')
+                ->orWhereHas('assessmentSession', fn (Builder $session) => $session
+                    ->whereNull('questionnaire_level_id')
+                    ->orWhereHas('questionnaireLevel', fn (Builder $level) => $level->where('code', $levelCode))));
+
+            return;
+        }
+
+        $query->whereHas('assessmentSession.questionnaireLevel', fn (Builder $level) => $level->where('code', $levelCode));
+    }
+
+    /**
+     * Skema Uji Kompetensi (Non Level 1) yang tersedia untuk filter laporan.
+     *
+     * @return list<string>
+     */
+    public function skemaOptions(): array
+    {
+        $filters = $this->filters;
+        unset($filters['skema']);
+
+        return (new self($this->audience, $filters))->submissionQuery()
+            ->whereNotNull('metadata')
+            ->pluck('metadata')
+            ->map(fn (mixed $metadata): string => trim((string) (is_array($metadata) ? ($metadata['execution_type'] ?? '') : '')))
+            ->filter()
+            ->unique()
+            ->sort()
+            ->values()
+            ->all();
     }
 
     /**
@@ -596,6 +662,19 @@ class SurveyReportAnalytics
      */
     private function resolveClusterScheme(): array
     {
+        $levelCode = (string) ($this->filters['level_code'] ?? '');
+        if ($levelCode !== '') {
+            $scheme = SurveyClusterScheme::query()
+                ->active()
+                ->forAudience($this->audience)
+                ->whereHas('level', fn (Builder $level) => $level->where('code', $levelCode))
+                ->with(['level', 'clusters'])
+                ->orderBy('id')
+                ->first();
+
+            return [$scheme, $scheme ? self::CLUSTER_SCOPE_FILTERED : null];
+        }
+
         $levels = $this->filters['levels'] ?? $this->filters['level'] ?? 'all';
         if (is_string($levels)) {
             $levels = $levels === 'all' ? [] : [$levels];

@@ -12,8 +12,8 @@ use Illuminate\Support\Carbon;
 use Livewire\Attributes\Url;
 
 /**
- * Indeks Pengelolaan Sertifikasi (IPS) PBJ Level 1: gabungan nilai Peserta, PUK, dan Pengawas
- * untuk satu bulan pelaksanaan (periode) dan seluruh data (kumulatif).
+ * Indeks Pengelolaan Sertifikasi (IPS) PBJ: kesimpulan seluruh Google Form satu level kuesioner
+ * (Level 1 atau Non Level 1) untuk satu bulan pelaksanaan (periode) dan seluruh data (kumulatif).
  */
 class IpsPbjReport extends Page
 {
@@ -23,11 +23,14 @@ class IpsPbjReport extends Page
 
     protected static ?string $navigationLabel = 'IPS PBJ';
 
-    protected static string|\UnitEnum|null $navigationGroup = 'Laporan Kuesioner';
+    protected static string|\UnitEnum|null $navigationGroup = 'Ringkasan';
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-presentation-chart-line';
 
     protected static ?int $navigationSort = 0;
+
+    #[Url(as: 'level')]
+    public string $level = LevelOneClusterCatalog::LEVEL_CODE;
 
     #[Url(as: 'bulan')]
     public string $month = '';
@@ -36,28 +39,53 @@ class IpsPbjReport extends Page
     public array $monthOptions = [];
 
     /**
-     * Operator berlingkup level hanya melihat IPS bila Level 1 termasuk level yang diizinkan.
+     * Level IPS yang boleh dilihat pengguna. Operator berlingkup level hanya melihat level yang
+     * diizinkan (tanpa daftar level = semua).
+     *
+     * @return array<string, string> kode level => label
      */
-    public static function canAccess(): bool
+    public static function accessibleLevels(): array
     {
+        $levels = collect(IpsPbjAnalytics::LEVELS)->map(fn (array $level): string => $level['label'])->all();
         $user = auth()->user();
         if ($user === null) {
-            return false;
+            return [];
         }
-        if (! $user->isLevelScopedOperator()) {
-            return true;
+        if (! $user->isLevelScopedOperator() || $user->allowedQuestionnaireLevelIds() === []) {
+            return $levels;
         }
 
-        $allowedLevels = $user->allowedQuestionnaireLevelIds();
-        $levelOneId = QuestionnaireLevel::query()->where('code', LevelOneClusterCatalog::LEVEL_CODE)->value('id');
+        $allowedCodes = QuestionnaireLevel::query()->whereIn('id', $user->allowedQuestionnaireLevelIds())->pluck('code')->all();
 
-        return $allowedLevels === [] || in_array((int) $levelOneId, $allowedLevels, true);
+        return array_intersect_key($levels, array_flip($allowedCodes));
+    }
+
+    public static function canAccess(): bool
+    {
+        return self::accessibleLevels() !== [];
     }
 
     public function mount(): void
     {
-        $this->monthOptions = IpsPbjAnalytics::availableMonths();
-        if (! in_array($this->month, $this->monthOptions, true)) {
+        $levels = self::accessibleLevels();
+        if (! array_key_exists($this->level, $levels)) {
+            $this->level = (string) array_key_first($levels);
+        }
+        $this->refreshMonths(keepSelection: true);
+    }
+
+    public function updatedLevel(): void
+    {
+        if (! array_key_exists($this->level, self::accessibleLevels())) {
+            $this->level = (string) array_key_first(self::accessibleLevels());
+        }
+        $this->refreshMonths(keepSelection: false);
+    }
+
+    private function refreshMonths(bool $keepSelection): void
+    {
+        $this->monthOptions = IpsPbjAnalytics::availableMonths($this->level);
+        if (! $keepSelection || ! in_array($this->month, $this->monthOptions, true)) {
             $this->month = $this->monthOptions[0] ?? '';
         }
     }
@@ -70,9 +98,12 @@ class IpsPbjReport extends Page
         $periodStart = $this->month !== '' ? Carbon::createFromFormat('!Y-m', $this->month) : null;
 
         return [
-            'period' => $periodStart ? (new IpsPbjAnalytics($periodStart, $periodStart->copy()->endOfMonth()))->build() : null,
+            'levelOptions' => self::accessibleLevels(),
+            'levelLabel' => IpsPbjAnalytics::levelLabel($this->level),
+            'isLevelOne' => $this->level === LevelOneClusterCatalog::LEVEL_CODE,
+            'period' => $periodStart ? (new IpsPbjAnalytics($periodStart, $periodStart->copy()->endOfMonth(), $this->level))->build() : null,
             'periodLabel' => $periodStart?->translatedFormat('F Y'),
-            'cumulative' => (new IpsPbjAnalytics)->build(),
+            'cumulative' => (new IpsPbjAnalytics(levelCode: $this->level))->build(),
             'monthLabels' => collect($this->monthOptions)
                 ->mapWithKeys(fn (string $month): array => [$month => Carbon::createFromFormat('!Y-m', $month)->translatedFormat('F Y')])
                 ->all(),

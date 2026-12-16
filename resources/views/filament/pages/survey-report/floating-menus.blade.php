@@ -174,8 +174,8 @@
             </div>
 
             <div class="chart-fs-multi-grid">
-                {{-- Multi-select Level --}}
-                <div class="chart-fs-multi-box">
+                {{-- Multi-select Level (hanya bila laporan tidak dikunci ke satu level) --}}
+                <div class="chart-fs-multi-box" @if($levelOptions === []) hidden @endif>
                     <div class="chart-fs-multi-head">
                         <span>Level kuesioner</span>
                         <div class="chart-fs-multi-actions">

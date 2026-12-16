@@ -47,6 +47,16 @@ class AdminPanelProvider extends PanelProvider
             ->pages([
                 Dashboard::class,
             ])
+            ->navigationGroups([
+                'Ringkasan',
+                'Laporan Level 1',
+                'Laporan Non Level 1',
+                'Ujian',
+                'Hasil & Distribusi',
+                'Kuesioner',
+                'Monitoring',
+                'Keamanan',
+            ])
             ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\Filament\Widgets')
             ->widgets([])
             ->middleware([

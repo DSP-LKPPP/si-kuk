@@ -12,19 +12,29 @@
         {{-- Filter bulan pelaksanaan --}}
         <div class="flex flex-col gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between dark:border-slate-800 dark:bg-slate-900">
             <div>
-                <p class="text-sm font-bold text-slate-900 dark:text-white">Indeks Pengelolaan Sertifikasi PBJ Level 1</p>
-                <p class="text-xs text-slate-500 dark:text-slate-400">Gabungan penilaian Peserta, PUK (Penyelenggara), dan Pengawas · skala 0–100.</p>
+                <p class="text-sm font-bold text-slate-900 dark:text-white">Indeks Pengelolaan Sertifikasi PBJ {{ $levelLabel }}</p>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Kesimpulan seluruh Google Form {{ $levelLabel }}: {{ implode(', ', array_column($cumulative['parties'], 'label')) }} · skala 0–100.</p>
             </div>
-            @if($monthLabels !== [])
+            <div class="flex flex-wrap items-center gap-3">
                 <label class="flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
-                    <span>Bulan periode</span>
-                    <select wire:model.live="month" class="rounded-lg border-slate-300 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white">
-                        @foreach($monthLabels as $value => $label)
+                    <span>Level kuesioner</span>
+                    <select wire:model.live="level" class="rounded-lg border-slate-300 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+                        @foreach($levelOptions as $value => $label)
                             <option value="{{ $value }}">{{ $label }}</option>
                         @endforeach
                     </select>
                 </label>
-            @endif
+                @if($monthLabels !== [])
+                    <label class="flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                        <span>Bulan periode</span>
+                        <select wire:model.live="month" class="rounded-lg border-slate-300 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+                            @foreach($monthLabels as $value => $label)
+                                <option value="{{ $value }}">{{ $label }}</option>
+                            @endforeach
+                        </select>
+                    </label>
+                @endif
+            </div>
         </div>
 
         {{-- Nilai IPS periode & kumulatif --}}
@@ -41,7 +51,7 @@
                             <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">/ 100</span>
                         @endif
                     </div>
-                    <div class="mt-3 grid grid-cols-3 gap-2 border-t border-slate-100 pt-3 text-xs dark:border-slate-800">
+                    <div class="mt-3 grid grid-cols-2 gap-2 border-t sm:grid-cols-3 border-slate-100 pt-3 text-xs dark:border-slate-800">
                         @foreach($summary['data']['parties'] as $party)
                             <div>
                                 <span class="block text-slate-500 dark:text-slate-400">{{ $party['label'] }}</span>
@@ -119,9 +129,13 @@
             <h2 class="text-sm font-bold text-slate-900 dark:text-white">Cara menghitung</h2>
             <ol class="mt-2 list-decimal space-y-1 pl-5">
                 <li><strong>Nilai butir:</strong> butir Ya/Tidak memakai simpulan (% jawaban sesuai harapan); butir skala memakai rata-rata skor ÷ skor maksimum × 100.</li>
-                <li><strong>Nilai unsur:</strong> rata-rata nilai butir pada unsur tersebut. Unsur Peserta mengikuti bagian kuesioner; unsur PUK dan Pengawas mengikuti kluster.</li>
+                @if($isLevelOne)
+                    <li><strong>Nilai unsur:</strong> rata-rata nilai butir pada unsur tersebut. Unsur Peserta mengikuti bagian kuesioner; unsur PUK dan Pengawas mengikuti kluster.</li>
+                @else
+                    <li><strong>Nilai unsur:</strong> nilai aspek penilaian (rata-rata skor 1–4 ÷ 4). Pilihan saran perbaikan tidak dinilai.</li>
+                @endif
                 <li><strong>Nilai pihak:</strong> rata-rata unsur yang memiliki data.</li>
-                <li><strong>IPS PBJ:</strong> rata-rata nilai Peserta, PUK, dan Pengawas dengan bobot sama. Pihak yang belum ada data tidak dihitung dan disebutkan pada keterangan.</li>
+                <li><strong>IPS PBJ {{ $levelLabel }}:</strong> rata-rata nilai {{ implode(', ', array_column($cumulative['parties'], 'label')) }} dengan bobot sama. Pihak yang belum ada data tidak dihitung dan disebutkan pada keterangan.</li>
             </ol>
             <ul class="mt-3 list-disc space-y-1 pl-5 text-slate-500 dark:text-slate-400">
                 @foreach($cumulative['parties'] as $party)
@@ -129,7 +143,11 @@
                         <li>{{ $party['label'] }}: {{ $party['exclusion_note'] }}</li>
                     @endif
                 @endforeach
+                @if($isLevelOne)
                 <li>Perbaikan dari rekap Excel: nilai periode unsur Pengawas kini memakai semua butir kluster Pelaksana Uji Kompetensi (butir 1–7 dan 9–11), sama seperti nilai kumulatif. Rumus Excel periode hanya memakai butir 6, 7, 9, 10, dan 11.</li>
+                @else
+                <li>Rekap Excel Non Level 1 belum memiliki sheet IPS; rumus Level 1 diterapkan pada aspek kelima Google Form Non Level 1.</li>
+                @endif
             </ul>
         </div>
     </div>

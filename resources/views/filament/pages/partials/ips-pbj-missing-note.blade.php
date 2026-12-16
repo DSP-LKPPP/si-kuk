@@ -4,7 +4,7 @@
         <x-filament::icon icon="heroicon-o-information-circle" class="mt-0.5 h-4 w-4 shrink-0" />
         <span>
             @if($ips['counted_labels'] === [])
-                Belum ada data dari Peserta, PUK, maupun Pengawas, sehingga IPS belum dapat dihitung.
+                Belum ada data dari {{ implode(', ', $ips['missing_labels']) }}, sehingga IPS belum dapat dihitung.
             @else
                 <strong>{{ implode(' dan ', $ips['missing_labels']) }}</strong> belum ada data sehingga tidak dihitung.
                 IPS sementara dihitung dari {{ implode(' dan ', $ips['counted_labels']) }} saja.

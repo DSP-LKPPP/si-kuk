@@ -254,7 +254,7 @@ test('calendar quarter and year reports filter event dates and group trends by m
         ->and($yearPage->html())->toMatch('/<span>Total respons masuk<\\/span>\\s*<strong>4<\\/strong>/');
 });
 
-test('multi-select filter aggregates data across multiple selected levels and programs', function (): void {
+test('multi-select filter aggregates programs while each report page stays on its own questionnaire level', function (): void {
     $type = QuestionnaireType::firstOrCreate(['code' => 'uji_kompetensi'], ['name' => 'Kuesioner Uji Kompetensi', 'is_active' => true]);
     $level1 = QuestionnaireLevel::firstOrCreate(['code' => 'level_1'], ['name' => 'PBJP Level 1', 'sort_order' => 1, 'is_active' => true]);
     $level2 = QuestionnaireLevel::firstOrCreate(['code' => 'level_2'], ['name' => 'PBJP Level 2', 'sort_order' => 2, 'is_active' => true]);
@@ -296,13 +296,15 @@ test('multi-select filter aggregates data across multiple selected levels and pr
 
     Livewire::actingAs($admin)
         ->withQueryParams([
-            'levels' => [(string) $level1->id, (string) $level2->id],
-            'programs' => [(string) $sessionA->id, (string) $sessionB->id],
+            'levels' => [(string) $level2->id],
+            'programs' => [(string) $sessionA->id, (string) $sessionB->id, (string) $sessionC->id],
         ])
         ->test(ParticipantSurveyReport::class)
         ->assertOk()
-        ->assertSee('2 level terpilih')
-        ->assertSee('2 program terpilih');
+        ->assertSee($level1->name)
+        ->assertSet('programIds', [(string) $sessionA->id, (string) $sessionC->id])
+        ->assertSee('2 program terpilih')
+        ->assertDontSee('Pelaksana B');
 });
 
 test('organizer survey report in no_topbar layout preserves minimized sidebar state on refresh', function (): void {
@@ -323,7 +325,7 @@ test('organizer survey report in no_topbar layout preserves minimized sidebar st
     Livewire::test(OrganizerSurveyReport::class)
         ->assertOk()
         ->assertSee('Hasil Kuesioner Penyelenggara')
-        ->assertSee('Semua level')
+        ->assertSee('Level kuesioner')
         ->assertSee('Semua program')
         ->assertSee('startChartsAndReflow', false)
         ->assertSee('isChartFullscreen', false)

@@ -7,18 +7,29 @@ namespace App\Filament\Pages\Concerns;
 use App\Models\AssessmentSession;
 use App\Models\QuestionnaireLevel;
 use App\Services\SurveyReportAnalytics;
+use App\Support\LevelOneClusterCatalog;
+use App\Support\NonLevelOneClusterCatalog;
 use App\Support\RespondentType;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Livewire\Attributes\Renderless;
 
 /**
- * Filter & pembangunan data dashboard laporan kuesioner yang dipakai bersama
- * oleh laporan Peserta, Pengawas, dan Penyelenggara.
+ * Filter & pembangunan data laporan kuesioner. Satu halaman laporan = satu Google Form: jenis
+ * responden (audience) dan level kuesioner (Level 1 / Non Level 1) tetap, sehingga filter yang
+ * tersedia hanya yang relevan: mode/lokasi ujian, program/pelaksana, periode, dan skema (Non Level 1).
  */
 trait BuildsSurveyReport
 {
     public string $mode = 'all';
+
+    /** @var list<string> Skema Uji Kompetensi terpilih (Non Level 1). */
+    public array $skemas = [];
+
+    /** @var list<string> */
+    public array $skemaOptions = [];
+
+    public string $reportLevelName = '';
 
     /** @var list<string> */
     public array $levelIds = [];
@@ -48,21 +59,47 @@ trait BuildsSurveyReport
 
     abstract protected function audience(): string;
 
+    /**
+     * Kode level kuesioner (Google Form) laporan ini, mis. level_1 atau non_level_1.
+     */
+    abstract protected static function reportLevelCode(): string;
+
+    /**
+     * Operator berlingkup level hanya membuka laporan level yang diizinkan (tanpa daftar level = semua).
+     */
+    public static function canAccess(): bool
+    {
+        $user = auth()->user();
+        if ($user === null) {
+            return false;
+        }
+        if (! $user->isLevelScopedOperator()) {
+            return true;
+        }
+
+        $allowedLevels = $user->allowedQuestionnaireLevelIds();
+        $levelId = QuestionnaireLevel::query()->where('code', static::reportLevelCode())->value('id');
+
+        return $allowedLevels === [] || in_array((int) $levelId, $allowedLevels, true);
+    }
+
+    public function isNonLevelOneReport(): bool
+    {
+        return static::reportLevelCode() === NonLevelOneClusterCatalog::LEVEL_CODE;
+    }
+
     public function mount(): void
     {
         $user = auth()->user();
         $isScoped = $user?->isLevelScopedOperator() ?? false;
-        $allowedLevels = $isScoped ? array_map('strval', $user->allowedQuestionnaireLevelIds()) : [];
 
         $mode = (string) request()->query('mode', 'all');
         $this->mode = $isScoped ? 'all' : (in_array($mode, ['all', 'online', 'ujian_daerah'], true) ? $mode : 'all');
 
-        // ponytail: multi-select via query params; upgrade to saved custom filter presets when requested.
-        $rawLevels = request()->query('levels', request()->query('level'));
-        $levelList = is_array($rawLevels) ? $rawLevels : (is_string($rawLevels) && $rawLevels !== 'all' ? explode(',', $rawLevels) : []);
-        $allValidLevels = QuestionnaireLevel::query()->pluck('id')->map(fn ($id) => (string) $id)->all();
-        $this->levelIds = $isScoped ? $allowedLevels : array_values(array_intersect(array_map('strval', $levelList), $allValidLevels));
-        $this->levelId = count($this->levelIds) === 1 ? $this->levelIds[0] : (count($this->levelIds) > 1 ? implode(',', $this->levelIds) : 'all');
+        // Level tidak dipilih di laporan: setiap halaman laporan sudah satu level (satu Google Form).
+        $this->reportLevelName = (string) (QuestionnaireLevel::query()->where('code', static::reportLevelCode())->value('name') ?? '');
+        $this->levelIds = [];
+        $this->levelId = 'all';
 
         $period = (string) request()->query('period', 'all');
         $this->period = in_array($period, ['7d', '30d', '90d', '12m', 'last_month', 'this_year', 'quarter', 'year', 'all', 'custom'], true) ? $period : 'all';
@@ -81,17 +118,10 @@ trait BuildsSurveyReport
             $this->period = 'custom';
         }
 
-        $this->levelOptions = QuestionnaireLevel::query()
-            ->when($isScoped, fn (Builder $query) => $query->whereIn('id', $user->allowedQuestionnaireLevelIds()))
-            ->orderBy('sort_order')
-            ->orderBy('name')
-            ->pluck('name', 'id')
-            ->map(fn ($name): string => (string) $name)
-            ->all();
+        $this->levelOptions = [];
 
-        $this->programOptions = AssessmentSession::query()
-            ->when($this->mode !== 'all', fn (Builder $query) => $query->where('delivery_mode', $this->mode))
-            ->when($this->levelIds !== [], fn (Builder $query) => $query->whereIn('questionnaire_level_id', array_map('intval', $this->levelIds)))
+        $this->programOptions = $this->reportSessionQuery()
+            ->when($this->mode !== 'all' && ! $this->isNonLevelOneReport(), fn (Builder $query) => $query->where('delivery_mode', $this->mode))
             ->orderByDesc('starts_at')
             ->orderByDesc('id')
             ->pluck('name', 'id')
@@ -100,14 +130,55 @@ trait BuildsSurveyReport
 
         $rawPrograms = request()->query('programs', request()->query('program'));
         $programList = is_array($rawPrograms) ? $rawPrograms : (is_string($rawPrograms) && $rawPrograms !== 'all' ? explode(',', $rawPrograms) : []);
-        $allValidPrograms = AssessmentSession::query()
-            ->when($this->levelIds !== [], fn (Builder $query) => $query->whereIn('questionnaire_level_id', array_map('intval', $this->levelIds)))
-            ->pluck('id')->map(fn ($id) => (string) $id)->all();
+        $allValidPrograms = $this->reportSessionQuery()->pluck('id')->map(fn ($id) => (string) $id)->all();
         $this->programIds = array_values(array_intersect(array_map('strval', $programList), $allValidPrograms));
         if ($isScoped) {
             $this->programIds = [];
         }
         $this->programId = count($this->programIds) === 1 ? $this->programIds[0] : (count($this->programIds) > 1 ? implode(',', $this->programIds) : 'all');
+
+        if ($this->isNonLevelOneReport()) {
+            $this->skemaOptions = (new SurveyReportAnalytics($this->audience(), ['mode' => 'all', 'level_code' => static::reportLevelCode()]))->skemaOptions();
+            $rawSkemas = request()->query('skema', []);
+            $this->skemas = array_values(array_intersect(array_map('strval', is_array($rawSkemas) ? $rawSkemas : [$rawSkemas]), $this->skemaOptions));
+        }
+    }
+
+    /**
+     * Data Pelaksana Ujian milik level laporan ini (Level 1 juga memuat sesi tanpa level).
+     *
+     * @return Builder<AssessmentSession>
+     */
+    private function reportSessionQuery(): Builder
+    {
+        $levelCode = static::reportLevelCode();
+
+        return AssessmentSession::query()->where(fn (Builder $query) => $query
+            ->whereHas('questionnaireLevel', fn (Builder $level) => $level->where('code', $levelCode))
+            ->when($levelCode === LevelOneClusterCatalog::LEVEL_CODE, fn (Builder $levelOne) => $levelOne->orWhereNull('questionnaire_level_id')));
+    }
+
+    /**
+     * Filter analitik untuk halaman ini.
+     *
+     * @param  list<string>  $programIds
+     * @param  list<string>  $skemas
+     * @return array<string, mixed>
+     */
+    private function reportFilters(string $mode, array $programIds, array $skemas, ?Carbon $from, ?Carbon $to, string $period): array
+    {
+        return [
+            'mode' => $mode,
+            'level_code' => static::reportLevelCode(),
+            'levels' => [],
+            'level' => 'all',
+            'programs' => $programIds,
+            'program' => $programIds === [] ? 'all' : $programIds,
+            'skema' => $skemas,
+            'from' => $from,
+            'to' => $to,
+            'period' => $period,
+        ];
     }
 
     /**
@@ -118,17 +189,12 @@ trait BuildsSurveyReport
         [$from, $to] = $this->dateRange();
 
         return [
-            'report' => (new SurveyReportAnalytics($this->audience(), [
-                'mode' => $this->mode,
-                'levels' => $this->levelIds,
-                'programs' => $this->programIds,
-                'level' => $this->levelIds === [] ? 'all' : $this->levelIds,
-                'program' => $this->programIds === [] ? 'all' : $this->programIds,
-                'from' => $from,
-                'to' => $to,
-                'period' => $this->period,
-            ]))->build(),
+            'report' => (new SurveyReportAnalytics(
+                $this->audience(),
+                $this->reportFilters($this->mode, $this->programIds, $this->skemas, $from, $to, $this->period),
+            ))->build(),
             'audience' => $this->audience(),
+            'isNonLevelOneReport' => $this->isNonLevelOneReport(),
             'audienceLabel' => RespondentType::label($this->audience()),
         ];
     }
@@ -149,15 +215,11 @@ trait BuildsSurveyReport
 
         $user = auth()->user();
         $isScoped = $user?->isLevelScopedOperator() ?? false;
-        $allowedLevels = $isScoped ? array_map('strval', $user->allowedQuestionnaireLevelIds()) : [];
         $rawMode = (string) ($filters['mode'] ?? $this->mode);
         $mode = $isScoped ? 'all' : (in_array($rawMode, ['all', 'online', 'ujian_daerah'], true) ? $rawMode : 'all');
 
-        $rawLevels = $filters['levels'] ?? [];
-        $levelList = is_array($rawLevels) ? array_values(array_map('strval', $rawLevels)) : [];
-        if ($isScoped) {
-            $levelList = $allowedLevels;
-        }
+        $rawSkemas = $filters['skema'] ?? $this->skemas;
+        $skemaList = array_values(array_intersect(array_map('strval', is_array($rawSkemas) ? $rawSkemas : []), $this->skemaOptions));
 
         $rawPrograms = $filters['programs'] ?? [];
         $programList = is_array($rawPrograms) ? array_values(array_map('strval', $rawPrograms)) : [];
@@ -183,16 +245,7 @@ trait BuildsSurveyReport
 
         [$from, $to] = $this->resolveCustomDateRange($period, $startDate, $endDate, $year, $quarter);
 
-        return (new SurveyReportAnalytics($this->audience(), [
-            'mode' => $mode,
-            'levels' => $levelList,
-            'programs' => $programList,
-            'level' => $levelList === [] ? 'all' : $levelList,
-            'program' => $programList === [] ? 'all' : $programList,
-            'from' => $from,
-            'to' => $to,
-            'period' => $period,
-        ]))->build();
+        return (new SurveyReportAnalytics($this->audience(), $this->reportFilters($mode, $programList, $skemaList, $from, $to, $period)))->build();
     }
 
     private function validatedYear(mixed $value): int
@@ -271,24 +324,27 @@ trait BuildsSurveyReport
 
     public function getModeLabel(): string
     {
+        $nonLevelOne = $this->isNonLevelOneReport();
+
         return match ($this->mode) {
             'online' => 'Online',
-            'ujian_daerah' => 'Ujian Daerah (Onsite)',
-            default => 'Semua mode',
+            'ujian_daerah' => $nonLevelOne ? 'Offline' : 'Ujian Daerah (Onsite)',
+            default => $nonLevelOne ? 'Semua lokasi' : 'Semua mode',
         };
     }
 
     public function getLevelLabel(): string
     {
-        $count = count($this->levelIds);
-        if ($count === 0) {
-            return 'Semua level';
-        }
-        if ($count === 1) {
-            return (string) ($this->levelOptions[$this->levelIds[0]] ?? '1 level terpilih');
-        }
+        return $this->reportLevelName !== '' ? $this->reportLevelName : 'Level kuesioner';
+    }
 
-        return $count.' level terpilih';
+    public function getSkemaLabel(): string
+    {
+        return match (count($this->skemas)) {
+            0 => 'Semua skema',
+            1 => $this->skemas[0],
+            default => count($this->skemas).' skema terpilih',
+        };
     }
 
     public function getProgramLabel(): string

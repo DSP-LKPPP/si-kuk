@@ -37,8 +37,8 @@
 
     <form method="GET" action="{{ url()->current() }}" class="report-download-form">
         <input type="hidden" name="mode" value="{{ $mode }}" />
-        @foreach($levelIds as $levelId)
-            <input type="hidden" name="levels[]" value="{{ $levelId }}" />
+        @foreach($skemas as $skema)
+            <input type="hidden" name="skema[]" value="{{ $skema }}" />
         @endforeach
         @foreach($programIds as $programId)
             <input type="hidden" name="programs[]" value="{{ $programId }}" />

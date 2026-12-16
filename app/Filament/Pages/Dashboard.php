@@ -271,7 +271,7 @@ class Dashboard extends BaseDashboard
             'questionnaireLevels' => $questionnaireLevels,
             'initialCalendarDate' => $initialCalendarDate,
             'todayDate' => $nowJakarta->format('Y-m-d'),
-            'ipsPbj' => IpsPbjReport::canAccess() ? (new IpsPbjAnalytics)->build() : null,
+            'ipsPbj' => collect(IpsPbjReport::accessibleLevels())->keys()->map(fn (string $levelCode): array => (new IpsPbjAnalytics(levelCode: $levelCode))->build())->values()->all(),
         ];
     }
 }
