@@ -323,14 +323,17 @@
     left: max(-220px, calc(404px - 50vw));
 }
 
+/* Keterangan demo selalu menempel tepat di bawah perangkat. */
 .hero-product .mock-product-caption {
     position: absolute;
-    right: 16px;
-    bottom: 2%;
-    left: 16px;
+    top: calc(100% + 14px);
+    left: 50%;
+    width: max-content;
+    max-width: min(90vw, 640px);
     margin: 0;
     text-align: center;
     opacity: var(--laptop-screen-opacity, 0);
+    transform: translateX(-50%);
     transition: opacity 180ms linear;
 }
 
@@ -365,7 +368,7 @@
 
 @media (min-width: 701px) and (max-width: 1024px) {
     .landing-page .landing-hero .hero-followup-copy {
-        top: 64%;
+        top: var(--hero-followup-top, 64%);
         width: min(680px, calc(100% - 48px));
     }
 
@@ -883,8 +886,13 @@
     }
 
     .hero-product .mock-product-caption {
-        bottom: 4%;
-        font-size: 8px;
+        position: static;
+        width: auto;
+        max-width: 100%;
+        margin-top: 12px;
+        font-size: 10px;
+        line-height: 1.45;
+        transform: none;
     }
 
     .device-body {
@@ -959,7 +967,7 @@
     }
 
     .landing-page .landing-hero .hero-followup-copy {
-        top: 64%;
+        top: var(--hero-followup-top, 64%);
         width: calc(100% - 36px);
     }
 
@@ -1111,5 +1119,58 @@
     .hero-product .float-chip,
     .hero-product .mock-product-caption {
         opacity: 1;
+    }
+}
+
+/*
+ * Tablet & mobile: keterangan demo ikut alur di bawah frame agar tingginya
+ * terhitung saat posisi perangkat dan "Langkah berikutnya" dihitung di JS.
+ */
+@media (min-width: 701px) and (max-width: 1024px) {
+    .hero-product .mock-product-caption {
+        position: static;
+        width: auto;
+        max-width: 100%;
+        margin-top: 14px;
+        transform: none;
+    }
+}
+
+/*
+ * Mobile: hanya halaman yang bisa di-scroll. Frame mengikuti tinggi isinya
+ * sehingga tidak ada scroll di dalam frame yang "merebut" gestur pengguna.
+ */
+@media (max-width: 700px) {
+    .device-screen-frame {
+        height: auto;
+        min-height: 0;
+    }
+
+    .device-screen-frame .mock-window {
+        display: grid;
+        height: auto;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto auto;
+    }
+
+    .device-screen-frame .mock-content,
+    .device-screen-frame .mock-scroll-summary {
+        grid-row: 2;
+        grid-column: 1;
+    }
+
+    .device-screen-frame .mock-content {
+        max-height: none;
+        overflow: visible;
+        overscroll-behavior: auto;
+    }
+
+    .device-screen-frame .mock-scroll-summary {
+        position: relative;
+        inset: auto;
+        align-self: stretch;
+        margin: 8px;
+        overflow: hidden;
+        overscroll-behavior: auto;
     }
 }

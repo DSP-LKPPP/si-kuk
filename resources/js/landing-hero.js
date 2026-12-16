@@ -17,7 +17,53 @@ if (stage) {
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const mobileDevice = window.matchMedia('(max-width: 1024px)');
     const compactMobile = window.matchMedia('(max-width: 700px) and (max-height: 680px)');
+    const followupGap = 18;
     let animationFrame = 0;
+
+    const getScrollRange = () => Math.max(
+        stage.offsetHeight - scene.offsetHeight - Number.parseFloat(getComputedStyle(scene).top),
+        1,
+    );
+
+    /** Jarak atas elemen terhadap scene, tanpa terpengaruh transform. */
+    const offsetTopWithin = (element, ancestor) => {
+        let top = 0;
+        let node = element;
+
+        while (node && node !== ancestor) {
+            top += node.offsetTop;
+            node = node.offsetParent;
+        }
+
+        return top;
+    };
+
+    /**
+     * Tata letak perangkat di tablet/mobile:
+     * - awalnya perangkat tidak menimpa teks hero (boleh mengintip dari bawah layar);
+     * - saat di-scroll, perangkat naik sehingga frame, keterangan demo, lalu
+     *   "Langkah berikutnya" tersusun berurutan dan muat di layar.
+     *
+     * @returns {{startOffset: number, lift: number, followupTop: number}}
+     */
+    const measureMobileLayout = () => {
+        const sceneHeight = scene.clientHeight;
+        const deviceHeight = deviceBody.offsetHeight;
+        const naturalTop = offsetTopWithin(deviceBody, scene);
+        const copyBottom = offsetTopWithin(heroCopy, scene) + heroCopy.offsetHeight;
+        const followupHeight = heroFollowup?.offsetHeight ?? 0;
+        const startTop = Math.max(naturalTop, copyBottom + 16);
+        const endTop = Math.min(
+            startTop,
+            Math.max(12, (sceneHeight - deviceHeight - followupGap - followupHeight) / 2),
+        );
+
+        return {
+            startOffset: startTop - naturalTop,
+            lift: endTop - startTop,
+            followupTop: endTop + deviceHeight + followupGap,
+        };
+    };
 
     const updateLaptop = () => {
         animationFrame = 0;
@@ -27,10 +73,7 @@ if (stage) {
         }
 
         const stageStart = stage.getBoundingClientRect().top + window.scrollY;
-        const scrollRange = Math.max(
-            stage.offsetHeight - scene.offsetHeight - Number.parseFloat(getComputedStyle(scene).top),
-            1,
-        );
+        const scrollRange = getScrollRange();
         const progress = reducedMotion.matches
             ? 0.55
             : Math.min(1, Math.max(0, (window.scrollY - stageStart) / scrollRange));
@@ -41,13 +84,9 @@ if (stage) {
         const deviceLiftProgress = mobileDevice.matches && !reducedMotion.matches
             ? easeProgress(clampProgress((progress - 0.06) / 0.58))
             : 0;
-        const deviceLift = deviceBody && mobileDevice.matches
-            ? Math.min(
-                0,
-                (scene.clientHeight * 0.56)
-                    - (scene.clientHeight - Number.parseFloat(getComputedStyle(deviceBody).bottom)),
-            )
-            : 0;
+        const mobileLayout = deviceBody && mobileDevice.matches && !reducedMotion.matches
+            ? measureMobileLayout()
+            : null;
         const openProgress = clampProgress((progress - 0.18) / 0.32);
         const easedOpen = easeProgress(openProgress);
         const closeProgress = clampProgress((progress - 0.7) / 0.28);
@@ -86,7 +125,16 @@ if (stage) {
         }
 
         heroProduct.style.setProperty('--laptop-screen-opacity', String(screenOpacity));
-        heroProduct.style.setProperty('--device-scroll-y', `${deviceLift * deviceLiftProgress}px`);
+        heroProduct.style.setProperty(
+            '--device-scroll-y',
+            `${mobileLayout ? mobileLayout.startOffset + (mobileLayout.lift * deviceLiftProgress) : 0}px`,
+        );
+
+        if (heroFollowup && mobileLayout) {
+            heroFollowup.style.setProperty('--hero-followup-top', `${mobileLayout.followupTop}px`);
+        } else {
+            heroFollowup?.style.removeProperty('--hero-followup-top');
+        }
 
         if (heroFollowup) {
             const followupProgress = mobileDevice.matches
@@ -106,6 +154,32 @@ if (stage) {
             animationFrame = window.requestAnimationFrame(updateLaptop);
         }
     };
+
+    /*
+     * Setelah demo dikirim di tablet/mobile, halaman di-scroll sedikit
+     * sampai "Langkah berikutnya" tampil di bawah frame.
+     */
+    heroProduct?.addEventListener('hero-demo:submitted', () => {
+        requestLaptopUpdate();
+
+        if (!mobileDevice.matches || reducedMotion.matches) {
+            return;
+        }
+
+        window.setTimeout(() => {
+            const stageStart = stage.getBoundingClientRect().top + window.scrollY;
+            const target = Math.round(stageStart + (getScrollRange() * 0.95));
+
+            if (window.scrollY < target - 4) {
+                window.scrollTo({ top: target, behavior: 'smooth' });
+            }
+        }, 650);
+    });
+
+    /* Tinggi frame mengikuti isi (pertanyaan berganti, ringkasan tampil): hitung ulang posisinya. */
+    if (deviceBody && 'ResizeObserver' in window) {
+        new ResizeObserver(requestLaptopUpdate).observe(deviceBody);
+    }
 
     window.addEventListener('scroll', requestLaptopUpdate, { passive: true });
     window.addEventListener('resize', requestLaptopUpdate, { passive: true });

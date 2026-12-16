@@ -61,8 +61,8 @@
                     </div>
                     <div class="device-hinge" aria-hidden="true"></div>
                     <div class="device-base" aria-hidden="true"></div>
+                    <p class="mock-product-caption">Ini hanya demo; jawaban Anda tidak dikirim atau disimpan.</p>
                 </div>
-                <p class="mock-product-caption">Ini hanya demo; jawaban Anda tidak dikirim atau disimpan.</p>
             </div>
             <div class="float-chip chip-top"><span class="chip-icon mint">✦</span><span><strong>Giliran Anda</strong><small>Coba jawab demo singkat ini</small></span></div>
             <div class="float-chip chip-left"><span class="chip-icon violet">↗</span><span><strong>Masukan yang berarti</strong><small>Untuk evaluasi yang lebih baik</small></span></div>

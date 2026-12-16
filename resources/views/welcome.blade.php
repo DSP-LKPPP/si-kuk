@@ -497,7 +497,7 @@
         heroProduct?.classList.remove('is-interacted');
         heroFollowup?.setAttribute('aria-hidden', 'true');
         if (heroFollowup) heroFollowup.inert = true;
-        document.getElementById('mockQuestionTitle')?.focus();
+        document.getElementById('mockQuestionTitle')?.focus({ preventScroll: true });
     };
 
     mockAnswers?.addEventListener('click', event => {
@@ -517,7 +517,8 @@
     mockNext?.addEventListener('click', () => {
         if (mockStep === mockSteps.length - 1) {
             setMockSubmitted(true);
-            mockSuccessTitle?.focus();
+            mockSuccessTitle?.focus({ preventScroll: true });
+            heroProduct?.dispatchEvent(new CustomEvent('hero-demo:submitted'));
             return;
         }
 
