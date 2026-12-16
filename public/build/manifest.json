@@ -33,12 +33,12 @@
     ]
   },
   "resources/js/landing-hero.js": {
-    "file": "assets/landing-hero-CGZuqHsC.js",
+    "file": "assets/landing-hero-CrJ3xrpT.js",
     "name": "landing-hero",
     "src": "resources/js/landing-hero.js",
     "isEntry": true,
     "css": [
-      "assets/landing-hero-DlTIb4FZ.css"
+      "assets/landing-hero-CECswJcH.css"
     ]
   }
 }
