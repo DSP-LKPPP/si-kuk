@@ -167,3 +167,45 @@ test('the IPS page shows the selected month next to the cumulative value', funct
         ->assertSee('76,7')
         ->assertSee(IpsPbjReport::getUrl(), false);
 });
+
+test('the IPS page calculates the period for combined quarters, a whole year, and a custom date range', function (): void {
+    Role::findOrCreate('admin', 'web');
+    $admin = User::create(['name' => 'Admin IPS Periode', 'email' => 'admin.ips.periode@example.com', 'password' => 'Password123!', 'account_status' => 'approved', 'approved_at' => now()]);
+    $admin->assignRole('admin');
+    seedPukForIps('2026-11-10');
+
+    $page = Livewire::actingAs($admin)->test(IpsPbjReport::class)
+        ->set('periodMode', 'quarter')
+        ->assertSet('year', '2026')
+        ->call('applyQuarterPreset', 3, 4)
+        ->assertSee('Periode TW 3 + TW 4 2026');
+    expect($page->instance()->resolvePeriod())
+        ->from->toDateString()->toBe('2026-07-01')
+        ->to->toDateString()->toBe('2026-12-31');
+
+    $page->call('applyQuarterPreset', 1, 2)->assertSee('Periode TW 1 + TW 2 2026');
+    expect($page->instance()->resolvePeriod())->to->toDateString()->toBe('2026-06-30');
+
+    $page->set('quarterFrom', 4)->assertSet('quarterTo', 4);
+
+    $page->set('periodMode', 'year')->assertSee('Periode Tahun 2026')->assertSee('76,7');
+
+    $page->set('periodMode', 'custom')
+        ->set('startDate', '2026-11-30')
+        ->assertSee('Isi tanggal mulai dan tanggal akhir')
+        ->set('endDate', '2026-11-01')
+        ->assertSee('Periode 1 Nov 2026 – 30 Nov 2026');
+    expect($page->instance()->resolvePeriod())
+        ->from->toDateString()->toBe('2026-11-01')
+        ->to->toDateString()->toBe('2026-11-30');
+});
+
+test('the IPS methodology is collapsed by default', function (): void {
+    Role::findOrCreate('admin', 'web');
+    $admin = User::create(['name' => 'Admin IPS Metode', 'email' => 'admin.ips.metode@example.com', 'password' => 'Password123!', 'account_status' => 'approved', 'approved_at' => now()]);
+    $admin->assignRole('admin');
+
+    Livewire::actingAs($admin)->test(IpsPbjReport::class)
+        ->assertSeeHtml('<details class="section-accordion ips-method" wire:ignore.self>')
+        ->assertSee('Cara menghitung IPS PBJ');
+});
