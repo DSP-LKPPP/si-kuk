@@ -253,9 +253,49 @@
             </div>
         </section>
 
-        <section class="landing-privacy landing-shell reveal-item" id="privasi">
-            <div class="privacy-visual"><div class="privacy-ring ring-a"></div><div class="privacy-ring ring-b"></div><div class="privacy-shield"><svg viewBox="0 0 64 64" fill="none" aria-hidden="true"><path d="M32 7 51 14v15c0 13-8.2 22.4-19 28C21.2 51.4 13 42 13 29V14L32 7Z" fill="currentColor" opacity=".13"/><path d="M32 7 51 14v15c0 13-8.2 22.4-19 28C21.2 51.4 13 42 13 29V14L32 7Z" stroke="currentColor" stroke-width="2.5"/><path d="m23 31 6 6 13-14" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="privacy-float">Privasi itu penting</span></div>
-            <div class="privacy-copy"><span class="landing-eyebrow">Kepercayaan lebih dulu</span><h2>Masukan Anda untuk evaluasi, <em>bukan untuk menekan.</em></h2><p>Kuesioner digunakan untuk memahami pengalaman dan meningkatkan kualitas pelaksanaan kegiatan. Pengisian tidak seharusnya memengaruhi nilai ujian atau kelulusan.</p><div class="privacy-points"><div><span>✓</span><p><strong>Jawaban rahasia tetap rahasia</strong><small>Pengawas dan penyelenggara tidak boleh melihat jawaban individu yang dijanjikan rahasia.</small></p></div><div><span>✓</span><p><strong>Partisipasi dipantau secara wajar</strong><small>Petugas dapat melihat jumlah respons, bukan isi jawaban rahasia.</small></p></div><div><span>✓</span><p><strong>Pengingat yang sopan</strong><small>Informasi tenggat membantu Anda mengatur waktu tanpa tekanan yang tidak perlu.</small></p></div></div></div>
+        <section class="landing-privacy landing-shell" id="privasi" data-privacy>
+            <div class="privacy-visual" data-privacy-visual data-scene="0" aria-hidden="true">
+                <div class="privacy-ring ring-a"></div><div class="privacy-ring ring-b"></div>
+                <div class="privacy-pulse" data-privacy-pulse></div>
+                <div class="privacy-scene scene-secret">
+                    <div class="secret-lane lane-plain">
+                        <span class="secret-chip" style="--row:-1;--delay:0s">Sangat baik</span>
+                        <span class="secret-chip" style="--row:0;--delay:-1.6s">Perlu diperjelas</span>
+                        <span class="secret-chip" style="--row:1;--delay:-3.2s">Cukup mudah</span>
+                    </div>
+                    <div class="secret-lane lane-masked">
+                        <span class="secret-chip is-masked" style="--row:-1;--delay:0s"><i></i>••••••</span>
+                        <span class="secret-chip is-masked" style="--row:0;--delay:-1.6s"><i></i>•••••••••</span>
+                        <span class="secret-chip is-masked" style="--row:1;--delay:-3.2s"><i></i>•••••••</span>
+                    </div>
+                </div>
+                <div class="privacy-scene scene-monitor">
+                    <div class="privacy-meter">
+                        <small>Respons masuk</small>
+                        <strong data-privacy-count>128</strong>
+                        <span class="meter-bar"><i></i></span>
+                        <span class="meter-rows"><i></i><i></i><i></i></span>
+                        <span class="meter-lock"><i></i>Isi jawaban tersembunyi</span>
+                    </div>
+                </div>
+                <div class="privacy-scene scene-reminder">
+                    <div class="privacy-toast">
+                        <span class="toast-bell"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9.5a6 6 0 0 1 12 0c0 4.5 1.6 6.2 2.2 6.8H3.8C4.4 15.7 6 14 6 9.5Z"/><path d="M10 19.5a2.2 2.2 0 0 0 4 0"/></svg></span>
+                        <span class="toast-copy"><strong>Pengingat ramah</strong><small>Kuesioner ditutup 3 hari lagi</small></span>
+                    </div>
+                    <span class="reminder-date"><b>3</b>hari</span>
+                </div>
+                <div class="privacy-shield"><svg viewBox="0 0 64 64" fill="none" aria-hidden="true"><path d="M32 7 51 14v15c0 13-8.2 22.4-19 28C21.2 51.4 13 42 13 29V14L32 7Z" fill="currentColor" opacity=".13"/><path d="M32 7 51 14v15c0 13-8.2 22.4-19 28C21.2 51.4 13 42 13 29V14L32 7Z" stroke="currentColor" stroke-width="2.5"/><path class="shield-check" pathLength="1" d="m23 31 6 6 13-14" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+                <span class="privacy-float" data-privacy-label>Jawaban dianonimkan</span>
+            </div>
+            <div class="privacy-copy"><span class="landing-eyebrow">Kepercayaan lebih dulu</span><h2>Masukan Anda untuk evaluasi, <em>bukan untuk menekan.</em></h2><p>Kuesioner digunakan untuk memahami pengalaman dan meningkatkan kualitas pelaksanaan kegiatan. Pengisian tidak seharusnya memengaruhi nilai ujian atau kelulusan.</p>
+                <div class="privacy-points" data-privacy-points>
+                    <button type="button" class="privacy-point is-active" data-privacy-point data-label="Jawaban dianonimkan" aria-pressed="true"><span class="point-check">✓</span><span class="point-copy"><strong>Jawaban rahasia tetap rahasia</strong><small>Pengawas dan penyelenggara tidak boleh melihat jawaban individu yang dijanjikan rahasia.</small></span></button>
+                    <button type="button" class="privacy-point" data-privacy-point data-label="Hanya jumlah respons" aria-pressed="false"><span class="point-check">✓</span><span class="point-copy"><strong>Partisipasi dipantau secara wajar</strong><small>Petugas dapat melihat jumlah respons, bukan isi jawaban rahasia.</small></span></button>
+                    <button type="button" class="privacy-point" data-privacy-point data-label="Pengingat tanpa tekanan" aria-pressed="false"><span class="point-check">✓</span><span class="point-copy"><strong>Pengingat yang sopan</strong><small>Informasi tenggat membantu Anda mengatur waktu tanpa tekanan yang tidak perlu.</small></span></button>
+                </div>
+                <p class="privacy-hint">Pilih salah satu poin untuk melihat contohnya.</p>
+            </div>
         </section>
 
         <section class="landing-cta landing-shell reveal-item"><div class="cta-pattern" aria-hidden="true"></div><div class="cta-copy"><span class="landing-eyebrow">Mulai saat Anda siap</span><h2>Setiap masukan punya <em>arti.</em></h2><p>Masuk untuk melihat kegiatan yang tersedia, atau buat akun jika Anda belum terdaftar.</p></div><div class="cta-actions"><a href="{{ route('portal.login') }}" class="landing-btn landing-btn-primary">Masuk ke akun <span>↗</span></a><a href="{{ route('portal.register') }}" class="landing-btn landing-btn-light">Buat akun baru <span>→</span></a></div></section>
