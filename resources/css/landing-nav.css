@@ -1,0 +1,410 @@
+/*
+ * Navigasi landing page (tamu).
+ * - Top navigation: menyatu dengan latar di puncak halaman, berubah menjadi
+ *   kaca buram + bayangan saat di-scroll, dengan garis progres baca di dasarnya.
+ * - Pill section: indikator bergeser ke section yang sedang dibaca (scrollspy)
+ *   dan mengikuti kursor saat menu disorot.
+ * - Dock bawah (layar sempit): bottom navigation melayang ala launcher Android;
+ *   item aktif melebar dan menampilkan label.
+ * Kelas status dipasang oleh landing-nav.js.
+ */
+
+.landing-page section[id] {
+    scroll-margin-top: 88px;
+}
+
+/* ---------- Top navigation ---------- */
+
+:root .topbar.landing-topbar {
+    --nav-ease: cubic-bezier(.22, .8, .24, 1);
+    background: color-mix(in srgb, var(--canvas) 78%, transparent);
+    border-bottom-color: transparent;
+    transition:
+        background-color .45s ease,
+        border-color .45s ease,
+        box-shadow .45s ease;
+}
+
+:root .topbar.landing-topbar.is-scrolled {
+    background: color-mix(in srgb, var(--paper) 80%, transparent);
+    border-bottom-color: color-mix(in srgb, var(--line) 85%, transparent);
+    box-shadow: 0 14px 34px -22px rgba(23, 43, 77, .3);
+    backdrop-filter: blur(18px) saturate(1.6);
+}
+
+.landing-topbar .brand-mark {
+    transition: transform .5s var(--nav-ease), box-shadow .5s ease;
+}
+
+.landing-topbar .brand:hover .brand-mark {
+    transform: rotate(-8deg) scale(1.04);
+    box-shadow: 0 10px 22px #155eef3d;
+}
+
+/* Garis progres baca. */
+.topbar-progress {
+    position: absolute;
+    left: 0;
+    bottom: -1px;
+    width: 100%;
+    height: 2px;
+    background: linear-gradient(90deg, var(--brand), color-mix(in srgb, var(--brand) 40%, var(--green)));
+    transform: scaleX(var(--read-progress, 0));
+    transform-origin: left;
+    opacity: 0;
+    transition: opacity .35s ease;
+    pointer-events: none;
+}
+
+.landing-topbar.is-scrolled .topbar-progress {
+    opacity: 1;
+}
+
+/* Pill section */
+.topbar .guest-nav {
+    position: relative;
+    gap: 2px;
+    padding: 5px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--paper) 65%, transparent);
+    box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 55%, transparent);
+}
+
+.guest-nav-indicator {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: var(--nav-width, 0);
+    height: var(--nav-height, 0);
+    border-radius: 999px;
+    background: var(--paper);
+    box-shadow: 0 1px 3px #172b4d14, 0 0 0 1px var(--line), 0 8px 18px -12px color-mix(in srgb, var(--brand) 60%, transparent);
+    transform: translate(var(--nav-x, 0), var(--nav-y, 0));
+    opacity: 0;
+    transition:
+        transform .5s var(--nav-ease),
+        width .5s var(--nav-ease),
+        opacity .3s ease;
+    pointer-events: none;
+}
+
+.guest-nav.has-indicator .guest-nav-indicator {
+    opacity: 1;
+}
+
+.topbar .guest-nav .nav-link {
+    z-index: 1;
+    gap: 7px;
+    padding: 9px 15px;
+    border-radius: 999px;
+    transition: color .3s ease;
+}
+
+.topbar .guest-nav .nav-link:hover {
+    background: transparent;
+    color: var(--ink);
+}
+
+.guest-nav .nav-link svg {
+    width: 15px;
+    height: 15px;
+    opacity: .65;
+    transition: opacity .3s ease, transform .45s var(--nav-ease);
+}
+
+.topbar .guest-nav .nav-link.is-active {
+    color: var(--brand);
+}
+
+.guest-nav .nav-link.is-active svg,
+.guest-nav .nav-link:hover svg {
+    opacity: 1;
+}
+
+.guest-nav .nav-link.is-active svg {
+    transform: scale(1.08);
+}
+
+.guest-nav .nav-link:focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 2px;
+}
+
+/* Tombol Masuk & Daftar */
+.guest-actions-top {
+    gap: 6px;
+}
+
+.nav-signin {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 42px;
+    padding: 0 15px;
+    border-radius: 999px;
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 700;
+    transition: background-color .3s ease, color .3s ease;
+}
+
+.nav-signin svg {
+    width: 16px;
+    height: 16px;
+    transition: transform .4s var(--nav-ease);
+}
+
+.nav-signin:hover {
+    background: var(--brand-soft);
+    color: var(--brand);
+}
+
+.nav-signin:hover svg {
+    transform: translateX(2px);
+}
+
+.topbar .nav-cta {
+    position: relative;
+    overflow: hidden;
+    padding: 0 18px;
+    border-radius: 999px;
+    isolation: isolate;
+}
+
+/* Kilau yang menyapu tombol saat disorot. */
+.topbar .nav-cta::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(105deg, transparent 30%, #ffffff59 50%, transparent 70%);
+    transform: translateX(-120%);
+}
+
+.topbar .nav-cta:hover::after {
+    transform: translateX(120%);
+    transition: transform .8s ease;
+}
+
+.nav-cta-arrow {
+    display: inline-block;
+    transition: transform .4s var(--nav-ease);
+}
+
+.nav-cta:hover .nav-cta-arrow {
+    transform: translateX(3px);
+}
+
+.nav-signin:focus-visible,
+.nav-cta:focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 2px;
+}
+
+@media (max-width: 899px) {
+    .landing-page section[id] {
+        scroll-margin-top: 80px;
+    }
+
+    .nav-signin {
+        min-height: 38px;
+        padding: 0 11px;
+        font-size: 12px;
+    }
+
+    .topbar .nav-cta {
+        min-height: 38px;
+        padding: 0 14px;
+        font-size: 12px;
+    }
+}
+
+@media (max-width: 380px) {
+    .nav-signin svg {
+        display: none;
+    }
+}
+
+/* ---------- Dock bawah (layar sempit) ---------- */
+
+.landing-dock {
+    display: none;
+}
+
+@media (max-width: 899px) {
+    .landing-dock {
+        --dock-ease: cubic-bezier(.22, .8, .24, 1);
+        position: fixed;
+        z-index: 45;
+        left: 50%;
+        bottom: calc(12px + env(safe-area-inset-bottom));
+        display: flex;
+        align-items: center;
+        gap: 2px;
+        width: max-content;
+        max-width: calc(100% - 20px);
+        padding: 6px;
+        border: 1px solid color-mix(in srgb, var(--line) 85%, transparent);
+        border-radius: 26px;
+        background: color-mix(in srgb, var(--paper) 82%, transparent);
+        box-shadow:
+            0 20px 40px -16px rgba(23, 43, 77, .38),
+            0 2px 6px rgba(23, 43, 77, .06),
+            inset 0 1px 0 color-mix(in srgb, #fff 45%, transparent);
+        backdrop-filter: blur(20px) saturate(1.8);
+        transform: translateX(-50%);
+        transition: transform .5s var(--dock-ease), opacity .35s ease;
+        animation: dock-in .7s var(--dock-ease) .3s both;
+    }
+
+    .landing-dock.is-hidden {
+        opacity: 0;
+        transform: translate(-50%, calc(100% + 28px));
+        pointer-events: none;
+    }
+
+    .dock-link {
+        position: relative;
+        display: flex;
+        align-items: center;
+        height: 50px;
+        padding: 0 14px;
+        border-radius: 20px;
+        color: var(--muted);
+        -webkit-tap-highlight-color: transparent;
+        transition:
+            background-color .45s var(--dock-ease),
+            color .3s ease,
+            padding .45s var(--dock-ease);
+    }
+
+    .dock-icon {
+        display: grid;
+        place-items: center;
+        transition: transform .3s var(--dock-ease);
+    }
+
+    .dock-icon svg {
+        width: 22px;
+        height: 22px;
+    }
+
+    .dock-label {
+        max-width: 0;
+        margin-left: 0;
+        overflow: hidden;
+        opacity: 0;
+        white-space: nowrap;
+        font-size: 12.5px;
+        font-weight: 750;
+        transition:
+            max-width .45s var(--dock-ease),
+            margin .45s var(--dock-ease),
+            opacity .25s ease;
+    }
+
+    .dock-link.is-active {
+        padding: 0 16px 0 14px;
+        background: var(--brand-soft);
+        color: var(--brand);
+    }
+
+    .dock-link.is-active .dock-label {
+        max-width: 96px;
+        margin-left: 8px;
+        opacity: 1;
+        transition:
+            max-width .45s var(--dock-ease),
+            margin .45s var(--dock-ease),
+            opacity .35s ease .12s;
+    }
+
+    .dock-link.is-active .dock-icon {
+        animation: dock-bounce .55s var(--dock-ease);
+    }
+
+    /* Umpan balik sentuh: ikon sedikit mengecil saat ditekan. */
+    .dock-link:active .dock-icon {
+        transform: scale(.86);
+    }
+
+    .dock-link:focus-visible {
+        outline: 2px solid var(--brand);
+        outline-offset: 2px;
+    }
+
+    /* Ruang agar footer tidak tertutup dock; tombol kembali ke atas naik di atas dock. */
+    .landing-page {
+        padding-bottom: calc(84px + env(safe-area-inset-bottom));
+    }
+
+    .landing-page .back-to-top {
+        bottom: calc(86px + env(safe-area-inset-bottom));
+    }
+}
+
+@media (max-width: 360px) {
+    .dock-link {
+        padding: 0 11px;
+    }
+
+    .dock-link.is-active {
+        padding: 0 12px 0 11px;
+    }
+
+    .dock-link.is-active .dock-label {
+        max-width: 74px;
+        margin-left: 6px;
+    }
+}
+
+@keyframes dock-in {
+    from { opacity: 0; transform: translate(-50%, 40px) scale(.94); }
+    to { opacity: 1; transform: translateX(-50%); }
+}
+
+@keyframes dock-bounce {
+    0% { transform: scale(.8); }
+    55% { transform: scale(1.12) translateY(-2px); }
+    100% { transform: none; }
+}
+
+/* ---------- Tema gelap ---------- */
+
+:root[data-theme="dark"] .topbar.landing-topbar.is-scrolled {
+    background: color-mix(in srgb, var(--paper) 82%, transparent);
+    box-shadow: 0 14px 34px -22px rgba(0, 0, 0, .7);
+}
+
+:root[data-theme="dark"] .landing-dock {
+    box-shadow: 0 20px 40px -16px rgba(0, 0, 0, .7), inset 0 1px 0 #ffffff12;
+}
+
+:root[data-theme="dark"] .topbar .guest-nav {
+    box-shadow: none;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root[data-theme="system"] .topbar.landing-topbar.is-scrolled {
+        background: color-mix(in srgb, var(--paper) 82%, transparent);
+        box-shadow: 0 14px 34px -22px rgba(0, 0, 0, .7);
+    }
+
+    :root[data-theme="system"] .landing-dock {
+        box-shadow: 0 20px 40px -16px rgba(0, 0, 0, .7), inset 0 1px 0 #ffffff12;
+    }
+
+    :root[data-theme="system"] .topbar .guest-nav {
+        box-shadow: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .landing-topbar,
+    .landing-topbar *,
+    .landing-dock,
+    .landing-dock * {
+        animation: none !important;
+        transition: none !important;
+    }
+}

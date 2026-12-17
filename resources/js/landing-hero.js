@@ -1,7 +1,10 @@
 import '../css/landing-hero.css';
 import '../css/landing-proof.css';
+import './landing-nav.js';
 import './landing-story.js';
+import './landing-roles.js';
 import './landing-privacy.js';
+import './landing-faq.js';
 import './landing-cta.js';
 
 const stage = document.querySelector('[data-hero-laptop-stage]');

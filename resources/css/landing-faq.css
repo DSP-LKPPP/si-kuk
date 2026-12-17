@@ -1,0 +1,366 @@
+/*
+ * Section "Pertanyaan umum".
+ * Accordion memakai <details name="landing-faq"> (hanya satu terbuka sekaligus).
+ * Tinggi jawaban dianimasikan lewat ::details-content + interpolate-size;
+ * browser yang belum mendukung tetap membuka/menutup tanpa animasi.
+ */
+
+.landing-faq {
+    --faq-ease: cubic-bezier(.22, .8, .24, 1);
+    display: grid;
+    grid-template-columns: .8fr 1.2fr;
+    gap: 72px;
+    align-items: start;
+    padding-top: 104px;
+    padding-bottom: 96px;
+    interpolate-size: allow-keywords;
+}
+
+.faq-intro {
+    position: sticky;
+    top: 110px;
+}
+
+.faq-intro h2 {
+    margin: 15px 0 14px;
+    font-size: clamp(32px, 4vw, 49px);
+    line-height: 1.08;
+    letter-spacing: -.055em;
+    color: var(--ink);
+}
+
+.faq-intro h2 em {
+    font-style: normal;
+    color: var(--brand);
+}
+
+.faq-intro > p {
+    max-width: 400px;
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.8;
+    color: var(--muted);
+}
+
+.faq-help {
+    display: flex;
+    align-items: flex-start;
+    gap: 13px;
+    max-width: 400px;
+    margin-top: 28px;
+    padding: 16px;
+    border: 1px dashed color-mix(in srgb, var(--brand) 35%, var(--line));
+    border-radius: 18px;
+    background: color-mix(in srgb, var(--brand) 4%, var(--paper));
+}
+
+.faq-help-icon {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 12px;
+    background: var(--brand-soft);
+    color: var(--brand);
+    flex: none;
+}
+
+.faq-help-icon svg {
+    width: 19px;
+    height: 19px;
+}
+
+.faq-help strong {
+    display: block;
+    font-size: 13px;
+    color: var(--ink);
+}
+
+.faq-help small {
+    display: block;
+    margin-top: 3px;
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--muted);
+}
+
+/* ---------- Daftar pertanyaan ---------- */
+
+.faq-list-landing {
+    display: grid;
+    gap: 12px;
+}
+
+.faq-item {
+    position: relative;
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    background: var(--paper);
+    overflow: hidden;
+    transition: border-color .35s ease, box-shadow .45s var(--faq-ease), transform .45s var(--faq-ease);
+}
+
+/* Garis aksen kiri yang tumbuh saat terbuka. */
+.faq-item::before {
+    content: "";
+    position: absolute;
+    top: 18px;
+    bottom: 18px;
+    left: 0;
+    width: 3px;
+    border-radius: 0 3px 3px 0;
+    background: var(--brand);
+    transform: scaleY(0);
+    transition: transform .5s var(--faq-ease);
+}
+
+.faq-item[open] {
+    border-color: color-mix(in srgb, var(--brand) 30%, var(--line));
+    box-shadow: 0 22px 44px -30px color-mix(in srgb, var(--brand) 60%, transparent);
+}
+
+.faq-item[open]::before {
+    transform: scaleY(1);
+}
+
+@media (hover: hover) {
+    .faq-item:not([open]):hover {
+        border-color: color-mix(in srgb, var(--brand) 22%, var(--line));
+        transform: translateY(-2px);
+    }
+}
+
+.faq-item summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 20px 22px;
+    list-style: none;
+    cursor: pointer;
+    user-select: none;
+}
+
+.faq-item summary::-webkit-details-marker {
+    display: none;
+}
+
+.faq-item summary:focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: -4px;
+    border-radius: 20px;
+}
+
+.faq-index {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: .06em;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    transition: color .35s ease;
+}
+
+.faq-item[open] .faq-index {
+    color: var(--brand);
+}
+
+.faq-question {
+    flex: 1;
+    font-size: 15px;
+    font-weight: 750;
+    line-height: 1.45;
+    letter-spacing: -.01em;
+    color: var(--ink);
+}
+
+/* Ikon plus yang berputar menjadi minus. */
+.faq-toggle {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: var(--canvas);
+    flex: none;
+    transition: background-color .35s ease, transform .5s var(--faq-ease);
+}
+
+.faq-toggle i {
+    position: absolute;
+    width: 12px;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--ink);
+    transition: transform .5s var(--faq-ease), background-color .35s ease;
+}
+
+.faq-toggle i:last-child {
+    transform: rotate(90deg);
+}
+
+.faq-item[open] .faq-toggle {
+    background: var(--brand);
+    transform: rotate(180deg);
+}
+
+.faq-item[open] .faq-toggle i {
+    background: #fff;
+}
+
+.faq-item[open] .faq-toggle i:last-child {
+    transform: rotate(0deg);
+}
+
+.faq-answer p {
+    margin: 0;
+    padding: 0 22px 22px 56px;
+    font-size: 13.5px;
+    line-height: 1.8;
+    color: var(--muted);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .faq-item::details-content {
+        block-size: 0;
+        overflow: hidden;
+        transition: block-size .5s var(--faq-ease), content-visibility .5s allow-discrete;
+    }
+
+    .faq-item[open]::details-content {
+        block-size: auto;
+    }
+
+    .faq-item[open] .faq-answer p {
+        animation: faq-answer-in .6s var(--faq-ease) both .08s;
+    }
+}
+
+@keyframes faq-answer-in {
+    from { opacity: 0; transform: translateY(-6px); filter: blur(3px); }
+    to { opacity: 1; transform: none; filter: none; }
+}
+
+/* ---------- Masuk & keluar section ---------- */
+
+.faq-heading-word {
+    display: inline-block;
+    overflow: hidden;
+    padding-bottom: .08em;
+    margin-bottom: -.08em;
+    vertical-align: top;
+}
+
+.faq-heading-word > span {
+    display: inline-block;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .landing-faq.is-ready .faq-intro > .landing-eyebrow,
+    .landing-faq.is-ready .faq-intro > p,
+    .landing-faq.is-ready .faq-help,
+    .landing-faq.is-ready .faq-heading-word > span,
+    .landing-faq.is-ready .faq-item {
+        opacity: 0;
+        filter: blur(6px);
+        transform: translateY(18px);
+        transition:
+            opacity .45s ease,
+            transform .55s var(--faq-ease),
+            filter .45s ease;
+    }
+
+    .landing-faq.is-ready .faq-heading-word > span {
+        transform: translateY(65%);
+    }
+
+    .landing-faq.is-ready .faq-item {
+        transform: translateX(24px);
+    }
+
+    .landing-faq.is-ready[data-exit="up"]:not(.is-in-view) .faq-intro > .landing-eyebrow,
+    .landing-faq.is-ready[data-exit="up"]:not(.is-in-view) .faq-intro > p,
+    .landing-faq.is-ready[data-exit="up"]:not(.is-in-view) .faq-help,
+    .landing-faq.is-ready[data-exit="up"]:not(.is-in-view) .faq-item {
+        transform: translateY(-14px);
+    }
+
+    .landing-faq.is-ready[data-exit="up"]:not(.is-in-view) .faq-heading-word > span {
+        transform: translateY(-55%);
+    }
+
+    .landing-faq.is-in-view .faq-intro > .landing-eyebrow,
+    .landing-faq.is-in-view .faq-intro > p,
+    .landing-faq.is-in-view .faq-help,
+    .landing-faq.is-in-view .faq-heading-word > span,
+    .landing-faq.is-in-view .faq-item {
+        opacity: 1;
+        filter: none;
+        transform: none;
+        transition:
+            opacity .7s ease var(--enter-delay, 0s),
+            transform .9s var(--faq-ease) var(--enter-delay, 0s),
+            filter .7s ease var(--enter-delay, 0s),
+            border-color .35s ease,
+            box-shadow .45s var(--faq-ease);
+    }
+}
+
+/* ---------- Responsif ---------- */
+
+@media (max-width: 980px) {
+    .landing-faq {
+        gap: 45px;
+    }
+}
+
+@media (max-width: 700px) {
+    .landing-faq {
+        grid-template-columns: 1fr;
+        gap: 24px;
+        padding-top: 54px;
+        padding-bottom: 52px;
+    }
+
+    .faq-intro {
+        position: static;
+    }
+
+    .faq-intro h2 {
+        margin: 12px 0;
+        font-size: 34px;
+    }
+
+    .faq-intro > p {
+        font-size: 12px;
+    }
+
+    .faq-help {
+        margin-top: 20px;
+    }
+
+    .faq-item summary {
+        gap: 12px;
+        padding: 16px;
+    }
+
+    .faq-question {
+        font-size: 13.5px;
+    }
+
+    .faq-answer p {
+        padding: 0 16px 18px 44px;
+        font-size: 12.5px;
+    }
+}
+
+/* ---------- Tema gelap ---------- */
+
+:root[data-theme="dark"] .faq-item[open] .faq-toggle i {
+    background: #0c1422;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root[data-theme="system"] .faq-item[open] .faq-toggle i {
+        background: #0c1422;
+    }
+}

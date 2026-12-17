@@ -124,7 +124,7 @@
         $navItems[] = ['key' => 'audit', 'label' => 'Perubahan', 'path' => 'M12 8v4l3 2m6-2a9 9 0 1 1-18 0 9 9 0 0 1 18 0z'];
     }
 @endphp
-<header class="topbar">
+<header class="topbar{{ $isLoggedIn ? '' : ' landing-topbar' }}">
     <div class="shell topbar-inner {{ $isLoggedIn ? 'logged-in' : '' }}">
         @if($isLoggedIn)
             <button type="button" class="mobile-identity profile-trigger" id="profileToggleMobile" aria-label="Buka menu profil" aria-expanded="false" aria-controls="profilePanel">
@@ -139,11 +139,7 @@
         @endif
 
         @if(!$isLoggedIn)
-            <nav class="desktop-nav guest-nav" aria-label="Navigasi landing page">
-                <a class="nav-link" href="#cara-kerja">Cara kerja</a>
-                {{-- <a class="nav-link" href="#panduan">Panduan</a> --}}
-                <a class="nav-link" href="#privasi">Privasi</a>
-            </nav>
+            <x-landing.section-nav variant="top" />
         @endif
 
         @if($isLoggedIn)
@@ -178,7 +174,10 @@
                 </div>
             </div>
         @else
-            <div class="header-actions"><a class="btn btn-secondary" href="{{ route('portal.login') }}">Masuk</a><a class="btn btn-primary" href="{{ route('portal.register') }}">Daftar <span aria-hidden="true">→</span></a></div>
+            <div class="header-actions guest-actions-top">
+                <a class="nav-signin" href="{{ route('portal.login') }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/></svg><span>Masuk</span></a>
+                <a class="btn btn-primary nav-cta" href="{{ route('portal.register') }}">Daftar <span class="nav-cta-arrow" aria-hidden="true">→</span></a>
+            </div>
         @endif
     </div>
     @if($isLoggedIn)
@@ -190,6 +189,9 @@
             <form method="post" action="{{ route('portal.logout') }}">@csrf<button type="submit" class="profile-menu-item logout-item"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/></svg> Keluar</button></form>
         </div>
         <div class="modal-backdrop" id="profileModal" hidden><section class="profile-modal" role="dialog" aria-modal="true" aria-labelledby="profileModalTitle"><div class="modal-head"><div><span class="eyebrow">Pengaturan akun</span><h2 id="profileModalTitle">Edit profil</h2></div><button type="button" class="modal-close" id="profileModalClose" aria-label="Tutup">×</button></div><form method="post" action="{{ route('portal.profile.update') }}" class="profile-form">@csrf @method('put')@if($errors->any())<div class="profile-errors" role="alert">{{ $errors->first() }}</div>@endif<label>Nama lengkap<input type="text" name="name" maxlength="255" required value="{{ old('name', $user->name) }}"></label><label>Email<input type="email" name="email" maxlength="255" required value="{{ old('email', $user->email) }}"></label><label>Nomor telepon <span>(opsional)</span><input type="tel" name="phone" maxlength="30" value="{{ old('phone', $user->phone ?? '') }}"></label><div class="modal-actions"><button type="button" class="btn btn-secondary" id="profileModalCancel">Batal</button><button type="submit" class="btn btn-primary">Simpan perubahan</button></div></form></section></div>
+    @unless($isLoggedIn)
+        <span class="topbar-progress" aria-hidden="true"></span>
+    @endunless
     @endif
 </header>
 
@@ -253,6 +255,8 @@
             </div>
         </section>
 
+        <x-landing.roles />
+
         <section class="landing-privacy landing-shell" id="privasi" data-privacy>
             <div class="privacy-visual" data-privacy-visual data-scene="0" aria-hidden="true">
                 <div class="privacy-ring ring-a"></div><div class="privacy-ring ring-b"></div>
@@ -298,6 +302,8 @@
             </div>
         </section>
 
+        <x-landing.faq />
+
         <section class="landing-cta landing-shell" data-cta><div class="cta-pattern" aria-hidden="true"></div><div class="cta-spotlight" aria-hidden="true"></div><div class="cta-orbs" aria-hidden="true"><i></i><i></i><i></i></div><div class="cta-copy"><span class="landing-eyebrow">Mulai saat Anda siap</span><h2>Setiap masukan punya <em>arti.<svg class="cta-underline" viewBox="0 0 120 14" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M3 9c20-5 48-7 70-5s32 3 44 1"/></svg></em></h2><p>Masuk untuk melihat kegiatan yang tersedia, atau buat akun jika Anda belum terdaftar.</p></div><div class="cta-actions"><a href="{{ route('portal.login') }}" class="landing-btn landing-btn-primary">Masuk ke akun <span>↗</span></a><a href="{{ route('portal.register') }}" class="landing-btn landing-btn-light">Buat akun baru <span>→</span></a></div></section>
         <x-landing.footer />
         <button type="button" class="back-to-top" id="backToTop" aria-label="Kembali ke atas" title="Kembali ke atas">
@@ -333,6 +339,7 @@
             })();
         </script>
     </main>
+    <x-landing.section-nav variant="bottom" />
 @else
     <main class="shell main">
         @if(session('status'))<div class="portal-flash" role="status">{{ session('status') }}</div>@endif
