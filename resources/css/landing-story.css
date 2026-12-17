@@ -553,3 +553,72 @@
     .deck-card.is-sending,
     .deck-card.is-returning { animation: none !important; }
 }
+
+/* ---------- Teks masuk & keluar ---------- */
+
+/*
+ * Sama seperti section privasi: .is-in-view dipasang saat section terlihat,
+ * data-exit menentukan arah keluar ("up" bila di-scroll melewati, "down" bila kembali ke atas).
+ */
+@media (prefers-reduced-motion: no-preference) {
+    .landing-story.is-ready .story-heading > .landing-eyebrow,
+    .landing-story.is-ready .story-heading > p,
+    .landing-story.is-ready .story-heading-word > span,
+    .landing-story.is-ready .deck-note,
+    .landing-story.is-ready .deck-controls,
+    .landing-story.is-ready .deck-hint {
+        opacity: 0;
+        filter: blur(6px);
+        transform: translateY(18px);
+        transition:
+            opacity .45s ease,
+            transform .55s cubic-bezier(.22, .8, .24, 1),
+            filter .45s ease;
+    }
+
+    .landing-story.is-ready .story-heading-word > span {
+        transform: translateY(65%);
+    }
+
+    /* Keluar ke atas saat pengunjung melanjutkan scroll ke bawah. */
+    .landing-story.is-ready[data-exit="up"]:not(.is-in-view) .story-heading > .landing-eyebrow,
+    .landing-story.is-ready[data-exit="up"]:not(.is-in-view) .story-heading > p,
+    .landing-story.is-ready[data-exit="up"]:not(.is-in-view) .deck-note,
+    .landing-story.is-ready[data-exit="up"]:not(.is-in-view) .deck-controls,
+    .landing-story.is-ready[data-exit="up"]:not(.is-in-view) .deck-hint {
+        transform: translateY(-14px);
+    }
+
+    .landing-story.is-ready[data-exit="up"]:not(.is-in-view) .story-heading-word > span {
+        transform: translateY(-55%);
+    }
+
+    /* Masuk: bertahap dengan jeda dari variabel --enter-delay per elemen. */
+    .landing-story.is-in-view .story-heading > .landing-eyebrow,
+    .landing-story.is-in-view .story-heading > p,
+    .landing-story.is-in-view .story-heading-word > span,
+    .landing-story.is-in-view .deck-note,
+    .landing-story.is-in-view .deck-controls,
+    .landing-story.is-in-view .deck-hint {
+        opacity: 1;
+        filter: none;
+        transform: none;
+        transition:
+            opacity .7s ease var(--enter-delay, 0s),
+            transform .9s cubic-bezier(.22, .8, .24, 1) var(--enter-delay, 0s),
+            filter .7s ease var(--enter-delay, 0s);
+    }
+}
+
+/* Judul dipecah per kata; tiap kata dimasker agar naik dari baris dasarnya. */
+.story-heading-word {
+    display: inline-block;
+    overflow: hidden;
+    padding-bottom: .08em;
+    margin-bottom: -.08em;
+    vertical-align: top;
+}
+
+.story-heading-word > span {
+    display: inline-block;
+}

@@ -204,7 +204,7 @@
             <div class="proof-items"><span><b>01</b> Akses terpusat</span><span><b>02</b> Status yang jelas</span><span><b>03</b> Privasi diperhatikan</span><span><b>04</b> Mudah dari ponsel</span></div>
         </section>
 
-        <section class="landing-story landing-shell reveal-item" id="cara-kerja">
+        <section class="landing-story landing-shell" id="cara-kerja" data-story>
             <div class="story-heading"><span class="landing-eyebrow">Sederhana dari awal</span><h2>Dari pengalaman nyata, menjadi <em>perbaikan nyata.</em></h2><p>KUK membantu menghubungkan masukan pengguna dengan evaluasi kegiatan secara lebih tertata.</p></div>
             <div class="story-deck" data-story-deck>
                 <div class="deck-stage" data-deck-stage tabindex="0" role="region" aria-roledescription="carousel" aria-label="Tiga langkah menggunakan KUK. Gunakan tombol panah, seret, atau geser kartu untuk berpindah.">

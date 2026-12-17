@@ -1,4 +1,5 @@
 import '../css/landing-story.css';
+import { observeEnterExit, splitWords } from './landing-reveal.js';
 
 /**
  * Tumpukan kartu "Sederhana dari awal".
@@ -517,4 +518,29 @@ if (deck) {
     deck.classList.add('is-ready');
     render();
     note.classList.remove('is-changing');
+}
+
+/**
+ * Teks section "Cara kerja" masuk bertahap saat terlihat dan keluar searah scroll,
+ * sama seperti section privasi.
+ */
+const storySection = document.querySelector('[data-story]');
+
+if (storySection) {
+    const storyHeading = storySection.querySelector('.story-heading');
+    const eyebrow = storyHeading?.querySelector('.landing-eyebrow');
+    const title = storyHeading?.querySelector('h2');
+    const lead = storyHeading?.querySelector(':scope > p');
+    const calloutParts = [...storySection.querySelectorAll('.deck-note, .deck-controls, .deck-hint')];
+    const titleWords = title ? splitWords(title, 'story-heading-word') : [];
+    const setDelay = (element, seconds) => element?.style.setProperty('--enter-delay', `${seconds.toFixed(2)}s`);
+
+    setDelay(eyebrow, 0);
+    titleWords.forEach((word, index) => setDelay(word.firstElementChild, 0.08 + (index * 0.045)));
+
+    const afterTitle = 0.08 + (titleWords.length * 0.045) + 0.05;
+    setDelay(lead, afterTitle);
+    calloutParts.forEach((part, index) => setDelay(part, afterTitle + 0.2 + (index * 0.1)));
+
+    observeEnterExit(storySection, { threshold: 0.12 });
 }
