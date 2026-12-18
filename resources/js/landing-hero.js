@@ -24,7 +24,6 @@ if (stage) {
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const mobileDevice = window.matchMedia('(max-width: 1024px)');
     const compactMobile = window.matchMedia('(max-width: 700px) and (max-height: 680px)');
-    const followupGap = 18;
     let animationFrame = 0;
 
     const getScrollRange = () => Math.max(
@@ -48,27 +47,34 @@ if (stage) {
     /**
      * Tata letak perangkat di tablet/mobile:
      * - awalnya perangkat tidak menimpa teks hero (boleh mengintip dari bawah layar);
-     * - saat di-scroll, perangkat naik sehingga frame, keterangan demo, lalu
-     *   "Langkah berikutnya" tersusun berurutan dan muat di layar.
+     * - saat di-scroll, perangkat naik ke tengah area yang aman (di atas dock bawah);
+     * - di akhir, "Langkah berikutnya" muncul tepat di tengah frame sementara frame
+     *   perlahan transparan lalu menghilang (lihat --device-fade).
      *
      * @returns {{startOffset: number, lift: number, followupTop: number}}
      */
+    /** Ruang di bawah layar yang tertutup dock navigasi (bila dock tampil). */
+    const bottomReserve = () => {
+        const dock = document.querySelector('[data-landing-dock]');
+
+        return dock && getComputedStyle(dock).display !== 'none' ? dock.offsetHeight + 28 : 16;
+    };
+
     const measureMobileLayout = () => {
         const sceneHeight = scene.clientHeight;
         const deviceHeight = deviceBody.offsetHeight;
         const naturalTop = offsetTopWithin(deviceBody, scene);
         const copyBottom = offsetTopWithin(heroCopy, scene) + heroCopy.offsetHeight;
-        const followupHeight = heroFollowup?.offsetHeight ?? 0;
-        const startTop = Math.max(naturalTop, copyBottom + 16);
+        const startTop = Math.max(naturalTop, copyBottom + 32);
         const endTop = Math.min(
             startTop,
-            Math.max(12, (sceneHeight - deviceHeight - followupGap - followupHeight) / 2),
+            Math.max(12, (sceneHeight - deviceHeight - bottomReserve()) / 2),
         );
 
         return {
             startOffset: startTop - naturalTop,
             lift: endTop - startTop,
-            followupTop: endTop + deviceHeight + followupGap,
+            followupTop: endTop + (deviceHeight / 2),
         };
     };
 
@@ -104,8 +110,12 @@ if (stage) {
         const lidProgress = mobileDevice.matches ? 0 : easedOpen * (1 - easedClose);
         const screenProgress = mobileDevice.matches ? 1 : lidProgress;
         const screenOpacity = Math.min(1, Math.max(0, screenProgress));
+        const mobileFollowupProgress = mobileDevice.matches && !reducedMotion.matches
+            ? easeProgress(clampProgress((progress - 0.62) / 0.3))
+            : 0;
         const isScreenVisible = screenOpacity > 0.01;
-        const isScreenInteractive = screenOpacity >= 0.95 && (mobileDevice.matches || progress < 0.7);
+        const isScreenInteractive = screenOpacity >= 0.95
+            && (mobileDevice.matches ? mobileFollowupProgress < 0.35 : progress < 0.7);
         const isSubmitted = heroProduct.classList.contains('is-submitted');
 
         heroCopy.style.setProperty('--hero-intro-opacity', String(1 - easedIntro));
@@ -132,6 +142,8 @@ if (stage) {
         }
 
         heroProduct.style.setProperty('--laptop-screen-opacity', String(screenOpacity));
+        /* Tablet/ponsel: frame memudar, mengecil, dan blur saat "Langkah berikutnya" muncul. */
+        heroProduct.style.setProperty('--device-fade', mobileFollowupProgress.toFixed(4));
         heroProduct.style.setProperty(
             '--device-scroll-y',
             `${mobileLayout ? mobileLayout.startOffset + (mobileLayout.lift * deviceLiftProgress) : 0}px`,
@@ -144,9 +156,7 @@ if (stage) {
         }
 
         if (heroFollowup) {
-            const followupProgress = mobileDevice.matches
-                ? (reducedMotion.matches ? 0 : easeProgress(clampProgress((progress - 0.62) / 0.3)))
-                : easedClose;
+            const followupProgress = mobileDevice.matches ? mobileFollowupProgress : easedClose;
             const isFollowupVisible = followupProgress > 0.01;
             heroFollowup.style.setProperty('--hero-followup-progress', String(followupProgress));
             heroFollowup.style.setProperty('--hero-followup-clip', `${100 * (1 - followupProgress)}%`);
@@ -163,8 +173,9 @@ if (stage) {
     };
 
     /*
-     * Setelah demo dikirim di tablet/mobile, halaman di-scroll sedikit
-     * sampai "Langkah berikutnya" tampil di bawah frame.
+     * Setelah demo dikirim di tablet/mobile, halaman di-scroll sedikit sampai
+     * perangkat berada di tengah layar, tepat sebelum frame mulai memudar,
+     * agar ringkasan "Terima kasih" tetap terbaca.
      */
     heroProduct?.addEventListener('hero-demo:submitted', () => {
         requestLaptopUpdate();
@@ -175,7 +186,7 @@ if (stage) {
 
         window.setTimeout(() => {
             const stageStart = stage.getBoundingClientRect().top + window.scrollY;
-            const target = Math.round(stageStart + (getScrollRange() * 0.95));
+            const target = Math.round(stageStart + (getScrollRange() * 0.6));
 
             if (window.scrollY < target - 4) {
                 window.scrollTo({ top: target, behavior: 'smooth' });

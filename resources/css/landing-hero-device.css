@@ -601,3 +601,130 @@
         --phone-h: 78svh;
     }
 }
+
+/* ======================= Lencana "Singkat, terarah, dan bermakna" ======================= */
+
+/* Selalu tampil, termasuk tablet (sebelumnya disembunyikan pada layar tablet yang pendek). */
+.landing-page .landing-hero .hero-copy .hero-trust {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.landing-page .landing-hero .hero-copy .trust-avatars {
+    display: flex;
+    padding-left: 0;
+}
+
+.landing-page .landing-hero .hero-copy .trust-avatars .trust-badge {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    margin-left: -8px;
+    border: 2.5px solid var(--canvas);
+    border-radius: 50%;
+    background: linear-gradient(145deg, #60a5fa, #155eef);
+    box-shadow: 0 8px 16px -8px rgba(21, 94, 239, .6);
+    color: #fff;
+    font-style: normal;
+    transition: transform .4s cubic-bezier(.22, .8, .24, 1), margin .4s cubic-bezier(.22, .8, .24, 1);
+    animation: trust-pop .6s cubic-bezier(.22, .8, .24, 1) both;
+}
+
+.landing-page .landing-hero .hero-copy .trust-avatars .trust-badge:first-child {
+    margin-left: 0;
+    animation-delay: .55s;
+}
+
+.landing-page .landing-hero .hero-copy .trust-avatars .trust-badge.is-focus {
+    background: linear-gradient(145deg, #34d399, #0b8a5d);
+    box-shadow: 0 8px 16px -8px rgba(11, 138, 93, .6);
+    animation-delay: .65s;
+}
+
+.landing-page .landing-hero .hero-copy .trust-avatars .trust-badge.is-meaning {
+    background: linear-gradient(145deg, #c084fc, #7c3aed);
+    box-shadow: 0 8px 16px -8px rgba(124, 58, 237, .6);
+    animation-delay: .75s;
+}
+
+.landing-page .landing-hero .hero-copy .trust-avatars .trust-badge svg {
+    width: 16px;
+    height: 16px;
+}
+
+/* Lencana sedikit merenggang saat disorot. */
+@media (hover: hover) {
+    .landing-page .landing-hero .hero-copy .hero-trust:hover .trust-badge:not(:first-child) {
+        margin-left: -3px;
+    }
+
+    .landing-page .landing-hero .hero-copy .hero-trust:hover .trust-badge {
+        transform: translateY(-2px);
+    }
+}
+
+@keyframes trust-pop {
+    from { opacity: 0; transform: scale(.5) translateY(6px); }
+    to { opacity: 1; transform: none; }
+}
+
+@media (max-width: 1024px) {
+    .landing-page .landing-hero .hero-copy .hero-trust {
+        justify-content: center;
+        margin-top: 14px;
+    }
+}
+
+@media (max-width: 700px) {
+    .landing-page .landing-hero .hero-copy .trust-avatars .trust-badge {
+        width: 28px;
+        height: 28px;
+        margin-left: -7px;
+    }
+
+    .landing-page .landing-hero .hero-copy .trust-avatars .trust-badge svg {
+        width: 14px;
+        height: 14px;
+    }
+}
+
+/* ======================= Tablet & ponsel: teks penutup di tengah frame ======================= */
+
+/*
+ * Di akhir scroll hero, "Dari suara Anda, lahir layanan yang lebih baik." muncul tepat
+ * di tengah frame (bukan di bawahnya, yang tertutup dock), sementara frame perlahan
+ * transparan, mengecil, dan blur sampai menghilang. Nilai dari landing-hero.js:
+ * --hero-followup-top (tengah frame), --hero-followup-progress, --device-fade.
+ */
+@media (max-width: 1024px) {
+    .landing-page .landing-hero .hero-scene .hero-followup-copy {
+        top: var(--hero-followup-top, 50%);
+        z-index: 6;
+        clip-path: none;
+        filter: blur(calc((1 - var(--hero-followup-progress, 0)) * 8px));
+        transform:
+            translate(-50%, calc(-50% + var(--hero-followup-y, 12px)))
+            scale(calc(.94 + (var(--hero-followup-progress, 0) * .06)));
+    }
+
+    /* Cahaya lembut di belakang teks agar tetap terbaca di atas frame yang memudar. */
+    .landing-page .landing-hero .hero-scene .hero-followup-copy::before {
+        content: "";
+        position: absolute;
+        inset: -70px -30px;
+        z-index: -1;
+        background: radial-gradient(closest-side, color-mix(in srgb, var(--canvas) 94%, transparent) 45%, transparent 100%);
+    }
+
+    .landing-hero .hero-product .device-body {
+        opacity: calc(1 - var(--device-fade, 0));
+        filter: blur(calc(var(--device-fade, 0) * 10px));
+        scale: calc(1 - (var(--device-fade, 0) * .12));
+    }
+
+    .landing-hero .hero-product .float-chip {
+        opacity: calc(var(--laptop-screen-opacity, 0) * (1 - var(--device-fade, 0)));
+    }
+}
