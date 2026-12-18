@@ -10,7 +10,7 @@
  */
 
 .landing-page section[id] {
-    scroll-margin-top: 88px;
+    scroll-margin-top: 77px;
 }
 
 /* ---------- Top navigation ---------- */
@@ -203,7 +203,7 @@
 
 @media (max-width: 899px) {
     .landing-page section[id] {
-        scroll-margin-top: 80px;
+        scroll-margin-top: 73px;
     }
 
     .nav-signin {

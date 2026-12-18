@@ -1,4 +1,5 @@
 import '../css/landing-nav.css';
+import { scrollToSection } from './landing-anchor.js';
 
 /**
  * Navigasi landing page untuk tamu.
@@ -140,7 +141,7 @@ if (topbar || navs.length) {
             const behavior = reducedMotion.matches ? 'auto' : 'smooth';
 
             if (target) {
-                target.scrollIntoView({ behavior, block: 'start' });
+                scrollToSection(target, behavior);
             } else {
                 window.scrollTo({ top: 0, behavior });
             }
@@ -175,6 +176,15 @@ if (topbar || navs.length) {
         requestUpdate();
     }, { passive: true });
     document.fonts?.ready.then(placeIndicator);
+
+    /* Dibuka dari tautan hash (mis. dari halaman dokumen hukum): tempatkan section dengan tepat. */
+    const hashTarget = window.location.hash ? document.getElementById(window.location.hash.slice(1)) : null;
+
+    if (hashTarget && sectionIds.includes(hashTarget.id)) {
+        const settle = () => scrollToSection(hashTarget, 'auto');
+        window.addEventListener('load', () => window.requestAnimationFrame(settle), { once: true });
+        document.fonts?.ready.then(settle);
+    }
 
     activeId = '';
     update();

@@ -728,3 +728,139 @@
         opacity: calc(var(--laptop-screen-opacity, 0) * (1 - var(--device-fade, 0)));
     }
 }
+
+/* ======================= Tablet & ponsel: scroll yang lebih ringkas ======================= */
+
+/*
+ * Stage hero lebih pendek di tablet/ponsel sehingga setelah teks penutup tampil,
+ * section berikutnya langsung naik (urutan fase ada di landing-hero.js).
+ */
+@media (max-width: 1024px) {
+    .landing-page .landing-hero {
+        min-height: calc(var(--hero-scene-height) + 70svh + var(--hero-header-height));
+    }
+
+    /*
+     * Frame tidak bisa digulir: setiap gestur di atas frame langsung menggulir halaman,
+     * jadi tidak ada lagi scroll yang "tersangkut" di dalam perangkat. Bila isi demo
+     * lebih tinggi dari layar perangkat, isinya diperkecil (--mock-fit dari JS).
+     */
+    .landing-hero .hero-screen .mock-window {
+        overflow: hidden;
+        overscroll-behavior: auto;
+        touch-action: pan-y;
+    }
+
+    .landing-hero .device-screen-frame .mock-content {
+        max-height: none;
+        overflow: visible;
+        overscroll-behavior: auto;
+    }
+
+    .landing-hero .hero-screen .mock-content,
+    .landing-hero .hero-screen .mock-scroll-summary {
+        zoom: var(--mock-fit, 1);
+    }
+}
+
+@media (max-width: 1024px) and (prefers-reduced-motion: reduce) {
+    .landing-page .landing-hero {
+        min-height: var(--hero-scene-height);
+    }
+}
+
+/* ======================= Desktop: laptop tertutup & transisi keluar ======================= */
+
+@media (min-width: 1025px) {
+    /*
+     * Di akhir hero, laptop yang sudah tertutup turun sedikit, mengecil, lalu memudar.
+     * Opacity dipasang pada bagian-bagiannya (bukan .device-body) agar efek 3D tutup
+     * laptop tidak "rata" (opacity < 1 pada induk 3D memaksa transform-style: flat).
+     */
+    .landing-hero .hero-product .device-body {
+        translate: 0 calc(var(--device-fade, 0) * 56px);
+        scale: calc(1 - (var(--device-fade, 0) * .06));
+    }
+
+    .landing-hero .hero-product .device-lid,
+    .landing-hero .hero-product .device-hinge,
+    .landing-hero .hero-product .device-base {
+        opacity: calc(1 - var(--device-fade, 0));
+    }
+
+    .landing-hero .hero-product .float-chip {
+        opacity: calc(var(--laptop-screen-opacity, 0) * (1 - var(--device-fade, 0)));
+    }
+
+    /* Teks penutup muncul di tengah layar: dari blur ke tajam, lalu naik keluar. */
+    .landing-page .landing-hero .hero-scene .hero-followup-copy {
+        top: 46%;
+        clip-path: none;
+        filter: blur(calc((1 - var(--hero-followup-progress, 0)) * 8px));
+        transform:
+            translate(-50%, calc(-50% + var(--hero-followup-y, 12px)))
+            scale(calc(.94 + (var(--hero-followup-progress, 0) * .06)));
+    }
+}
+
+/* Alas laptop tetap perak di tema gelap (sebelumnya biru navy). */
+:root[data-theme="dark"] .landing-hero .hero-product .device-base {
+    border: 0;
+    background: linear-gradient(180deg, #b8bcc4 0%, #8e939b 50%, #5d6169 100%);
+    box-shadow: inset 0 1px 0 #e5e7eb, 0 22px 34px -10px rgba(0, 0, 0, .5);
+}
+
+:root[data-theme="dark"] .landing-hero .hero-product .device-hinge {
+    background: linear-gradient(180deg, #1b1c20, #4b4e55);
+}
+
+@media (prefers-color-scheme: dark) {
+    :root[data-theme="system"] .landing-hero .hero-product .device-base {
+        border: 0;
+        background: linear-gradient(180deg, #b8bcc4 0%, #8e939b 50%, #5d6169 100%);
+        box-shadow: inset 0 1px 0 #e5e7eb, 0 22px 34px -10px rgba(0, 0, 0, .5);
+    }
+
+    :root[data-theme="system"] .landing-hero .hero-product .device-hinge {
+        background: linear-gradient(180deg, #1b1c20, #4b4e55);
+    }
+}
+
+/* ======================= Desktop: laptop selalu proporsional ======================= */
+
+/*
+ * Layar laptop dikunci 16:10 dan lebarnya dibatasi tinggi layar browser, sehingga
+ * pada layar pendek (mis. zoom 100% dengan scaling Windows 125%) laptop tidak lagi
+ * menyempit menjadi seperti tablet. Isi demo diperkecil otomatis bila tidak muat
+ * (--mock-fit dari landing-hero.js).
+ */
+@media (min-width: 1025px) {
+    .landing-hero .device-body {
+        bottom: 7%;
+        width: min(80vw, 880px, calc((100svh - var(--hero-header-height)) * 1.1));
+    }
+
+    .landing-hero .device-screen-frame {
+        height: auto;
+        min-height: 0;
+    }
+
+    .landing-hero .hero-screen {
+        height: auto;
+        aspect-ratio: 16 / 10;
+    }
+
+    .landing-hero .hero-screen .mock-window {
+        overflow: hidden;
+    }
+
+    .landing-hero .device-screen-frame .mock-content {
+        max-height: none;
+        overflow: visible;
+    }
+
+    .landing-hero .hero-screen .mock-content,
+    .landing-hero .hero-screen .mock-scroll-summary {
+        zoom: var(--mock-fit, 1);
+    }
+}

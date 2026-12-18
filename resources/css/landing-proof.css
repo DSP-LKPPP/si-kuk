@@ -142,3 +142,18 @@
         grid-template-columns: 1fr;
     }
 }
+
+/*
+ * Strip ini menjadi pembuka section "Cara kerja" (lihat landing-anchor.js): menu & snap
+ * berhenti di awal strip. Di desktop jaraknya ke judul "Cara kerja" dirapatkan agar
+ * strip, judul, dan kartu langkah terbaca sebagai satu layar.
+ */
+@media (min-width: 1025px) {
+    .landing-page .landing-proof {
+        padding-bottom: 26px;
+    }
+
+    .landing-page .landing-proof + .landing-story {
+        padding-top: 34px;
+    }
+}
