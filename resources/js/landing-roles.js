@@ -107,7 +107,6 @@ if (section) {
             return;
         }
 
-        switcher.setAttribute('aria-orientation', verticalLayout.matches ? 'vertical' : 'horizontal');
         switcher.style.setProperty('--indicator-x', `${tab.offsetLeft}px`);
         switcher.style.setProperty('--indicator-y', `${tab.offsetTop}px`);
         switcher.style.setProperty('--indicator-width', `${tab.offsetWidth}px`);

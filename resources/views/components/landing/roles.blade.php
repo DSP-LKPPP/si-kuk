@@ -81,7 +81,7 @@
 
         <div class="roles-body" data-roles-body>
             <div class="roles-switch-wrap">
-                <div class="roles-switch" role="tablist" aria-label="Pilih peran pengisi kuesioner" aria-orientation="horizontal" data-roles-switch>
+                <div class="roles-switch" role="tablist" aria-label="Pilih peran pengisi kuesioner" aria-orientation="vertical" data-roles-switch>
                     <span class="roles-switch-indicator" aria-hidden="true"></span>
                     @foreach($roles as $index => $role)
                         <button type="button" class="roles-tab{{ $index === 0 ? ' is-active' : '' }}" role="tab" id="roles-tab-{{ $role['key'] }}" aria-controls="roles-panel-{{ $role['key'] }}" aria-selected="{{ $index === 0 ? 'true' : 'false' }}" tabindex="{{ $index === 0 ? '0' : '-1' }}" data-roles-tab>

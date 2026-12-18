@@ -1,6 +1,6 @@
 {
   "resources/css/app.css": {
-    "file": "assets/app-E8DWlQVZ.css",
+    "file": "assets/app-BKkVrPuS.css",
     "name": "app",
     "names": [
       "app.css"
@@ -33,12 +33,12 @@
     ]
   },
   "resources/js/landing-hero.js": {
-    "file": "assets/landing-hero-DWLDmaUS.js",
+    "file": "assets/landing-hero-D8zxpyuE.js",
     "name": "landing-hero",
     "src": "resources/js/landing-hero.js",
     "isEntry": true,
     "css": [
-      "assets/landing-hero-BTAaf9xO.css"
+      "assets/landing-hero-BmkgZWht.css"
     ]
   }
 }

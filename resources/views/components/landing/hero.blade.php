@@ -30,31 +30,60 @@
                                 <strong>KUK</strong>
                                 <span>PORTAL KUESIONER LKPP</span>
                             </div>
-                            <div class="mock-window" aria-hidden="true" inert>
-                                <div class="mock-window-bar"><div class="window-dots"><i></i><i></i><i></i></div><span>Portal KUK <b>•</b> Pratinjau</span><span class="mock-lock">⌑ Aman</span></div>
-                                <div class="mock-content" id="mockFormPreview" aria-hidden="true" inert>
-                                    <div class="mock-kicker"><span class="mock-brand-mark">K</span><span>UJI KOMPETENSI <small>KUESIONER EVALUASI</small></span><span class="mock-step">01 / 03</span></div>
-                                    <div class="mock-progress"><span></span></div>
-                                    <h3 id="mockQuestionTitle" tabindex="-1" aria-live="polite">Bagaimana pengalaman Anda selama kegiatan?</h3>
-                                    <p id="mockQuestionDesc">Pilih jawaban yang paling sesuai dengan pengalaman Anda.</p>
-                                    <div class="mock-answers" id="mockAnswers">
-                                        <button type="button" class="mock-answer selected" data-answer="Sangat baik" aria-pressed="true"><span class="answer-radio"></span> Sangat baik <span class="answer-check" aria-hidden="true">✓</span></button>
-                                        <button type="button" class="mock-answer" data-answer="Baik" aria-pressed="false"><span class="answer-radio"></span> Baik <span class="answer-check" aria-hidden="true">✓</span></button>
-                                        <button type="button" class="mock-answer" data-answer="Cukup" aria-pressed="false"><span class="answer-radio"></span> Cukup <span class="answer-check" aria-hidden="true">✓</span></button>
+                            {{-- Layar perangkat: sama dengan perangkat di section Peran (laptop / tablet / ponsel). --}}
+                            <div class="hero-screen">
+                                <div class="hero-os" aria-hidden="true">
+                                    <span class="hero-os-wallpaper"></span>
+                                    <div class="hero-os-menubar">
+                                        <span><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 21 7v10l-9 5-9-5V7l9-5Z"/></svg><b>Peramban</b><span>Berkas</span><span>Edit</span><span>Tampilan</span><span class="hero-os-extra">Riwayat</span><span class="hero-os-extra">Jendela</span></span>
+                                        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M2 9a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16a5 5 0 0 1 6 0M12 19.5h.01"/></svg><i class="hero-os-battery"><i></i></i><span data-hero-clock>Rab 17 Des 09.41</span></span>
                                     </div>
-                                    <div class="mock-submit-row"><span><span class="mock-secure-dot"></span> Demo interaktif</span><div class="mock-submit-actions"><button type="button" class="mock-repeat" id="mockRepeat" hidden>Ulangi <span aria-hidden="true">↻</span></button><button type="button" id="mockNext">Lanjut <span aria-hidden="true">→</span></button></div></div>
+                                    <div class="hero-os-statusbar">
+                                        <span data-hero-time>09.41</span>
+                                        <span>
+                                            <svg class="hero-os-signal" viewBox="0 0 18 12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>
+                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M2 9a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16a5 5 0 0 1 6 0M12 19.5h.01"/></svg>
+                                            <i class="hero-os-battery"><i></i></i>
+                                        </span>
+                                    </div>
+                                    <span class="hero-os-notch"><i></i></span>
+                                    <span class="hero-os-island"></span>
+                                    <div class="hero-os-dock">
+                                        <span class="mac-app-icon" style="--from:#60a5fa;--to:#1d4ed8"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg></span>
+                                        <span class="mac-app-icon" style="--from:#7dd3fc;--to:#2563eb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm3.5-12.5-2 5-5 2 2-5 5-2Z"/></svg></span>
+                                        <span class="mac-app-icon is-running" style="--from:#3b82f6;--to:#0d3c9e"><b>K</b></span>
+                                        <span class="mac-app-icon" style="--from:#86efac;--to:#16a34a"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4V5Z"/></svg></span>
+                                        <span class="mac-app-icon" style="--from:#fda4af;--to:#e11d48"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16v14H4zM4 10h16M8 3v4m8-4v4"/></svg></span>
+                                        <span class="mac-app-icon" style="--from:#d1d5db;--to:#4b5563"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm0-12v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1"/></svg></span>
+                                    </div>
+                                    <span class="hero-os-home"></span>
                                 </div>
-                                <div class="mock-scroll-summary" id="mockScrollSummary" aria-hidden="true" inert>
-                                    <span class="summary-success-mark" aria-hidden="true">
-                                        <svg viewBox="0 0 24 24" fill="none"><path d="m5 12.5 4.2 4.2L19 7" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                                    </span>
-                                    <span class="summary-eyebrow">DEMO SELESAI</span>
-                                    <h3 id="mockSuccessTitle" tabindex="-1">Terima kasih sudah mencoba.</h3>
-                                    <p>Begitulah masukan membantu layanan terus berkembang.</p>
-                                    <div class="summary-progress"><span></span></div>
-                                    <div class="summary-metrics"><span><strong>03</strong><small>Pertanyaan demo</small></span><span><strong>0</strong><small>Data dikirim</small></span></div>
-                                    <div class="summary-bars" aria-hidden="true"><i style="--bar-height:18px;--bar-delay:40ms"></i><i style="--bar-height:27px;--bar-delay:90ms"></i><i style="--bar-height:21px;--bar-delay:140ms"></i><i style="--bar-height:35px;--bar-delay:190ms"></i><i style="--bar-height:25px;--bar-delay:240ms"></i><i style="--bar-height:31px;--bar-delay:290ms"></i><i style="--bar-height:38px;--bar-delay:340ms"></i></div>
-                                    <button type="button" class="summary-reset" id="mockResetSuccess">Coba lagi <span aria-hidden="true">↻</span></button>
+                                <div class="mock-window" aria-hidden="true" inert>
+                                    <div class="mock-window-bar"><div class="window-dots"><i></i><i></i><i></i></div><span>Portal KUK <b>•</b> Pratinjau</span><span class="mock-lock">⌑ Aman</span></div>
+                                    <div class="mock-content" id="mockFormPreview" aria-hidden="true" inert>
+                                        <div class="mock-kicker"><span class="mock-brand-mark">K</span><span>UJI KOMPETENSI <small>KUESIONER EVALUASI</small></span><span class="mock-step">01 / 03</span></div>
+                                        <div class="mock-progress"><span></span></div>
+                                        <h3 id="mockQuestionTitle" tabindex="-1" aria-live="polite">Bagaimana pengalaman Anda selama kegiatan?</h3>
+                                        <p id="mockQuestionDesc">Pilih jawaban yang paling sesuai dengan pengalaman Anda.</p>
+                                        <div class="mock-answers" id="mockAnswers">
+                                            <button type="button" class="mock-answer selected" data-answer="Sangat baik" aria-pressed="true"><span class="answer-radio"></span> Sangat baik <span class="answer-check" aria-hidden="true">✓</span></button>
+                                            <button type="button" class="mock-answer" data-answer="Baik" aria-pressed="false"><span class="answer-radio"></span> Baik <span class="answer-check" aria-hidden="true">✓</span></button>
+                                            <button type="button" class="mock-answer" data-answer="Cukup" aria-pressed="false"><span class="answer-radio"></span> Cukup <span class="answer-check" aria-hidden="true">✓</span></button>
+                                        </div>
+                                        <div class="mock-submit-row"><span><span class="mock-secure-dot"></span> Demo interaktif</span><div class="mock-submit-actions"><button type="button" class="mock-repeat" id="mockRepeat" hidden>Ulangi <span aria-hidden="true">↻</span></button><button type="button" id="mockNext">Lanjut <span aria-hidden="true">→</span></button></div></div>
+                                    </div>
+                                    <div class="mock-scroll-summary" id="mockScrollSummary" aria-hidden="true" inert>
+                                        <span class="summary-success-mark" aria-hidden="true">
+                                            <svg viewBox="0 0 24 24" fill="none"><path d="m5 12.5 4.2 4.2L19 7" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                                        </span>
+                                        <span class="summary-eyebrow">DEMO SELESAI</span>
+                                        <h3 id="mockSuccessTitle" tabindex="-1">Terima kasih sudah mencoba.</h3>
+                                        <p>Begitulah masukan membantu layanan terus berkembang.</p>
+                                        <div class="summary-progress"><span></span></div>
+                                        <div class="summary-metrics"><span><strong>03</strong><small>Pertanyaan demo</small></span><span><strong>0</strong><small>Data dikirim</small></span></div>
+                                        <div class="summary-bars" aria-hidden="true"><i style="--bar-height:18px;--bar-delay:40ms"></i><i style="--bar-height:27px;--bar-delay:90ms"></i><i style="--bar-height:21px;--bar-delay:140ms"></i><i style="--bar-height:35px;--bar-delay:190ms"></i><i style="--bar-height:25px;--bar-delay:240ms"></i><i style="--bar-height:31px;--bar-delay:290ms"></i><i style="--bar-height:38px;--bar-delay:340ms"></i></div>
+                                        <button type="button" class="summary-reset" id="mockResetSuccess">Coba lagi <span aria-hidden="true">↻</span></button>
+                                    </div>
                                 </div>
                             </div>
                         </div>

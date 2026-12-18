@@ -1,4 +1,5 @@
 import '../css/landing-hero.css';
+import '../css/landing-hero-device.css';
 import '../css/landing-proof.css';
 import './landing-nav.js';
 import './landing-story.js';
@@ -193,4 +194,27 @@ if (stage) {
     mobileDevice.addEventListener('change', requestLaptopUpdate);
     compactMobile.addEventListener('change', requestLaptopUpdate);
     updateLaptop();
+}
+
+/* Jam sungguhan di menu bar (laptop) dan status bar (tablet/ponsel) perangkat hero. */
+const heroClock = document.querySelector('[data-hero-clock]');
+const heroTime = document.querySelector('[data-hero-time]');
+
+if (heroClock || heroTime) {
+    const updateHeroClock = () => {
+        const now = new Date();
+        const time = new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digit' }).format(now);
+
+        if (heroClock) {
+            const date = new Intl.DateTimeFormat('id-ID', { weekday: 'short', day: 'numeric', month: 'short' }).format(now);
+            heroClock.textContent = `${date} ${time}`;
+        }
+
+        if (heroTime) {
+            heroTime.textContent = time;
+        }
+    };
+
+    updateHeroClock();
+    window.setInterval(updateHeroClock, 30000);
 }

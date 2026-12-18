@@ -1,0 +1,550 @@
+/*
+ * Perangkat & latar hero, diseragamkan dengan perangkat di section "Satu platform, lima peran":
+ * - Desktop (>= 1025px) : laptop dengan bezel grafit, notch, menu bar, wallpaper, dock, alas perak.
+ * - Tablet (701–1024px) : bingkai ala iPad, status bar, garis home.
+ * - Ponsel (<= 700px)   : bingkai ala iPhone, Dynamic Island, status bar, garis home.
+ *
+ * Hanya mengubah tampilan; ukuran frame & animasi tutup laptop tetap dari landing-hero.css/JS.
+ * Lapisan OS ikut memudar bersama layar lewat --laptop-screen-opacity.
+ */
+
+/* ======================= Latar hero ======================= */
+
+.landing-page .landing-hero::before {
+    inset: 0;
+    border: 0;
+    border-radius: 0;
+    background:
+        radial-gradient(36% 30% at 50% 64%, #3b82f62e, transparent 70%),
+        radial-gradient(28% 26% at 18% 74%, #a78bfa24, transparent 70%),
+        radial-gradient(30% 26% at 84% 36%, #2dd4bf1f, transparent 70%),
+        linear-gradient(180deg, #f9fbff 0%, #f2f6fd 100%);
+}
+
+/* Pola titik halus yang memudar ke tepi. */
+.landing-hero .hero-scene::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background-image: radial-gradient(color-mix(in srgb, var(--brand) 16%, transparent) 1px, transparent 1.4px);
+    background-size: 24px 24px;
+    mask-image: radial-gradient(ellipse 60% 55% at 50% 58%, #000 10%, transparent 75%);
+    opacity: .6;
+    pointer-events: none;
+}
+
+/* Cincin elips putus-putus diganti cahaya sorot lembut di bawah perangkat. */
+.landing-hero .hero-orbit {
+    display: none;
+}
+
+.landing-page .landing-hero .product-glow {
+    background: radial-gradient(ellipse at 50% 55%, #3b82f640 0%, #60a5fa1f 40%, transparent 70%);
+    filter: blur(24px);
+}
+
+/* ======================= Layar & lapisan OS ======================= */
+
+.landing-hero .hero-screen {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    height: 100%;
+    overflow: hidden;
+    border-radius: 9px;
+    container-type: inline-size;
+    isolation: isolate;
+}
+
+.hero-os {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    opacity: var(--laptop-screen-opacity, 0);
+    pointer-events: none;
+}
+
+.hero-os-wallpaper {
+    position: absolute;
+    inset: -10%;
+    background:
+        radial-gradient(40% 50% at 20% 25%, #60a5fa 0%, transparent 70%),
+        radial-gradient(45% 55% at 85% 20%, #a78bfa 0%, transparent 70%),
+        radial-gradient(50% 60% at 70% 90%, #2dd4bf 0%, transparent 70%),
+        radial-gradient(45% 50% at 10% 90%, #f472b6 0%, transparent 70%),
+        linear-gradient(135deg, #1e3a8a, #312e81 50%, #0f766e);
+    filter: saturate(1.15);
+    animation: hero-wallpaper 24s ease-in-out infinite alternate;
+}
+
+@keyframes hero-wallpaper {
+    from { transform: scale(1) rotate(0deg); }
+    to { transform: scale(1.08) rotate(3deg); }
+}
+
+.landing-hero .hero-screen .mock-window {
+    position: relative;
+    z-index: 1;
+    flex: 1 1 auto;
+    width: auto;
+    min-height: 0;
+}
+
+/* Tombol jendela berwarna seperti peramban sungguhan. */
+.landing-hero .window-dots i:nth-child(1) { background: #ff5f57; }
+.landing-hero .window-dots i:nth-child(2) { background: #febc2e; }
+.landing-hero .window-dots i:nth-child(3) { background: #28c840; }
+
+/* Menu bar (laptop) */
+.hero-os-menubar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 2.6cqw;
+    padding: 0 1.6cqw;
+    background: #ffffff2e;
+    backdrop-filter: blur(14px);
+    color: #fff;
+    font-size: 1.15cqw;
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+.hero-os-menubar > span {
+    display: flex;
+    align-items: center;
+    gap: 1.5cqw;
+}
+
+.hero-os-menubar b {
+    font-weight: 750;
+}
+
+.hero-os-menubar svg {
+    width: 1.35cqw;
+    height: 1.35cqw;
+}
+
+.hero-os-battery {
+    position: relative;
+    display: inline-block;
+    width: 2.2cqw;
+    height: 1.05cqw;
+    border: .12cqw solid currentColor;
+    border-radius: .3cqw;
+}
+
+.hero-os-battery::after {
+    content: "";
+    position: absolute;
+    top: 25%;
+    right: -.35cqw;
+    width: .2cqw;
+    height: 50%;
+    border-radius: 0 .1cqw .1cqw 0;
+    background: currentColor;
+}
+
+.hero-os-battery > i {
+    position: absolute;
+    inset: .12cqw;
+    width: 72%;
+    border-radius: .15cqw;
+    background: currentColor;
+}
+
+/* Poni kamera (laptop) */
+.hero-os-notch {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    z-index: 3;
+    display: grid;
+    place-items: center;
+    width: 13cqw;
+    height: 2.6cqw;
+    border-radius: 0 0 1.1cqw 1.1cqw;
+    background: #0a0a0c;
+    transform: translateX(-50%);
+}
+
+.hero-os-notch i {
+    width: .8cqw;
+    height: .8cqw;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #3b4b6b, #0b0f18 70%);
+}
+
+/* Dock (laptop) */
+.hero-os-dock {
+    position: absolute;
+    left: 50%;
+    bottom: .9cqw;
+    display: flex;
+    align-items: flex-end;
+    gap: .7cqw;
+    padding: .6cqw;
+    border: .08cqw solid #ffffff40;
+    border-radius: 1.6cqw;
+    background: #ffffff33;
+    backdrop-filter: blur(16px) saturate(1.6);
+    transform: translateX(-50%);
+}
+
+.hero-os-dock .mac-app-icon {
+    position: relative;
+    width: 4.2cqw;
+    height: 4.2cqw;
+}
+
+.hero-os-dock .mac-app-icon.is-running::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    bottom: -.5cqw;
+    width: .4cqw;
+    height: .4cqw;
+    border-radius: 50%;
+    background: #fff;
+    opacity: .9;
+    transform: translateX(-50%);
+}
+
+/* Elemen tablet/ponsel disembunyikan di laptop. */
+.hero-os-statusbar,
+.hero-os-island,
+.hero-os-home {
+    display: none;
+}
+
+/* ======================= Laptop (>= 1025px) ======================= */
+
+@media (min-width: 1025px) {
+    .landing-hero .device-screen-frame {
+        padding: 1.6% 1.6% 2.2%;
+        border: 0;
+        border-radius: 22px 22px 8px 8px;
+        background: linear-gradient(180deg, #2b2d33, #0f1013 8%);
+        box-shadow:
+            0 0 0 1.5px #a7abb3,
+            0 0 0 3px #5d6169,
+            0 30px 60px -28px rgba(15, 23, 42, .5);
+    }
+
+    .landing-hero .device-camera {
+        display: none;
+    }
+
+    /* Sisi belakang tutup (saat laptop tertutup): grafit dengan kilau lembut. */
+    .landing-hero .device-lid-cover {
+        inset: 1.6% 1.6% 2.2%;
+        border: 0;
+        border-radius: 9px;
+        background:
+            radial-gradient(ellipse at 50% 45%, #3a3d44 0, transparent 60%),
+            linear-gradient(145deg, #26282d, #121316);
+        box-shadow: inset 0 1px #ffffff14;
+    }
+
+    .landing-hero .hero-screen .mock-window {
+        margin: 3.8cqw 3.4cqw 6.6cqw;
+        border: 0;
+        border-radius: 1.2cqw;
+        box-shadow:
+            0 0 0 .08cqw #00000040,
+            0 2.4cqw 5cqw -1cqw #0000008c;
+    }
+
+    .landing-hero .device-screen-frame .mock-content {
+        margin-top: 16px;
+        margin-bottom: 18px;
+    }
+
+    .landing-hero .device-hinge {
+        background: linear-gradient(180deg, #1b1c20, #4b4e55);
+    }
+
+    .landing-hero .hero-product .device-base {
+        border: 0;
+        background: linear-gradient(180deg, #e5e7eb 0%, #c4c8ce 45%, #8e939b 100%);
+        box-shadow: inset 0 1px 0 #fff, 0 22px 34px -10px rgba(15, 23, 42, .3);
+    }
+
+    .landing-hero .hero-product .device-base::after {
+        border: 0;
+        background: linear-gradient(180deg, #a3a8b0, #c9cdd3);
+    }
+}
+
+/* ======================= Tablet & ponsel (<= 1024px) ======================= */
+
+@media (max-width: 1024px) {
+    .hero-os-menubar,
+    .hero-os-notch,
+    .hero-os-dock {
+        display: none;
+    }
+
+    /* Status bar menyatu dengan halaman, seperti aplikasi layar penuh. */
+    .hero-os-statusbar {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        z-index: 2;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        background: var(--paper);
+        color: var(--ink);
+        font-weight: 650;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .hero-os-statusbar > span:last-child {
+        display: flex;
+        align-items: center;
+    }
+
+    .hero-os-home {
+        position: absolute;
+        left: 50%;
+        z-index: 4;
+        display: block;
+        border-radius: 99px;
+        background: #0f172a;
+        opacity: .5;
+        transform: translateX(-50%);
+    }
+
+    .landing-hero .hero-screen .mock-window {
+        border: 0;
+        border-radius: 0;
+        box-shadow: none;
+    }
+
+    .landing-hero .device-screen-frame::before,
+    .landing-hero .device-screen-frame::after {
+        background: linear-gradient(90deg, #8b9098, #c3c7cd);
+    }
+}
+
+/* ---------- Tablet (701–1024px): ala iPad ---------- */
+
+@media (min-width: 701px) and (max-width: 1024px) {
+    .landing-hero .device-screen-frame {
+        padding: 2.2%;
+        border: 0;
+        border-radius: 36px;
+        background: linear-gradient(145deg, #2b2d33, #0d0e11);
+        box-shadow:
+            0 0 0 1.5px #b9bdc4,
+            0 0 0 3.5px #6b7078,
+            0 32px 60px -26px rgba(15, 23, 42, .5);
+    }
+
+    /* iPad tidak punya tombol di sisi kiri/kanan. */
+    .landing-hero .device-screen-frame::before,
+    .landing-hero .device-screen-frame::after {
+        display: none;
+    }
+
+    .landing-hero .device-camera {
+        top: 1%;
+        width: 7px;
+        height: 7px;
+        border: 0;
+        background: radial-gradient(circle at 35% 35%, #3b4b6b, #0b0f18 70%);
+    }
+
+    .landing-hero .device-lid-cover {
+        inset: 2.2%;
+        border: 0;
+        border-radius: 18px;
+    }
+
+    .landing-hero .hero-screen {
+        border-radius: 18px;
+    }
+
+    .hero-os-statusbar {
+        height: 3.6cqw;
+        padding: 0 3cqw;
+        font-size: 1.6cqw;
+    }
+
+    .hero-os-statusbar > span:last-child {
+        gap: 1cqw;
+    }
+
+    .hero-os-statusbar svg {
+        width: 2cqw;
+        height: 2cqw;
+    }
+
+    .hero-os-statusbar .hero-os-battery {
+        width: 3.2cqw;
+        height: 1.5cqw;
+    }
+
+    .landing-hero .hero-screen .mock-window {
+        margin-top: 3.6cqw;
+    }
+
+    .hero-os-home {
+        bottom: 1cqw;
+        width: 24cqw;
+        height: .75cqw;
+    }
+}
+
+/* ---------- Ponsel (<= 700px): ala iPhone ---------- */
+
+@media (max-width: 700px) {
+    .landing-hero .device-screen-frame {
+        padding: 8px;
+        border: 0;
+        border-radius: 46px;
+        background: linear-gradient(145deg, #2b2d33, #0d0e11);
+        box-shadow:
+            0 0 0 1.5px #b9bdc4,
+            0 0 0 3.5px #6b7078,
+            0 32px 56px -24px rgba(15, 23, 42, .55);
+    }
+
+    /* Tombol samping: volume di kiri, daya di kanan. */
+    .landing-hero .device-screen-frame::before {
+        left: -6px;
+        width: 4px;
+        box-shadow: 0 44px 0 #9ca1a9;
+    }
+
+    .landing-hero .device-screen-frame::after {
+        right: -6px;
+        width: 4px;
+        background: linear-gradient(270deg, #8b9098, #c3c7cd);
+    }
+
+    .landing-hero .device-camera {
+        display: none;
+    }
+
+    .landing-hero .device-lid-cover {
+        inset: 8px;
+        border: 0;
+        border-radius: 38px;
+    }
+
+    .landing-hero .hero-screen {
+        border-radius: 38px;
+    }
+
+    .hero-os-island {
+        position: absolute;
+        top: 9px;
+        left: 50%;
+        z-index: 3;
+        display: block;
+        width: 31%;
+        height: 24px;
+        border-radius: 20px;
+        background: #000;
+        transform: translateX(-50%);
+    }
+
+    .hero-os-statusbar {
+        height: 42px;
+        padding: 3px 24px 0 30px;
+        font-size: 12.5px;
+    }
+
+    .hero-os-statusbar > span:last-child {
+        gap: 5px;
+    }
+
+    .hero-os-statusbar svg {
+        width: 14px;
+        height: 14px;
+    }
+
+    .hero-os-statusbar .hero-os-signal {
+        width: 15px;
+        height: 10px;
+    }
+
+    .hero-os-statusbar .hero-os-battery {
+        width: 21px;
+        height: 10px;
+        border-width: 1.2px;
+        border-radius: 3px;
+    }
+
+    .hero-os-statusbar .hero-os-battery > i {
+        inset: 1.2px;
+    }
+
+    .hero-os-statusbar .hero-os-battery::after {
+        right: -3.5px;
+        width: 2px;
+    }
+
+    .landing-hero .hero-screen .mock-window {
+        margin-top: 42px;
+        padding-bottom: 14px;
+    }
+
+    .hero-os-home {
+        bottom: 6px;
+        width: 34%;
+        height: 5px;
+    }
+}
+
+/* ======================= Tema gelap ======================= */
+
+:root[data-theme="dark"] .landing-page .landing-hero::before {
+    background:
+        radial-gradient(36% 30% at 50% 64%, #3b82f633, transparent 70%),
+        radial-gradient(28% 26% at 18% 74%, #a78bfa1f, transparent 70%),
+        radial-gradient(30% 26% at 84% 36%, #2dd4bf1a, transparent 70%),
+        linear-gradient(180deg, #0c1422 0%, #0e1828 100%);
+}
+
+:root[data-theme="dark"] .landing-page .landing-hero .product-glow {
+    background: radial-gradient(ellipse at 50% 55%, #3b82f64d 0%, #1e3a8a26 40%, transparent 70%);
+}
+
+:root[data-theme="dark"] .hero-os-home {
+    background: #e5e7eb;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root[data-theme="system"] .landing-page .landing-hero::before {
+        background:
+            radial-gradient(36% 30% at 50% 64%, #3b82f633, transparent 70%),
+            radial-gradient(28% 26% at 18% 74%, #a78bfa1f, transparent 70%),
+            radial-gradient(30% 26% at 84% 36%, #2dd4bf1a, transparent 70%),
+            linear-gradient(180deg, #0c1422 0%, #0e1828 100%);
+    }
+
+    :root[data-theme="system"] .landing-page .landing-hero .product-glow {
+        background: radial-gradient(ellipse at 50% 55%, #3b82f64d 0%, #1e3a8a26 40%, transparent 70%);
+    }
+
+    :root[data-theme="system"] .hero-os-home {
+        background: #e5e7eb;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .hero-os-wallpaper {
+        animation: none;
+    }
+}
