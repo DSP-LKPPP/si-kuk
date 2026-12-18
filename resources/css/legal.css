@@ -1,0 +1,1759 @@
+/*
+ * Halaman Syarat & Ketentuan dan Kebijakan Privasi.
+ *
+ * Satu layar penuh tanpa scroll halaman: topbar (sama dengan landing page),
+ * kolom ringkasan di kiri, dan panel dokumen yang digulir di dalamnya.
+ * Scrollbar bawaan disembunyikan dan diganti rel kustom (legal.js): titik per bagian,
+ * thumb bernomor yang bisa diseret, dan gelembung judul bagian saat digeser.
+ */
+
+:root {
+    --ink: #172b4d;
+    --muted: #66758b;
+    --line: #e4eaf2;
+    --paper: #fff;
+    --canvas: #f6f8fc;
+    --brand: #155eef;
+    --brand-dark: #1248b8;
+    --brand-soft: #edf4ff;
+    --green: #087443;
+    --green-soft: #eaf8f0;
+    --shadow: 0 12px 32px rgba(25, 48, 85, .055);
+    --ease: cubic-bezier(.22, .8, .24, 1);
+    --topbar-height: 72px;
+    color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+    color-scheme: dark;
+    --ink: #e6edf7;
+    --muted: #a0aec2;
+    --line: #2a374b;
+    --paper: #151e2d;
+    --canvas: #0c1422;
+    --brand: #80aaff;
+    --brand-dark: #a1beff;
+    --brand-soft: #1b2d4a;
+    --green: #68d5a0;
+    --green-soft: #15382e;
+    --shadow: 0 12px 32px rgba(0, 0, 0, .25);
+}
+
+@media (prefers-color-scheme: dark) {
+    :root[data-theme="system"] {
+        color-scheme: dark;
+        --ink: #e6edf7;
+        --muted: #a0aec2;
+        --line: #2a374b;
+        --paper: #151e2d;
+        --canvas: #0c1422;
+        --brand: #80aaff;
+        --brand-dark: #a1beff;
+        --brand-soft: #1b2d4a;
+        --green: #68d5a0;
+        --green-soft: #15382e;
+        --shadow: 0 12px 32px rgba(0, 0, 0, .25);
+    }
+}
+
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+html,
+body {
+    height: 100%;
+}
+
+body.legal-page {
+    display: flex;
+    flex-direction: column;
+    height: 100svh;
+    margin: 0;
+    overflow: hidden;
+    background: var(--canvas);
+    color: var(--ink);
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 14px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+}
+
+/* Latar: aurora lembut + pola titik, senada dengan hero landing page. */
+body.legal-page::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background:
+        radial-gradient(ellipse 60% 55% at 70% 55%, transparent 0, var(--canvas) 75%),
+        radial-gradient(color-mix(in srgb, var(--brand) 14%, transparent) 1px, transparent 1.4px) 0 0 / 24px 24px,
+        radial-gradient(34% 30% at 72% 60%, #3b82f624, transparent 70%),
+        radial-gradient(28% 26% at 12% 80%, #a78bfa1c, transparent 70%),
+        var(--canvas);
+    pointer-events: none;
+}
+
+a {
+    color: inherit;
+    text-decoration: none;
+}
+
+button {
+    font: inherit;
+    cursor: pointer;
+}
+
+svg {
+    display: block;
+    flex: none;
+}
+
+.legal-visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+/* ======================= Topbar (sama dengan landing) ======================= */
+
+.legal-topbar {
+    position: relative;
+    z-index: 30;
+    flex: none;
+    border-bottom: 1px solid color-mix(in srgb, var(--line) 85%, transparent);
+    background: color-mix(in srgb, var(--paper) 80%, transparent);
+    box-shadow: 0 14px 34px -26px rgba(23, 43, 77, .3);
+    backdrop-filter: blur(18px) saturate(1.6);
+}
+
+.legal-topbar-inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    width: min(1180px, 100% - 44px);
+    min-height: var(--topbar-height);
+    margin-inline: auto;
+}
+
+.legal-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 11px;
+    min-width: max-content;
+}
+
+.legal-brand-mark {
+    display: grid;
+    place-items: center;
+    width: 42px;
+    height: 42px;
+    border-radius: 14px;
+    background: linear-gradient(145deg, #2168e9, #0d3c9e);
+    box-shadow: 0 6px 15px #155eef2b;
+    color: #fff;
+    font-size: 13px;
+    font-weight: 850;
+    letter-spacing: -1.5px;
+    transition: transform .5s var(--ease), box-shadow .5s ease;
+}
+
+.legal-brand:hover .legal-brand-mark {
+    transform: rotate(-8deg) scale(1.04);
+    box-shadow: 0 10px 22px #155eef3d;
+}
+
+.legal-brand-copy {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.15;
+}
+
+.legal-brand-copy strong {
+    font-size: 15px;
+    letter-spacing: .01em;
+}
+
+.legal-brand-copy span {
+    margin-top: 4px;
+    color: var(--muted);
+    font-size: 11px;
+}
+
+.legal-nav {
+    display: flex;
+    gap: 2px;
+    padding: 5px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--paper) 65%, transparent);
+}
+
+.legal-nav a {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 9px 15px;
+    border-radius: 999px;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 650;
+    transition: color .3s ease, background-color .3s ease, box-shadow .3s ease;
+}
+
+.legal-nav a svg {
+    width: 15px;
+    height: 15px;
+    opacity: .65;
+}
+
+.legal-nav a:hover {
+    background: var(--paper);
+    box-shadow: 0 1px 3px #172b4d14, 0 0 0 1px var(--line);
+    color: var(--brand);
+}
+
+.legal-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.legal-signin {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 42px;
+    padding: 0 15px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 700;
+    transition: background-color .3s ease, color .3s ease;
+}
+
+.legal-signin svg {
+    width: 16px;
+    height: 16px;
+}
+
+.legal-signin:hover {
+    background: var(--brand-soft);
+    color: var(--brand);
+}
+
+.legal-cta {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 42px;
+    padding: 0 18px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--brand);
+    box-shadow: 0 5px 12px #155eef20;
+    color: #fff;
+    font-size: 13px;
+    font-weight: 700;
+    isolation: isolate;
+    transition: background-color .3s ease;
+}
+
+.legal-cta::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(105deg, transparent 30%, #ffffff59 50%, transparent 70%);
+    transform: translateX(-120%);
+}
+
+.legal-cta:hover {
+    background: var(--brand-dark);
+}
+
+.legal-cta:hover::after {
+    transform: translateX(120%);
+    transition: transform .8s ease;
+}
+
+/* Garis progres baca di dasar topbar. */
+.legal-topbar-progress {
+    position: absolute;
+    left: 0;
+    bottom: -1px;
+    width: 100%;
+    height: 2px;
+    background: linear-gradient(90deg, var(--brand), color-mix(in srgb, var(--brand) 40%, var(--green)));
+    transform: scaleX(var(--progress, 0));
+    transform-origin: left;
+}
+
+/* ======================= Panggung satu layar ======================= */
+
+.legal-stage {
+    display: grid;
+    flex: 1;
+    grid-template-columns: 340px minmax(0, 1fr);
+    gap: 40px;
+    width: min(1180px, 100% - 44px);
+    min-height: 0;
+    margin: 0 auto;
+    padding: 28px 0 26px;
+}
+
+/* ---------- Kolom ringkasan ---------- */
+
+.legal-intro {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: none;
+}
+
+.legal-intro::-webkit-scrollbar {
+    display: none;
+}
+
+.legal-breadcrumb {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 7px;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.legal-breadcrumb a {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--brand);
+}
+
+.legal-breadcrumb a svg {
+    width: 14px;
+    height: 14px;
+}
+
+.legal-breadcrumb a:hover {
+    text-decoration: underline;
+}
+
+.legal-breadcrumb [aria-current] {
+    color: var(--ink);
+}
+
+/* Pengalih dokumen dengan indikator yang bergeser. */
+.legal-switch {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    margin-top: 20px;
+    padding: 5px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--paper);
+    box-shadow: var(--shadow);
+}
+
+.legal-switch-indicator {
+    position: absolute;
+    top: 5px;
+    bottom: 5px;
+    left: 5px;
+    width: calc(50% - 5px);
+    border-radius: 12px;
+    background: var(--brand);
+    box-shadow: 0 8px 18px -8px color-mix(in srgb, var(--brand) 70%, transparent);
+    transition: transform .55s var(--ease);
+}
+
+.legal-switch.is-second .legal-switch-indicator {
+    transform: translateX(100%);
+}
+
+.legal-switch a {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 9px 8px;
+    border-radius: 12px;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 750;
+    text-align: center;
+    transition: color .3s ease;
+}
+
+.legal-switch a svg {
+    width: 15px;
+    height: 15px;
+}
+
+.legal-switch a:hover {
+    color: var(--ink);
+}
+
+.legal-switch a.is-active {
+    color: #fff;
+}
+
+.legal-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    margin-top: 26px;
+    color: var(--brand);
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+}
+
+.legal-title {
+    margin: 10px 0 12px;
+    font-size: clamp(30px, 3.4vw, 42px);
+    line-height: 1.06;
+    letter-spacing: -.05em;
+}
+
+.legal-lead {
+    margin: 0;
+    color: var(--muted);
+    font-size: 13.5px;
+    line-height: 1.75;
+}
+
+.legal-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin: 18px 0 22px;
+}
+
+.legal-meta span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--paper);
+    color: var(--muted);
+    font-size: 11.5px;
+    font-weight: 650;
+}
+
+.legal-meta svg {
+    width: 13px;
+    height: 13px;
+}
+
+/* Kartu "Sedang dibaca" */
+.legal-now {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-top: auto;
+    padding: 14px;
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    background: var(--paper);
+    box-shadow: var(--shadow);
+}
+
+.legal-ring {
+    position: relative;
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 54px;
+    height: 54px;
+}
+
+.legal-ring svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    transform: rotate(-90deg);
+}
+
+.legal-ring circle {
+    fill: none;
+    stroke: var(--line);
+    stroke-width: 4;
+}
+
+.legal-ring .legal-ring-value {
+    stroke: var(--brand);
+    stroke-linecap: round;
+    stroke-dasharray: 100;
+    stroke-dashoffset: calc(100 - var(--progress-percent, 0));
+    transition: stroke-dashoffset .25s linear;
+}
+
+.legal-ring b {
+    font-size: 11.5px;
+    font-variant-numeric: tabular-nums;
+}
+
+.legal-now-copy {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.legal-now-copy small {
+    color: var(--muted);
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+}
+
+.legal-now-copy strong {
+    overflow: hidden;
+    font-size: 14.5px;
+    letter-spacing: -.01em;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.legal-now-copy strong.is-changing {
+    animation: legal-title-swap .45s var(--ease);
+}
+
+.legal-now-copy > span {
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.legal-now-copy > span b {
+    color: var(--brand);
+    font-variant-numeric: tabular-nums;
+}
+
+@keyframes legal-title-swap {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+}
+
+.legal-intro-actions {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.legal-toc-button,
+.legal-ghost-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    min-height: 46px;
+    padding: 0 16px;
+    border-radius: 14px;
+    font-size: 13px;
+    font-weight: 750;
+    transition: transform .2s ease, background-color .3s ease, border-color .3s ease, color .3s ease;
+}
+
+.legal-toc-button {
+    border: 0;
+    background: var(--ink);
+    color: var(--paper);
+}
+
+.legal-toc-button:hover {
+    background: var(--brand);
+    color: #fff;
+}
+
+.legal-toc-button kbd {
+    padding: 1px 6px;
+    border: 1px solid #ffffff4d;
+    border-radius: 6px;
+    font-family: inherit;
+    font-size: 10.5px;
+    opacity: .75;
+}
+
+.legal-ghost-button {
+    border: 1px solid var(--line);
+    background: var(--paper);
+    color: var(--ink);
+}
+
+.legal-ghost-button:hover {
+    border-color: color-mix(in srgb, var(--brand) 40%, var(--line));
+    color: var(--brand);
+}
+
+.legal-toc-button:active,
+.legal-ghost-button:active {
+    transform: scale(.97);
+}
+
+.legal-toc-button svg,
+.legal-ghost-button svg {
+    width: 17px;
+    height: 17px;
+}
+
+.legal-copy {
+    margin: 14px 0 0;
+    color: var(--muted);
+    font-size: 11px;
+}
+
+/* ---------- Pembaca dokumen ---------- */
+
+.legal-reader {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 30px;
+    gap: 12px;
+    min-height: 0;
+}
+
+.legal-panel {
+    position: relative;
+    min-height: 0;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 26px;
+    background: var(--paper);
+    box-shadow: 0 30px 60px -40px rgba(25, 48, 85, .35);
+}
+
+/* Bayangan pudar di tepi atas & bawah panel sebagai isyarat ada teks lanjutan. */
+.legal-panel::before,
+.legal-panel::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    z-index: 2;
+    height: 46px;
+    pointer-events: none;
+    transition: opacity .3s ease;
+}
+
+.legal-panel::before {
+    top: 0;
+    background: linear-gradient(var(--paper), transparent);
+    opacity: var(--fade-top, 0);
+}
+
+.legal-panel::after {
+    bottom: 0;
+    background: linear-gradient(transparent, var(--paper));
+    opacity: var(--fade-bottom, 1);
+}
+
+.legal-scroll {
+    position: relative;
+    height: 100%;
+    padding: 44px clamp(26px, 4vw, 60px) 40px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+    outline: none;
+}
+
+.legal-scroll::-webkit-scrollbar {
+    display: none;
+}
+
+.legal-lead-inline {
+    display: none;
+}
+
+/* Isi dokumen */
+.legal-article {
+    max-width: 720px;
+    counter-reset: section;
+}
+
+.legal-article section {
+    position: relative;
+    padding: 0 0 30px 58px;
+    margin-bottom: 30px;
+    border-bottom: 1px solid var(--line);
+    counter-increment: section;
+    transition: opacity .6s ease, transform .7s var(--ease);
+}
+
+.legal-article section:last-of-type {
+    margin-bottom: 0;
+    border-bottom: 0;
+}
+
+.legal-article h2 {
+    margin: 0 0 12px;
+    font-size: 19px;
+    line-height: 1.35;
+    letter-spacing: -.025em;
+}
+
+/* Nomor bagian sebagai lencana yang menyala saat bagian sedang dibaca. */
+.legal-article h2::before {
+    content: counter(section, decimal-leading-zero);
+    position: absolute;
+    top: -2px;
+    left: 0;
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 32px;
+    border: 1px solid var(--line);
+    border-radius: 11px;
+    background: var(--canvas);
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    transition: background-color .35s ease, color .35s ease, border-color .35s ease, box-shadow .35s ease;
+}
+
+.legal-article section.is-current h2::before {
+    border-color: transparent;
+    background: var(--brand);
+    box-shadow: 0 8px 18px -8px color-mix(in srgb, var(--brand) 80%, transparent);
+    color: #fff;
+}
+
+.legal-article section.is-read:not(.is-current) h2::before {
+    border-color: color-mix(in srgb, var(--brand) 30%, var(--line));
+    background: var(--brand-soft);
+    color: var(--brand);
+}
+
+.legal-article p,
+.legal-article li {
+    margin: 0;
+    color: color-mix(in srgb, var(--ink) 82%, var(--muted));
+    font-size: 14.5px;
+    line-height: 1.8;
+}
+
+.legal-article p + p,
+.legal-article p + ul,
+.legal-article ul + p {
+    margin-top: 12px;
+}
+
+.legal-article ul {
+    display: grid;
+    gap: 8px;
+    margin: 0;
+    padding-left: 20px;
+}
+
+.legal-article li::marker {
+    color: var(--brand);
+}
+
+.legal-article strong {
+    color: var(--ink);
+}
+
+.legal-article a {
+    color: var(--brand);
+    font-weight: 650;
+    text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, var(--brand) 35%, transparent);
+    text-underline-offset: 3px;
+}
+
+.legal-callout {
+    margin-top: 14px !important;
+    padding: 14px 16px;
+    border: 1px solid color-mix(in srgb, var(--brand) 25%, var(--line));
+    border-radius: 14px;
+    background: var(--brand-soft);
+    font-size: 13.5px !important;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .legal-article section.is-pending {
+        opacity: .25;
+        transform: translateY(16px);
+    }
+}
+
+/* Akhir dokumen */
+.legal-end {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    max-width: 720px;
+    margin-top: 40px;
+    padding: 32px 24px;
+    border: 1px dashed color-mix(in srgb, var(--brand) 35%, var(--line));
+    border-radius: 22px;
+    background: color-mix(in srgb, var(--brand) 4%, var(--paper));
+    text-align: center;
+}
+
+.legal-end-mark {
+    display: grid;
+    place-items: center;
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    background: var(--green-soft);
+    color: var(--green);
+}
+
+.legal-end-mark svg {
+    width: 22px;
+    height: 22px;
+}
+
+.legal-end.is-reached .legal-end-mark {
+    animation: legal-pop .6s var(--ease);
+}
+
+@keyframes legal-pop {
+    0% { transform: scale(.6); }
+    60% { transform: scale(1.12); }
+    100% { transform: none; }
+}
+
+.legal-end > strong {
+    margin-top: 14px;
+    font-size: 17px;
+    letter-spacing: -.02em;
+}
+
+.legal-end > p {
+    max-width: 420px;
+    margin: 6px 0 0;
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.legal-end-actions {
+    display: grid;
+    justify-items: center;
+    gap: 12px;
+    width: 100%;
+    margin-top: 20px;
+}
+
+.legal-next {
+    display: grid;
+    gap: 2px;
+    width: min(100%, 380px);
+    padding: 16px 18px;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    background: var(--paper);
+    text-align: left;
+    transition: border-color .3s ease, transform .3s var(--ease), box-shadow .3s ease;
+}
+
+.legal-next:hover {
+    border-color: color-mix(in srgb, var(--brand) 40%, var(--line));
+    box-shadow: 0 18px 34px -24px color-mix(in srgb, var(--brand) 70%, transparent);
+    transform: translateY(-2px);
+}
+
+.legal-next small {
+    color: var(--muted);
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+}
+
+.legal-next strong {
+    color: var(--brand);
+    font-size: 15px;
+}
+
+.legal-next > span {
+    color: var(--muted);
+    font-size: 12.5px;
+}
+
+.legal-home {
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.legal-home:hover {
+    color: var(--brand);
+}
+
+/* ======================= Scrollbar kustom ======================= */
+
+.legal-rail {
+    position: relative;
+    min-height: 0;
+    padding: 14px 0;
+    user-select: none;
+}
+
+.legal-rail-track {
+    position: relative;
+    height: 100%;
+    cursor: pointer;
+    touch-action: none;
+}
+
+/* Rel tipis dan isian progres. */
+.legal-rail-track::before,
+.legal-rail-fill {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: 2px;
+    border-radius: 2px;
+    transform: translateX(-50%);
+}
+
+.legal-rail-track::before {
+    bottom: 0;
+    background: var(--line);
+}
+
+.legal-rail-fill {
+    height: var(--fill, 0px);
+    background: linear-gradient(var(--brand), color-mix(in srgb, var(--brand) 40%, var(--green)));
+}
+
+/* Titik per bagian */
+.legal-tick {
+    position: absolute;
+    top: var(--tick-y, 0px);
+    left: 50%;
+    z-index: 1;
+    width: 12px;
+    height: 12px;
+    padding: 0;
+    border: 2px solid var(--line);
+    border-radius: 50%;
+    background: var(--paper);
+    transform: translate(-50%, -50%);
+    transition: border-color .3s ease, background-color .3s ease, transform .3s var(--ease), box-shadow .3s ease;
+}
+
+.legal-tick.is-read {
+    border-color: var(--brand);
+    background: var(--brand);
+}
+
+.legal-tick.is-current {
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand) 22%, transparent);
+    transform: translate(-50%, -50%) scale(1.25);
+}
+
+.legal-tick:hover {
+    transform: translate(-50%, -50%) scale(1.35);
+}
+
+/* Label bagian saat titik disorot. */
+.legal-tick-tip {
+    position: absolute;
+    top: 50%;
+    right: calc(100% + 12px);
+    padding: 6px 10px;
+    border-radius: 10px;
+    background: var(--ink);
+    color: var(--paper);
+    font-size: 11.5px;
+    font-weight: 650;
+    white-space: nowrap;
+    opacity: 0;
+    transform: translate(6px, -50%);
+    transition: opacity .2s ease, transform .3s var(--ease);
+    pointer-events: none;
+}
+
+.legal-tick-tip b {
+    margin-right: 6px;
+    color: color-mix(in srgb, var(--paper) 65%, var(--brand));
+}
+
+.legal-tick:hover .legal-tick-tip {
+    opacity: 1;
+    transform: translate(0, -50%);
+}
+
+/* Thumb bernomor */
+.legal-thumb {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    z-index: 2;
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: var(--thumb-h, 60px);
+    border-radius: 99px;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--brand) 80%, #60a5fa), var(--brand));
+    box-shadow: 0 10px 22px -8px color-mix(in srgb, var(--brand) 80%, transparent), inset 0 1px 0 #ffffff59;
+    color: #fff;
+    cursor: grab;
+    transform: translate(-50%, var(--thumb-y, 0px));
+    transition: width .3s var(--ease), box-shadow .3s ease;
+    touch-action: none;
+}
+
+.legal-thumb > span:first-child {
+    font-size: 10px;
+    font-weight: 850;
+    font-variant-numeric: tabular-nums;
+}
+
+.legal-rail:hover .legal-thumb,
+.legal-rail.is-dragging .legal-thumb {
+    width: 30px;
+}
+
+.legal-rail.is-dragging .legal-thumb {
+    cursor: grabbing;
+}
+
+/* Gelembung judul bagian saat menggulir / menyeret. */
+.legal-thumb-bubble {
+    position: absolute;
+    top: 50%;
+    right: calc(100% + 14px);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    max-width: 260px;
+    padding: 8px 12px;
+    border-radius: 12px;
+    background: var(--ink);
+    box-shadow: 0 16px 30px -14px rgba(15, 23, 42, .5);
+    color: var(--paper);
+    font-size: 12px;
+    font-weight: 650;
+    white-space: nowrap;
+    opacity: 0;
+    transform: translate(8px, -50%) scale(.96);
+    transition: opacity .25s ease, transform .35s var(--ease);
+    pointer-events: none;
+}
+
+.legal-thumb-bubble b {
+    color: color-mix(in srgb, var(--paper) 60%, var(--brand));
+    font-variant-numeric: tabular-nums;
+}
+
+.legal-thumb-bubble > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.legal-thumb-bubble::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    right: -5px;
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+    background: var(--ink);
+    transform: translateY(-50%) rotate(45deg);
+}
+
+.legal-rail.is-scrolling .legal-thumb-bubble,
+.legal-rail.is-dragging .legal-thumb-bubble {
+    opacity: 1;
+    transform: translate(0, -50%);
+}
+
+.legal-rail.is-dragging .legal-tick-tip {
+    display: none;
+}
+
+/* ======================= Daftar isi ======================= */
+
+.legal-toc {
+    width: min(560px, calc(100% - 32px));
+    max-height: min(680px, 84svh);
+    padding: 0;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 26px;
+    background: var(--paper);
+    box-shadow: 0 40px 80px -30px rgba(15, 23, 42, .45);
+    color: var(--ink);
+}
+
+.legal-toc[open] {
+    display: flex;
+    flex-direction: column;
+    animation: legal-sheet-in .45s var(--ease);
+}
+
+.legal-toc::backdrop {
+    background: rgba(12, 20, 34, .42);
+    backdrop-filter: blur(6px);
+    animation: legal-fade-in .3s ease;
+}
+
+@keyframes legal-sheet-in {
+    from { opacity: 0; transform: translateY(18px) scale(.97); }
+    to { opacity: 1; transform: none; }
+}
+
+@keyframes legal-fade-in {
+    from { opacity: 0; }
+}
+
+.legal-toc-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 24px 24px 0;
+}
+
+.legal-toc-head .legal-eyebrow {
+    margin-top: 0;
+}
+
+.legal-toc-head h2 {
+    margin: 6px 0 0;
+    font-size: 22px;
+    letter-spacing: -.035em;
+}
+
+.legal-toc-close {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--paper);
+    color: var(--ink);
+    transition: background-color .3s ease, transform .2s ease;
+}
+
+.legal-toc-close:hover {
+    background: var(--canvas);
+}
+
+.legal-toc-close svg {
+    width: 16px;
+    height: 16px;
+}
+
+.legal-toc-search {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 18px 24px 10px;
+    padding: 0 14px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--canvas);
+    color: var(--muted);
+    transition: border-color .3s ease, box-shadow .3s ease;
+}
+
+.legal-toc-search:focus-within {
+    border-color: color-mix(in srgb, var(--brand) 50%, var(--line));
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand) 14%, transparent);
+}
+
+.legal-toc-search svg {
+    width: 16px;
+    height: 16px;
+}
+
+.legal-toc-search input {
+    flex: 1;
+    min-width: 0;
+    height: 44px;
+    border: 0;
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    outline: none;
+}
+
+.legal-toc-list {
+    flex: 1;
+    min-height: 0;
+    margin: 0;
+    padding: 6px 16px 12px;
+    overflow-y: auto;
+    list-style: none;
+}
+
+.legal-toc-list a {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 11px 10px;
+    border-radius: 14px;
+    transition: background-color .25s ease;
+}
+
+.legal-toc[open] .legal-toc-list a {
+    animation: legal-item-in .45s var(--ease) both;
+    animation-delay: calc(.08s + var(--i) * .03s);
+}
+
+@keyframes legal-item-in {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+}
+
+.legal-toc-list a:hover,
+.legal-toc-list a:focus-visible {
+    background: var(--canvas);
+    outline: none;
+}
+
+.legal-toc-index {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 36px;
+    height: 30px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    color: var(--muted);
+    font-size: 11.5px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+
+.legal-toc-label {
+    flex: 1;
+    font-size: 14px;
+    font-weight: 650;
+}
+
+.legal-toc-state {
+    font-size: 11px;
+    font-weight: 750;
+    color: var(--muted);
+}
+
+.legal-toc-list a.is-read .legal-toc-index {
+    border-color: color-mix(in srgb, var(--brand) 30%, var(--line));
+    background: var(--brand-soft);
+    color: var(--brand);
+}
+
+.legal-toc-list a.is-read .legal-toc-state::before {
+    content: "✓ Terbaca";
+    color: var(--green);
+}
+
+.legal-toc-list a.is-current {
+    background: var(--brand-soft);
+}
+
+.legal-toc-list a.is-current .legal-toc-index {
+    border-color: transparent;
+    background: var(--brand);
+    color: #fff;
+}
+
+.legal-toc-list a.is-current .legal-toc-state::before {
+    content: "Sedang dibaca";
+    color: var(--brand);
+}
+
+.legal-toc-empty {
+    margin: 0;
+    padding: 4px 26px 18px;
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.legal-toc-foot {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 8px 16px;
+    padding: 16px 24px 20px;
+    border-top: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 12.5px;
+}
+
+.legal-toc-progress {
+    grid-column: 1 / -1;
+    height: 6px;
+    overflow: hidden;
+    border-radius: 6px;
+    background: var(--line);
+}
+
+.legal-toc-progress i {
+    display: block;
+    width: calc(var(--read-ratio, 0) * 100%);
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, var(--brand), color-mix(in srgb, var(--brand) 40%, var(--green)));
+    transition: width .4s var(--ease);
+}
+
+.legal-toc-foot b {
+    color: var(--ink);
+}
+
+.legal-toc-foot a {
+    color: var(--brand);
+    font-weight: 750;
+}
+
+/* ======================= Dock ponsel ======================= */
+
+.legal-dock {
+    display: none;
+}
+
+/* ======================= Responsif ======================= */
+
+@media (max-width: 1100px) {
+    .legal-nav {
+        display: none;
+    }
+}
+
+@media (max-width: 1024px) {
+    .legal-stage {
+        grid-template-columns: 290px minmax(0, 1fr);
+        gap: 28px;
+    }
+
+    .legal-title {
+        font-size: 32px;
+    }
+}
+
+@media (max-width: 760px) {
+    :root {
+        --topbar-height: 64px;
+    }
+
+    .legal-topbar-inner {
+        width: calc(100% - 28px);
+        gap: 10px;
+    }
+
+    .legal-brand-mark {
+        width: 38px;
+        height: 38px;
+        border-radius: 12px;
+        font-size: 12px;
+    }
+
+    .legal-brand-copy strong {
+        font-size: 14px;
+    }
+
+    .legal-brand-copy span {
+        display: none;
+    }
+
+    .legal-signin,
+    .legal-cta {
+        min-height: 38px;
+        padding: 0 12px;
+        font-size: 12px;
+    }
+
+    .legal-stage {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        width: calc(100% - 28px);
+        padding: 16px 0 calc(88px + env(safe-area-inset-bottom));
+    }
+
+    /* Ringkasan ringkas di atas panel. */
+    .legal-intro {
+        flex: none;
+        overflow: visible;
+    }
+
+    .legal-breadcrumb,
+    .legal-switch,
+    .legal-lead,
+    .legal-now,
+    .legal-intro-actions,
+    .legal-copy {
+        display: none;
+    }
+
+    .legal-eyebrow {
+        margin-top: 0;
+        font-size: 10px;
+    }
+
+    .legal-title {
+        margin: 6px 0 10px;
+        font-size: 26px;
+    }
+
+    .legal-meta {
+        margin: 0;
+    }
+
+    .legal-meta span {
+        padding: 4px 9px;
+        font-size: 11px;
+    }
+
+    .legal-reader {
+        flex: 1;
+        grid-template-columns: minmax(0, 1fr) 20px;
+        gap: 6px;
+    }
+
+    .legal-panel {
+        border-radius: 22px;
+    }
+
+    .legal-scroll {
+        padding: 24px 18px 28px;
+    }
+
+    .legal-lead-inline {
+        display: block;
+        margin: 0 0 22px;
+        padding: 14px 16px;
+        border-radius: 16px;
+        background: var(--canvas);
+        color: var(--muted);
+        font-size: 13px;
+        line-height: 1.7;
+    }
+
+    .legal-article section {
+        padding: 0 0 24px;
+        margin-bottom: 24px;
+    }
+
+    .legal-article h2 {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 16.5px;
+    }
+
+    .legal-article h2::before {
+        position: static;
+        flex: none;
+        width: 34px;
+        height: 28px;
+        border-radius: 9px;
+        font-size: 11px;
+    }
+
+    .legal-article p,
+    .legal-article li {
+        font-size: 14px;
+    }
+
+    .legal-thumb {
+        width: 18px;
+    }
+
+    .legal-rail:hover .legal-thumb,
+    .legal-rail.is-dragging .legal-thumb {
+        width: 20px;
+    }
+
+    .legal-thumb > span:first-child {
+        font-size: 8.5px;
+    }
+
+    .legal-tick {
+        width: 9px;
+        height: 9px;
+    }
+
+    .legal-thumb-bubble {
+        max-width: 200px;
+    }
+
+    /* Daftar isi sebagai bottom sheet. */
+    .legal-toc {
+        width: 100%;
+        max-width: none;
+        max-height: 86svh;
+        margin: auto 0 0;
+        border-radius: 26px 26px 0 0;
+        border-bottom: 0;
+        padding-bottom: env(safe-area-inset-bottom);
+    }
+
+    .legal-toc[open] {
+        animation: legal-sheet-up .45s var(--ease);
+    }
+
+    @keyframes legal-sheet-up {
+        from { transform: translateY(100%); }
+        to { transform: none; }
+    }
+
+    .legal-toc-head {
+        position: relative;
+        padding-top: 28px;
+    }
+
+    .legal-toc-head::before {
+        content: "";
+        position: absolute;
+        top: 10px;
+        left: 50%;
+        width: 40px;
+        height: 4px;
+        border-radius: 4px;
+        background: var(--line);
+        transform: translateX(-50%);
+    }
+
+    /* Dock bawah ala launcher, sama dengan landing page. */
+    .legal-dock {
+        position: fixed;
+        left: 50%;
+        bottom: calc(12px + env(safe-area-inset-bottom));
+        z-index: 40;
+        display: flex;
+        align-items: center;
+        gap: 2px;
+        width: max-content;
+        max-width: calc(100% - 20px);
+        padding: 6px;
+        border: 1px solid color-mix(in srgb, var(--line) 85%, transparent);
+        border-radius: 26px;
+        background: color-mix(in srgb, var(--paper) 82%, transparent);
+        box-shadow:
+            0 20px 40px -16px rgba(23, 43, 77, .38),
+            0 2px 6px rgba(23, 43, 77, .06);
+        backdrop-filter: blur(20px) saturate(1.8);
+        transform: translateX(-50%);
+        animation: legal-dock-in .7s var(--ease) .2s both;
+    }
+
+    @keyframes legal-dock-in {
+        from { opacity: 0; transform: translate(-50%, 40px) scale(.94); }
+        to { opacity: 1; transform: translateX(-50%); }
+    }
+
+    .legal-dock-link {
+        display: flex;
+        align-items: center;
+        height: 50px;
+        padding: 0 14px;
+        border: 0;
+        border-radius: 20px;
+        background: transparent;
+        color: var(--muted);
+        -webkit-tap-highlight-color: transparent;
+        transition: background-color .45s var(--ease), color .3s ease, padding .45s var(--ease);
+    }
+
+    .legal-dock-icon {
+        position: relative;
+        display: grid;
+        place-items: center;
+        transition: transform .3s var(--ease);
+    }
+
+    .legal-dock-icon svg {
+        width: 22px;
+        height: 22px;
+    }
+
+    /* Nomor bagian yang sedang dibaca pada tombol daftar isi. */
+    .legal-dock-icon b {
+        position: absolute;
+        top: -8px;
+        right: -12px;
+        min-width: 20px;
+        padding: 1px 4px;
+        border-radius: 99px;
+        background: var(--brand);
+        color: #fff;
+        font-size: 9.5px;
+        font-weight: 800;
+        line-height: 1.5;
+        text-align: center;
+    }
+
+    .legal-dock-label {
+        max-width: 0;
+        overflow: hidden;
+        opacity: 0;
+        font-size: 12.5px;
+        font-weight: 750;
+        white-space: nowrap;
+        transition: max-width .45s var(--ease), margin .45s var(--ease), opacity .25s ease;
+    }
+
+    .legal-dock-link.is-active {
+        padding: 0 16px 0 14px;
+        background: var(--brand-soft);
+        color: var(--brand);
+    }
+
+    .legal-dock-link.is-active .legal-dock-label {
+        max-width: 96px;
+        margin-left: 8px;
+        opacity: 1;
+    }
+
+    .legal-dock-link:active .legal-dock-icon {
+        transform: scale(.86);
+    }
+}
+
+@media (max-width: 380px) {
+    .legal-signin svg {
+        display: none;
+    }
+
+    .legal-dock-link {
+        padding: 0 11px;
+    }
+}
+
+/* Layar desktop yang pendek: kolom ringkasan lebih rapat. */
+@media (min-width: 761px) and (max-height: 760px) {
+    .legal-stage {
+        padding: 18px 0;
+    }
+
+    .legal-lead {
+        display: -webkit-box;
+        overflow: hidden;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 3;
+    }
+
+    .legal-title {
+        font-size: 30px;
+    }
+
+    .legal-switch {
+        margin-top: 14px;
+    }
+
+    .legal-eyebrow {
+        margin-top: 16px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation: none !important;
+        transition: none !important;
+        scroll-behavior: auto !important;
+    }
+}
+
+/* Cetak: tampilkan seluruh dokumen tanpa elemen navigasi. */
+@media print {
+    body.legal-page {
+        display: block;
+        height: auto;
+        overflow: visible;
+    }
+
+    body.legal-page::before,
+    .legal-topbar,
+    .legal-rail,
+    .legal-dock,
+    .legal-switch,
+    .legal-now,
+    .legal-intro-actions,
+    .legal-breadcrumb,
+    .legal-end {
+        display: none !important;
+    }
+
+    .legal-stage {
+        display: block;
+        width: auto;
+        padding: 0;
+    }
+
+    .legal-reader {
+        display: block;
+    }
+
+    .legal-panel {
+        overflow: visible;
+        border: 0;
+        box-shadow: none;
+    }
+
+    .legal-panel::before,
+    .legal-panel::after {
+        display: none;
+    }
+
+    .legal-scroll {
+        height: auto;
+        padding: 24px 0 0;
+        overflow: visible;
+    }
+
+    .legal-article section {
+        opacity: 1 !important;
+        transform: none !important;
+    }
+}
+
+/* ======================= Tema gelap ======================= */
+
+:root[data-theme="dark"] .legal-toc-button {
+    background: var(--brand);
+    color: #0c1422;
+}
+
+:root[data-theme="dark"] .legal-switch a.is-active,
+:root[data-theme="dark"] .legal-cta,
+:root[data-theme="dark"] .legal-thumb,
+:root[data-theme="dark"] .legal-article section.is-current h2::before {
+    color: #0c1422;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root[data-theme="system"] .legal-toc-button {
+        background: var(--brand);
+        color: #0c1422;
+    }
+
+    :root[data-theme="system"] .legal-switch a.is-active,
+    :root[data-theme="system"] .legal-cta,
+    :root[data-theme="system"] .legal-thumb,
+    :root[data-theme="system"] .legal-article section.is-current h2::before {
+        color: #0c1422;
+    }
+}

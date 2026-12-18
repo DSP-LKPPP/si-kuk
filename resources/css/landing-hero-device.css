@@ -548,3 +548,56 @@
         animation: none;
     }
 }
+
+/* ======================= Ponsel: proporsi iPhone sungguhan ======================= */
+
+/*
+ * Sebelumnya tinggi frame mengikuti isi demo (height: auto) sehingga bentuknya
+ * terlihat terpotong. Sekarang ukuran dihitung dari proporsi 9 : 18,5:
+ * tinggi dibatasi oleh lebar layar, batas atas 600px, dan 66svh agar teks
+ * "Langkah berikutnya" di bawah perangkat tetap muat di layar.
+ */
+@media (max-width: 700px) {
+    .landing-hero .device-body {
+        --phone-h: min(calc(76vw * 18.5 / 9), 600px, 66svh);
+        width: calc(var(--phone-h) * 9 / 18.5);
+    }
+
+    .landing-hero .device-lid {
+        width: 100%;
+    }
+
+    .landing-hero .device-screen-frame {
+        width: 100%;
+        height: var(--phone-h);
+        min-height: 0;
+    }
+
+    /* Halaman mengisi seluruh layar ponsel; isi demo dimulai dari atas. */
+    .landing-hero .hero-screen .mock-window {
+        height: auto;
+        flex: 1 1 auto;
+        align-content: start;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        scrollbar-width: none;
+    }
+
+    .landing-hero .hero-screen .mock-window::-webkit-scrollbar {
+        display: none;
+    }
+}
+
+/* Ponsel yang layarnya pendek: perangkat sedikit lebih kecil, proporsi tetap. */
+@media (max-width: 700px) and (max-height: 640px) {
+    .landing-hero .device-body {
+        --phone-h: min(calc(76vw * 18.5 / 9), 62svh);
+    }
+}
+
+/* Ponsel lanskap: tinggi layar sangat terbatas. */
+@media (max-width: 700px) and (max-height: 480px) {
+    .landing-hero .device-body {
+        --phone-h: 78svh;
+    }
+}

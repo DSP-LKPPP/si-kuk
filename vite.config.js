@@ -10,6 +10,7 @@ export default defineConfig({
                 'resources/js/app.js',
                 'resources/js/landing-hero.js',
                 'resources/js/landing-guide.js',
+                'resources/js/legal.js',
                 'resources/css/filament/admin/theme.css',
             ],
             refresh: true,

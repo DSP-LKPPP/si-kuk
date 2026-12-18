@@ -6,6 +6,23 @@
     'sections' => [],
 ])
 
+@php
+    $isTerms = request()->routeIs('legal.terms');
+    $otherDocument = $isTerms
+        ? ['route' => route('legal.privacy'), 'label' => 'Kebijakan Privasi', 'text' => 'Bagaimana data dan jawaban Anda dikelola serta dilindungi.']
+        : ['route' => route('legal.terms'), 'label' => 'Syarat & Ketentuan', 'text' => 'Aturan penggunaan akun dan pengisian kuesioner.'];
+    $readingMinutes = max(1, (int) ceil(str_word_count(strip_tags((string) $slot)) / 200));
+    $sectionCount = count($sections);
+    $landingLinks = [
+        ['target' => 'cara-kerja', 'label' => 'Cara kerja', 'path' => 'M4 6h10M4 12h16M4 18h7m9-12-3 3-1.5-1.5'],
+        ['target' => 'peran', 'label' => 'Peran', 'path' => 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-6 10a6 6 0 0 1 12 0m1-17.9a4 4 0 0 1 0 7.8m5 10.1a6 6 0 0 0-3.5-5.4'],
+        ['target' => 'privasi', 'label' => 'Privasi', 'path' => 'M12 3 19 6v5.5c0 4.6-3 8.1-7 9.5-4-1.4-7-4.9-7-9.5V6l7-3Zm-3 9 2 2 4-4'],
+        ['target' => 'faq', 'label' => 'FAQ', 'path' => 'M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3m.1 4h.01M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0z'],
+    ];
+    $iconTerms = 'M7 3h7l5 5v13H7zM14 3v5h5M10 13h6m-6 4h6';
+    $iconPrivacy = 'M12 3 19 6v5.5c0 4.6-3 8.1-7 9.5-4-1.4-7-4.9-7-9.5V6l7-3Zm-3 9 2 2 4-4';
+@endphp
+
 <!doctype html>
 <html lang="id">
 <head>
@@ -14,98 +31,185 @@
     <meta name="theme-color" content="#f6f8fc">
     <title>{{ $title }} · Kuesioner LKPP</title>
     <script>
-        try { document.documentElement.dataset.theme = localStorage.getItem('kuk-theme') || 'system'; } catch (_) { document.documentElement.dataset.theme = 'system'; }
+        try { const theme = localStorage.getItem('kuk-theme'); document.documentElement.dataset.theme = ['light', 'dark', 'system'].includes(theme) ? theme : 'system'; } catch (_) { document.documentElement.dataset.theme = 'system'; }
     </script>
-    <style>
-        :root{--ink:#172b4d;--muted:#66758b;--line:#e4eaf2;--paper:#fff;--canvas:#f6f8fc;--brand:#155eef;--brand-dark:#1248b8;--brand-soft:#edf4ff;--shadow:0 12px 32px rgba(25,48,85,.055)}
-        *{box-sizing:border-box;margin:0}html{scroll-behavior:smooth;scroll-padding-top:90px}body{background:var(--canvas);color:var(--ink);font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:14px;line-height:1.6;-webkit-font-smoothing:antialiased}
-        a{color:var(--brand);font-weight:650;text-decoration:none}a:hover{text-decoration:underline}
-        .topbar{position:sticky;top:0;z-index:30;background:rgba(255,255,255,.94);border-bottom:1px solid rgba(222,230,240,.9);backdrop-filter:blur(16px)}.topbar-inner{min-height:68px;display:flex;align-items:center;justify-content:space-between;gap:16px;width:min(1160px,100% - 32px);margin-inline:auto}.brand{display:inline-flex;align-items:center;gap:11px;color:inherit}.brand:hover{text-decoration:none}.brand-mark{width:40px;height:40px;border-radius:13px;display:grid;place-items:center;background:linear-gradient(145deg,#2168e9,#0d3c9e);color:#fff;box-shadow:0 6px 15px #155eef2b;font-weight:850;letter-spacing:-1.5px;font-size:12px}.brand-copy{display:flex;flex-direction:column;line-height:1.15}.brand-copy strong{font-size:14px}.brand-copy span{margin-top:3px;font-size:10px;color:var(--muted);font-weight:500}
-        .btn{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 15px;border:1px solid var(--line);border-radius:11px;background:var(--paper);color:var(--ink);font-weight:700;font-size:13px}.btn:hover{text-decoration:none;border-color:#b6c7e0}
-        .legal-hero{width:min(1160px,100% - 32px);margin:40px auto 28px}.legal-eyebrow{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--brand);margin-bottom:10px}.legal-hero h1{font-size:clamp(28px,4vw,40px);letter-spacing:-.04em;line-height:1.15;margin-bottom:12px}.legal-hero p{max-width:720px;color:var(--muted);font-size:15px}.legal-meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}.legal-chip{display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:99px;background:var(--paper);border:1px solid var(--line);font-size:12px;color:var(--muted);font-weight:600}.legal-chip a{font-weight:700}
-        .legal-body{width:min(1160px,100% - 32px);margin:0 auto 56px;display:grid;grid-template-columns:250px minmax(0,1fr);gap:28px;align-items:start}
-        .legal-toc{position:sticky;top:92px;background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:18px}.legal-toc summary{list-style:none;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);cursor:default}.legal-toc summary::-webkit-details-marker{display:none}.legal-toc ol{list-style:none;padding:0;margin-top:12px;display:grid;gap:2px;counter-reset:toc}.legal-toc li{counter-increment:toc}.legal-toc a{display:flex;gap:8px;padding:6px 8px;border-radius:9px;color:var(--ink);font-weight:550;font-size:13px;line-height:1.4}.legal-toc a::before{content:counter(toc);min-width:18px;color:var(--muted);font-variant-numeric:tabular-nums}.legal-toc a:hover{background:var(--brand-soft);color:var(--brand);text-decoration:none}
-        .legal-article{background:var(--paper);border:1px solid var(--line);border-radius:22px;padding:clamp(24px,4vw,44px);box-shadow:var(--shadow);counter-reset:section}
-        .legal-article section{counter-increment:section;padding-bottom:26px;margin-bottom:26px;border-bottom:1px solid var(--line)}.legal-article section:last-of-type{border-bottom:0;margin-bottom:0;padding-bottom:0}
-        .legal-article h2{display:flex;gap:10px;align-items:baseline;font-size:18px;letter-spacing:-.02em;line-height:1.35;margin-bottom:12px}.legal-article h2::before{content:counter(section) ".";color:var(--brand);font-variant-numeric:tabular-nums}
-        .legal-article p,.legal-article li{color:#3a4a63;font-size:14px}.legal-article p+p,.legal-article p+ul,.legal-article ul+p{margin-top:10px}.legal-article ul{padding-left:20px;display:grid;gap:6px}.legal-article strong{color:var(--ink)}
-        .legal-callout{margin-top:12px;padding:14px 16px;border-radius:14px;background:var(--brand-soft);border:1px solid #d6e4ff;font-size:13px}
-        .legal-footer{border-top:1px solid var(--line);background:rgba(255,255,255,.94)}.legal-footer-inner{width:min(1160px,100% - 32px);margin:auto;padding:20px 0;display:flex;flex-wrap:wrap;gap:10px 20px;justify-content:space-between;color:var(--muted);font-size:12px}.legal-footer nav{display:flex;flex-wrap:wrap;gap:16px}
-        :root[data-theme="dark"]{color-scheme:dark;--ink:#e6edf7;--muted:#a0aec2;--line:#2a374b;--paper:#151e2d;--canvas:#0c1422;--brand:#80aaff;--brand-dark:#a1beff;--brand-soft:#1b2d4a;--shadow:0 12px 32px rgba(0,0,0,.25)}:root[data-theme="dark"] .topbar,:root[data-theme="dark"] .legal-footer{background:rgba(16,25,39,.96);border-color:var(--line)}:root[data-theme="dark"] .legal-article p,:root[data-theme="dark"] .legal-article li{color:#c3cede}:root[data-theme="dark"] .legal-callout{border-color:#2a4164}
-        @media(prefers-color-scheme:dark){:root[data-theme="system"]{color-scheme:dark;--ink:#e6edf7;--muted:#a0aec2;--line:#2a374b;--paper:#151e2d;--canvas:#0c1422;--brand:#80aaff;--brand-dark:#a1beff;--brand-soft:#1b2d4a;--shadow:0 12px 32px rgba(0,0,0,.25)}:root[data-theme="system"] .topbar,:root[data-theme="system"] .legal-footer{background:rgba(16,25,39,.96);border-color:var(--line)}:root[data-theme="system"] .legal-article p,:root[data-theme="system"] .legal-article li{color:#c3cede}:root[data-theme="system"] .legal-callout{border-color:#2a4164}}
-        @media(max-width:900px){.legal-body{grid-template-columns:1fr}.legal-toc{position:static;padding:14px 16px}.legal-toc summary{cursor:pointer;display:flex;justify-content:space-between;align-items:center}.legal-toc summary::after{content:"+";font-size:16px;color:var(--brand)}.legal-toc[open] summary::after{content:"−"}}
-        @media(max-width:500px){.brand-copy span{display:none}.legal-hero{margin-top:28px}.legal-hero p{font-size:14px}.legal-article{border-radius:18px}.legal-article h2{font-size:16.5px}}
-        @media print{.topbar,.legal-toc,.legal-footer{display:none}.legal-body{display:block}.legal-article{border:0;box-shadow:none;padding:0}}
-    </style>
+    @vite('resources/js/legal.js')
 </head>
-<body>
-<header class="topbar">
-    <div class="topbar-inner">
-        <a href="{{ route('home') }}" class="brand" aria-label="Kuesioner LKPP, kembali ke beranda">
-            <span class="brand-mark">LKPP</span>
-            <span class="brand-copy"><strong>Kuesioner LKPP</strong><span>Platform Kuesioner Uji Kompetensi</span></span>
+<body class="legal-page">
+<header class="legal-topbar" data-legal-topbar>
+    <div class="legal-topbar-inner">
+        <a href="{{ route('home') }}" class="legal-brand" aria-label="Kuesioner LKPP, ke beranda">
+            <span class="legal-brand-mark">LKPP</span>
+            <span class="legal-brand-copy"><strong>Kuesioner LKPP</strong><span>Platform Kuesioner Uji Kompetensi</span></span>
         </a>
-        <a class="btn" href="{{ url()->previous() !== url()->current() ? url()->previous() : route('home') }}"><span aria-hidden="true">←</span> Kembali</a>
-    </div>
-</header>
 
-<header class="legal-hero">
-    <span class="legal-eyebrow">{{ $eyebrow }}</span>
-    <h1>{{ $title }}</h1>
-    <p>{{ $lead }}</p>
-    <div class="legal-meta">
-        <span class="legal-chip">Terakhir diperbarui: {{ \Illuminate\Support\Carbon::parse($lastUpdated)->translatedFormat('d F Y') }}</span>
-        @if(request()->routeIs('legal.terms'))
-            <span class="legal-chip">Baca juga: <a href="{{ route('legal.privacy') }}">Kebijakan Privasi</a></span>
-        @else
-            <span class="legal-chip">Baca juga: <a href="{{ route('legal.terms') }}">Syarat &amp; Ketentuan</a></span>
-        @endif
-    </div>
-</header>
-
-<main class="legal-body">
-    <details class="legal-toc" open data-legal-toc>
-        <summary>Daftar isi</summary>
-        <ol>
-            @foreach($sections as $anchor => $label)
-                <li><a href="#{{ $anchor }}">{{ $label }}</a></li>
+        <nav class="legal-nav" aria-label="Navigasi landing page">
+            @foreach($landingLinks as $link)
+                <a href="{{ route('home') }}#{{ $link['target'] }}">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ $link['path'] }}"/></svg>
+                    {{ $link['label'] }}
+                </a>
             @endforeach
-        </ol>
-    </details>
-    <article class="legal-article">
-        {{ $slot }}
-    </article>
+        </nav>
+
+        <div class="legal-actions">
+            @auth
+                <a class="legal-cta" href="{{ route('home') }}">Buka portal <span aria-hidden="true">→</span></a>
+            @else
+                <a class="legal-signin" href="{{ route('portal.login') }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/></svg><span>Masuk</span></a>
+                <a class="legal-cta" href="{{ route('portal.register') }}">Daftar <span aria-hidden="true">→</span></a>
+            @endauth
+        </div>
+    </div>
+    <span class="legal-topbar-progress" aria-hidden="true"></span>
+</header>
+
+<main class="legal-stage">
+    <aside class="legal-intro" aria-label="Ringkasan dokumen">
+        <nav class="legal-breadcrumb" aria-label="Breadcrumb">
+            <a href="{{ route('home') }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/></svg>Beranda</a>
+            <span aria-hidden="true">/</span>
+            <span>Dokumen hukum</span>
+            <span aria-hidden="true">/</span>
+            <span aria-current="page">{{ $title }}</span>
+        </nav>
+
+        <div class="legal-switch {{ $isTerms ? '' : 'is-second' }}" role="navigation" aria-label="Pilih dokumen">
+            <span class="legal-switch-indicator" aria-hidden="true"></span>
+            <a href="{{ route('legal.terms') }}" @if($isTerms) aria-current="page" class="is-active" @endif><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ $iconTerms }}"/></svg>Syarat &amp; Ketentuan</a>
+            <a href="{{ route('legal.privacy') }}" @unless($isTerms) aria-current="page" class="is-active" @endunless><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ $iconPrivacy }}"/></svg>Kebijakan Privasi</a>
+        </div>
+
+        <span class="legal-eyebrow">{{ $eyebrow }}</span>
+        <h1 class="legal-title">{{ $title }}</h1>
+        <p class="legal-lead">{{ $lead }}</p>
+
+        <div class="legal-meta">
+            <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M8 3v4m8-4v4"/></svg>Diperbarui {{ \Illuminate\Support\Carbon::parse($lastUpdated)->translatedFormat('d F Y') }}</span>
+            <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>± {{ $readingMinutes }} menit baca</span>
+            <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>{{ $sectionCount }} bagian</span>
+        </div>
+
+        <div class="legal-now" data-legal-now>
+            <span class="legal-ring" aria-hidden="true">
+                <svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="19" pathLength="100"/><circle class="legal-ring-value" cx="22" cy="22" r="19" pathLength="100"/></svg>
+                <b data-legal-percent>0%</b>
+            </span>
+            <span class="legal-now-copy">
+                <small>Sedang dibaca</small>
+                <strong data-legal-now-title>{{ reset($sections) ?: $title }}</strong>
+                <span>Bagian <b data-legal-now-index>01</b> dari {{ str_pad((string) $sectionCount, 2, '0', STR_PAD_LEFT) }}</span>
+            </span>
+        </div>
+
+        <div class="legal-intro-actions">
+            <button type="button" class="legal-toc-button" data-legal-toc-open aria-haspopup="dialog">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
+                Lihat daftar isi
+                <kbd aria-hidden="true">D</kbd>
+            </button>
+            <button type="button" class="legal-ghost-button" data-legal-print>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 8V3h10v5M7 17H4v-7h16v7h-3M7 14h10v7H7z"/></svg>
+                Cetak
+            </button>
+        </div>
+
+        <p class="legal-copy">© {{ now()->year }} Kuesioner LKPP · Direktorat Sertifikasi Profesi PBJ</p>
+    </aside>
+
+    <section class="legal-reader" aria-label="Isi dokumen">
+        <div class="legal-panel">
+            <div class="legal-scroll" tabindex="0" data-legal-scroll aria-label="{{ $title }}, isi dokumen. Gunakan tombol panah untuk menggulir.">
+                <p class="legal-lead-inline">{{ $lead }}</p>
+                <article class="legal-article" data-legal-article>
+                    {{ $slot }}
+                </article>
+
+                <footer class="legal-end">
+                    <span class="legal-end-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.2 4.2L19 7"/></svg></span>
+                    <strong>Anda sudah sampai di akhir dokumen.</strong>
+                    <p>Terima kasih telah membaca. Lanjutkan ke dokumen berikutnya atau kembali ke beranda.</p>
+                    <div class="legal-end-actions">
+                        <a class="legal-next" href="{{ $otherDocument['route'] }}">
+                            <small>Baca juga</small>
+                            <strong>{{ $otherDocument['label'] }} <span aria-hidden="true">→</span></strong>
+                            <span>{{ $otherDocument['text'] }}</span>
+                        </a>
+                        <a class="legal-home" href="{{ route('home') }}"><span aria-hidden="true">←</span> Kembali ke beranda</a>
+                    </div>
+                </footer>
+            </div>
+        </div>
+
+        {{-- Scrollbar kustom: rel, titik per bagian, dan thumb bernomor yang bisa diseret. --}}
+        <div class="legal-rail" data-legal-rail aria-hidden="true">
+            <div class="legal-rail-track" data-legal-track>
+                <span class="legal-rail-fill"></span>
+                <div class="legal-thumb" data-legal-thumb>
+                    <span data-legal-thumb-index>01</span>
+                    <span class="legal-thumb-bubble"><b data-legal-bubble-index>01</b><span data-legal-bubble-title>{{ reset($sections) ?: $title }}</span></span>
+                </div>
+            </div>
+        </div>
+    </section>
 </main>
 
-<footer class="legal-footer">
-    <div class="legal-footer-inner">
-        <span>© {{ now()->year }} Kuesioner LKPP · Direktorat Sertifikasi Profesi PBJ</span>
-        <nav aria-label="Dokumen hukum">
-            <a href="{{ route('legal.terms') }}">Syarat &amp; Ketentuan</a>
-            <a href="{{ route('legal.privacy') }}">Kebijakan Privasi</a>
-        </nav>
+{{-- Daftar isi --}}
+<dialog class="legal-toc" data-legal-toc aria-labelledby="legal-toc-title">
+    <div class="legal-toc-head">
+        <div>
+            <span class="legal-eyebrow">Daftar isi</span>
+            <h2 id="legal-toc-title">{{ $title }}</h2>
+        </div>
+        <button type="button" class="legal-toc-close" data-legal-toc-close aria-label="Tutup daftar isi">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
     </div>
-</footer>
 
-<script>
-    (() => {
-        const toc = document.querySelector('[data-legal-toc]');
-        const compact = window.matchMedia('(max-width: 900px)');
-        const sync = () => { toc.open = ! compact.matches; };
+    <label class="legal-toc-search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+        <span class="legal-visually-hidden">Cari bagian</span>
+        <input type="search" placeholder="Cari bagian…" autocomplete="off" data-legal-toc-search>
+    </label>
 
-        sync();
-        compact.addEventListener('change', sync);
-        toc.querySelector('summary').addEventListener('click', (event) => {
-            if (! compact.matches) {
-                event.preventDefault();
-            }
-        });
-        toc.querySelectorAll('a').forEach((link) => link.addEventListener('click', () => {
-            if (compact.matches) {
-                toc.open = false;
-            }
-        }));
-    })();
-</script>
+    <ol class="legal-toc-list" data-legal-toc-list>
+        @foreach($sections as $anchor => $label)
+            <li>
+                <a href="#{{ $anchor }}" data-legal-toc-link="{{ $anchor }}" style="--i:{{ $loop->index }}">
+                    <span class="legal-toc-index">{{ str_pad((string) $loop->iteration, 2, '0', STR_PAD_LEFT) }}</span>
+                    <span class="legal-toc-label">{{ $label }}</span>
+                    <span class="legal-toc-state" aria-hidden="true"></span>
+                </a>
+            </li>
+        @endforeach
+    </ol>
+    <p class="legal-toc-empty" data-legal-toc-empty hidden>Tidak ada bagian yang cocok.</p>
+
+    <div class="legal-toc-foot">
+        <span class="legal-toc-progress"><i></i></span>
+        <span><b data-legal-read-count>0</b> dari {{ $sectionCount }} bagian terbaca</span>
+        <a href="{{ $otherDocument['route'] }}">{{ $otherDocument['label'] }} <span aria-hidden="true">→</span></a>
+    </div>
+</dialog>
+
+{{-- Dock bawah (ponsel), selaras dengan landing page. --}}
+<nav class="legal-dock" aria-label="Navigasi bawah">
+    <a class="legal-dock-link" href="{{ route('home') }}">
+        <span class="legal-dock-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/></svg></span>
+        <span class="legal-dock-label">Beranda</span>
+    </a>
+    <a class="legal-dock-link {{ $isTerms ? 'is-active' : '' }}" href="{{ route('legal.terms') }}" @if($isTerms) aria-current="page" @endif>
+        <span class="legal-dock-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="{{ $iconTerms }}"/></svg></span>
+        <span class="legal-dock-label">Syarat</span>
+    </a>
+    <a class="legal-dock-link {{ $isTerms ? '' : 'is-active' }}" href="{{ route('legal.privacy') }}" @unless($isTerms) aria-current="page" @endunless>
+        <span class="legal-dock-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="{{ $iconPrivacy }}"/></svg></span>
+        <span class="legal-dock-label">Privasi</span>
+    </a>
+    <button type="button" class="legal-dock-link legal-dock-toc" data-legal-toc-open aria-haspopup="dialog">
+        <span class="legal-dock-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg><b data-legal-dock-index>01</b></span>
+        <span class="legal-dock-label">Daftar isi</span>
+    </button>
+</nav>
 </body>
 </html>
