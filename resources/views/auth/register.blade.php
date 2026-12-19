@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="theme-color" content="#f6f8fc">
+    <x-auth.theme-boot />
     <title>Daftar · KUK</title>
     <style>
         :root{--ink:#172b4d;--muted:#66758b;--line:#e4eaf2;--paper:#fff;--canvas:#f6f8fc;--brand:#155eef;--brand-dark:#1248b8;--brand-soft:#edf4ff;--green:#087443;--green-soft:#eaf8f0;--shadow:0 12px 32px rgba(25,48,85,.055);--radius:20px}
@@ -116,8 +116,5 @@
 
 <footer class="page-footer">© {{ now()->year }} KUK · LKPP · <a href="{{ route('legal.terms') }}">Syarat &amp; Ketentuan</a> · <a href="{{ route('legal.privacy') }}">Kebijakan Privasi</a></footer>
 
-<script>
-    try { const t = localStorage.getItem('kuk-theme') || 'system'; document.documentElement.dataset.theme = t; } catch (_) { document.documentElement.dataset.theme = 'system'; }
-</script>
 </body>
 </html>

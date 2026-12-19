@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Http\Controllers\AdminSurveyFormController;
 use App\Http\Controllers\LegalController;
+use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\PortalAuthController;
 use App\Http\Controllers\PortalHomeController;
 use App\Http\Controllers\SurveyAccessController;
@@ -26,6 +27,11 @@ Route::middleware('guest')->group(function (): void {
     Route::post('/daftar', [PortalAuthController::class, 'register'])->name('portal.register.store');
     Route::get('/auth/google', [PortalAuthController::class, 'redirectToGoogle'])->name('portal.auth.google');
     Route::get('/auth/google/callback', [PortalAuthController::class, 'handleGoogleCallback'])->name('portal.auth.google.callback');
+
+    Route::get('/lupa-password', [PasswordResetController::class, 'create'])->name('password.request');
+    Route::post('/lupa-password', [PasswordResetController::class, 'store'])->middleware('throttle:6,1')->name('password.email');
+    Route::get('/reset-password/{token}', [PasswordResetController::class, 'edit'])->name('password.reset');
+    Route::post('/reset-password', [PasswordResetController::class, 'update'])->middleware('throttle:6,1')->name('password.update');
 });
 
 Route::middleware('auth')->group(function (): void {

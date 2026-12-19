@@ -3,11 +3,8 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="theme-color" content="#f6f8fc">
+    <x-auth.theme-boot />
     <title>Persetujuan · Kuesioner LKPP</title>
-    <script>
-        try { document.documentElement.dataset.theme = localStorage.getItem('kuk-theme') || 'system'; } catch (_) { document.documentElement.dataset.theme = 'system'; }
-    </script>
     <style>
         :root{--ink:#172b4d;--muted:#66758b;--line:#e4eaf2;--paper:#fff;--canvas:#f6f8fc;--brand:#155eef;--brand-dark:#1248b8;--brand-soft:#edf4ff;--green:#087443;--shadow:0 12px 32px rgba(25,48,85,.055)}
         *{box-sizing:border-box;margin:0}body{background:var(--canvas);color:var(--ink);font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:14px;line-height:1.55;-webkit-font-smoothing:antialiased;min-height:100vh;display:flex;flex-direction:column}a{color:var(--brand);font-weight:700;text-decoration:none}a:hover{text-decoration:underline}
