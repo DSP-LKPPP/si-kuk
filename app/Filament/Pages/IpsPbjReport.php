@@ -6,6 +6,8 @@ namespace App\Filament\Pages;
 
 use App\Models\QuestionnaireLevel;
 use App\Services\IpsPbjAnalytics;
+use App\Services\IpsPbjTrend;
+use App\Support\IpsPbjPeriod;
 use App\Support\LevelOneClusterCatalog;
 use Filament\Pages\Page;
 use Illuminate\Support\Carbon;
@@ -32,6 +34,14 @@ class IpsPbjReport extends Page
         2 => 'TW 2 · Apr–Jun',
         3 => 'TW 3 · Jul–Sep',
         4 => 'TW 4 · Okt–Des',
+    ];
+
+    /** @var array<string, array<string, string>> jenis periode => pilihan pembanding */
+    public const COMPARISONS = [
+        'month' => ['previous' => 'Bulan sebelumnya', 'last_year' => 'Bulan sama tahun lalu'],
+        'quarter' => ['previous' => 'Triwulan sebelumnya', 'last_year' => 'Triwulan sama tahun lalu'],
+        'year' => ['previous' => 'Tahun sebelumnya'],
+        'custom' => ['previous' => 'Rentang sebelumnya', 'last_year' => 'Rentang sama tahun lalu'],
     ];
 
     protected string $view = 'filament.pages.ips-pbj-report';
@@ -69,6 +79,9 @@ class IpsPbjReport extends Page
 
     #[Url(as: 'sampai')]
     public string $endDate = '';
+
+    #[Url(as: 'banding')]
+    public string $comparison = 'previous';
 
     /** @var list<string> */
     public array $monthOptions = [];
@@ -109,6 +122,7 @@ class IpsPbjReport extends Page
         if (! array_key_exists($this->periodMode, self::PERIOD_MODES)) {
             $this->periodMode = 'month';
         }
+        $this->normalizeComparison();
         $this->refreshMonths(keepSelection: true);
         $this->normalizeQuarters();
     }
@@ -126,6 +140,12 @@ class IpsPbjReport extends Page
         if (! array_key_exists($this->periodMode, self::PERIOD_MODES)) {
             $this->periodMode = 'month';
         }
+        $this->normalizeComparison();
+    }
+
+    public function updatedComparison(): void
+    {
+        $this->normalizeComparison();
     }
 
     public function updatedQuarterFrom(): void
@@ -160,11 +180,9 @@ class IpsPbjReport extends Page
     }
 
     /**
-     * Rentang tanggal periode yang dipilih beserta labelnya; null bila periode belum lengkap.
-     *
-     * @return array{from: Carbon, to: Carbon, label: string}|null
+     * Periode yang dipilih; null bila periode belum lengkap.
      */
-    public function resolvePeriod(): ?array
+    public function resolvePeriod(): ?IpsPbjPeriod
     {
         return match ($this->periodMode) {
             'quarter' => $this->quarterPeriod(),
@@ -172,6 +190,13 @@ class IpsPbjReport extends Page
             'custom' => $this->customPeriod(),
             default => $this->monthPeriod(),
         };
+    }
+
+    private function normalizeComparison(): void
+    {
+        if (! array_key_exists($this->comparison, self::COMPARISONS[$this->periodMode] ?? [])) {
+            $this->comparison = 'previous';
+        }
     }
 
     private function refreshMonths(bool $keepSelection): void
@@ -194,23 +219,16 @@ class IpsPbjReport extends Page
         }
     }
 
-    /**
-     * @return array{from: Carbon, to: Carbon, label: string}|null
-     */
-    private function monthPeriod(): ?array
+    private function monthPeriod(): ?IpsPbjPeriod
     {
         if (preg_match('/^\d{4}-\d{2}$/', $this->month) !== 1) {
             return null;
         }
-        $from = Carbon::createFromFormat('!Y-m', $this->month);
 
-        return ['from' => $from, 'to' => $from->copy()->endOfMonth(), 'label' => $from->translatedFormat('F Y')];
+        return IpsPbjPeriod::month($this->month);
     }
 
-    /**
-     * @return array{from: Carbon, to: Carbon, label: string}|null
-     */
-    private function quarterPeriod(): ?array
+    private function quarterPeriod(): ?IpsPbjPeriod
     {
         if (preg_match('/^\d{4}$/', $this->year) !== 1) {
             return null;
@@ -218,28 +236,21 @@ class IpsPbjReport extends Page
         $this->normalizeQuarters();
         $from = Carbon::create((int) $this->year, ($this->quarterFrom - 1) * 3 + 1, 1)->startOfDay();
         $to = Carbon::create((int) $this->year, $this->quarterTo * 3, 1)->endOfMonth();
-        $quarters = implode(' + ', array_map(fn (int $quarter): string => 'TW '.$quarter, range($this->quarterFrom, $this->quarterTo)));
 
-        return ['from' => $from, 'to' => $to, 'label' => $quarters.' '.$this->year];
+        return new IpsPbjPeriod('quarter', $from, $to);
     }
 
-    /**
-     * @return array{from: Carbon, to: Carbon, label: string}|null
-     */
-    private function yearPeriod(): ?array
+    private function yearPeriod(): ?IpsPbjPeriod
     {
         if (preg_match('/^\d{4}$/', $this->year) !== 1) {
             return null;
         }
         $from = Carbon::create((int) $this->year, 1, 1)->startOfDay();
 
-        return ['from' => $from, 'to' => $from->copy()->endOfYear(), 'label' => 'Tahun '.$this->year];
+        return new IpsPbjPeriod('year', $from, $from->copy()->endOfYear());
     }
 
-    /**
-     * @return array{from: Carbon, to: Carbon, label: string}|null
-     */
-    private function customPeriod(): ?array
+    private function customPeriod(): ?IpsPbjPeriod
     {
         $from = $this->parseDate($this->startDate);
         $to = $this->parseDate($this->endDate);
@@ -250,11 +261,7 @@ class IpsPbjReport extends Page
             [$from, $to] = [$to, $from];
         }
 
-        return [
-            'from' => $from->startOfDay(),
-            'to' => $to->endOfDay(),
-            'label' => $from->translatedFormat('j M Y').' – '.$to->translatedFormat('j M Y'),
-        ];
+        return new IpsPbjPeriod('custom', $from, $to);
     }
 
     private function parseDate(string $value): ?Carbon
@@ -273,17 +280,26 @@ class IpsPbjReport extends Page
     protected function getViewData(): array
     {
         $resolvedPeriod = $this->resolvePeriod();
+        $trend = new IpsPbjTrend($this->level, $this->monthOptions);
+        $cumulative = (new IpsPbjAnalytics(levelCode: $this->level))->build();
+        $period = $resolvedPeriod ? (new IpsPbjAnalytics($resolvedPeriod->from, $resolvedPeriod->to, $this->level))->build() : null;
 
         return [
             'levelOptions' => self::accessibleLevels(),
             'levelLabel' => IpsPbjAnalytics::levelLabel($this->level),
             'isLevelOne' => $this->level === LevelOneClusterCatalog::LEVEL_CODE,
-            'period' => $resolvedPeriod ? (new IpsPbjAnalytics($resolvedPeriod['from'], $resolvedPeriod['to'], $this->level))->build() : null,
-            'periodLabel' => $resolvedPeriod['label'] ?? null,
+            'period' => $period,
+            'periodLabel' => $resolvedPeriod?->label(),
+            'periodTrend' => $resolvedPeriod ? [
+                'points' => $trend->periodSeries($resolvedPeriod, $period),
+                'comparison' => $trend->comparePeriod($period, $this->comparison === 'last_year' ? $resolvedPeriod->sameLastYear() : $resolvedPeriod->previous()),
+            ] : null,
+            'comparisonOptions' => self::COMPARISONS[$this->periodMode] ?? [],
             'periodModes' => self::PERIOD_MODES,
             'quarterOptions' => self::QUARTERS,
             'yearOptions' => $this->yearOptions(),
-            'cumulative' => (new IpsPbjAnalytics(levelCode: $this->level))->build(),
+            'cumulative' => $cumulative,
+            'cumulativeTrend' => $trend->cumulative($cumulative),
             'monthLabels' => collect($this->monthOptions)
                 ->mapWithKeys(fn (string $month): array => [$month => Carbon::createFromFormat('!Y-m', $month)->translatedFormat('F Y')])
                 ->all(),

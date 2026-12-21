@@ -10,6 +10,7 @@ use App\Models\QuestionnaireType;
 use App\Models\SurveySubmission;
 use App\Models\User;
 use App\Services\IpsPbjAnalytics;
+use App\Services\IpsPbjTrend;
 use Carbon\Carbon;
 use Filament\Pages\Dashboard as BaseDashboard;
 use Illuminate\Database\Eloquent\Builder;
@@ -263,7 +264,11 @@ class Dashboard extends BaseDashboard
             'questionnaireLevels' => $questionnaireLevels,
             'initialCalendarDate' => $initialCalendarDate,
             'todayDate' => $nowJakarta->format('Y-m-d'),
-            'ipsPbj' => collect(IpsPbjReport::accessibleLevels())->keys()->map(fn (string $levelCode): array => (new IpsPbjAnalytics(levelCode: $levelCode))->build())->values()->all(),
+            'ipsPbj' => collect(IpsPbjReport::accessibleLevels())->keys()->map(function (string $levelCode): array {
+                $ips = (new IpsPbjAnalytics(levelCode: $levelCode))->build();
+
+                return [...$ips, 'trend' => (new IpsPbjTrend($levelCode))->dashboardSummary($ips)];
+            })->values()->all(),
         ];
     }
 }

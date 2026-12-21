@@ -4,10 +4,13 @@
         $meterWidth = fn (?float $value): string => $value === null ? '0%' : number_format(max(0, min(100, $value)), 1, '.', '').'%';
         $partyLabels = implode(', ', array_column($cumulative['parties'], 'label'));
         $summaries = array_values(array_filter([
-            $period ? ['title' => 'IPS Periode', 'subtitle' => $periodLabel, 'icon' => 'heroicon-o-calendar-days', 'tone' => 'kpi-blue', 'data' => $period] : null,
-            ['title' => 'IPS Kumulatif', 'subtitle' => 'Seluruh data', 'icon' => 'heroicon-o-presentation-chart-line', 'tone' => 'kpi-violet', 'data' => $cumulative],
+            $period ? ['title' => 'IPS Periode', 'subtitle' => $periodLabel, 'icon' => 'heroicon-o-calendar-days', 'tone' => 'kpi-blue', 'data' => $period, 'trend' => $periodTrend] : null,
+            ['title' => 'IPS Kumulatif', 'subtitle' => 'Seluruh data', 'icon' => 'heroicon-o-presentation-chart-line', 'tone' => 'kpi-violet', 'data' => $cumulative, 'trend' => $cumulativeTrend],
         ]));
         $partyTones = ['kpi-teal', 'kpi-amber', 'kpi-green', 'kpi-red', 'kpi-blue', 'kpi-violet'];
+        $comparisonLabel = $periodTrend['comparison']['label'] ?? null;
+        $baselineData = $periodTrend['comparison']['data'] ?? null;
+        $changeOf = \App\Services\IpsPbjTrend::change(...);
     @endphp
 
     <div class="kuk-report ips-report space-y-6">
@@ -114,6 +117,15 @@
                     </label>
                 @endif
 
+                <label>
+                    <span>Bandingkan dengan</span>
+                    <select wire:model.live="comparison" @disabled(count($comparisonOptions) < 2)>
+                        @foreach($comparisonOptions as $value => $label)
+                            <option value="{{ $value }}">{{ $label }}</option>
+                        @endforeach
+                    </select>
+                </label>
+
                 @if($periodMode === 'quarter')
                     <div class="ips-quarter-presets" role="group" aria-label="Pilihan cepat triwulan">
                         <span class="filter-field-label">Pilihan cepat</span>
@@ -126,7 +138,7 @@
                 @endif
 
                 <div class="ips-filter-status" role="status" aria-live="polite">
-                    <span class="ips-filter-status-idle" wire:loading.remove wire:target="level,periodMode,month,year,quarterFrom,quarterTo,startDate,endDate,applyQuarterPreset">
+                    <span class="ips-filter-status-idle" wire:loading.remove wire:target="level,periodMode,comparison,month,year,quarterFrom,quarterTo,startDate,endDate,applyQuarterPreset">
                         @if($periodLabel || $periodMode === 'month')
                             <x-filament::icon icon="heroicon-o-check-circle" class="h-4 w-4" />
                             <span>Menampilkan {{ $levelLabel }}{{ $periodLabel ? ' · '.$periodLabel : '' }}</span>
@@ -135,7 +147,7 @@
                             <span>Isi tanggal mulai dan tanggal akhir untuk menghitung IPS periode.</span>
                         @endif
                     </span>
-                    <span class="ips-filter-status-loading" wire:loading.flex wire:target="level,periodMode,month,year,quarterFrom,quarterTo,startDate,endDate,applyQuarterPreset">
+                    <span class="ips-filter-status-loading" wire:loading.flex wire:target="level,periodMode,comparison,month,year,quarterFrom,quarterTo,startDate,endDate,applyQuarterPreset">
                         <x-filament::loading-indicator class="h-4 w-4" />
                         <span>Memperbarui data…</span>
                     </span>
@@ -143,11 +155,12 @@
             </div>
         </section>
 
-        <div class="ips-content space-y-6" wire:loading.class="ips-is-loading" wire:target="level,periodMode,month,year,quarterFrom,quarterTo,startDate,endDate,applyQuarterPreset">
+        <div class="ips-content space-y-6" wire:loading.class="ips-is-loading" wire:target="level,periodMode,comparison,month,year,quarterFrom,quarterTo,startDate,endDate,applyQuarterPreset">
             {{-- Nilai IPS periode & kumulatif --}}
             <section class="ips-summary-grid {{ count($summaries) > 1 ? 'has-two' : '' }}" aria-label="Nilai IPS PBJ">
                 @foreach($summaries as $summary)
                     @php($value = $summary['data']['value'])
+                    @php($comparison = $summary['trend']['comparison'])
                     <article class="report-panel ips-score-card">
                         <div class="ips-score-head">
                             <span class="kpi-icon {{ $summary['tone'] }}"><x-filament::icon :icon="$summary['icon']" class="h-5 w-5" /></span>
@@ -164,7 +177,12 @@
                             @else
                                 <span>Belum dapat dihitung</span>
                             @endif
+                            @include('filament.pages.partials.ips-pbj-delta', ['change' => $comparison['change'] ?? null, 'unit' => 'poin'])
                         </div>
+                        @if($value !== null && $comparison)
+                            @include('filament.pages.partials.ips-pbj-comparison-note', ['comparison' => $comparison, 'responses' => \App\Services\IpsPbjTrend::responses($summary['data'])])
+                        @endif
+                        @include('filament.pages.partials.ips-pbj-sparkline', ['points' => $summary['trend']['points'], 'direction' => $comparison['change']['direction'] ?? 'flat', 'title' => $summary['title']])
                         <div class="ips-meter" role="img" aria-label="Nilai {{ $summary['title'] }} {{ $formatIndex($value) }} dari 100">
                             <span style="width: {{ $meterWidth($value) }}"></span>
                         </div>
@@ -175,7 +193,10 @@
                                     <span class="ips-party-label" title="{{ $party['label'] }}">
                                         <i class="ips-party-dot {{ $partyTones[$partyIndex % count($partyTones)] }}"></i>{{ $party['label'] }}
                                     </span>
-                                    <strong @class(['is-empty' => $party['value'] === null])>{{ $party['value'] === null ? 'Belum ada data' : $formatIndex($party['value']) }}</strong>
+                                    <div class="ips-party-value">
+                                        <strong @class(['is-empty' => $party['value'] === null])>{{ $party['value'] === null ? 'Belum ada data' : $formatIndex($party['value']) }}</strong>
+                                        @include('filament.pages.partials.ips-pbj-delta', ['change' => $changeOf($party['value'], $comparison['data']['parties'][$partyIndex]['value'] ?? null), 'unit' => null])
+                                    </div>
                                     <div class="ips-meter is-small"><span style="width: {{ $meterWidth($party['value']) }}"></span></div>
                                 </div>
                             @endforeach
@@ -205,6 +226,7 @@
                                 <th scope="col">Unsur</th>
                                 @if($period)
                                     <th scope="col" class="num">Periode {{ $periodLabel }}</th>
+                                    <th scope="col" class="num">Perubahan vs {{ $comparisonLabel }}</th>
                                 @endif
                                 <th scope="col" class="num">Kumulatif</th>
                             </tr>
@@ -224,6 +246,7 @@
                                         <td>{{ $element['label'] }}</td>
                                         @if($period)
                                             <td @class(['num', 'is-empty' => ($periodElement['value'] ?? null) === null])>{{ ($periodElement['value'] ?? null) === null ? 'Belum ada data' : $formatIndex($periodElement['value']) }}</td>
+                                            <td class="num">@include('filament.pages.partials.ips-pbj-delta', ['change' => $changeOf($periodElement['value'] ?? null, $baselineData['parties'][$partyIndex]['elements'][$elementIndex]['value'] ?? null), 'unit' => null, 'placeholder' => '—'])</td>
                                         @endif
                                         <td @class(['num', 'is-empty' => $element['value'] === null])>{{ $element['value'] === null ? 'Belum ada data' : $formatIndex($element['value']) }}</td>
                                     </tr>
@@ -232,6 +255,7 @@
                                     <td>Rata-rata {{ $party['label'] }}</td>
                                     @if($period)
                                         <td @class(['num', 'is-empty' => ($periodParty['value'] ?? null) === null])>{{ ($periodParty['value'] ?? null) === null ? 'Tidak dihitung' : $formatIndex($periodParty['value']) }}</td>
+                                        <td class="num">@include('filament.pages.partials.ips-pbj-delta', ['change' => $changeOf($periodParty['value'] ?? null, $baselineData['parties'][$partyIndex]['value'] ?? null), 'unit' => null, 'placeholder' => '—'])</td>
                                     @endif
                                     <td @class(['num', 'is-empty' => $party['value'] === null])>{{ $party['value'] === null ? 'Tidak dihitung' : $formatIndex($party['value']) }}</td>
                                 </tr>
@@ -242,6 +266,7 @@
                                 <th scope="row" colspan="2">Indeks Pengelolaan Sertifikasi PBJ</th>
                                 @if($period)
                                     <td class="num">{{ $formatIndex($period['value']) }}</td>
+                                    <td class="num">@include('filament.pages.partials.ips-pbj-delta', ['change' => $changeOf($period['value'], $baselineData['value'] ?? null), 'unit' => null, 'placeholder' => '—'])</td>
                                 @endif
                                 <td class="num">{{ $formatIndex($cumulative['value']) }}</td>
                             </tr>
@@ -274,6 +299,7 @@
                 </ol>
                 <ul class="ips-notes">
                     <li>IPS Periode dihitung dari kuesioner dengan tanggal pelaksanaan di dalam periode terpilih (bulan, gabungan triwulan berurutan, tahun, atau rentang tanggal). IPS Kumulatif selalu memakai seluruh data.</li>
+                    <li>Perubahan adalah selisih poin nilai periode terpilih dengan periode pembanding (hijau naik, merah turun). Pada IPS Kumulatif, pembandingnya adalah nilai kumulatif sebelum data bulan terbaru masuk. Periode tanpa data tidak dibandingkan dan tampil sebagai jeda pada grafik.</li>
                     @foreach($cumulative['parties'] as $party)
                         @if($party['exclusion_note'] !== '')
                             <li>{{ $party['label'] }}: {{ $party['exclusion_note'] }}</li>
@@ -292,4 +318,5 @@
 
     @include('filament.pages.survey-report.styles')
     @include('filament.pages.partials.ips-pbj-styles')
+    @include('filament.pages.partials.ips-pbj-trend-styles')
 </x-filament-panels::page>

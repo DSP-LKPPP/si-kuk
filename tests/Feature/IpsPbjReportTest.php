@@ -14,6 +14,9 @@ use App\Models\SurveySection;
 use App\Models\SurveySubmission;
 use App\Models\User;
 use App\Services\IpsPbjAnalytics;
+use App\Services\IpsPbjTrend;
+use App\Support\IpsPbjPeriod;
+use App\Support\LevelOneClusterCatalog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Livewire\Livewire;
@@ -208,4 +211,86 @@ test('the IPS methodology is collapsed by default', function (): void {
     Livewire::actingAs($admin)->test(IpsPbjReport::class)
         ->assertSeeHtml('<details class="section-accordion ips-method" wire:ignore.self>')
         ->assertSee('Cara menghitung IPS PBJ');
+});
+
+/**
+ * Kuesioner PUK dengan satu butir skala 1–5, satu responden per tanggal.
+ *
+ * @param  array<string, int>  $scoresByDate
+ */
+function seedPukTrend(array $scoresByDate): void
+{
+    ['version' => $version, 'questions' => $questions] = ipsTemplate('pelaksana', 'level_1_pelaksana', [['8', 'tata_kelola', 'linear_scale', null]]);
+    foreach ($scoresByDate as $date => $score) {
+        ipsSubmit($version, $questions, 'pelaksana', ['8' => $score], $date);
+    }
+}
+
+test('the comparison period keeps the same length across calendar boundaries', function (string $mode, string $from, string $to, string $previous, string $lastYear): void {
+    $period = new IpsPbjPeriod($mode, Carbon::parse($from), Carbon::parse($to));
+    $range = fn (IpsPbjPeriod $value): string => $value->from->toDateString().'/'.$value->to->toDateString();
+
+    expect($range($period->previous()))->toBe($previous)
+        ->and($range($period->sameLastYear()))->toBe($lastYear);
+})->with([
+    'month after a shorter month' => ['month', '2026-03-01', '2026-03-31', '2026-02-01/2026-02-28', '2025-03-01/2025-03-31'],
+    'leap February' => ['month', '2028-02-01', '2028-02-29', '2028-01-01/2028-01-31', '2027-02-01/2027-02-28'],
+    'combined quarters' => ['quarter', '2026-01-01', '2026-06-30', '2025-07-01/2025-12-31', '2025-01-01/2025-06-30'],
+    'year' => ['year', '2026-01-01', '2026-12-31', '2025-01-01/2025-12-31', '2025-01-01/2025-12-31'],
+    'partial date range' => ['custom', '2026-11-05', '2026-11-14', '2026-10-26/2026-11-04', '2025-11-05/2025-11-14'],
+]);
+
+test('a quarter range that crosses a year names both years', function (): void {
+    expect((new IpsPbjPeriod('quarter', Carbon::parse('2025-10-01'), Carbon::parse('2026-03-31')))->label())->toBe('TW 4 2025 + TW 1 2026');
+});
+
+test('the trend compares periods, keeps gaps, and refreshes when new submissions arrive', function (): void {
+    seedPukTrend(['2025-11-10' => 5, '2026-08-10' => 3, '2026-10-10' => 5, '2026-11-10' => 4]);
+    $november = IpsPbjPeriod::month('2026-11');
+    $current = (new IpsPbjAnalytics($november->from, $november->to))->build();
+    $trend = new IpsPbjTrend(LevelOneClusterCatalog::LEVEL_CODE);
+
+    expect(array_column($trend->periodSeries($november, $current), 'value'))->toBe([60.0, null, 100.0, 80.0])
+        ->and($trend->comparePeriod($current, $november->previous())['change'])->toBe(['delta' => -20.0, 'direction' => 'down'])
+        ->and($trend->comparePeriod($current, $november->sameLastYear())['change']['direction'])->toBe('down')
+        ->and($trend->comparePeriod($current, IpsPbjPeriod::month('2026-08'))['change'])->toBe(['delta' => 20.0, 'direction' => 'up'])
+        ->and($trend->comparePeriod($current, IpsPbjPeriod::month('2026-09'))['change'])->toBeNull();
+
+    ipsSubmit(SurveyFormVersion::query()->sole(), ['8' => SurveyQuestion::query()->sole()], 'pelaksana', ['8' => 3], '2026-10-11');
+
+    expect((new IpsPbjTrend(LevelOneClusterCatalog::LEVEL_CODE))->comparePeriod($current, $november->previous())['value'])->toBe(80.0);
+});
+
+test('the cumulative trend compares with the value before the latest month', function (): void {
+    seedPukTrend(['2026-09-10' => 3, '2026-11-10' => 5]);
+
+    $cumulative = (new IpsPbjTrend(LevelOneClusterCatalog::LEVEL_CODE))->cumulative((new IpsPbjAnalytics)->build());
+
+    expect(array_column($cumulative['points'], 'value'))->toBe([60.0, 60.0, 80.0])
+        ->and($cumulative['comparison']['change'])->toBe(['delta' => 20.0, 'direction' => 'up']);
+});
+
+test('the IPS page and dashboard show the change against the chosen comparison', function (): void {
+    Role::findOrCreate('admin', 'web');
+    $admin = User::create(['name' => 'Admin IPS Tren', 'email' => 'admin.ips.tren@example.com', 'password' => 'Password123!', 'account_status' => 'approved', 'approved_at' => now()]);
+    $admin->assignRole('admin');
+    seedPukTrend(['2025-11-10' => 3, '2026-10-10' => 5, '2026-11-10' => 4]);
+
+    Livewire::actingAs($admin)->test(IpsPbjReport::class)
+        ->assertSee('Perubahan vs Oktober 2026')
+        ->assertSee('−20,0 poin')
+        ->set('comparison', 'last_year')
+        ->assertSee('Perubahan vs November 2025')
+        ->assertSee('+20,0 poin')
+        ->set('periodMode', 'year')
+        ->assertSet('comparison', 'previous')
+        ->assertSee('Perubahan vs Tahun 2025')
+        ->set('comparison', 'tidak-valid')
+        ->assertSet('comparison', 'previous');
+
+    Livewire::actingAs($admin)->test(Dashboard::class)
+        ->assertSee('vs bulan sebelumnya')
+        ->assertSee('−20,0')
+        ->assertSee('vs tahun lalu')
+        ->assertSee('+20,0');
 });

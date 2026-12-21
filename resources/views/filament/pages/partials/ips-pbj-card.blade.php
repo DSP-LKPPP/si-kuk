@@ -1,4 +1,4 @@
-{{-- Kartu ringkas IPS PBJ (kumulatif) per level kuesioner pada dasbor. Membutuhkan $levels: list hasil IpsPbjAnalytics::build(). --}}
+{{-- Kartu ringkas IPS PBJ (kumulatif) per level kuesioner pada dasbor. Membutuhkan $levels: list hasil IpsPbjAnalytics::build() dengan kunci 'trend' dari IpsPbjTrend::dashboardSummary(). --}}
 @php
     $formatIndex = fn (?float $value): string => $value === null ? '—' : number_format($value, 1, ',', '.');
     $meterWidth = fn (?float $value): string => $value === null ? '0%' : number_format(max(0, min(100, $value)), 1, '.', '').'%';
@@ -24,6 +24,8 @@
 
     <div class="mt-4 grid grid-cols-1 gap-4 {{ count($levels) > 1 ? 'lg:grid-cols-2' : '' }}">
         @foreach($levels as $ips)
+            @php($comparison = $ips['trend']['comparison'])
+            @php($latest = $ips['trend']['latest'])
             <a href="{{ \App\Filament\Pages\IpsPbjReport::getUrl(['level' => $ips['level_code']]) }}" class="group block rounded-xl border border-slate-100 bg-slate-50/60 p-4 transition hover:border-indigo-200 hover:bg-white hover:shadow-sm dark:border-slate-800 dark:bg-slate-800/30 dark:hover:border-indigo-800 dark:hover:bg-slate-800/60">
                 <div class="flex items-end justify-between gap-3">
                     <div>
@@ -33,13 +35,33 @@
                             @if($ips['value'] !== null)
                                 <span class="text-xs font-semibold text-slate-400">/ 100</span>
                             @endif
+                            @include('filament.pages.partials.ips-pbj-delta', ['change' => $comparison['change'] ?? null, 'unit' => 'poin'])
                         </div>
                     </div>
                     <x-filament::icon icon="heroicon-m-chevron-right" class="mb-1 h-4 w-4 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-indigo-500" />
                 </div>
+                @if($ips['value'] !== null && $comparison)
+                    @include('filament.pages.partials.ips-pbj-comparison-note', ['comparison' => $comparison, 'responses' => \App\Services\IpsPbjTrend::responses($ips)])
+                @endif
+                @include('filament.pages.partials.ips-pbj-sparkline', ['points' => $ips['trend']['points'], 'direction' => $comparison['change']['direction'] ?? 'flat', 'title' => 'IPS Kumulatif '.$ips['level_label']])
                 <div class="mt-3 h-2 overflow-hidden rounded-full bg-slate-200/70 dark:bg-slate-700/60">
                     <div class="h-full rounded-full bg-gradient-to-r from-indigo-500 to-violet-500" style="width: {{ $meterWidth($ips['value']) }}"></div>
                 </div>
+
+                @if($latest)
+                    <dl class="ips-latest">
+                        <div>
+                            <dt>{{ $latest['label'] }}</dt>
+                            <dd><strong>{{ $formatIndex($latest['value']) }}</strong> <small>{{ number_format($latest['responses'], 0, ',', '.') }} responden</small></dd>
+                        </div>
+                        @foreach(['previous' => 'vs bulan sebelumnya', 'last_year' => 'vs tahun lalu'] as $key => $label)
+                            <div title="{{ $latest[$key]['label'] }}: {{ $latest[$key]['value'] === null ? 'belum ada data' : $formatIndex($latest[$key]['value']) }}">
+                                <dt>{{ $label }}</dt>
+                                <dd>@include('filament.pages.partials.ips-pbj-delta', ['change' => $latest[$key]['change'], 'unit' => null, 'placeholder' => 'Belum ada data'])</dd>
+                            </div>
+                        @endforeach
+                    </dl>
+                @endif
 
                 <div class="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
                     @foreach($ips['parties'] as $partyIndex => $party)
@@ -60,3 +82,4 @@
         @endforeach
     </div>
 </section>
+@include('filament.pages.partials.ips-pbj-trend-styles')
