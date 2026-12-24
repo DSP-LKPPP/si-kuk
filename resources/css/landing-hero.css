@@ -1382,3 +1382,194 @@
         overscroll-behavior: auto;
     }
 }
+
+/* ======================= Tablet & ponsel: strip pesan di bawah frame ======================= */
+
+/*
+ * Satu strip di bawah keterangan demo (ikut alur .device-body, jadi posisi perangkat yang
+ * dihitung landing-hero.js otomatis memberi ruang dan strip tidak menutupi apa pun).
+ * Urutan (landing-hero-ticker.js): dua popup tampil ±3 detik sekali per kunjungan, lalu
+ * teks berjalan berisi manfaat. Semua disembunyikan saat pengunjung mengisi demo.
+ */
+.hero-ticker {
+    display: none;
+}
+
+@media (max-width: 1024px) {
+    .hero-ticker {
+        --ticker-ease: cubic-bezier(.22, .8, .24, 1);
+        position: relative;
+        display: grid;
+        width: 100%;
+        height: 44px;
+        margin-top: 10px;
+        pointer-events: auto;
+        transition: opacity 320ms ease, visibility 0s linear 0s;
+    }
+
+    .hero-product[data-demo-stage="answering"] .hero-ticker,
+    .hero-product[data-demo-stage="submitted"] .hero-ticker {
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+        transition: opacity 320ms ease, visibility 0s linear 320ms;
+    }
+
+    /* Popup: satu per satu di tengah strip. */
+    .ticker-popup {
+        grid-area: 1 / 1;
+        justify-self: center;
+        align-self: center;
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        max-width: 100%;
+        padding: 6px 14px 6px 6px;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        background: var(--paper);
+        box-shadow: 0 12px 26px -14px rgba(23, 43, 77, .35);
+        opacity: 0;
+        visibility: hidden;
+        translate: 0 8px;
+        scale: .96;
+        transition:
+            opacity 300ms ease,
+            translate 450ms var(--ticker-ease),
+            scale 450ms var(--ticker-ease),
+            visibility 0s linear 300ms;
+    }
+
+    .ticker-popup.is-shown {
+        opacity: 1;
+        visibility: visible;
+        translate: 0 0;
+        scale: 1;
+        transition-delay: 0s;
+    }
+
+    .ticker-popup .chip-icon {
+        width: 30px;
+        height: 30px;
+        border-radius: 999px;
+        font-size: 13px;
+    }
+
+    .ticker-popup strong {
+        display: block;
+        color: var(--ink);
+        font-size: 11.5px;
+        line-height: 1.25;
+    }
+
+    .ticker-popup small {
+        display: block;
+        color: var(--muted);
+        font-size: 10px;
+        line-height: 1.3;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    /* Teks berjalan: dua salinan daftar digeser -50% agar berulang mulus. */
+    .ticker-viewport {
+        grid-area: 1 / 1;
+        align-self: center;
+        overflow: hidden;
+        opacity: 0;
+        mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+        transition: opacity 400ms ease;
+    }
+
+    .hero-ticker.is-marquee .ticker-viewport {
+        opacity: 1;
+    }
+
+    .ticker-track {
+        display: flex;
+        width: max-content;
+        animation: hero-ticker-scroll var(--ticker-duration, 40s) linear infinite;
+        animation-play-state: paused;
+    }
+
+    .hero-ticker.is-marquee .ticker-track {
+        animation-play-state: running;
+    }
+
+    .hero-ticker.is-marquee.is-paused .ticker-track {
+        animation-play-state: paused;
+    }
+
+    .ticker-list {
+        display: flex;
+        gap: 8px;
+        margin: 0;
+        padding: 0 8px 0 0;
+        list-style: none;
+    }
+
+    .ticker-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 7px 12px;
+        border: 1px solid color-mix(in srgb, var(--line) 85%, transparent);
+        border-radius: 999px;
+        background: color-mix(in srgb, var(--paper) 88%, transparent);
+        color: var(--muted);
+        font-size: 11px;
+        white-space: nowrap;
+    }
+
+    .ticker-item svg {
+        width: 11px;
+        height: 11px;
+        color: var(--brand);
+    }
+
+    .ticker-item strong {
+        color: var(--ink);
+        font-weight: 700;
+    }
+
+    .ticker-item strong::after {
+        margin-left: 6px;
+        color: var(--line);
+        content: "·";
+    }
+}
+
+@keyframes hero-ticker-scroll {
+    from { transform: translateX(0); }
+    to { transform: translateX(-50%); }
+}
+
+/* Layar pendek: prioritas demo tetap utuh, strip tidak ditampilkan. */
+@media (max-width: 1024px) and (max-height: 620px),
+    (min-width: 701px) and (max-width: 1024px) and (max-height: 740px) {
+    .hero-ticker {
+        display: none;
+    }
+}
+
+/* Reduced motion: tidak berjalan; daftar bisa digeser manual. */
+@media (max-width: 1024px) and (prefers-reduced-motion: reduce) {
+    .ticker-viewport {
+        overflow-x: auto;
+        scrollbar-width: none;
+        mask-image: none;
+    }
+
+    .ticker-track {
+        animation: none;
+    }
+
+    .ticker-list[data-ticker-copy] {
+        display: none;
+    }
+
+    .ticker-popup {
+        transition: none;
+    }
+}

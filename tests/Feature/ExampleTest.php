@@ -16,5 +16,6 @@ test('the guest landing page renders its scroll-driven laptop preview', function
         ->assertSee('class="float-chip chip-impact"', false)
         ->assertSee('data-hero-voices', false)
         ->assertSee('Yang Anda dapatkan')
+        ->assertSee('data-hero-ticker', false)
         ->assertSee('id="mockFormPreview"', false);
 });

@@ -3,6 +3,7 @@ import '../css/landing-hero-device.css';
 import '../css/landing-proof.css';
 import './landing-nav.js';
 import './landing-hero-floats.js';
+import './landing-hero-ticker.js';
 import './landing-story.js';
 import './landing-roles.js';
 import './landing-privacy.js';

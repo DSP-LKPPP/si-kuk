@@ -32,6 +32,26 @@
                     ['text' => 'Riwayat pengisian tersimpan rapi, Anda tahu kuesioner mana yang sudah selesai.', 'feature' => 'Riwayat lengkap'],
                     ['text' => 'Tampilan sederhana dengan mode terang dan gelap, nyaman diisi kapan saja.', 'feature' => 'Nyaman di mata'],
                 ];
+
+                /*
+                 * Tablet & ponsel: tidak ada ruang di samping perangkat, jadi pesan tampil di satu
+                 * strip di bawah frame (landing-hero-ticker.js): dua popup sekali tampil, lalu
+                 * teks berjalan berisi manfaat yang sama dengan kartu desktop.
+                 */
+                $heroTickerPopups = [
+                    ['icon' => 'mint', 'title' => 'Giliran Anda', 'text' => 'Coba jawab demo singkat di atas'],
+                    ['icon' => 'blue', 'title' => 'Jawaban tetap rahasia', 'text' => 'Tidak ditampilkan ke pengawas ujian'],
+                ];
+                $heroTickerItems = [
+                    ['title' => 'Login sekali klik', 'text' => 'Masuk dengan akun Google'],
+                    ['title' => 'Sesuai peran', 'text' => 'Hanya kuesioner untuk peran Anda'],
+                    ['title' => 'Privasi terjaga', 'text' => 'Jawaban rahasia tidak dilihat pengawas'],
+                    ['title' => 'Masukan yang berarti', 'text' => 'Setiap jawaban jadi bahan evaluasi'],
+                    ['title' => 'Tenggat transparan', 'text' => 'Atur waktu dengan tenang'],
+                    ['title' => 'Riwayat lengkap', 'text' => 'Tahu mana yang sudah selesai'],
+                    ['title' => 'Bisa dari perangkat apa saja', 'text' => 'Laptop, tablet, atau ponsel'],
+                    ['title' => 'Nyaman di mata', 'text' => 'Mode terang dan gelap'],
+                ];
             @endphp
             <div class="hero-voices" aria-hidden="true" data-hero-voices>
                 @foreach($heroVoices as $voice)
@@ -115,6 +135,31 @@
                     <div class="device-hinge" aria-hidden="true"></div>
                     <div class="device-base" aria-hidden="true"></div>
                     <p class="mock-product-caption">Ini hanya demo; jawaban Anda tidak dikirim atau disimpan.</p>
+                    <div class="hero-ticker" data-hero-ticker aria-hidden="true">
+                        @foreach($heroTickerPopups as $popup)
+                            <div class="ticker-popup" data-ticker-popup>
+                                <span class="chip-icon {{ $popup['icon'] }}">
+                                    @if($popup['icon'] === 'blue')
+                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+                                    @else
+                                        ✦
+                                    @endif
+                                </span>
+                                <span><strong>{{ $popup['title'] }}</strong><small>{{ $popup['text'] }}</small></span>
+                            </div>
+                        @endforeach
+                        <div class="ticker-viewport" data-ticker-viewport>
+                            <div class="ticker-track" data-ticker-track>
+                                @foreach([false, true] as $isCopy)
+                                    <ul class="ticker-list" @if($isCopy) data-ticker-copy @endif>
+                                        @foreach($heroTickerItems as $item)
+                                            <li class="ticker-item"><svg viewBox="0 0 24 24" fill="currentColor"><path d="m12 2.8 2.7 5.5 6.1.9-4.4 4.3 1 6-5.4-2.8-5.4 2.8 1-6-4.4-4.3 6.1-.9L12 2.8Z"/></svg><strong>{{ $item['title'] }}</strong><span>{{ $item['text'] }}</span></li>
+                                        @endforeach
+                                    </ul>
+                                @endforeach
+                            </div>
+                        </div>
+                    </div>
                 </div>
             </div>
             {{--
