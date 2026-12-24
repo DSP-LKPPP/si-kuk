@@ -15,6 +15,6 @@ test('the guest landing page renders its scroll-driven laptop preview', function
         ->assertSee('class="float-chip chip-device"', false)
         ->assertSee('class="float-chip chip-impact"', false)
         ->assertSee('data-hero-voices', false)
-        ->assertSee('Kelebihan KUK')
+        ->assertSee('Yang Anda dapatkan')
         ->assertSee('id="mockFormPreview"', false);
 });

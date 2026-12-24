@@ -20,7 +20,7 @@
         <div class="hero-product" role="group" aria-label="Demo interaktif kuesioner pada perangkat Anda">
             @php
                 /*
-                 * Kelebihan aplikasi yang tampil bergiliran di sekitar laptop, masing-masing di tempat
+                 * Manfaat bagi pengisi ("Yang Anda dapatkan") yang tampil bergiliran di sekitar laptop, masing-masing di tempat
                  * berbeda (diatur landing-hero-floats.js). Semua sesuai fitur yang benar-benar ada.
                  * Bila kelak ada testimoni asli dari pengguna (atas izin), cukup ganti isi daftar ini.
                  */
@@ -36,7 +36,7 @@
             <div class="hero-voices" aria-hidden="true" data-hero-voices>
                 @foreach($heroVoices as $voice)
                     <div class="hero-voice" data-hero-voice>
-                        <span class="voice-tag"><svg viewBox="0 0 24 24" fill="currentColor"><path d="m12 2.8 2.7 5.5 6.1.9-4.4 4.3 1 6-5.4-2.8-5.4 2.8 1-6-4.4-4.3 6.1-.9L12 2.8Z"/></svg>Kelebihan KUK</span>
+                        <span class="voice-tag"><svg viewBox="0 0 24 24" fill="currentColor"><path d="m12 2.8 2.7 5.5 6.1.9-4.4 4.3 1 6-5.4-2.8-5.4 2.8 1-6-4.4-4.3 6.1-.9L12 2.8Z"/></svg>Yang Anda dapatkan</span>
                         <strong class="voice-title">{{ $voice['feature'] }}</strong>
                         <p class="voice-text">{{ $voice['text'] }}</p>
                     </div>

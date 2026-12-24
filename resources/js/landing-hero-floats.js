@@ -1,13 +1,13 @@
 /**
- * Kartu melayang & contoh masukan di sekitar laptop hero (desktop ≥ 1025px).
+ * Kartu melayang & kartu "Yang Anda dapatkan" di sekitar laptop hero (desktop ≥ 1025px).
  *
- * - Setiap kartu punya tempat tetap (data-float-slot) dan setiap contoh masukan punya tempat
+ * - Setiap kartu punya tempat tetap (data-float-slot) dan setiap kartu manfaat punya tempat
  *   sesuai urutannya (1–6). Tempat ditulis relatif terhadap layar laptop yang terlihat
  *   (getBoundingClientRect, sudah termasuk efek 3D), jadi ikut menyesuaikan ukuran layar.
  * - Kartu boleh menumpang ke bingkai/sudut layar, tetapi TIDAK PERNAH menutupi kartu
- *   kuesioner di tengah layar. Tempat yang tidak muat (menutupi kuesioner, bertabrakan dengan
- *   kartu lain) disembunyikan; contoh masukan yang tempatnya tidak muat dilewati gilirannya.
- * - Contoh masukan tampil bergiliran 1 → 6 (±3,6 detik), lalu diulang.
+ *   kuesioner di tengah layar. Bila tempat aslinya bertabrakan (dengan kuesioner atau kartu
+ *   lain), kartu digeser ke posisi kosong terdekat; baru disembunyikan bila tetap tidak muat.
+ * - Kartu manfaat tampil bergiliran 1 → 6 (±3,6 detik), lalu diulang.
  * - Semua hanya tampil di tahap "idle" (sebelum pengunjung mengisi demo); tahap diatur
  *   lewat data-demo-stage pada .hero-product oleh script demo di welcome.
  */
@@ -28,6 +28,9 @@ if (heroProduct && heroScreen) {
     const CARD_GAP = 10;
     const EDGE = 12;
     const VOICE_INTERVAL = 3600;
+    /** Jarak geser maksimum bila tempat asli bertabrakan (kartu tetap dekat posisinya). */
+    const CHIP_NUDGE = 48;
+    const VOICE_NUDGE = 240;
 
     /**
      * Titik tengah setiap tempat, relatif terhadap layar laptop s:
@@ -67,11 +70,16 @@ if (heroProduct && heroScreen) {
         return { x: rect.left - area.left, y: rect.top - area.top, w: rect.width, h: rect.height };
     };
 
+    /** Geseran yang dicoba bila tempat asli bertabrakan: makin jauh, ke 8 arah. */
+    const NUDGE_STEP = 16;
+    const NUDGE_DIRECTIONS = [[0, -1], [0, 1], [1, 0], [-1, 0], [1, -1], [-1, -1], [1, 1], [-1, 1]];
+
     /**
-     * Kotak kartu di tempatnya (dijepit ke dalam batas layar hero), atau null bila menutupi
-     * kartu kuesioner / kartu lain.
+     * Kotak kartu di tempatnya (dijepit ke dalam batas layar hero). Bila menutupi kartu
+     * kuesioner atau kartu lain, kartu digeser ke posisi kosong terdekat (maks. maxNudge px);
+     * null bila tetap tidak ada tempat.
      */
-    const boxFor = (element, slotName, bounds, screen, obstacles, taken) => {
+    const boxFor = (element, slotName, bounds, screen, obstacles, taken, maxNudge = 0) => {
         const center = slots[slotName]?.(screen);
 
         if (!center) {
@@ -80,17 +88,32 @@ if (heroProduct && heroScreen) {
 
         const w = element.offsetWidth;
         const h = element.offsetHeight;
-        const box = {
-            x: Math.min(Math.max(center.x - (w / 2), bounds.left + EDGE), bounds.right - w - EDGE),
-            y: Math.min(Math.max(center.y - (h / 2), bounds.top + EDGE), bounds.bottom - h - EDGE),
+        const boxAt = (dx, dy) => ({
+            x: Math.min(Math.max(center.x - (w / 2) + dx, bounds.left + EDGE), bounds.right - w - EDGE),
+            y: Math.min(Math.max(center.y - (h / 2) + dy, bounds.top + EDGE), bounds.bottom - h - EDGE),
             w,
             h,
-        };
-
-        const isClear = obstacles.every((card) => !overlaps(box, card, CARD_GAP))
+        });
+        const isClear = (box) => obstacles.every((card) => !overlaps(box, card, CARD_GAP))
             && taken.every((other) => !overlaps(box, other, GAP));
 
-        return isClear ? box : null;
+        const original = boxAt(0, 0);
+
+        if (isClear(original)) {
+            return original;
+        }
+
+        for (let distance = NUDGE_STEP; distance <= maxNudge; distance += NUDGE_STEP) {
+            for (const [dirX, dirY] of NUDGE_DIRECTIONS) {
+                const box = boxAt(dirX * distance, dirY * distance);
+
+                if (isClear(box)) {
+                    return box;
+                }
+            }
+        }
+
+        return null;
     };
 
     const applyBox = (element, box) => {
@@ -134,7 +157,7 @@ if (heroProduct && heroScreen) {
         const taken = [];
 
         chips.forEach((chip) => {
-            const box = boxFor(chip, chip.dataset.floatSlot, bounds, screen, obstacles, taken);
+            const box = boxFor(chip, chip.dataset.floatSlot, bounds, screen, obstacles, taken, CHIP_NUDGE);
             applyBox(chip, box);
 
             if (box) {
@@ -144,11 +167,11 @@ if (heroProduct && heroScreen) {
 
         /* Kartu dampak tampil sendirian (setelah dikirim), jadi hanya perlu menghindari kartu ringkasan. */
         if (impactChip) {
-            applyBox(impactChip, boxFor(impactChip, impactChip.dataset.floatSlot, bounds, screen, obstacles, []));
+            applyBox(impactChip, boxFor(impactChip, impactChip.dataset.floatSlot, bounds, screen, obstacles, [], CHIP_NUDGE));
         }
 
         voices.forEach((voice, index) => {
-            applyBox(voice, boxFor(voice, `voice-${index + 1}`, bounds, screen, obstacles, taken));
+            applyBox(voice, boxFor(voice, `voice-${index + 1}`, bounds, screen, obstacles, taken, VOICE_NUDGE));
         });
     };
 
