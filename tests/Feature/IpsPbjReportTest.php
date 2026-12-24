@@ -294,3 +294,58 @@ test('the IPS page and dashboard show the change against the chosen comparison',
         ->assertSee('vs tahun lalu')
         ->assertSee('+20,0');
 });
+
+test('the drivers split the IPS change over elements and rank the largest cause first', function (): void {
+    ['version' => $version, 'questions' => $questions] = ipsTemplate('pelaksana', 'level_1_pelaksana', [
+        ['1', 'pengawas', 'linear_scale', null],
+        ['2', 'pengawas', 'linear_scale', null],
+        ['8', 'tata_kelola', 'linear_scale', null],
+        ['13', 'sistem', 'linear_scale', null],
+    ]);
+    ipsSubmit($version, $questions, 'pelaksana', ['1' => 5, '2' => 5, '8' => 4, '13' => 5], '2026-10-10');
+    ipsSubmit($version, $questions, 'pelaksana', ['1' => 4, '2' => 2, '8' => 5, '13' => 5], '2026-11-10');
+    $build = fn (string $month): array => (new IpsPbjAnalytics(IpsPbjPeriod::month($month)->from, IpsPbjPeriod::month($month)->to))->build();
+    $current = $build('2026-11');
+    $baseline = $build('2026-10');
+
+    $drivers = IpsPbjTrend::drivers($current, $baseline);
+
+    expect($drivers['is_contribution'])->toBeTrue()
+        ->and(array_column($drivers['elements'], 'baseline'))->toBe([100.0, 100.0, 80.0])
+        ->and(array_map(fn (float $amount): float => round($amount, 2), array_column($drivers['elements'], 'amount')))->toBe([-13.33, 0.0, 6.67])
+        ->and(array_sum(array_column($drivers['elements'], 'amount')))->toEqualWithDelta(IpsPbjTrend::change($current['value'], $baseline['value'])['delta'], 0.1)
+        ->and(array_column($drivers['elements'][0]['items'], 'label'))->toBe(['2. Butir 2', '1. Butir 1'])
+        ->and(array_column(array_column($drivers['elements'][0]['items'], 'change'), 'delta'))->toBe([-60.0, -20.0])
+        ->and(IpsPbjTrend::drivers($current, null))->toBeNull();
+});
+
+test('the drivers show element changes instead of contributions when the counted elements differ', function (): void {
+    ['version' => $version, 'questions' => $questions] = ipsTemplate('pelaksana', 'level_1_pelaksana', [
+        ['8', 'tata_kelola', 'linear_scale', null],
+        ['9', 'tata_kelola', 'linear_scale', null],
+        ['13', 'sistem', 'linear_scale', null],
+    ]);
+    ipsSubmit($version, $questions, 'pelaksana', ['8' => 5], '2026-10-10');
+    ipsSubmit($version, $questions, 'pelaksana', ['8' => 4, '9' => 4, '13' => 2], '2026-11-10');
+    $build = fn (string $month): array => (new IpsPbjAnalytics(IpsPbjPeriod::month($month)->from, IpsPbjPeriod::month($month)->to))->build();
+
+    $drivers = IpsPbjTrend::drivers($build('2026-11'), $build('2026-10'));
+
+    expect($drivers['is_contribution'])->toBeFalse()
+        ->and($drivers['elements'])->toHaveCount(1)
+        ->and($drivers['elements'][0])->amount->toBe(-20.0)->unmatched_items->toBe(1);
+});
+
+test('the IPS page explains the change only when the comparison period has data', function (): void {
+    Role::findOrCreate('admin', 'web');
+    $admin = User::create(['name' => 'Admin IPS Penyebab', 'email' => 'admin.ips.penyebab@example.com', 'password' => 'Password123!', 'account_status' => 'approved', 'approved_at' => now()]);
+    $admin->assignRole('admin');
+    seedPukTrend(['2026-10-10' => 5, '2026-11-10' => 4]);
+
+    Livewire::actingAs($admin)->test(IpsPbjReport::class)
+        ->assertSee('IPS turun 20,0 poin dari Oktober 2026')
+        ->assertSee('Penyumbang terbesar')
+        ->assertSee('8. Butir 8')
+        ->set('comparison', 'last_year')
+        ->assertDontSee('PENYEBAB PERUBAHAN');
+});

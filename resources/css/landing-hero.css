@@ -305,22 +305,204 @@
     transform: translateX(-50%);
 }
 
+/*
+ * Kartu melayang & contoh masukan di sekitar laptop (desktop ≥ 1025px).
+ * Posisinya dihitung landing-hero-floats.js dari posisi NYATA layar laptop (sudah
+ * termasuk efek 3D): setiap kartu hanya ditempatkan di slot yang tidak menyentuh
+ * layar demo; bila tidak ada slot yang muat, kartu disembunyikan (bukan menutupi demo).
+ * --chip-on (0/1) mengatur kartu mana yang tampil di setiap tahap demo; saat pengunjung
+ * mengisi demo (answering) semua kartu & contoh masukan disembunyikan agar fokus.
+ */
+.hero-product {
+    --float-shadow:
+        0 22px 44px -14px rgba(23, 43, 77, .3),
+        0 3px 8px rgba(23, 43, 77, .08);
+}
+
 .hero-product .float-chip {
     position: absolute;
     z-index: 20;
-    opacity: var(--laptop-screen-opacity, 0);
+    top: 0;
+    left: 0;
+    width: 240px;
+    box-shadow: var(--float-shadow);
+    opacity: calc(var(--laptop-screen-opacity, 0) * var(--chip-on, 1));
     pointer-events: none;
-    transition: opacity 180ms linear;
+    transition: opacity 380ms ease;
 }
 
-.hero-product .chip-top {
-    top: 18%;
-    right: max(14px, calc((100% - min(80vw, 880px)) / 2));
+.hero-product .float-chip:not(.is-placed) {
+    visibility: hidden;
 }
 
-.hero-product .chip-left {
-    top: 56%;
-    left: max(-220px, calc(404px - 50vw));
+.hero-product .chip-meaning {
+    animation-delay: -1.7s;
+}
+
+.hero-product .chip-device {
+    animation-delay: -4.4s;
+}
+
+.hero-product .chip-privacy {
+    animation-delay: -3.2s;
+}
+
+/* Muncul setelah jawaban dikirim: alur masukan → perbaikan. */
+.hero-product .chip-impact {
+    --chip-on: 0;
+    width: 252px;
+    align-items: flex-start;
+}
+
+.hero-product[data-demo-stage="answering"] .float-chip,
+.hero-product[data-demo-stage="submitted"] .float-chip {
+    --chip-on: 0;
+}
+
+.hero-product[data-demo-stage="submitted"] .chip-impact {
+    --chip-on: 1;
+}
+
+/* ---------- Contoh masukan bergantian ---------- */
+
+/*
+ * Enam kutipan tampil bergiliran (±3,6 detik), masing-masing di slot yang berbeda;
+ * setelah keenamnya tampil, putaran diulang. Satu lapisan dengan kartu melayang.
+ */
+.hero-voices {
+    --voices-on: 1;
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    pointer-events: none;
+    opacity: calc(var(--laptop-screen-opacity, 0) * (1 - var(--device-fade, 0)) * var(--voices-on));
+    transition: opacity 380ms ease;
+}
+
+.hero-product[data-demo-stage="answering"] .hero-voices,
+.hero-product[data-demo-stage="submitted"] .hero-voices {
+    --voices-on: 0;
+}
+
+.hero-voice {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 262px;
+    margin: 0;
+    padding: 10px 13px 11px;
+    border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+    border-radius: 16px;
+    background: color-mix(in srgb, var(--paper) 92%, transparent);
+    box-shadow: var(--float-shadow);
+    backdrop-filter: blur(12px);
+    opacity: 0;
+    visibility: hidden;
+    translate: 0 10px;
+    transition:
+        opacity 420ms ease,
+        translate 600ms cubic-bezier(.22, .8, .24, 1),
+        visibility 0s linear 420ms;
+}
+
+.hero-voice.is-shown {
+    opacity: 1;
+    visibility: visible;
+    translate: 0 0;
+    transition-delay: 380ms;
+}
+
+.voice-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--brand);
+    font-size: 8.5px;
+    font-weight: 800;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+}
+
+.voice-tag svg {
+    width: 11px;
+    height: 11px;
+}
+
+.hero-voice .voice-title {
+    display: block;
+    margin-top: 6px;
+    color: var(--ink);
+    font-size: 12.5px;
+    font-weight: 750;
+    letter-spacing: -.01em;
+}
+
+.hero-voice .voice-text {
+    margin: 3px 0 0;
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.5;
+}
+
+@media (max-width: 1024px) {
+    .hero-voices {
+        display: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .hero-voice {
+        translate: none;
+        transition: none;
+    }
+}
+
+
+.hero-product .chip-icon.amber {
+    background: var(--amber-soft);
+    color: var(--amber);
+}
+
+.hero-product .chip-icon.blue {
+    background: var(--brand-soft);
+    color: var(--brand);
+}
+
+.impact-flow {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-top: 7px;
+    padding-left: 10px;
+    border-left: 2px solid color-mix(in srgb, var(--brand) 25%, transparent);
+}
+
+.impact-flow i {
+    position: relative;
+    color: var(--muted);
+    font-size: 9px;
+    font-style: normal;
+}
+
+.impact-flow i::before {
+    position: absolute;
+    top: 50%;
+    left: -14px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--brand) 45%, var(--paper));
+    content: "";
+    transform: translateY(-50%);
+}
+
+.impact-flow i:last-child {
+    color: var(--green);
+    font-weight: 700;
+}
+
+.impact-flow i:last-child::before {
+    background: var(--green);
 }
 
 /* Keterangan demo selalu menempel tepat di bawah perangkat. */
@@ -375,10 +557,6 @@
     .hero-followup-copy h2 {
         font-size: clamp(30px, 4vw, 42px);
     }
-}
-
-.hero-product.is-interacted .float-chip {
-    opacity: 0;
 }
 
 .landing-page .landing-hero .hero-copy .landing-kicker,
@@ -602,16 +780,6 @@
     .device-hinge,
     .hero-product .device-base {
         display: none;
-    }
-
-    .hero-product .chip-top {
-        top: 35%;
-        right: max(14px, calc((100% - min(78vw, 720px)) / 2));
-    }
-
-    .hero-product .chip-left {
-        top: 40%;
-        left: max(14px, calc((100% - min(78vw, 720px)) / 2));
     }
 
     .hero-product .float-chip {
@@ -906,16 +1074,6 @@
         font-size: 7px;
     }
 
-    .hero-product .chip-top {
-        top: 30%;
-        right: 0;
-    }
-
-    .hero-product .chip-left {
-        top: 35%;
-        left: 0;
-    }
-
     .hero-product .mock-product-caption {
         position: static;
         width: auto;
@@ -1163,9 +1321,12 @@
         opacity: 1 !important;
     }
 
-    .hero-product .float-chip,
     .hero-product .mock-product-caption {
         opacity: 1;
+    }
+
+    .hero-product .float-chip {
+        opacity: var(--chip-on, 1);
     }
 }
 

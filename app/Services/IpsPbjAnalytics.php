@@ -11,6 +11,7 @@ use App\Support\LevelOneClusterCatalog;
 use App\Support\NonLevelOneClusterCatalog;
 use App\Support\PesertaLevelOneClusters;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 
 /**
  * Indeks Pengelolaan Sertifikasi (IPS) PBJ per kelompok kuesioner, disajikan pada skala 0–100.
@@ -126,7 +127,7 @@ final class IpsPbjAnalytics
     }
 
     /**
-     * @return array{audience: string, label: string, responses: int, value: float|null, status: string, note: string|null, exclusion_note: string, elements: list<array{label: string, value: float|null, item_count: int}>}
+     * @return array{audience: string, label: string, responses: int, value: float|null, status: string, note: string|null, exclusion_note: string, elements: list<array{label: string, value: float|null, item_count: int}>, items: list<list<array{key: string, label: string, value: float}>>}
      */
     private function party(string $audience, string $label): array
     {
@@ -145,6 +146,7 @@ final class IpsPbjAnalytics
             'note' => 'Belum ada data responden pada periode ini, sehingga tidak dihitung dalam IPS.',
             'exclusion_note' => self::LEVELS[$this->levelCode]['exclusion_notes'][$audience] ?? '',
             'elements' => [],
+            'items' => [],
         ];
 
         $scheme = SurveyClusterScheme::query()->where('code', $schemeCode)->with('clusters')->first();
@@ -158,6 +160,7 @@ final class IpsPbjAnalytics
         $excludedClusters = self::LEVELS[$this->levelCode]['excluded_clusters'];
         $groupsByAspect = $this->groupsPesertaByAspect($audience);
         $elements = $this->emptyElements($audience, $scheme, $excludedClusters);
+        $items = array_fill_keys(array_keys($elements), []);
         foreach ($summary['sections'] as $section) {
             foreach ($section['questions'] as $question) {
                 if (in_array($question['cluster_code'] ?? '', $excludedClusters, true) || $question['index'] === null) {
@@ -170,6 +173,11 @@ final class IpsPbjAnalytics
                 }
 
                 $elements[$key]['indexes'][] = (float) $question['index'];
+                $items[$key][] = [
+                    'key' => $question['cluster_code'].'|'.($question['item_code'] !== '' ? $question['item_code'] : Str::lower((string) $question['label'])),
+                    'label' => (string) $question['label'],
+                    'value' => (float) $question['index'],
+                ];
             }
         }
 
@@ -178,6 +186,7 @@ final class IpsPbjAnalytics
             'value' => $this->average($element['indexes']),
             'item_count' => count($element['indexes']),
         ], $elements));
+        $result['items'] = array_values($items);
 
         $elementValues = array_values(array_filter(array_map(fn (array $element): ?float => $element['value'], $result['elements']), fn (?float $value): bool => $value !== null));
         if ($elementValues !== []) {

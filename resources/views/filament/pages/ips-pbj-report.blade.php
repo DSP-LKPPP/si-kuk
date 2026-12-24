@@ -207,6 +207,11 @@
                 @endforeach
             </section>
 
+            {{-- Penyebab perubahan terhadap periode pembanding --}}
+            @if($drivers)
+                @include('filament.pages.partials.ips-pbj-drivers', ['comparison' => $periodTrend['comparison'], 'responses' => \App\Services\IpsPbjTrend::responses($period)])
+            @endif
+
             {{-- Rincian per pihak & unsur (format sheet "IPS PBJ") --}}
             <section class="report-detail-section">
                 <div class="detail-heading">

@@ -18,6 +18,30 @@
             <p>Satu masukan dapat menjadi langkah nyata untuk terus bertumbuh.</p>
         </div>
         <div class="hero-product" role="group" aria-label="Demo interaktif kuesioner pada perangkat Anda">
+            @php
+                /*
+                 * Kelebihan aplikasi yang tampil bergiliran di sekitar laptop, masing-masing di tempat
+                 * berbeda (diatur landing-hero-floats.js). Semua sesuai fitur yang benar-benar ada.
+                 * Bila kelak ada testimoni asli dari pengguna (atas izin), cukup ganti isi daftar ini.
+                 */
+                $heroVoices = [
+                    ['text' => 'Masuk cukup dengan akun Google, tanpa perlu mengingat kata sandi baru.', 'feature' => 'Login sekali klik'],
+                    ['text' => 'Setelah masuk, Anda hanya melihat kuesioner yang memang untuk peran Anda.', 'feature' => 'Sesuai peran'],
+                    ['text' => 'Jawaban yang dijanjikan rahasia tidak dapat dilihat pengawas maupun penyelenggara.', 'feature' => 'Privasi terjaga'],
+                    ['text' => 'Tenggat setiap kuesioner terlihat jelas, jadi Anda bisa mengatur waktu dengan tenang.', 'feature' => 'Tenggat transparan'],
+                    ['text' => 'Riwayat pengisian tersimpan rapi, Anda tahu kuesioner mana yang sudah selesai.', 'feature' => 'Riwayat lengkap'],
+                    ['text' => 'Tampilan sederhana dengan mode terang dan gelap, nyaman diisi kapan saja.', 'feature' => 'Nyaman di mata'],
+                ];
+            @endphp
+            <div class="hero-voices" aria-hidden="true" data-hero-voices>
+                @foreach($heroVoices as $voice)
+                    <div class="hero-voice" data-hero-voice>
+                        <span class="voice-tag"><svg viewBox="0 0 24 24" fill="currentColor"><path d="m12 2.8 2.7 5.5 6.1.9-4.4 4.3 1 6-5.4-2.8-5.4 2.8 1-6-4.4-4.3 6.1-.9L12 2.8Z"/></svg>Kelebihan KUK</span>
+                        <strong class="voice-title">{{ $voice['feature'] }}</strong>
+                        <p class="voice-text">{{ $voice['text'] }}</p>
+                    </div>
+                @endforeach
+            </div>
             <div class="laptop-scene">
                 <div class="product-glow"></div>
                 <div class="hero-orbit orbit-one"></div>
@@ -93,8 +117,23 @@
                     <p class="mock-product-caption">Ini hanya demo; jawaban Anda tidak dikirim atau disimpan.</p>
                 </div>
             </div>
-            <div class="float-chip chip-top"><span class="chip-icon mint">✦</span><span><strong>Giliran Anda</strong><small>Coba jawab demo singkat ini</small></span></div>
-            <div class="float-chip chip-left"><span class="chip-icon violet">↗</span><span><strong>Masukan yang berarti</strong><small>Untuk evaluasi yang lebih baik</small></span></div>
+            {{--
+                Kartu melayang di sekitar laptop dan berganti mengikuti tahap demo
+                (data-demo-stage pada .hero-product): sebelum mengisi tampil ajakan, makna jawaban,
+                kerahasiaan & perangkat; saat mengisi semua disembunyikan; setelah dikirim tampil dampak masukan.
+                data-float-slot = tempat kartu (lihat daftar slot di landing-hero-floats.js).
+            --}}
+            <div class="float-chip chip-ask" data-float-chip data-float-slot="corner-top-left"><span class="chip-icon mint">✦</span><span><strong>Giliran Anda</strong><small>Coba jawab demo singkat ini</small></span></div>
+            <div class="float-chip chip-meaning" data-float-chip data-float-slot="right-upper"><span class="chip-icon violet">↗</span><span><strong>Masukan yang berarti</strong><small>Setiap jawaban jadi bahan evaluasi</small></span></div>
+            <div class="float-chip chip-privacy" data-float-chip data-float-slot="left-lower"><span class="chip-icon blue"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><span><strong>Jawaban tetap rahasia</strong><small>Tidak ditampilkan ke pengawas ujian</small></span></div>
+            <div class="float-chip chip-device" data-float-chip data-float-slot="corner-bottom-right"><span class="chip-icon amber"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="14" height="10" rx="1.5"/><path d="M1 17h16"/><rect x="17" y="8" width="6" height="12" rx="1.5"/></svg></span><span><strong>Bisa dari perangkat apa saja</strong><small>Laptop, tablet, atau ponsel</small></span></div>
+            <div class="float-chip chip-impact" data-float-impact data-float-slot="left-lower">
+                <span class="chip-icon blue" aria-hidden="true">✓</span>
+                <span>
+                    <strong>Dari masukan menjadi perbaikan</strong>
+                    <span class="impact-flow"><i>Anda mengisi</i><i>Dievaluasi</i><i>Kegiatan berikutnya lebih baik</i></span>
+                </span>
+            </div>
         </div>
     </div>
 </section>

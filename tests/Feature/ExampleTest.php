@@ -9,6 +9,12 @@ test('the guest landing page renders its scroll-driven laptop preview', function
         ->assertSee('data-laptop-lid', false)
         ->assertSee('class="device-lid-cover"', false)
         ->assertSee('class="device-screen-frame"', false)
-        ->assertSee('class="float-chip chip-left"', false)
+        ->assertSee('class="float-chip chip-ask"', false)
+        ->assertSee('class="float-chip chip-meaning"', false)
+        ->assertSee('class="float-chip chip-privacy"', false)
+        ->assertSee('class="float-chip chip-device"', false)
+        ->assertSee('class="float-chip chip-impact"', false)
+        ->assertSee('data-hero-voices', false)
+        ->assertSee('Kelebihan KUK')
         ->assertSee('id="mockFormPreview"', false);
 });

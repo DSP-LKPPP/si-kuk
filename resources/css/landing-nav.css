@@ -1,7 +1,8 @@
 /*
  * Navigasi landing page (tamu).
- * - Top navigation: menyatu dengan latar di puncak halaman, berubah menjadi
- *   kaca buram + bayangan saat di-scroll, dengan garis progres baca di dasarnya.
+ * - Top navigation: kapsul kaca yang menggantung di atas konten (sebahasa dengan
+ *   dock bawah); saat di-scroll lebih pekat dan bayangannya menebal, dengan garis
+ *   progres baca di dasar kapsul.
  * - Pill section: indikator bergeser ke section yang sedang dibaca (scrollspy)
  *   dan mengikuti kursor saat menu disorot.
  * - Dock bawah (layar sempit): bottom navigation melayang ala launcher Android;
@@ -13,23 +14,60 @@
     scroll-margin-top: 77px;
 }
 
-/* ---------- Top navigation ---------- */
+/* ---------- Top navigation (kapsul melayang, sebahasa dengan dock bawah) ---------- */
 
+/*
+ * Header hanya wadah transparan; kapsul .topbar-inner yang terlihat menggantung.
+ * Tinggi total (padding + kapsul) dijaga sama dengan --hero-header-height (76px / 68px).
+ */
 :root .topbar.landing-topbar {
     --nav-ease: cubic-bezier(.22, .8, .24, 1);
-    background: color-mix(in srgb, var(--canvas) 78%, transparent);
-    border-bottom-color: transparent;
+    padding-top: 10px;
+    background: transparent;
+    border-bottom: 0;
+    box-shadow: none;
+    backdrop-filter: none;
+    pointer-events: none;
+}
+
+/*
+ * Lebar kapsul = lebar konten (--landing-shell-width) agar tepinya segaris dengan
+ * section di bawahnya, baik di puncak halaman maupun saat di-scroll.
+ */
+.landing-topbar .topbar-inner {
+    position: relative;
+    width: var(--landing-shell-width, min(1180px, calc(100% - 44px)));
+    min-height: 66px;
+    padding: 0 8px 0 10px;
+    border: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+    border-radius: 24px;
+    background: color-mix(in srgb, var(--paper) 62%, transparent);
+    box-shadow:
+        0 10px 30px -22px rgba(23, 43, 77, .28),
+        inset 0 1px 0 color-mix(in srgb, #fff 45%, transparent);
+    backdrop-filter: blur(16px) saturate(1.5);
+    pointer-events: auto;
+    animation: topbar-in .7s var(--nav-ease) .1s both;
     transition:
         background-color .45s ease,
         border-color .45s ease,
         box-shadow .45s ease;
 }
 
-:root .topbar.landing-topbar.is-scrolled {
-    background: color-mix(in srgb, var(--paper) 80%, transparent);
-    border-bottom-color: color-mix(in srgb, var(--line) 85%, transparent);
-    box-shadow: 0 14px 34px -22px rgba(23, 43, 77, .3);
-    backdrop-filter: blur(18px) saturate(1.6);
+/* Saat di-scroll: lebar tetap, kapsul lebih pekat dan bayangannya menebal, seperti dock. */
+.landing-topbar.is-scrolled .topbar-inner {
+    border-color: color-mix(in srgb, var(--line) 85%, transparent);
+    background: color-mix(in srgb, var(--paper) 82%, transparent);
+    box-shadow:
+        0 20px 40px -18px rgba(23, 43, 77, .38),
+        0 2px 6px rgba(23, 43, 77, .06),
+        inset 0 1px 0 color-mix(in srgb, #fff 45%, transparent);
+    backdrop-filter: blur(20px) saturate(1.8);
+}
+
+@keyframes topbar-in {
+    from { opacity: 0; transform: translateY(-16px) scale(.98); }
+    to { opacity: 1; transform: none; }
 }
 
 .landing-topbar .brand-mark {
@@ -41,13 +79,14 @@
     box-shadow: 0 10px 22px #155eef3d;
 }
 
-/* Garis progres baca. */
+/* Garis progres baca, di dasar kapsul (menjorok dari sudut membulat). */
 .topbar-progress {
     position: absolute;
-    left: 0;
+    left: 22px;
+    right: 22px;
     bottom: -1px;
-    width: 100%;
     height: 2px;
+    border-radius: 2px;
     background: linear-gradient(90deg, var(--brand), color-mix(in srgb, var(--brand) 40%, var(--green)));
     transform: scaleX(var(--read-progress, 0));
     transform-origin: left;
@@ -204,6 +243,29 @@
 @media (max-width: 899px) {
     .landing-page section[id] {
         scroll-margin-top: 73px;
+    }
+
+    :root .topbar.landing-topbar {
+        padding-top: 8px;
+    }
+
+    .landing-topbar .topbar-inner {
+        min-height: 64px;
+        padding: 0 7px 0 9px;
+        border-radius: 22px;
+    }
+
+}
+
+@media (max-width: 700px) {
+    .landing-topbar .topbar-inner {
+        min-height: 60px;
+        border-radius: 20px;
+    }
+
+    .topbar-progress {
+        left: 18px;
+        right: 18px;
     }
 
     .nav-signin {
@@ -371,9 +433,12 @@
 
 /* ---------- Tema gelap ---------- */
 
-:root[data-theme="dark"] .topbar.landing-topbar.is-scrolled {
-    background: color-mix(in srgb, var(--paper) 82%, transparent);
-    box-shadow: 0 14px 34px -22px rgba(0, 0, 0, .7);
+:root[data-theme="dark"] .landing-topbar .topbar-inner {
+    box-shadow: 0 10px 30px -20px rgba(0, 0, 0, .6), inset 0 1px 0 #ffffff12;
+}
+
+:root[data-theme="dark"] .landing-topbar.is-scrolled .topbar-inner {
+    box-shadow: 0 20px 40px -16px rgba(0, 0, 0, .7), inset 0 1px 0 #ffffff12;
 }
 
 :root[data-theme="dark"] .landing-dock {
@@ -385,9 +450,12 @@
 }
 
 @media (prefers-color-scheme: dark) {
-    :root[data-theme="system"] .topbar.landing-topbar.is-scrolled {
-        background: color-mix(in srgb, var(--paper) 82%, transparent);
-        box-shadow: 0 14px 34px -22px rgba(0, 0, 0, .7);
+    :root[data-theme="system"] .landing-topbar .topbar-inner {
+        box-shadow: 0 10px 30px -20px rgba(0, 0, 0, .6), inset 0 1px 0 #ffffff12;
+    }
+
+    :root[data-theme="system"] .landing-topbar.is-scrolled .topbar-inner {
+        box-shadow: 0 20px 40px -16px rgba(0, 0, 0, .7), inset 0 1px 0 #ffffff12;
     }
 
     :root[data-theme="system"] .landing-dock {

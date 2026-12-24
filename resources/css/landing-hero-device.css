@@ -725,7 +725,7 @@
     }
 
     .landing-hero .hero-product .float-chip {
-        opacity: calc(var(--laptop-screen-opacity, 0) * (1 - var(--device-fade, 0)));
+        opacity: calc(var(--laptop-screen-opacity, 0) * (1 - var(--device-fade, 0)) * var(--chip-on, 1));
     }
 }
 
@@ -789,7 +789,7 @@
     }
 
     .landing-hero .hero-product .float-chip {
-        opacity: calc(var(--laptop-screen-opacity, 0) * (1 - var(--device-fade, 0)));
+        opacity: calc(var(--laptop-screen-opacity, 0) * (1 - var(--device-fade, 0)) * var(--chip-on, 1));
     }
 
     /* Teks penutup muncul di tengah layar: dari blur ke tajam, lalu naik keluar. */

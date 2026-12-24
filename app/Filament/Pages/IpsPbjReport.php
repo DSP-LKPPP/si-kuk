@@ -284,6 +284,10 @@ class IpsPbjReport extends Page
         $cumulative = (new IpsPbjAnalytics(levelCode: $this->level))->build();
         $period = $resolvedPeriod ? (new IpsPbjAnalytics($resolvedPeriod->from, $resolvedPeriod->to, $this->level))->build() : null;
 
+        $comparison = $resolvedPeriod
+            ? $trend->comparePeriod($period, $this->comparison === 'last_year' ? $resolvedPeriod->sameLastYear() : $resolvedPeriod->previous())
+            : null;
+
         return [
             'levelOptions' => self::accessibleLevels(),
             'levelLabel' => IpsPbjAnalytics::levelLabel($this->level),
@@ -292,8 +296,9 @@ class IpsPbjReport extends Page
             'periodLabel' => $resolvedPeriod?->label(),
             'periodTrend' => $resolvedPeriod ? [
                 'points' => $trend->periodSeries($resolvedPeriod, $period),
-                'comparison' => $trend->comparePeriod($period, $this->comparison === 'last_year' ? $resolvedPeriod->sameLastYear() : $resolvedPeriod->previous()),
+                'comparison' => $comparison,
             ] : null,
+            'drivers' => $comparison ? IpsPbjTrend::drivers($period, $comparison['data']) : null,
             'comparisonOptions' => self::COMPARISONS[$this->periodMode] ?? [],
             'periodModes' => self::PERIOD_MODES,
             'quarterOptions' => self::QUARTERS,

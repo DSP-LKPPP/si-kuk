@@ -67,6 +67,52 @@ final class IpsPbjTrend
     }
 
     /**
+     * Penyebab perubahan IPS: sumbangan tiap unsur terhadap selisih IPS beserta perubahan butirnya,
+     * penyumbang terbesar searah perubahan IPS lebih dulu. Bila pihak atau unsur yang dihitung berbeda,
+     * bobotnya tidak sebanding sehingga 'amount' berisi perubahan nilai unsur saja.
+     *
+     * @param  array<string, mixed>  $current  Hasil IpsPbjAnalytics::build()
+     * @param  array<string, mixed>|null  $baseline
+     * @return array{is_contribution: bool, elements: list<array{key: string, label: string, party: string, current: float, baseline: float, amount: float, items: list<array{label: string, current: float, baseline: float, change: array{delta: float, direction: string}}>, unmatched_items: int}>}|null null bila tidak ada unsur yang dapat dibandingkan
+     */
+    public static function drivers(array $current, ?array $baseline): ?array
+    {
+        $total = self::change($current['value'], $baseline['value'] ?? null);
+        if ($total === null) {
+            return null;
+        }
+
+        $countedElements = self::countedElements($current);
+        $isContribution = $countedElements === self::countedElements($baseline);
+        $elements = [];
+        foreach ($current['parties'] as $partyIndex => $party) {
+            $baselineParty = $baseline['parties'][$partyIndex];
+            $weight = $isContribution ? count($countedElements) * count($countedElements[$party['audience']] ?? []) : 1;
+            foreach ($party['elements'] as $elementIndex => $element) {
+                $baselineValue = $baselineParty['elements'][$elementIndex]['value'] ?? null;
+                if ($element['value'] === null || $baselineValue === null) {
+                    continue;
+                }
+
+                $elements[] = [
+                    'key' => $party['audience'].'-'.$elementIndex,
+                    'label' => $element['label'],
+                    'party' => $party['label'],
+                    'current' => $element['value'],
+                    'baseline' => $baselineValue,
+                    'amount' => ($element['value'] - $baselineValue) / $weight,
+                    ...self::itemChanges($party['items'][$elementIndex], $baselineParty['items'][$elementIndex], $total['direction']),
+                ];
+            }
+        }
+        if ($elements === []) {
+            return null;
+        }
+
+        return ['is_contribution' => $isContribution, 'elements' => self::sortByDirection($elements, fn (array $element): float => $element['amount'], $total['direction'])];
+    }
+
+    /**
      * Nilai periode-periode berurutan yang berakhir pada periode terpilih.
      *
      * @param  array<string, mixed>  $current  Hasil IpsPbjAnalytics::build() periode terpilih
@@ -151,6 +197,60 @@ final class IpsPbjTrend
     }
 
     /**
+     * Unsur yang memiliki nilai pada setiap pihak yang dihitung.
+     *
+     * @param  array<string, mixed>  $ips
+     * @return array<string, list<string>>
+     */
+    private static function countedElements(array $ips): array
+    {
+        return collect($ips['parties'])
+            ->mapWithKeys(fn (array $party): array => [$party['audience'] => collect($party['elements'])->whereNotNull('value')->pluck('label')->all()])
+            ->filter()
+            ->all();
+    }
+
+    /**
+     * @param  list<array{key: string, label: string, value: float}>  $current
+     * @param  list<array{key: string, label: string, value: float}>  $baseline
+     * @return array{items: list<array{label: string, current: float, baseline: float, change: array{delta: float, direction: string}}>, unmatched_items: int}
+     */
+    private static function itemChanges(array $current, array $baseline, string $direction): array
+    {
+        $baselineValues = array_column($baseline, 'value', 'key');
+        $items = [];
+        foreach ($current as $item) {
+            if (isset($baselineValues[$item['key']])) {
+                $items[] = [
+                    'label' => $item['label'],
+                    'current' => $item['value'],
+                    'baseline' => $baselineValues[$item['key']],
+                    'change' => self::change($item['value'], $baselineValues[$item['key']]),
+                ];
+            }
+        }
+
+        return [
+            'items' => self::sortByDirection($items, fn (array $item): float => $item['change']['delta'], $direction),
+            'unmatched_items' => count($current) + count($baseline) - 2 * count($items),
+        ];
+    }
+
+    /**
+     * Kenaikan terbesar lebih dulu saat IPS naik; selain itu penurunan terbesar lebih dulu.
+     *
+     * @template TRow of array
+     *
+     * @param  list<TRow>  $rows
+     * @param  callable(TRow): float  $value
+     * @return list<TRow>
+     */
+    private static function sortByDirection(array $rows, callable $value, string $direction): array
+    {
+        return collect($rows)->sortBy($value, descending: $direction === 'up')->values()->all();
+    }
+
+    /**
      * @param  array<string, mixed>  $current
      * @param  array<string, mixed>|null  $baseline
      * @return Comparison
@@ -210,7 +310,7 @@ final class IpsPbjTrend
      */
     private function cachedBuild(?Carbon $from, Carbon $to): array
     {
-        $key = implode(':', ['ips-pbj-trend', $this->levelCode, $from?->toDateString() ?? 'awal', $to->toDateString(), $this->fingerprint()]);
+        $key = implode(':', ['ips-pbj-trend-v2', $this->levelCode, $from?->toDateString() ?? 'awal', $to->toDateString(), $this->fingerprint()]);
 
         return Cache::remember($key, now()->addMinutes(self::CACHE_MINUTES), fn (): array => (new IpsPbjAnalytics($from, $to, $this->levelCode))->build());
     }
