@@ -91,6 +91,6 @@
 
     <section id="kontak">
         <h2>Hubungi kami</h2>
-        <p>Pertanyaan tentang ketentuan ini dapat disampaikan melalui helpdesk WhatsApp Direktorat Sertifikasi Profesi PBJ di <a href="https://wa.me/6285121335911" target="_blank" rel="noopener">+62 851-2133-5911</a>.</p>
+        <p>Pertanyaan tentang ketentuan ini dapat disampaikan melalui helpdesk WhatsApp Direktorat Sertifikasi Profesi PBJ di <a href="https://wa.me/{{ config('services.support.whatsapp_number') }}" target="_blank" rel="noopener">{{ config('services.support.whatsapp_display') }}</a>.</p>
     </section>
 </x-legal.layout>

@@ -54,6 +54,7 @@ class AdminPanelProvider extends PanelProvider
                 'Ujian',
                 'Hasil & Distribusi',
                 'Kuesioner',
+                'Bantuan',
                 'Monitoring',
                 'Keamanan',
             ])

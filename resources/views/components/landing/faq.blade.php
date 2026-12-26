@@ -30,7 +30,7 @@
         <p>Hal-hal yang paling sering ditanyakan sebelum mengisi kuesioner pertama.</p>
         <div class="faq-help">
             <span class="faq-help-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8 1c0 1.7-2.4 2.2-2.4 3.7"/><path d="M12 17.2h.01"/></svg></span>
-            <span><strong>Belum menemukan jawaban?</strong><small>Setelah masuk, buka menu Bantuan untuk panduan dan kontak pengelola.</small></span>
+            <span><strong>Belum menemukan jawaban?</strong><small>Setelah masuk, buka menu Bantuan untuk mengirim laporan atau saran.</small></span>
         </div>
     </div>
 

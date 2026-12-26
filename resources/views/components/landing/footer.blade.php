@@ -11,8 +11,8 @@
         ['label' => 'X', 'handle' => '@Sertifikasi_PBJ', 'url' => 'https://x.com/Sertifikasi_PBJ', 'icon' => 'x'],
     ];
 
-    $whatsappNumber = '6285121335911';
-    $whatsappDisplay = '+62 851-2133-5911';
+    $whatsappNumber = config('services.support.whatsapp_number');
+    $whatsappDisplay = config('services.support.whatsapp_display');
 @endphp
 
 <footer class="landing-footer" data-footer>

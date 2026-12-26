@@ -7,6 +7,7 @@ use App\Http\Controllers\LegalController;
 use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\PortalAuthController;
 use App\Http\Controllers\PortalHomeController;
+use App\Http\Controllers\SupportTicketController;
 use App\Http\Controllers\SurveyAccessController;
 use App\Http\Controllers\SurveyFormDemoController;
 use App\Http\Middleware\EnsureAdminPanelAccess;
@@ -43,6 +44,7 @@ Route::middleware('auth')->group(function (): void {
 Route::middleware(['auth', EnsureTermsAccepted::class])->group(function (): void {
     Route::put('/profil', [PortalAuthController::class, 'updateProfile'])->name('portal.profile.update');
     Route::post('/profil/sinkron-data-lama', [PortalAuthController::class, 'syncLegacyAccount'])->name('portal.profile.sync-legacy');
+    Route::post('/bantuan/laporan', [SupportTicketController::class, 'store'])->middleware('throttle:10,1')->name('portal.support.store');
     Route::get('/program/{assessmentSession:code}/kuesioner', [PortalHomeController::class, 'openProgram'])->name('portal.program.open');
     Route::post('/program/{assessmentSession:code}/kuesioner', [PortalHomeController::class, 'submitProgram'])->name('portal.program.submit');
 });

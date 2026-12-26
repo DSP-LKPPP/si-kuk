@@ -39,4 +39,9 @@ return [
         'client_secret' => env('GOOGLE_CLIENT_SECRET'),
         'redirect' => env('GOOGLE_REDIRECT_URI'),
     ],
+
+    'support' => [
+        'whatsapp_number' => env('SUPPORT_WHATSAPP_NUMBER', '6285121335911'),
+        'whatsapp_display' => env('SUPPORT_WHATSAPP_DISPLAY', '+62 851-2133-5911'),
+    ],
 ];

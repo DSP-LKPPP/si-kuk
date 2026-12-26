@@ -70,6 +70,7 @@ class PortalHomeController extends Controller
             ->latest('submitted_at');
         $historyCount = (clone $historyQuery)->count();
         $history = $tab === 'riwayat' ? $historyQuery->get() : collect();
+        $supportTickets = $tab === 'bantuan' ? $user->supportTickets()->latest()->latest('id')->limit(20)->get() : collect();
         $templateActivityLogs = collect();
         $auditFormId = $request->integer('form_id') ?: null;
 
@@ -122,6 +123,7 @@ class PortalHomeController extends Controller
             'activeProgramCount',
             'availableCount',
             'historyCount',
+            'supportTickets',
             'templateActivityLogs',
             'auditFormId',
             'canViewTemplateActivityLogs',
