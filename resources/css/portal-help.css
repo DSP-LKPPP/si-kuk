@@ -465,7 +465,11 @@ textarea.support-input.is-short {
     }
 
     .support-ticket-title {
-        flex-basis: calc(100% - 60px);
+        flex-basis: 100%;
+    }
+
+    .support-ticket .faq-toggle {
+        margin-left: auto;
     }
 }
 

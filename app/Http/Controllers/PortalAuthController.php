@@ -10,10 +10,13 @@ use App\Models\User;
 use App\Services\AccountLinkingService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 use Spatie\Permission\Models\Role;
 
@@ -118,18 +121,38 @@ class PortalAuthController extends Controller
         return redirect()->to($user->homeUrl());
     }
 
-    public function updateProfile(Request $request)
+    public function updateProfile(Request $request): RedirectResponse
     {
         $user = $request->user();
-        $data = $request->validate([
+        $isEmailChanged = mb_strtolower(trim($request->string('email')->toString())) !== mb_strtolower($user->email);
+        $data = $request->validateWithBag('profile', [
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'email', 'max:255', 'unique:users,email,'.$user->id],
-            'identity_number' => ['nullable', 'string', 'max:60'],
+            'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user)],
+            'identity_number' => ['nullable', 'string', 'max:50'],
+            'birth_date' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:1900-01-01', 'before:today'],
             'institution' => ['nullable', 'string', 'max:191'],
-            'phone' => ['nullable', 'string', 'max:30'],
+            'phone' => ['nullable', 'string', 'max:30', 'regex:/^[0-9+().\-\s]{8,}$/'],
+            'current_password' => [Rule::excludeIf(! $isEmailChanged), 'required', 'current_password'],
+        ], [
+            'name.required' => 'Nama lengkap wajib diisi.',
+            'email.required' => 'Email wajib diisi.',
+            'email.email' => 'Format email belum benar.',
+            'email.unique' => 'Email ini sudah dipakai akun lain.',
+            'identity_number.max' => 'NIK / NIP maksimal 50 karakter.',
+            'birth_date.*' => 'Tanggal lahir belum benar.',
+            'institution.max' => 'Nama instansi maksimal 191 karakter.',
+            'phone.*' => 'Nomor telepon terdiri dari 8 sampai 30 angka.',
+            'current_password.required' => 'Masukkan password saat ini untuk mengganti email.',
+            'current_password.current_password' => 'Password saat ini tidak sesuai.',
         ]);
 
-        $user->fill($data)->save();
+        $user->fill(Arr::except($data, 'current_password'));
+
+        if ($isEmailChanged) {
+            $user->forceFill(['email_verified_at' => null]);
+        }
+
+        $user->save();
         $linkedStats = AccountLinkingService::linkUserToLegacyData($user);
         $linkedCount = (int) ($linkedStats['linked_submissions'] ?? 0);
 
@@ -137,7 +160,36 @@ class PortalAuthController extends Controller
             ? "Profil berhasil diperbarui dan {$linkedCount} riwayat kuesioner lama berhasil disinkronkan."
             : 'Profil berhasil diperbarui.';
 
-        return redirect()->route('home')->with('status', $message);
+        return redirect()->route('home', ['tab' => 'profil'])->with('status', $message);
+    }
+
+    public function updatePassword(Request $request): RedirectResponse
+    {
+        $user = $request->user();
+        $data = $request->validateWithBag('password', [
+            'current_password' => ['required', 'current_password'],
+            'password' => ['required', 'confirmed', 'different:current_password', Password::defaults()],
+        ], [
+            'current_password.required' => 'Masukkan password saat ini.',
+            'current_password.current_password' => 'Password saat ini tidak sesuai.',
+            'password.required' => 'Masukkan password baru.',
+            'password.confirmed' => 'Konfirmasi password belum sama.',
+            'password.different' => 'Password baru harus berbeda dari password saat ini.',
+            'password.min' => 'Password baru minimal :min karakter.',
+        ]);
+
+        $user->forceFill(['password' => $data['password'], 'remember_token' => Str::random(60)])->save();
+        $request->session()->regenerate();
+
+        // Sesi disimpan di database, jadi perangkat lain dikeluarkan dengan menghapus sesinya.
+        if (config('session.driver') === 'database') {
+            DB::table(config('session.table'))
+                ->where('user_id', $user->id)
+                ->where('id', '!=', $request->session()->getId())
+                ->delete();
+        }
+
+        return redirect()->route('home', ['tab' => 'profil'])->with('status', 'Password berhasil diganti.');
     }
 
     public function syncLegacyAccount(Request $request): RedirectResponse

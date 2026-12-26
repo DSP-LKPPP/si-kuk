@@ -3,13 +3,12 @@
  * berasal dari sana; di sini hanya hal yang khusus halaman setelah login.
  */
 
-/* Menu profil, notifikasi, dan modal berada di dalam header, jadi header harus di atas dock. */
+/* Menu profil dan notifikasi berada di dalam header, jadi header harus di atas dock. */
 :root .topbar.portal-topbar {
     z-index: 50;
 }
 
-.portal-topbar .profile-panel,
-.portal-topbar .modal-backdrop {
+.portal-topbar .profile-panel {
     pointer-events: auto;
 }
 

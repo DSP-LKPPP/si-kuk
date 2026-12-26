@@ -29,7 +29,7 @@
     $accent = match (true) {
         $availableCount > 0 => "{$availableCount} kuesioner menunggu Anda.",
         $completedCount > 0 => 'Semua sudah beres.',
-        default => 'Belum ada yang perlu diisi.',
+        default => 'Selamat datang di portal.',
     };
     $lead = match (true) {
         $endingSoonCount > 0 && $endingSoonCount === $availableCount => 'Ditutup dalam 3 hari ke depan. Sempatkan mengisi sebelum tenggatnya.',
@@ -155,6 +155,9 @@
                 </ol>
             @endif
         </section>
+        @if(blank(auth()->user()->identity_number) || blank(auth()->user()->institution))
+            <a class="portal-nudge" href="{{ route('home', ['tab' => 'profil']) }}" data-spotlight data-reveal><strong>Lengkapi NIK/NIP dan instansi</strong><span>Sekali isi, otomatis di setiap kuesioner <i aria-hidden="true">→</i></span></a>
+        @endif
         @if($surveys->isNotEmpty())<x-portal.guidance />@endif
     </div>
 </div>

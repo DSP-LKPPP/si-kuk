@@ -472,6 +472,10 @@
 }
 
 @media (max-width: 640px) {
+    .home-focus-art i {
+        display: none;
+    }
+
     .home-focus {
         flex-direction: column;
         gap: 22px;

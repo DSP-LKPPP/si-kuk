@@ -50,6 +50,24 @@ class User extends Authenticatable implements FilamentUser
     }
 
     /**
+     * Kelompok usia sesuai pilihan di formulir kuesioner. Usia tepat 20 tahun tidak termasuk
+     * kelompok mana pun di formulir, jadi dibiarkan dipilih sendiri.
+     */
+    public function ageGroup(): ?string
+    {
+        $age = $this->birth_date?->age;
+
+        return match (true) {
+            $age === null, $age === 20 => null,
+            $age < 20 => '< 20 Tahun',
+            $age <= 30 => '21 - 30 Tahun',
+            $age <= 40 => '31 - 40 Tahun',
+            $age <= 50 => '41 - 50 Tahun',
+            default => '> 50 Tahun',
+        };
+    }
+
+    /**
      * Akun portal wajib menyetujui Syarat & Ketentuan dan Kebijakan Privasi sekali,
      * saat mendaftar atau saat pertama kali masuk.
      */

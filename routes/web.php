@@ -43,6 +43,7 @@ Route::middleware('auth')->group(function (): void {
 
 Route::middleware(['auth', EnsureTermsAccepted::class])->group(function (): void {
     Route::put('/profil', [PortalAuthController::class, 'updateProfile'])->name('portal.profile.update');
+    Route::put('/profil/password', [PortalAuthController::class, 'updatePassword'])->middleware('throttle:6,1')->name('portal.profile.password');
     Route::post('/profil/sinkron-data-lama', [PortalAuthController::class, 'syncLegacyAccount'])->name('portal.profile.sync-legacy');
     Route::post('/bantuan/laporan', [SupportTicketController::class, 'store'])->middleware('throttle:10,1')->name('portal.support.store');
     Route::get('/program/{assessmentSession:code}/kuesioner', [PortalHomeController::class, 'openProgram'])->name('portal.program.open');

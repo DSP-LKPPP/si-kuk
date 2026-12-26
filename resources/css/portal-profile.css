@@ -1,0 +1,423 @@
+/* Halaman Profil: kartu pratinjau, kelengkapan data, formulir, dan keamanan akun. */
+
+.profile-layout {
+    display: grid;
+    grid-template-columns: minmax(280px, 1fr) minmax(0, 2.1fr);
+    gap: 22px;
+    align-items: start;
+}
+
+.profile-aside {
+    position: sticky;
+    top: 98px;
+    display: grid;
+    gap: 18px;
+}
+
+.profile-main {
+    display: grid;
+    gap: 22px;
+    min-width: 0;
+}
+
+/* ---------- Kartu pratinjau ---------- */
+
+.profile-card {
+    --spot-color: #ffffff3d;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    min-width: 0;
+    padding: 22px 24px 24px;
+    border-radius: 26px;
+    background:
+        radial-gradient(ellipse at 88% 0%, #ffffff2b, transparent 46%),
+        linear-gradient(128deg, #0f2c66 0%, #155eef 82%, #3979e8 100%);
+    color: #fff;
+    box-shadow: 0 18px 38px -14px #103c9159;
+    transform: perspective(900px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
+    transition: transform .35s var(--portal-ease);
+}
+
+.profile-card-head {
+    display: flex;
+    justify-content: space-between;
+    width: 100%;
+    color: #e1ebff;
+    font-size: 12px;
+}
+
+.profile-card-head b {
+    color: #fff;
+    letter-spacing: -.04em;
+}
+
+.profile-avatar {
+    display: grid;
+    place-items: center;
+    width: 72px;
+    height: 72px;
+    margin: 26px 0 16px;
+    overflow: hidden;
+    border: 2px solid #ffffff59;
+    border-radius: 24px;
+    background: #ffffff24;
+    font-size: 25px;
+    font-weight: 780;
+    letter-spacing: -.03em;
+}
+
+.profile-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.profile-card-name {
+    max-width: 100%;
+    font-size: 23px;
+    line-height: 1.2;
+    letter-spacing: -.04em;
+    overflow-wrap: anywhere;
+}
+
+.profile-card-role {
+    margin-top: 9px;
+    padding: 4px 11px;
+    border-radius: 999px;
+    background: #ffffff24;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.profile-card dl {
+    display: grid;
+    gap: 11px;
+    width: 100%;
+    margin: 24px 0 0;
+    padding-top: 18px;
+    border-top: 1px solid #ffffff2e;
+}
+
+.profile-card dt {
+    color: #e1ebff;
+    font-size: 12px;
+}
+
+.profile-card dd {
+    margin: 1px 0 0;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+
+/* ---------- Kelengkapan ---------- */
+
+.profile-progress-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+}
+
+.profile-progress-head b {
+    font-size: 18px;
+    letter-spacing: -.03em;
+}
+
+.profile-progress-bar {
+    height: 7px;
+    margin: 13px 0 12px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--brand-soft);
+}
+
+.profile-progress-bar i {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, var(--brand), var(--green));
+    transform: scaleX(var(--value));
+    transform-origin: left;
+    transition: transform .7s var(--portal-ease);
+}
+
+.profile-checklist {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.profile-checklist a {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    min-height: 40px;
+    margin-inline: -8px;
+    padding-inline: 8px;
+    border-radius: 11px;
+    transition: background-color .2s ease;
+}
+
+.profile-checklist a:hover {
+    background: var(--canvas);
+}
+
+.profile-checklist span {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    border: 1.5px dashed color-mix(in srgb, var(--muted) 55%, transparent);
+    border-radius: 50%;
+    color: transparent;
+    transition: background-color .3s ease, color .3s ease;
+}
+
+.profile-checklist path {
+    stroke-width: 3;
+}
+
+.profile-checklist .is-done span {
+    border: 0;
+    background: var(--green-soft);
+    color: var(--green);
+}
+
+.profile-checklist small {
+    margin-left: auto;
+    color: var(--brand);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.profile-checklist .is-done small {
+    color: var(--muted);
+    font-weight: 500;
+}
+
+/* ---------- Formulir ---------- */
+
+.profile-form > section + section {
+    margin-top: 28px;
+    padding-top: 26px;
+    border-top: 1px solid var(--line);
+}
+
+.profile-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+    margin-top: 20px;
+}
+
+.portal-field:has(.is-wide) {
+    grid-column: 1 / -1;
+}
+
+.portal-field > label {
+    display: block;
+    margin-bottom: 7px;
+    font-size: 13px;
+    font-weight: 750;
+}
+
+.portal-field > label small {
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.portal-field-control {
+    position: relative;
+}
+
+.portal-field .support-input {
+    scroll-margin-block: 110px 220px;
+    min-height: 48px;
+    border-radius: 13px;
+}
+
+.portal-field .support-input[type="password"],
+.portal-field-control:has(button) .support-input {
+    padding-right: 68px;
+}
+
+.portal-field-control button {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    height: 36px;
+    padding: 0 11px;
+    border: 0;
+    border-radius: 9px;
+    background: none;
+    color: var(--brand);
+    font-size: 12px;
+    font-weight: 750;
+}
+
+.portal-field-control button:hover {
+    background: var(--brand-soft);
+}
+
+.portal-main .portal-field-hint {
+    margin: 6px 0 0;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.portal-field-hint:empty {
+    display: none;
+}
+
+/* Melekat di dasar layar hanya selama ada perubahan yang belum disimpan. */
+.profile-save {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 28px -10px -8px;
+    padding: 10px;
+    border: 1px solid transparent;
+    border-radius: 20px;
+    transition: background-color .3s ease, border-color .3s ease, box-shadow .4s ease;
+}
+
+.profile-save.is-dirty {
+    position: sticky;
+    bottom: 18px;
+    z-index: 5;
+    border-color: var(--line);
+    background: color-mix(in srgb, var(--paper) 86%, transparent);
+    box-shadow: 0 18px 40px -18px #172b4d59;
+    backdrop-filter: blur(16px) saturate(1.5);
+}
+
+.profile-save > span {
+    margin-right: auto;
+    padding-left: 6px;
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.profile-save.is-dirty > span {
+    color: var(--ink);
+    font-weight: 700;
+}
+
+.portal-main .landing-btn:disabled {
+    box-shadow: none;
+    opacity: .5;
+    transform: none;
+    cursor: default;
+}
+
+/* ---------- Keamanan ---------- */
+
+.profile-facts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 16px 24px;
+    margin: 20px 0 22px;
+}
+
+.profile-facts dt,
+.profile-facts small {
+    color: var(--muted);
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+
+.profile-facts dd {
+    margin: 2px 0 0;
+    font-weight: 700;
+}
+
+.profile-password {
+    padding: 2px 22px 22px;
+}
+
+.profile-password .landing-btn {
+    margin-top: 22px;
+}
+
+.profile-strength {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 5px;
+    margin-top: 8px;
+}
+
+.profile-strength i {
+    height: 4px;
+    border-radius: 999px;
+    background: var(--line);
+    transition: background-color .3s ease;
+}
+
+.profile-strength[data-strength="1"] i:first-child {
+    background: var(--urgent);
+}
+
+.profile-strength[data-strength="2"] i:nth-child(-n+2) {
+    background: var(--amber);
+}
+
+.profile-strength[data-strength="3"] i:nth-child(-n+3),
+.profile-strength[data-strength="4"] i {
+    background: var(--green);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    [data-email-confirmation] {
+        animation: portal-rise .4s var(--portal-ease);
+    }
+
+    .profile-checklist .is-done span {
+        animation: profile-check .45s cubic-bezier(.3, 1.5, .5, 1);
+    }
+}
+
+@keyframes profile-check {
+    from { scale: .5; }
+}
+
+@media (max-width: 899px) {
+    .profile-layout {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 16px;
+    }
+
+    .profile-aside {
+        position: static;
+    }
+
+    /* Di atas dock navigasi. */
+    .profile-save.is-dirty {
+        bottom: calc(92px + env(safe-area-inset-bottom));
+    }
+}
+
+@media (max-width: 640px) {
+    .profile-fields {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .profile-save {
+        flex-wrap: wrap;
+    }
+
+    .profile-save > span {
+        flex-basis: 100%;
+    }
+
+    .profile-save .landing-btn {
+        flex: 1;
+        padding-inline: 12px;
+    }
+
+    .profile-password {
+        padding: 0 16px 18px;
+    }
+}

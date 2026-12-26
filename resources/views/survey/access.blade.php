@@ -892,7 +892,7 @@
                                 <select class="select" id="age_group" name="age_group">
                                     <option value="">— Pilih kelompok usia —</option>
                                     @foreach(['< 20 Tahun', '21 - 30 Tahun', '31 - 40 Tahun', '41 - 50 Tahun', '> 50 Tahun'] as $ageOpt)
-                                        <option value="{{ $ageOpt }}" @selected(old('age_group') === $ageOpt)>{{ $ageOpt }}</option>
+                                        <option value="{{ $ageOpt }}" @selected(old('age_group', $user?->ageGroup()) === $ageOpt)>{{ $ageOpt }}</option>
                                     @endforeach
                                 </select>
                             </div>

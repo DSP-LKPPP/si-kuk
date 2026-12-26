@@ -45,7 +45,7 @@ class PortalHomeController extends Controller
         }
 
         $canViewTemplateActivityLogs = $user->hasRole('pengawas');
-        $allowedTabs = ['beranda', 'survei', 'riwayat', 'bantuan'];
+        $allowedTabs = ['beranda', 'survei', 'riwayat', 'bantuan', 'profil'];
         if ($canViewTemplateActivityLogs) {
             $allowedTabs[] = 'audit';
         }
@@ -126,6 +126,7 @@ class PortalHomeController extends Controller
             (int) $now->format('G') < 18 => 'Selamat sore',
             default => 'Selamat malam',
         };
+        $googleAccount = $tab === 'profil' ? $user->socialAccounts()->where('provider', 'google')->latest('id')->first() : null;
         $avatarUrl = $user->socialAccounts()->whereNotNull('avatar_url')->value('avatar_url');
 
         return view('welcome', compact(
@@ -148,6 +149,7 @@ class PortalHomeController extends Controller
             'canViewTemplateActivityLogs',
             'greeting',
             'avatarUrl',
+            'googleAccount',
             'respondentTypes',
         ));
     }
