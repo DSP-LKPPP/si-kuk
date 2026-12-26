@@ -476,3 +476,107 @@
         transition: none !important;
     }
 }
+
+/* ---------- Pemilih tema (landing page dan portal) ---------- */
+
+.landing-topbar .icon-btn {
+    border-radius: 50%;
+    background: transparent;
+    color: var(--ink);
+    transition: background-color .3s ease, color .3s ease;
+}
+
+.landing-topbar .icon-btn:hover {
+    background: var(--brand-soft);
+    color: var(--brand);
+}
+
+.landing-topbar .icon-btn:focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 2px;
+}
+
+.theme-menu-toggle [data-theme-icon] {
+    display: none;
+}
+
+:root[data-theme="light"] [data-theme-icon="light"],
+:root[data-theme="dark"] [data-theme-icon="dark"],
+:root[data-theme="system"] [data-theme-icon="system"] {
+    display: block;
+}
+
+/* Panel mengacu ke kapsul (bukan tombol) supaya tidak keluar layar di ponsel. */
+.theme-menu-panel {
+    position: absolute;
+    z-index: 2;
+    top: calc(100% + 8px);
+    right: 8px;
+    width: min(270px, calc(100vw - 48px));
+    padding: 14px;
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    background: var(--paper);
+    box-shadow: 0 20px 40px -18px rgba(23, 43, 77, .38);
+}
+
+.theme-menu-panel[hidden] {
+    display: none;
+}
+
+.theme-menu-panel .theme-option {
+    min-height: 58px;
+    justify-content: center;
+}
+
+@media (min-width: 900px) and (max-width: 1079px) {
+    .landing-topbar .brand-copy span {
+        display: none;
+    }
+
+    .topbar .guest-nav .nav-link {
+        padding: 9px 12px;
+        white-space: nowrap;
+    }
+}
+
+@media (max-width: 480px) {
+    .guest-actions-top {
+        gap: 3px;
+    }
+
+    .guest-actions-top .icon-btn {
+        width: 36px;
+        height: 36px;
+    }
+
+    .landing-topbar .brand-copy span,
+    .nav-signin svg,
+    .nav-cta-arrow {
+        display: none;
+    }
+
+    .nav-signin {
+        padding: 0 8px;
+    }
+
+    .topbar .nav-cta {
+        padding: 0 12px;
+    }
+}
+
+@media (max-width: 400px) {
+    .landing-topbar:not(.portal-topbar) .topbar-inner {
+        gap: 6px;
+    }
+
+    .landing-topbar .brand-copy strong {
+        font-size: 13px;
+    }
+}
+
+@media (max-width: 370px) {
+    .landing-topbar:not(.portal-topbar) .brand-copy {
+        display: none;
+    }
+}

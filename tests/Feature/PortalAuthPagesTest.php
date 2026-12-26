@@ -120,3 +120,27 @@ it('does not ask admin panel accounts to accept the portal terms', function (): 
 
     expect($admin->needsToAcceptTerms())->toBeFalse();
 });
+
+it('offers the same theme choices and navigation shell on the landing page and in the portal', function (): void {
+    $assertSharedShell = fn ($response) => $response
+        ->assertOk()
+        ->assertSee('landing-topbar', false)
+        ->assertSee('guest-nav-indicator', false)
+        ->assertSee('landing-dock', false)
+        ->assertSeeInOrder(['data-theme-choice="light"', 'data-theme-choice="dark"', 'data-theme-choice="system"'], false);
+
+    $assertSharedShell($this->get(route('home')));
+
+    Role::findOrCreate('peserta', 'web');
+    $participant = User::create([
+        'name' => 'Peserta Tema',
+        'email' => 'peserta.tema@example.com',
+        'password' => 'Password123!',
+        'account_status' => 'approved',
+    ]);
+    $participant->forceFill(['terms_accepted_at' => now()])->save();
+    $participant->assignRole('peserta');
+
+    $assertSharedShell($this->actingAs($participant)->get(route('home', ['tab' => 'riwayat'])))
+        ->assertSee('aria-current="page"', false);
+});

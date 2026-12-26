@@ -1,0 +1,52 @@
+/*
+ * Penyesuaian portal di atas landing-nav.css. Bentuk kapsul, pill, dan dock
+ * berasal dari sana; di sini hanya hal yang khusus halaman setelah login.
+ */
+
+/* Menu profil, notifikasi, dan modal berada di dalam header, jadi header harus di atas dock. */
+:root .topbar.portal-topbar {
+    z-index: 50;
+}
+
+.portal-topbar .profile-panel,
+.portal-topbar .modal-backdrop {
+    pointer-events: auto;
+}
+
+/* Tiap menu membuka halaman baru; animasi masuk akan terasa berulang. */
+.landing-topbar.portal-topbar .topbar-inner,
+.landing-dock.portal-dock,
+.portal-dock .dock-link.is-active .dock-icon {
+    animation: none;
+}
+
+/* Lebar konten segaris dengan kapsul, sama seperti section landing page. */
+.main.shell {
+    width: var(--landing-shell-width);
+}
+
+.portal-topbar .profile-panel {
+    top: 86px;
+    right: max(22px, calc((100vw - 1180px) / 2));
+}
+
+.portal-topbar .notification-panel {
+    top: 56px;
+}
+
+.portal-topbar .header-actions {
+    gap: 8px;
+}
+
+@media (min-width: 900px) and (max-width: 1079px) {
+    .portal-topbar .brand-copy {
+        display: none;
+    }
+}
+
+@media (max-width: 899px) {
+    .portal-topbar .profile-panel {
+        top: 80px;
+        right: 15px;
+    }
+}

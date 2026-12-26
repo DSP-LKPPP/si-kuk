@@ -1,5 +1,6 @@
 import '../css/landing-nav.css';
 import { scrollToSection } from './landing-anchor.js';
+import { createNavIndicator } from './nav-indicator.js';
 
 /**
  * Navigasi landing page untuk tamu.
@@ -15,7 +16,6 @@ const navs = [...document.querySelectorAll('[data-section-nav]')];
 if (topbar || navs.length) {
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const topNav = document.querySelector('.guest-nav[data-section-nav]');
-    const topIndicator = topNav?.querySelector('.guest-nav-indicator');
     const dock = document.querySelector('[data-landing-dock]');
     const links = navs.flatMap((nav) => [...nav.querySelectorAll('[data-section-link]')]);
 
@@ -27,28 +27,11 @@ if (topbar || navs.length) {
         .sort((first, second) => (first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
 
     let activeId = 'top';
-    let hoveredLink = null;
     let lockedUntil = 0;
     let lastY = window.scrollY;
     let frame = 0;
 
-    const placeIndicator = () => {
-        if (!topNav || !topIndicator) {
-            return;
-        }
-
-        const target = hoveredLink ?? topNav.querySelector(`[data-section-link="${activeId}"]`);
-        topNav.classList.toggle('has-indicator', Boolean(target));
-
-        if (!target) {
-            return;
-        }
-
-        topNav.style.setProperty('--nav-x', `${target.offsetLeft}px`);
-        topNav.style.setProperty('--nav-y', `${target.offsetTop}px`);
-        topNav.style.setProperty('--nav-width', `${target.offsetWidth}px`);
-        topNav.style.setProperty('--nav-height', `${target.offsetHeight}px`);
-    };
+    const placeIndicator = createNavIndicator(topNav, '[data-section-link]', () => topNav.querySelector(`[data-section-link="${activeId}"]`));
 
     const setActive = (id) => {
         if (id === activeId) {
@@ -150,32 +133,12 @@ if (topbar || navs.length) {
         });
     });
 
-    if (topNav) {
-        topNav.addEventListener('pointerover', (event) => {
-            const link = event.target.closest('[data-section-link]');
-
-            if (link && event.pointerType === 'mouse') {
-                hoveredLink = link;
-                placeIndicator();
-            }
-        });
-
-        topNav.addEventListener('pointerleave', () => {
-            hoveredLink = null;
-            placeIndicator();
-        });
-    }
-
     window.addEventListener('scrollend', () => {
         lockedUntil = 0;
         requestUpdate();
     });
     window.addEventListener('scroll', requestUpdate, { passive: true });
-    window.addEventListener('resize', () => {
-        placeIndicator();
-        requestUpdate();
-    }, { passive: true });
-    document.fonts?.ready.then(placeIndicator);
+    window.addEventListener('resize', requestUpdate, { passive: true });
 
     /* Dibuka dari tautan hash (mis. dari halaman dokumen hukum): tempatkan section dengan tepat. */
     const hashTarget = window.location.hash ? document.getElementById(window.location.hash.slice(1)) : null;

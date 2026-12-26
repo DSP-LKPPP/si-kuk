@@ -1,6 +1,17 @@
 {
+  "_nav-indicator-Brk-DB0D.css": {
+    "file": "assets/nav-indicator-Brk-DB0D.css",
+    "src": "_nav-indicator-Brk-DB0D.css"
+  },
+  "_nav-indicator-DWSlHFW2.js": {
+    "file": "assets/nav-indicator-DWSlHFW2.js",
+    "name": "nav-indicator",
+    "css": [
+      "assets/nav-indicator-Brk-DB0D.css"
+    ]
+  },
   "resources/css/app.css": {
-    "file": "assets/app-sGv97H4t.css",
+    "file": "assets/app-CUxB7YMO.css",
     "name": "app",
     "names": [
       "app.css"
@@ -33,12 +44,15 @@
     ]
   },
   "resources/js/landing-hero.js": {
-    "file": "assets/landing-hero-C650FdmK.js",
+    "file": "assets/landing-hero-COBKHoU4.js",
     "name": "landing-hero",
     "src": "resources/js/landing-hero.js",
     "isEntry": true,
+    "imports": [
+      "_nav-indicator-DWSlHFW2.js"
+    ],
     "css": [
-      "assets/landing-hero-BXrYyyQ7.css"
+      "assets/landing-hero-BOz7fB89.css"
     ]
   },
   "resources/js/legal.js": {
@@ -48,6 +62,18 @@
     "isEntry": true,
     "css": [
       "assets/legal--nMR7VLa.css"
+    ]
+  },
+  "resources/js/portal-nav.js": {
+    "file": "assets/portal-nav-DZ2J3pxv.js",
+    "name": "portal-nav",
+    "src": "resources/js/portal-nav.js",
+    "isEntry": true,
+    "imports": [
+      "_nav-indicator-DWSlHFW2.js"
+    ],
+    "css": [
+      "assets/portal-nav-kyo_iRGo.css"
     ]
   }
 }
