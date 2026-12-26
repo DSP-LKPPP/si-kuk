@@ -1,0 +1,81 @@
+@props(['surveys', 'questionCounts', 'availableCount', 'endingSoonCount', 'activeProgramCount'])
+
+@php
+    $now = now();
+    $completedCount = max(0, $activeProgramCount - $availableCount);
+    $isSoon = fn ($program): bool => $program->ends_at !== null && $program->ends_at->lte($now->copy()->addDays(3));
+    $isCritical = fn ($program): bool => $program->ends_at !== null && $program->ends_at->lte($now->copy()->addDay());
+    $onPage = $surveys->getCollection();
+    $filters = collect([
+        ['key' => 'soon', 'label' => 'Segera berakhir', 'count' => $onPage->filter($isSoon)->count()],
+        ['key' => 'online', 'label' => 'Online', 'count' => $onPage->where('delivery_mode', 'online')->count()],
+        ['key' => 'onsite', 'label' => 'Ujian daerah', 'count' => $onPage->where('delivery_mode', '!=', 'online')->count()],
+    ])->filter(fn (array $filter): bool => $filter['count'] > 0 && $filter['count'] < $onPage->count());
+    /* Bagian masa pengisian yang sudah lewat, dalam persen. */
+    $elapsed = function ($program) use ($now): ?int {
+        if ($program->starts_at === null || $program->ends_at === null || $program->ends_at->lte($program->starts_at)) {
+            return null;
+        }
+
+        return (int) round(min(1, $program->starts_at->diffInSeconds($now) / $program->starts_at->diffInSeconds($program->ends_at)) * 100);
+    };
+@endphp
+
+<x-portal.hero
+    eyebrow="Survei & kuesioner"
+    title="Pilih kegiatan,"
+    accent="lalu beri masukan."
+    lead="Hanya kuesioner untuk peran Anda yang tampil di sini, dimulai dari tenggat terdekat."
+    :metrics="$activeProgramCount > 0 ? [
+        ['value' => $availableCount, 'label' => 'Perlu diisi'],
+        ['value' => $endingSoonCount, 'label' => 'Ditutup dalam 3 hari'],
+        ['value' => $completedCount, 'label' => 'Sudah diisi'],
+    ] : []"
+/>
+
+@if($surveys->isEmpty())
+    <x-portal.empty icon="form" :title="$completedCount > 0 ? 'Semua kuesioner sudah Anda isi' : 'Belum ada kuesioner untuk diisi'">
+        <p>{{ $completedCount > 0 ? 'Terima kasih atas masukan Anda. Kuesioner baru tampil di sini begitu kegiatannya dibuka.' : 'Kuesioner tampil di sini setelah penyelenggara membuka kegiatan dan akun Anda terdaftar di dalamnya.' }}</p>
+        @if($completedCount > 0)
+            <a class="landing-btn landing-btn-light" href="{{ route('home', ['tab' => 'riwayat']) }}">Lihat riwayat <span aria-hidden="true">→</span></a>
+        @else
+            <a class="landing-btn landing-btn-light" href="{{ route('home', ['tab' => 'bantuan']) }}">Seharusnya ada? Laporkan <span aria-hidden="true">→</span></a>
+        @endif
+    </x-portal.empty>
+@else
+    <section aria-label="Daftar kuesioner" data-list>
+        <x-portal.list-tools :filters="$filters" label="Saring kuesioner" :searchable="$onPage->count() > 5" />
+
+        <ul class="survey-list">
+            @foreach($onPage as $program)
+                @php($progress = $elapsed($program))
+                <li class="survey-item {{ $isCritical($program) ? 'is-critical' : ($isSoon($program) ? 'is-soon' : '') }}" data-reveal data-deadline-scope data-list-row data-tags="{{ $program->delivery_mode === 'online' ? 'online' : 'onsite' }}{{ $isSoon($program) ? ' soon' : '' }}" data-name="{{ mb_strtolower($program->name) }}" data-spotlight>
+                    <div class="survey-item-head">
+                        <span class="portal-chip">{{ $program->questionnaireLevel?->name ?: 'Kegiatan' }}</span>
+                        @if($program->ends_at)
+                            <b class="portal-time" data-deadline="{{ $program->ends_at->toIso8601String() }}" data-deadline-format="text" data-deadline-prefix="Sisa ">Sisa {{ $program->ends_at->diffForHumans($now, ['parts' => 2, 'syntax' => Carbon\CarbonInterface::DIFF_ABSOLUTE]) }}</b>
+                        @else
+                            <b class="portal-time">Tanpa tenggat</b>
+                        @endif
+                    </div>
+                    <h2>{{ $program->name }}</h2>
+                    <p>{{ $program->description ?: 'Masukan Anda membantu memperbaiki pelaksanaan kegiatan berikutnya.' }}</p>
+                    <ul class="survey-item-facts">
+                        <li><x-portal.icon name="monitor" size="16" />{{ $program->delivery_mode === 'online' ? 'Online' : 'Ujian daerah' }}</li>
+                        @if($program->location)<li><x-portal.icon name="pin" size="16" />{{ $program->location }}</li>@endif
+                        @isset($questionCounts[$program->id])<li><x-portal.icon name="form" size="16" />{{ $questionCounts[$program->id] }} pertanyaan</li>@endisset
+                    </ul>
+                    <div class="survey-item-foot">
+                        <div class="survey-window">
+                            @if($progress !== null)<span class="survey-window-bar" aria-hidden="true"><i style="--elapsed:{{ $progress }}%"></i></span>@endif
+                            <small>{{ $program->ends_at ? 'Ditutup '.$program->ends_at->translatedFormat('l, d M Y, H.i') : 'Dapat diisi selama kegiatan dibuka' }}</small>
+                        </div>
+                        <a class="landing-btn landing-btn-primary" href="{{ route('portal.program.open', $program) }}" aria-label="Isi kuesioner {{ $program->name }}" data-deadline-link>Isi kuesioner <span aria-hidden="true">→</span></a>
+                    </div>
+                </li>
+            @endforeach
+        </ul>
+        <x-portal.no-match>Tidak ada kuesioner yang cocok{{ $surveys->hasPages() ? ' di halaman ini' : '' }}.</x-portal.no-match>
+        {{ $surveys->links('components.portal.pagination') }}
+    </section>
+@endif

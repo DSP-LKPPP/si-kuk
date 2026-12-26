@@ -34,6 +34,32 @@
     top: 56px;
 }
 
+/* Transisi antarhalaman: navigasi diam di tempat, pill meluncur dari menu sebelumnya ke menu aktif. */
+.portal-topbar .topbar-inner {
+    view-transition-name: portal-topbar;
+}
+
+.portal-topbar .guest-nav-indicator {
+    view-transition-name: portal-nav-pill;
+}
+
+.landing-dock.portal-dock {
+    view-transition-name: portal-dock;
+}
+
+::view-transition-group(portal-nav-pill) {
+    animation-duration: .45s;
+    animation-timing-function: cubic-bezier(.22, .8, .24, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    ::view-transition-group(*),
+    ::view-transition-old(*),
+    ::view-transition-new(*) {
+        animation: none !important;
+    }
+}
+
 .portal-topbar .header-actions {
     gap: 8px;
 }

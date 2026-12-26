@@ -5,14 +5,19 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Models\AssessmentSession;
+use App\Models\SurveyAccessLink;
 use App\Models\SurveyFormActivityLog;
+use App\Models\SurveyQuestion;
 use App\Models\SurveySubmission;
 use App\Models\User;
 use App\Services\AccountLinkingService;
 use App\Services\SurveySubmissionService;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 
@@ -70,6 +75,7 @@ class PortalHomeController extends Controller
             ->latest('submitted_at');
         $historyCount = (clone $historyQuery)->count();
         $history = $tab === 'riwayat' ? $historyQuery->get() : collect();
+        $recentSubmissions = $tab === 'beranda' ? (clone $historyQuery)->limit(4)->get() : collect();
         $supportTickets = $tab === 'bantuan' ? $user->supportTickets()->latest()->latest('id')->limit(20)->get() : collect();
         $templateActivityLogs = collect();
         $auditFormId = $request->integer('form_id') ?: null;
@@ -98,12 +104,21 @@ class PortalHomeController extends Controller
             ->openAndWithinSchedule($now)
             ->where(fn (Builder $query) => $this->constrainToAllowedAudiences($query, $user, $respondentTypes))
             ->when($completedProgramIds, fn ($query) => $query->whereNotIn('id', $completedProgramIds))
-            ->latest('starts_at');
+            ->orderByRaw('ends_at IS NULL')
+            ->orderBy('ends_at')
+            ->latest('starts_at')
+            ->latest('id');
         $availableCount = $surveyQuery->count();
+        $endingSoonCount = (clone $surveyQuery)->where('ends_at', '<=', $now->copy()->addDays(3))->count();
         $surveys = $tab === 'survei'
             ? $surveyQuery->paginate(12)->withQueryString()
-            : $surveyQuery->limit(4)->get();
-        $surveysPage = $surveys;
+            : $surveyQuery->limit(30)->get();
+        $questionCounts = match ($tab) {
+            'beranda' => $this->countQuestions($surveys->take(1), $user, $respondentTypes),
+            'survei' => $this->countQuestions($surveys->getCollection(), $user, $respondentTypes),
+            default => [],
+        };
+        $monthlyActivity = $tab === 'riwayat' ? $this->monthlyActivity($history, $now) : [];
 
         $greeting = match (true) {
             (int) $now->format('G') < 11 => 'Selamat pagi',
@@ -122,7 +137,11 @@ class PortalHomeController extends Controller
             'completedProgramIds',
             'activeProgramCount',
             'availableCount',
+            'endingSoonCount',
+            'questionCounts',
+            'monthlyActivity',
             'historyCount',
+            'recentSubmissions',
             'supportTickets',
             'templateActivityLogs',
             'auditFormId',
@@ -160,14 +179,8 @@ class PortalHomeController extends Controller
                 ->with('status', 'Anda sudah mengirimkan kuesioner untuk pelaksanaan ujian ini.');
         }
 
-        $link = $assessmentSession->accessLinks()
+        $link = $this->usableAccessLinks($assessmentSession, $audience)
             ->with(['formVersion.form', 'formVersion.sections.questions.options'])
-            ->where('respondent_type', $audience)
-            ->where('is_active', true)
-            ->whereHas('formVersion.form', fn ($query) => $query->where('audience', $audience)->where('is_active', true))
-            ->whereHas('formVersion.sections.questions', fn ($query) => $query->where('is_active', true))
-            ->where(fn ($query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', now()))
-            ->where(fn ($query) => $query->whereNull('max_submissions')->orWhereColumn('submission_count', '<', 'max_submissions'))
             ->first();
 
         $version = $link?->formVersion?->loadMissing(['form', 'sections.questions.options'])
@@ -229,6 +242,76 @@ class PortalHomeController extends Controller
         return redirect()
             ->route('home', ['tab' => 'riwayat'])
             ->with('status', "Terima kasih! Jawaban kuesioner Anda untuk \"{$assessmentSession->name}\" berhasil disimpan.");
+    }
+
+    /**
+     * Link akses yang masih dapat dipakai untuk membuka formulir kegiatan.
+     *
+     * @return HasMany<SurveyAccessLink, AssessmentSession>
+     */
+    private function usableAccessLinks(AssessmentSession $session, string $audience): HasMany
+    {
+        return $session->accessLinks()
+            ->where('respondent_type', $audience)
+            ->where('is_active', true)
+            ->whereHas('formVersion.form', fn ($query) => $query->where('audience', $audience)->where('is_active', true))
+            ->whereHas('formVersion.sections.questions', fn ($query) => $query->where('is_active', true))
+            ->where(fn ($query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', now()))
+            ->where(fn ($query) => $query->whereNull('max_submissions')->orWhereColumn('submission_count', '<', 'max_submissions'));
+    }
+
+    /**
+     * Jumlah pertanyaan formulir yang akan dibuka openProgram() untuk tiap kegiatan.
+     * Kegiatan yang formulirnya belum tersedia tidak disertakan.
+     *
+     * @param  Collection<int, AssessmentSession>  $sessions
+     * @param  list<string>  $respondentTypes
+     * @return array<int, int>
+     */
+    private function countQuestions(Collection $sessions, User $user, array $respondentTypes): array
+    {
+        $versionIds = $sessions
+            ->mapWithKeys(function (AssessmentSession $session) use ($user, $respondentTypes): array {
+                $audience = count($respondentTypes) === 1
+                    ? $respondentTypes[0]
+                    : $this->resolveUserAudienceForSession($user, $session);
+
+                return [$session->id => $audience === null ? null : (
+                    $this->usableAccessLinks($session, $audience)->value('survey_form_version_id')
+                    ?? $session->resolveActiveFormVersion($audience)?->id
+                )];
+            })
+            ->filter();
+
+        $countsByVersion = SurveyQuestion::query()
+            ->join('survey_sections', 'survey_sections.id', '=', 'survey_questions.survey_section_id')
+            ->whereIn('survey_sections.survey_form_version_id', $versionIds->unique()->values())
+            ->where('survey_questions.is_active', true)
+            ->groupBy('survey_sections.survey_form_version_id')
+            ->selectRaw('survey_sections.survey_form_version_id as version_id, count(*) as total')
+            ->pluck('total', 'version_id');
+
+        return $versionIds
+            ->map(fn (int $versionId): int => (int) $countsByVersion->get($versionId, 0))
+            ->filter()
+            ->all();
+    }
+
+    /**
+     * Jumlah kuesioner terkirim per bulan selama 12 bulan terakhir, termasuk bulan berjalan.
+     *
+     * @param  Collection<int, SurveySubmission>  $history
+     * @return list<array{month: CarbonInterface, count: int}>
+     */
+    private function monthlyActivity(Collection $history, CarbonInterface $now): array
+    {
+        $countsByMonth = $history->countBy(fn (SurveySubmission $submission): string => (string) $submission->submitted_at?->format('Y-m'));
+
+        return array_map(function (int $monthsAgo) use ($countsByMonth, $now): array {
+            $month = $now->copy()->startOfMonth()->subMonths($monthsAgo);
+
+            return ['month' => $month, 'count' => (int) $countsByMonth->get($month->format('Y-m'), 0)];
+        }, range(11, 0));
     }
 
     /**

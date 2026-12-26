@@ -1,0 +1,548 @@
+/* Beranda portal: kartu tenggat terdekat, progres, dan daftar kuesioner. Panel & penyaring ada di portal-ui.css. */
+
+.home-top,
+.home-bottom {
+    display: grid;
+    grid-template-columns: minmax(0, 2.1fr) minmax(270px, 1fr);
+    gap: 18px;
+}
+
+.home-bottom {
+    align-items: start;
+    margin-top: 18px;
+}
+
+.home-side {
+    display: grid;
+    gap: 18px;
+}
+
+.home-bottom.is-single {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.home-bottom.is-single .home-side {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+    align-items: start;
+}
+
+.home-card-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 14px;
+}
+
+.home-card-head .text-link {
+    padding-top: 4px;
+    white-space: nowrap;
+}
+
+/* ---------- Tenggat terdekat ---------- */
+
+.home-focus {
+    --spot-color: #ffffff2e;
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    align-items: stretch;
+    justify-content: space-between;
+    gap: 30px;
+    min-height: 250px;
+    padding: 30px;
+    border-radius: 26px;
+    background:
+        radial-gradient(ellipse at 88% 0%, #ffffff2b, transparent 46%),
+        linear-gradient(118deg, #0f2c66 0%, #155eef 78%, #3979e8 100%);
+    color: #fff;
+    box-shadow: 0 18px 38px -14px #103c9159;
+}
+
+.home-focus > :not(.home-focus-art) {
+    position: relative;
+}
+
+/* Cincin dan butir cahaya, sama dengan kartu ajakan di landing page. */
+.home-focus-art {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    overflow: hidden;
+    border-radius: inherit;
+}
+
+.home-focus-art::before {
+    content: "";
+    position: absolute;
+    top: -170px;
+    right: 24%;
+    width: 310px;
+    height: 310px;
+    border: 1px solid #ffffff38;
+    border-radius: 50%;
+    box-shadow: 0 0 0 35px #ffffff0a, 0 0 0 70px #ffffff08;
+}
+
+.home-focus-art i {
+    position: absolute;
+    top: 24%;
+    left: 57%;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #ffffff80;
+}
+
+.home-focus-art i:nth-child(2) {
+    top: 74%;
+    left: 48%;
+    width: 6px;
+    height: 6px;
+    background: #7ff0c4b3;
+}
+
+.home-focus-art i:nth-child(3) {
+    top: 14%;
+    left: 80%;
+    width: 5px;
+    height: 5px;
+}
+
+.home-focus-copy {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    min-width: 0;
+}
+
+.home-focus-label {
+    padding: 5px 11px;
+    border-radius: 999px;
+    background: #ffffff24;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.home-focus h2 {
+    margin: 16px 0 8px;
+    font-size: clamp(23px, 2.5vw, 31px);
+    line-height: 1.18;
+    letter-spacing: -.04em;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+}
+
+.home-focus p {
+    display: -webkit-box;
+    max-width: 52ch;
+    margin: 0 0 18px;
+    overflow: hidden;
+    color: #e1ebff;
+    font-size: 14px;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+}
+
+.home-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    margin: auto 0 0;
+    padding: 0;
+    color: #e1ebff;
+    font-size: 13px;
+    font-weight: 650;
+    list-style: none;
+}
+
+.home-focus-action {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: 12px;
+    width: 268px;
+}
+
+.home-countdown {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+}
+
+.home-countdown span {
+    display: grid;
+    gap: 1px;
+    padding: 11px 0 9px;
+    border-radius: 14px;
+    background: #ffffff1f;
+    text-align: center;
+}
+
+.home-countdown b {
+    font-size: 24px;
+    line-height: 1.1;
+    letter-spacing: -.03em;
+    font-variant-numeric: tabular-nums;
+}
+
+.home-countdown small,
+.home-deadline-date {
+    color: #e1ebff;
+    font-size: 12px;
+}
+
+.home-start {
+    position: relative;
+    display: flex;
+    overflow: hidden;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    min-height: 48px;
+    border-radius: 14px;
+    background: #fff;
+    color: #1248b8;
+    font-size: 14px;
+    font-weight: 750;
+    transition: background-color .2s ease;
+}
+
+.home-start:hover {
+    background: #e9f0ff;
+}
+
+.home-start span,
+.home-row-arrow {
+    transition: transform .25s ease;
+}
+
+.home-start:hover span,
+.home-row a:hover .home-row-arrow {
+    transform: translateX(3px);
+}
+
+.portal-main .home-start:focus-visible {
+    outline: 3px solid #fff;
+    outline-offset: 3px;
+}
+
+.home-focus.is-clear {
+    min-height: 210px;
+}
+
+/* ---------- Progres ---------- */
+
+.home-progress {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    text-align: center;
+}
+
+.home-progress .text-link {
+    margin-top: 10px;
+}
+
+.home-ring {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 124px;
+    height: 124px;
+}
+
+.home-ring svg {
+    position: absolute;
+    inset: 0;
+    transform: rotate(-90deg);
+}
+
+.home-ring circle {
+    fill: none;
+    stroke: var(--brand-soft);
+    stroke-width: 11;
+}
+
+.home-ring .home-ring-value {
+    stroke: var(--green);
+    stroke-dasharray: var(--progress) 100;
+    animation: home-ring-in .9s cubic-bezier(.22, .8, .24, 1) both;
+}
+
+.home-ring strong {
+    font-size: 25px;
+    letter-spacing: -.04em;
+}
+
+@keyframes home-ring-in {
+    from { stroke-dasharray: 0 100; }
+}
+
+/* ---------- Kalender tenggat dan penyaring ---------- */
+
+.home-week {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 6px;
+    margin: 18px 0 14px;
+}
+
+.home-week button {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    gap: 2px;
+    min-height: 64px;
+    padding: 9px 2px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--canvas);
+    color: var(--ink);
+    transition: border-color .2s ease, background-color .2s ease;
+}
+
+.home-week button:hover:not(:disabled) {
+    border-color: var(--brand);
+}
+
+.home-week button:disabled {
+    border-color: transparent;
+    background: transparent;
+    color: var(--muted);
+    cursor: default;
+}
+
+.home-week small {
+    color: var(--muted);
+    font-size: 11px;
+    white-space: nowrap;
+}
+
+.home-week b {
+    font-size: 17px;
+}
+
+.home-week i {
+    position: absolute;
+    top: -6px;
+    right: -3px;
+    min-width: 19px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: #155eef;
+    color: #fff;
+    font-size: 11px;
+    font-style: normal;
+    font-weight: 750;
+    line-height: 19px;
+    text-align: center;
+}
+
+.home-week i:empty {
+    display: none;
+}
+
+.home-week button[aria-pressed="true"],
+.home-chips button[aria-pressed="true"] {
+    border-color: var(--brand);
+    background: var(--brand-soft);
+    color: var(--brand);
+}
+
+/* ---------- Daftar ---------- */
+
+.home-list,
+.home-recent {
+    margin: 14px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.home-row + .home-row {
+    border-top: 1px solid var(--line);
+}
+
+.home-row a {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-inline: -10px;
+    padding: 14px 10px;
+    border-radius: 14px;
+    transition: background-color .2s ease;
+}
+
+.home-row a:hover {
+    background: var(--canvas);
+}
+
+.home-row-copy {
+    flex: 1;
+    min-width: 0;
+}
+
+.home-row strong,
+.home-recent strong {
+    display: block;
+    font-size: 14px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+.home-row small,
+.home-recent small {
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.home-row-time {
+    display: grid;
+    justify-items: end;
+    gap: 2px;
+    text-align: right;
+}
+
+.home-row-time b {
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: var(--canvas);
+    color: var(--ink);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.home-row.is-soon .home-row-time b {
+    background: var(--amber-soft);
+    color: var(--amber);
+}
+
+.home-row.is-critical .home-row-time b {
+    background: var(--urgent-soft);
+    color: var(--urgent);
+}
+
+.home-row-arrow {
+    color: var(--brand);
+    font-weight: 700;
+}
+
+.home-recent li {
+    padding: 12px 0;
+}
+
+.home-recent li + li {
+    border-top: 1px solid var(--line);
+}
+
+@media (max-width: 899px) {
+    .home-top,
+    .home-bottom {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 14px;
+    }
+
+    .home-bottom {
+        margin-top: 14px;
+    }
+
+    .home-side {
+        gap: 14px;
+    }
+
+    .home-progress {
+        flex-direction: row;
+        justify-content: flex-start;
+        gap: 18px;
+        text-align: left;
+    }
+
+    .home-ring {
+        flex: none;
+        width: 92px;
+        height: 92px;
+    }
+
+    .home-ring strong {
+        font-size: 19px;
+    }
+}
+
+@media (max-width: 640px) {
+    .home-focus {
+        flex-direction: column;
+        gap: 22px;
+        padding: 22px;
+        border-radius: 22px;
+    }
+
+    .home-focus,
+    .home-focus.is-clear {
+        min-height: 0;
+    }
+
+    .home-focus-action {
+        width: 100%;
+    }
+
+    .home-week {
+        gap: 4px;
+    }
+
+    .home-week small {
+        font-size: 10px;
+    }
+
+    .home-week button {
+        padding-top: 15px;
+    }
+
+    .home-week i {
+        top: -8px;
+    }
+
+    .home-row a {
+        gap: 10px;
+    }
+
+    .home-row-arrow {
+        display: none;
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .home-focus-art::before {
+        animation: portal-breathe 9s ease-in-out infinite;
+    }
+
+    .home-focus-art i {
+        animation: home-drift 12s ease-in-out infinite;
+    }
+
+    .home-focus-art i:nth-child(2) {
+        animation-delay: -4s;
+    }
+
+    .home-focus-art i:nth-child(3) {
+        animation-delay: -8s;
+    }
+}
+
+@keyframes home-drift {
+    33% { transform: translate(14px, -12px); }
+    66% { transform: translate(-10px, 8px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .home-ring .home-ring-value {
+        animation: none;
+    }
+
+    .home-start span,
+    .home-row-arrow {
+        transition: none;
+    }
+}

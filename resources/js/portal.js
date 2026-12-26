@@ -1,0 +1,10 @@
+import '../css/landing-faq.css';
+import '../css/portal-ui.css';
+import '../css/portal-home.css';
+import '../css/portal-survey.css';
+import '../css/portal-history.css';
+import '../css/portal-help.css';
+import './portal-nav.js';
+import './portal-deadline.js';
+import './portal-list.js';
+import './portal-motion.js';

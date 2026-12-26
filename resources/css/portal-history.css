@@ -1,0 +1,271 @@
+/* Halaman Riwayat: linimasa per bulan dan aktivitas 12 bulan. */
+
+.history-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 2.1fr) minmax(270px, 1fr);
+    gap: 28px;
+    align-items: start;
+}
+
+.history-aside {
+    position: sticky;
+    top: 98px;
+    display: grid;
+    gap: 18px;
+}
+
+.history-month + .history-month {
+    margin-top: 30px;
+}
+
+.history-month h2 {
+    margin: 0 0 14px;
+    font-size: 16px;
+    letter-spacing: -.02em;
+}
+
+/* Garis linimasa menghubungkan kuesioner dalam satu bulan. */
+.history-line {
+    position: relative;
+    padding-left: 42px;
+}
+
+.history-line::before {
+    content: "";
+    position: absolute;
+    top: 34px;
+    bottom: 34px;
+    left: 13px;
+    width: 2px;
+    border-radius: 2px;
+    background: linear-gradient(var(--brand), color-mix(in srgb, var(--green) 70%, var(--brand)));
+    opacity: .3;
+}
+
+.history-item {
+    overflow: visible;
+}
+
+.history-node {
+    position: absolute;
+    top: 21px;
+    left: -42px;
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--green-soft);
+    color: var(--green);
+    box-shadow: 0 0 0 5px var(--canvas);
+}
+
+.history-node path {
+    stroke-width: 2.6;
+}
+
+.history-copy {
+    flex: 1;
+    min-width: 0;
+}
+
+.history-copy strong {
+    display: block;
+    font-size: 15px;
+    line-height: 1.4;
+    letter-spacing: -.01em;
+    overflow-wrap: anywhere;
+}
+
+.history-copy small {
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.history-receipt {
+    padding: 0 22px 20px;
+}
+
+.history-receipt dl {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 22px;
+    margin: 0 0 18px;
+    padding-top: 18px;
+    border-top: 1px dashed var(--line);
+}
+
+.history-receipt dt {
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.history-receipt dd {
+    margin: 2px 0 0;
+    font-weight: 650;
+    overflow-wrap: anywhere;
+}
+
+.history-copy-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 0 15px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--canvas);
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 700;
+    transition: border-color .25s ease, color .25s ease;
+}
+
+.history-copy-button:hover {
+    border-color: var(--brand);
+    color: var(--brand);
+}
+
+/* ---------- Aktivitas 12 bulan ---------- */
+
+.history-bars {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    margin: 20px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.history-bars li {
+    position: relative;
+    display: grid;
+    grid-template-rows: 92px auto;
+    justify-items: center;
+    border-radius: 6px;
+}
+
+.history-bars li > i {
+    align-self: end;
+    width: min(100% - 5px, 16px);
+    height: max(4px, var(--value));
+    border-radius: 4px 4px 0 0;
+    background: var(--brand);
+    transform-origin: bottom;
+    transition: opacity .2s ease;
+}
+
+.history-bars .is-zero > i {
+    height: 2px;
+    border-radius: 0;
+    background: var(--line);
+}
+
+.history-bars:has(li:hover) li:not(:hover) > i {
+    opacity: .45;
+}
+
+.history-bars small {
+    margin-top: 7px;
+    color: var(--muted);
+    font-size: 11px;
+}
+
+.history-bars-tip {
+    position: absolute;
+    bottom: calc(100% + 4px);
+    left: 50%;
+    z-index: 2;
+    padding: 5px 10px;
+    border-radius: 9px;
+    background: var(--ink);
+    color: var(--paper);
+    font-size: 12px;
+    white-space: nowrap;
+    opacity: 0;
+    transform: translate(-50%, 4px);
+    transition: opacity .18s ease, transform .18s ease;
+    pointer-events: none;
+}
+
+.history-bars li:nth-child(-n+2) .history-bars-tip {
+    left: 0;
+    transform: translate(0, 4px);
+}
+
+.history-bars li:nth-last-child(-n+2) .history-bars-tip {
+    right: 0;
+    left: auto;
+    transform: translate(0, 4px);
+}
+
+.history-bars li:is(:hover, :focus-visible) .history-bars-tip {
+    opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .history-bars li > i {
+        animation: history-bar .7s var(--portal-ease) calc(.25s + var(--i) * 35ms) both;
+    }
+
+    .history-item .history-node {
+        transition: scale .5s cubic-bezier(.3, 1.5, .5, 1) calc(var(--reveal-delay, 0s) + .2s);
+    }
+
+    .history-item.is-waiting .history-node {
+        scale: 0;
+    }
+
+    /* Garis tergambar mengikuti gulir pada peramban yang mendukung. */
+    @supports (animation-timeline: view()) {
+        .history-line::before {
+            transform-origin: top;
+            animation: history-draw linear both;
+            animation-timeline: view();
+            animation-range: entry 0% cover 45%;
+        }
+    }
+}
+
+@keyframes history-bar {
+    from { transform: scaleY(0); }
+}
+
+@keyframes history-draw {
+    from { transform: scaleY(0); }
+}
+
+@media (max-width: 899px) {
+    .history-layout {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 24px;
+    }
+
+    .history-aside {
+        position: static;
+        order: -1;
+    }
+}
+
+@media (max-width: 640px) {
+    .history-line {
+        padding-left: 36px;
+    }
+
+    .history-node {
+        top: 16px;
+        left: -36px;
+    }
+
+    .history-line::before {
+        left: 12px;
+    }
+
+    .history-receipt {
+        padding: 0 16px 16px;
+    }
+
+    .history-receipt dl {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 11px;
+    }
+}

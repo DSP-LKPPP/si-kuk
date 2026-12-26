@@ -1,0 +1,746 @@
+/*
+ * Komponen bersama portal pengisi kuesioner (Beranda, Survei, Riwayat, Bantuan).
+ * Bahasa visualnya mengikuti landing page: judul dua warna, garis bawah tangan, tombol .landing-btn,
+ * kartu gradien bercahaya, dan accordion .faq-item. Perilakunya ada di portal-motion.js & portal-list.js.
+ */
+
+:root {
+    --portal-ease: cubic-bezier(.22, .8, .24, 1);
+    --urgent: #c4320a;
+    --urgent-soft: #fff1ec;
+    --portal-tint: linear-gradient(110deg, #eaf2ff, #f5f8ff 58%, #e9f8f2);
+    --portal-tint-line: #dce8fb;
+}
+
+:root[data-theme="dark"] {
+    --urgent: #ff9c7a;
+    --urgent-soft: #3b2119;
+    --portal-tint: linear-gradient(110deg, #152642, #17253b 58%, #17352f);
+    --portal-tint-line: var(--line);
+}
+
+@media (prefers-color-scheme: dark) {
+    :root[data-theme="system"] {
+        --urgent: #ff9c7a;
+        --urgent-soft: #3b2119;
+        --portal-tint: linear-gradient(110deg, #152642, #17253b 58%, #17352f);
+        --portal-tint-line: var(--line);
+    }
+}
+
+.portal-main {
+    position: relative;
+    padding-top: 40px;
+}
+
+/* Hero dan latar punya gerak masuknya sendiri. */
+.portal-main > .portal-backdrop,
+.portal-main > .portal-hero {
+    animation: none;
+}
+
+.portal-main [hidden] {
+    display: none !important;
+}
+
+/* Aurora lembut dan pola titik di belakang judul, senada dengan hero landing page. */
+.portal-backdrop {
+    position: absolute;
+    top: -86px;
+    left: 50%;
+    z-index: -1;
+    width: 100vw;
+    height: 560px;
+    background:
+        radial-gradient(34% 54% at 84% 34%, color-mix(in srgb, #3b82f6 17%, transparent), transparent 72%),
+        radial-gradient(26% 44% at 66% 62%, color-mix(in srgb, #14b8a6 10%, transparent), transparent 72%),
+        radial-gradient(color-mix(in srgb, var(--brand) 20%, transparent) 1px, transparent 1.4px) 0 0 / 24px 24px;
+    mask-image: linear-gradient(#000 35%, transparent);
+    translate: -50% 0;
+    pointer-events: none;
+}
+
+/* ---------- Pembuka halaman ---------- */
+
+.portal-hero {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 28px 48px;
+    margin-bottom: 34px;
+}
+
+.portal-hero-copy {
+    min-width: 0;
+}
+
+.portal-hero h1 {
+    margin: 13px 0 0;
+    font-size: clamp(31px, 4.2vw, 50px);
+    font-weight: 780;
+    line-height: 1.1;
+    letter-spacing: -.05em;
+    overflow-wrap: anywhere;
+}
+
+.portal-hero-line {
+    display: block;
+    width: fit-content;
+}
+
+.portal-hero em {
+    position: relative;
+    color: var(--brand);
+    font-style: normal;
+}
+
+.portal-hero em svg {
+    position: absolute;
+    left: 0;
+    bottom: -.16em;
+    width: 100%;
+    height: .24em;
+    overflow: visible;
+    pointer-events: none;
+}
+
+.portal-hero em path {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-dasharray: 1;
+    opacity: .5;
+}
+
+.portal-hero p {
+    max-width: 58ch;
+    margin: 20px 0 0;
+    color: var(--muted);
+    font-size: 15px;
+    line-height: 1.7;
+    text-wrap: pretty;
+}
+
+.portal-metrics {
+    display: flex;
+    flex: none;
+    margin: 0;
+}
+
+.portal-metrics > div {
+    display: flex;
+    flex-direction: column-reverse;
+    justify-content: flex-end;
+    gap: 3px;
+    max-width: 150px;
+    padding: 2px 22px;
+    border-left: 1px solid var(--line);
+}
+
+.portal-metrics > div:last-child {
+    padding-right: 0;
+}
+
+.portal-metrics dt {
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.45;
+}
+
+.portal-metrics dd {
+    margin: 0;
+    font-size: 27px;
+    font-weight: 780;
+    line-height: 1.15;
+    letter-spacing: -.04em;
+}
+
+.portal-metrics dd:not([data-count]) {
+    font-size: 17px;
+    line-height: 1.82;
+    letter-spacing: -.02em;
+    white-space: nowrap;
+}
+
+/* ---------- Panel dan bagian-bagiannya ---------- */
+
+.portal-panel {
+    min-width: 0;
+    padding: 24px;
+    border: 1px solid var(--line);
+    border-radius: 24px;
+    background: var(--paper);
+}
+
+.portal-panel h2 {
+    margin: 0;
+    font-size: 18px;
+    letter-spacing: -.025em;
+}
+
+.portal-panel h2 + p {
+    margin: 4px 0 0;
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.portal-main .text-link {
+    font-size: 13px;
+}
+
+.portal-main .text-link span,
+.portal-main .landing-btn span {
+    transition: transform .3s var(--portal-ease);
+}
+
+.portal-main .text-link:hover span,
+.portal-main .landing-btn:hover span {
+    transform: translateX(3px);
+}
+
+.portal-main .landing-btn-primary {
+    position: relative;
+    overflow: hidden;
+}
+
+/* Kilau sekali lewat, sama dengan tombol utama landing page. */
+.portal-main .landing-btn-primary::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(100deg, transparent 30%, #ffffff4d 50%, transparent 70%);
+    transform: translateX(-120%);
+    pointer-events: none;
+}
+
+.portal-main :is(a, button, summary, input, select, textarea, [tabindex]):focus-visible {
+    outline: 3px solid color-mix(in srgb, var(--brand) 45%, transparent);
+    outline-offset: 2px;
+}
+
+.portal-chip {
+    display: inline-flex;
+    padding: 4px 11px;
+    border-radius: 999px;
+    background: var(--brand-soft);
+    color: var(--brand);
+    font-size: 12px;
+    font-weight: 750;
+}
+
+.portal-time {
+    padding: 4px 11px;
+    border-radius: 999px;
+    background: var(--canvas);
+    color: var(--ink);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.is-soon .portal-time {
+    background: var(--amber-soft);
+    color: var(--amber);
+}
+
+.is-critical .portal-time {
+    background: var(--urgent-soft);
+    color: var(--urgent);
+}
+
+.is-closed [data-deadline-link] {
+    opacity: .6;
+    pointer-events: none;
+}
+
+.portal-guidance ul {
+    display: grid;
+    gap: 16px;
+    margin: 18px 0;
+    padding: 0;
+    list-style: none;
+}
+
+.portal-guidance li {
+    display: flex;
+    gap: 13px;
+}
+
+.portal-guidance li > span {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 12px;
+    background: var(--brand-soft);
+    color: var(--brand);
+}
+
+.portal-guidance strong {
+    font-size: 14px;
+}
+
+.portal-guidance p {
+    margin: 2px 0 0;
+    color: var(--muted);
+    font-size: 13px;
+}
+
+/* ---------- Penyaring ---------- */
+
+.portal-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 18px;
+}
+
+.portal-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+}
+
+.portal-chips button {
+    min-height: 40px;
+    padding: 0 15px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--paper);
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 700;
+    transition: border-color .25s ease, background-color .25s ease, color .25s ease;
+}
+
+.portal-chips button span {
+    margin-left: 3px;
+    font-weight: 500;
+}
+
+.portal-chips button:hover {
+    border-color: var(--brand);
+    color: var(--ink);
+}
+
+.portal-chips button[aria-pressed="true"] {
+    border-color: var(--brand);
+    background: var(--brand-soft);
+    color: var(--brand);
+}
+
+.portal-search {
+    position: relative;
+    flex: 0 1 280px;
+    color: var(--muted);
+}
+
+.portal-search svg {
+    position: absolute;
+    top: 12px;
+    left: 14px;
+    pointer-events: none;
+}
+
+.portal-search input {
+    width: 100%;
+    min-height: 42px;
+    padding: 0 14px 0 40px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--paper);
+    color: var(--ink);
+    font: inherit;
+}
+
+.portal-search input::placeholder {
+    color: var(--muted);
+    opacity: 1;
+}
+
+.portal-no-match {
+    margin: 22px 0;
+    color: var(--muted);
+}
+
+.portal-no-match button {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--brand);
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.portal-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 22px;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.portal-pagination a,
+.portal-pagination > span {
+    padding: 10px 15px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--paper);
+}
+
+.portal-pagination a:hover {
+    border-color: var(--brand);
+    color: var(--brand);
+}
+
+.portal-pagination > span {
+    opacity: .5;
+}
+
+.portal-pagination small {
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 500;
+}
+
+/* ---------- Accordion (kerangka .faq-item dari landing-faq.css) ---------- */
+
+.portal-accordion {
+    --faq-ease: var(--portal-ease);
+    display: grid;
+    gap: 12px;
+    interpolate-size: allow-keywords;
+}
+
+/* ---------- Keadaan kosong dan pemberitahuan ---------- */
+
+.portal-empty {
+    display: grid;
+    justify-items: center;
+    overflow: hidden;
+    padding: 58px 24px 54px;
+    border: 1px solid var(--portal-tint-line);
+    border-radius: 26px;
+    background: var(--portal-tint);
+    text-align: center;
+}
+
+.portal-empty-art {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 62px;
+    height: 62px;
+    margin-bottom: 24px;
+    border-radius: 20px;
+    background: var(--paper);
+    color: var(--brand);
+    box-shadow: 0 14px 30px -14px #155eef66;
+}
+
+.portal-empty-art i {
+    position: absolute;
+    inset: -26px;
+    border: 1px solid color-mix(in srgb, var(--brand) 26%, transparent);
+    border-radius: 50%;
+}
+
+.portal-empty-art i + i {
+    inset: -58px;
+    opacity: .5;
+}
+
+.portal-empty h2 {
+    position: relative;
+    margin: 0;
+    font-size: 21px;
+    letter-spacing: -.035em;
+}
+
+.portal-empty p {
+    position: relative;
+    max-width: 46ch;
+    margin: 8px 0 0;
+    color: var(--muted);
+}
+
+.portal-empty .landing-btn {
+    margin-top: 22px;
+}
+
+.portal-flash {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    margin-bottom: 26px;
+    padding: 13px 16px;
+    border: 1px solid color-mix(in srgb, currentColor 28%, transparent);
+    border-radius: 16px;
+    background: var(--green-soft);
+    color: var(--green);
+    font-weight: 650;
+}
+
+.portal-flash.is-error {
+    background: var(--urgent-soft);
+    color: var(--urgent);
+}
+
+.portal-flash-icon {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: color-mix(in srgb, currentColor 14%, transparent);
+}
+
+/* ---------- Kartu ajakan kecil ---------- */
+
+.portal-nudge {
+    position: relative;
+    display: grid;
+    gap: 6px;
+    overflow: hidden;
+    padding: 22px 24px;
+    border: 1px solid var(--portal-tint-line);
+    border-radius: 24px;
+    background: var(--portal-tint);
+    transition: border-color .25s ease;
+}
+
+.portal-nudge:hover {
+    border-color: var(--brand);
+}
+
+.portal-nudge strong {
+    font-size: 17px;
+    letter-spacing: -.025em;
+}
+
+.portal-nudge span {
+    color: var(--brand);
+    font-size: 13px;
+    font-weight: 750;
+}
+
+.portal-nudge i {
+    display: inline-block;
+    font-style: normal;
+    transition: transform .3s var(--portal-ease);
+}
+
+.portal-nudge:hover i {
+    transform: translateX(3px);
+}
+
+/* ---------- Cahaya yang mengikuti kursor (posisi dari portal-motion.js) ---------- */
+
+[data-spotlight] {
+    position: relative;
+}
+
+[data-spotlight]::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: radial-gradient(300px circle at var(--spot-x, 50%) var(--spot-y, 0), var(--spot-color, color-mix(in srgb, var(--brand) 11%, transparent)), transparent 70%);
+    opacity: 0;
+    transition: opacity .4s ease;
+    pointer-events: none;
+}
+
+@media (hover: hover) {
+    [data-spotlight]:hover::before {
+        opacity: 1;
+    }
+}
+
+/* ---------- Footer ---------- */
+
+.portal-footer {
+    display: flex;
+    align-items: center;
+    gap: 10px 24px;
+    margin-top: 56px;
+    padding: 20px 0 8px;
+    border-top: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.portal-footer nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 18px;
+    margin-right: auto;
+    font-weight: 650;
+}
+
+.portal-footer a:hover {
+    color: var(--brand);
+}
+
+.portal-footer-top {
+    color: var(--brand);
+    font-weight: 800;
+}
+
+/* ---------- Gerak ---------- */
+
+@media (prefers-reduced-motion: no-preference) {
+    .portal-hero .landing-eyebrow,
+    .portal-hero p {
+        animation: portal-rise .6s var(--portal-ease) both;
+    }
+
+    .portal-hero p {
+        animation-delay: .22s;
+    }
+
+    /* Judul terbuka dari garis dasarnya, lalu garis bawah tangan tergambar. */
+    .portal-hero-line {
+        animation: portal-line .75s var(--portal-ease) .06s both;
+    }
+
+    .portal-hero em.portal-hero-line {
+        animation-delay: .16s;
+    }
+
+    .portal-hero em path {
+        animation: portal-draw .8s var(--portal-ease) .6s both;
+    }
+
+    .portal-metrics > div {
+        animation: portal-rise .6s var(--portal-ease) calc(.2s + var(--i) * 70ms) both;
+    }
+
+    .portal-flash-icon path {
+        stroke-dasharray: 1;
+        animation: portal-draw .55s ease .35s both;
+    }
+
+    .portal-empty-art i {
+        animation: portal-breathe 6s ease-in-out infinite;
+    }
+
+    .portal-empty-art i + i {
+        animation-delay: -3s;
+    }
+
+    .portal-main .landing-btn-primary:hover::after {
+        animation: portal-shine .9s ease both;
+    }
+
+    [data-reveal] {
+        transition:
+            opacity .6s ease var(--reveal-delay, 0s),
+            translate .8s var(--portal-ease) var(--reveal-delay, 0s),
+            border-color .3s ease,
+            box-shadow .45s var(--portal-ease),
+            transform .45s var(--portal-ease);
+    }
+
+    [data-reveal].is-waiting {
+        opacity: 0;
+        translate: 0 26px;
+    }
+}
+
+@keyframes portal-rise {
+    from { opacity: 0; transform: translateY(12px); }
+}
+
+@keyframes portal-line {
+    from { clip-path: inset(0 -5% 100% 0); transform: translateY(60%); }
+    to { clip-path: inset(-10% -5% -30% 0); transform: none; }
+}
+
+@keyframes portal-draw {
+    from { stroke-dashoffset: 1; }
+    to { stroke-dashoffset: 0; }
+}
+
+@keyframes portal-breathe {
+    50% { transform: scale(1.07); }
+}
+
+@keyframes portal-shine {
+    to { transform: translateX(120%); }
+}
+
+/* ---------- Responsif ---------- */
+
+@media (max-width: 899px) {
+    .portal-main {
+        padding-top: 26px;
+    }
+
+    .portal-hero {
+        flex-direction: column;
+        align-items: stretch;
+        margin-bottom: 26px;
+    }
+
+    .portal-metrics > div {
+        flex: 1;
+        max-width: none;
+        padding-inline: 14px 8px;
+    }
+
+    .portal-metrics > div:first-child {
+        padding-left: 0;
+        border-left: 0;
+    }
+
+    .portal-hero > .landing-btn {
+        align-self: flex-start;
+    }
+}
+
+@media (max-width: 640px) {
+    .portal-hero p {
+        font-size: 14px;
+    }
+
+    .portal-metrics dd {
+        font-size: 23px;
+    }
+
+    .portal-metrics dd:not([data-count]) {
+        font-size: 15px;
+        line-height: 1.76;
+    }
+
+    .portal-panel {
+        padding: 19px;
+        border-radius: 21px;
+    }
+
+    .portal-search {
+        flex: 1 1 100%;
+    }
+
+    .portal-search input {
+        font-size: 16px;
+    }
+
+    .portal-footer {
+        flex-direction: column;
+        align-items: flex-start;
+        margin-top: 40px;
+    }
+
+    .portal-flash {
+        align-items: flex-start;
+    }
+}
