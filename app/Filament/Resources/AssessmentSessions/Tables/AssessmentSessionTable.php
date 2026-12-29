@@ -9,8 +9,6 @@ use App\Enums\Assessment\TukType;
 use App\Filament\Resources\AssessmentSessions\Pages\ListAssessmentSessions;
 use App\Filament\Resources\AssessmentSessions\Schemas\AssessmentSessionForm;
 use App\Models\AssessmentSession;
-use App\Models\QuestionnaireLevel;
-use App\Models\QuestionnaireType;
 use App\Support\NonLevelOneClusterCatalog;
 use App\Support\RespondentType;
 use Carbon\Carbon;
@@ -150,7 +148,6 @@ class AssessmentSessionTable
                     ->placeholder('Daring (Online)')
                     ->limit(36)
                     ->toggleable(isToggledHiddenByDefault: true),
-                TextColumn::make('questionnaireLevel.name')->label('Level')->badge()->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('status')->label('Status')->badge()->formatStateUsing(fn (?string $state): string => match ($state) {
                     'scheduled' => 'Terjadwal',
                     'open' => 'Dibuka',
@@ -250,15 +247,6 @@ class AssessmentSessionTable
                 SelectFilter::make('delivery_mode')
                     ->label('Jenis TUK')
                     ->options(TukType::optionsWithLegacy()),
-                SelectFilter::make('exam_scheme')
-                    ->label('Skema Ujian')
-                    ->options(ExamScheme::options()),
-                SelectFilter::make('questionnaire_type_id')
-                    ->label('Jenis Ujian')
-                    ->options(fn (): array => QuestionnaireType::query()->where('is_active', true)->orderBy('name')->pluck('name', 'id')->all()),
-                SelectFilter::make('questionnaire_level_id')
-                    ->label('Level Ujian')
-                    ->options(fn (): array => QuestionnaireLevel::query()->where('is_active', true)->orderBy('sort_order')->pluck('name', 'id')->all()),
                 SelectFilter::make('missing_staff')
                     ->label('Belum Ada Petugas')
                     ->options(array_intersect_key(RespondentType::LABELS, array_flip(RespondentType::ASSIGNED_STAFF)))

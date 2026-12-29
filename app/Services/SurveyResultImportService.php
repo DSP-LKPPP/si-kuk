@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Enums\Assessment\ExamScheme;
 use App\Enums\Assessment\TukType;
 use App\Jobs\ImportSurveyResultsJob;
 use App\Models\AssessmentSession;
@@ -933,6 +934,7 @@ class SurveyResultImportService
                 'session_mode' => $data['session_mode'] ?? 'existing',
                 'session_prefix' => $data['session_prefix'] ?? null,
                 'delivery_mode' => $data['delivery_mode'] ?? 'online',
+                'exam_scheme' => $data['exam_scheme'] ?? null,
                 'questionnaire_type_id' => $data['questionnaire_type_id'] ?? null,
                 'questionnaire_level_id' => $data['questionnaire_level_id'] ?? null,
                 'audience' => $resolvedAudience,
@@ -1972,6 +1974,7 @@ class SurveyResultImportService
         }
 
         return AssessmentSession::query()->create([
+            'exam_scheme' => ExamScheme::tryFrom((string) ($config['exam_scheme'] ?? ''))?->value,
             'questionnaire_type_id' => $typeId ?: null,
             'questionnaire_level_id' => $levelId ?: null,
             'name' => $name,
@@ -2171,6 +2174,7 @@ class SurveyResultImportService
             'organizer_name' => $executionType,
             'delivery_mode' => $options['delivery_mode'] ?? 'online',
             'location' => $locationName !== '' ? $locationName : ($options['location'] ?? null),
+            'exam_scheme' => $options['exam_scheme'] ?? null,
             'questionnaire_type_id' => $options['questionnaire_type_id'] ?? null,
             'questionnaire_level_id' => $options['questionnaire_level_id'] ?? null,
             'assessment_date' => $parsedDate,
@@ -2218,6 +2222,7 @@ class SurveyResultImportService
             'organizer_name' => $executionType,
             'delivery_mode' => $options['delivery_mode'] ?? 'online',
             'location' => $options['location'] ?? null,
+            'exam_scheme' => $options['exam_scheme'] ?? null,
             'questionnaire_type_id' => $options['questionnaire_type_id'] ?? null,
             'questionnaire_level_id' => $options['questionnaire_level_id'] ?? null,
         ], $userId);

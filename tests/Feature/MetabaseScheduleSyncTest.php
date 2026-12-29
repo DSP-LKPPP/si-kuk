@@ -273,7 +273,7 @@ test('stored schedules appear in the exam list and their metabase fields are loc
     Livewire::actingAs($admin)->test(ListAssessmentSessions::class)
         ->assertCanSeeTableRecords([$session])
         ->assertSee(['PPK Tipe C', 'Metabase'])
-        ->filterTable('exam_scheme', 'TU01')
+        ->set('activeTab', 'skema-TU01')
         ->assertCanNotSeeTableRecords([$session]);
 
     Livewire::actingAs($admin)->test(EditAssessmentSession::class, ['record' => $session->id])

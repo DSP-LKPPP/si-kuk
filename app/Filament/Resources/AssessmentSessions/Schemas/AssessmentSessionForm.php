@@ -4,10 +4,9 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\AssessmentSessions\Schemas;
 
+use App\Enums\Assessment\ExamScheme;
 use App\Enums\Assessment\TukType;
 use App\Models\AssessmentSession;
-use App\Models\QuestionnaireLevel;
-use App\Models\QuestionnaireType;
 use App\Models\User;
 use App\Support\NonLevelOneClusterCatalog;
 use Filament\Forms\Components\DatePicker;
@@ -42,10 +41,10 @@ class AssessmentSessionForm
                     Section::make('Detail Acara & Jadwal Kalender')
                         ->icon('heroicon-o-calendar-days')
                         ->description(fn (Get $get, ?AssessmentSession $record): string => $record?->isManagedByMetabase()
-                            ? 'Nama, jenis TUK, waktu mulai, lokasi, dan level mengikuti Metabase. Waktu selesai dan status boleh diubah di sini.'
+                            ? 'Nama, jenis TUK, waktu mulai, lokasi, dan skema mengikuti Metabase. Waktu selesai dan status boleh diubah di sini.'
                             : (TukType::isOnline($get('delivery_mode'))
-                            ? 'Atur judul pelaksanaan daring, rentang waktu mulai–selesai pada kalender, serta kategori kuesioner.'
-                            : 'Atur nama instansi Pelaksana Uji Kompetensi, jadwal mulai–selesai pada kalender, lokasi TUK, dan kategori kuesioner.'))
+                            ? 'Atur judul pelaksanaan daring, rentang waktu mulai–selesai pada kalender, serta skema ujian.'
+                            : 'Atur nama instansi Pelaksana Uji Kompetensi, jadwal mulai–selesai pada kalender, lokasi TUK, dan skema ujian.'))
                         ->schema([
                             TextInput::make('name')
                                 ->label(fn (Get $get): string => TukType::isOnline($get('delivery_mode'))
@@ -141,20 +140,16 @@ class AssessmentSessionForm
                                 ->helperText('Otomatis terisi dari lokasi TUK pada file import jika dikosongkan.')
                                 ->columnSpanFull(),
 
-                            Select::make('questionnaire_type_id')
-                                ->label('Jenis Kuesioner')
-                                ->prefixIcon('heroicon-o-clipboard-document')
-                                ->disabled(self::isLockedByMetabase(...))
-                                ->options(fn (): array => QuestionnaireType::query()->where('is_active', true)->orderBy('name')->pluck('name', 'id')->all())
-                                ->searchable()->preload()->native(false)->required(),
-
-                            Select::make('questionnaire_level_id')
-                                ->label('Level Kuesioner')
+                            Select::make('exam_scheme')
+                                ->label('Skema Ujian')
                                 ->prefixIcon('heroicon-o-academic-cap')
                                 ->disabled(self::isLockedByMetabase(...))
-                                ->options(fn (): array => QuestionnaireLevel::query()->where('is_active', true)->orderBy('sort_order')->pluck('name', 'id')->all())
+                                ->options(ExamScheme::options())
                                 ->live()
-                                ->searchable()->preload()->native(false)->required(),
+                                ->native(false)
+                                ->required(fn (?AssessmentSession $record): bool => $record === null || filled($record->exam_scheme))
+                                ->helperText('Sesuai skema di Metabase. Kuesioner yang dipakai mengikuti skema ini.')
+                                ->columnSpanFull(),
 
                             TextInput::make('code')
                                 ->label('Kode Unik Acara (Slug)')
@@ -285,7 +280,7 @@ class AssessmentSessionForm
                                 ->label('Akun Asesor yang Bertugas')
                                 ->options(fn (?AssessmentSession $record): array => self::staffOptions('asesor', $record))
                                 ->multiple()->searchable()->preload()->native(false)
-                                ->visible(fn (Get $get): bool => self::isNonLevelOne($get('questionnaire_level_id')))
+                                ->visible(fn (Get $get, ?AssessmentSession $record): bool => self::isNonLevelOne($get('exam_scheme'), $record))
                                 ->helperText('Hanya untuk Non Level 1. Tim Layanan tidak perlu ditugaskan.'),
 
                             Placeholder::make('onsite_locations_summary')
@@ -321,10 +316,11 @@ class AssessmentSessionForm
         return $record?->isManagedByMetabase() ?? false;
     }
 
-    private static function isNonLevelOne(mixed $levelId): bool
+    private static function isNonLevelOne(?string $schemeCode, ?AssessmentSession $record): bool
     {
-        return filled($levelId)
-            && QuestionnaireLevel::query()->whereKey($levelId)->value('code') === NonLevelOneClusterCatalog::LEVEL_CODE;
+        $levelCode = ExamScheme::tryFrom((string) $schemeCode)?->levelCode() ?? $record?->questionnaireLevel?->code;
+
+        return $levelCode === NonLevelOneClusterCatalog::LEVEL_CODE;
     }
 
     /**

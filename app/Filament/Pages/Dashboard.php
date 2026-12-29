@@ -4,10 +4,9 @@ declare(strict_types=1);
 
 namespace App\Filament\Pages;
 
+use App\Enums\Assessment\ExamScheme;
 use App\Enums\Assessment\TukType;
 use App\Models\AssessmentSession;
-use App\Models\QuestionnaireLevel;
-use App\Models\QuestionnaireType;
 use App\Models\SurveySubmission;
 use App\Models\User;
 use App\Services\IpsPbjAnalytics;
@@ -105,25 +104,8 @@ class Dashboard extends BaseDashboard
         $totalUsers = User::query()->count();
         $approvedUsers = User::query()->where('account_status', 'approved')->count();
 
-        $questionnaireTypes = QuestionnaireType::query()
-            ->where('is_active', true)
-            ->orderBy('name')
-            ->get(['id', 'name'])
-            ->map(fn (QuestionnaireType $t): array => ['id' => (string) $t->id, 'name' => $t->name])
-            ->values()
-            ->all();
-
-        $questionnaireLevels = QuestionnaireLevel::query()
-            ->where('is_active', true)
-            ->orderBy('sort_order')
-            ->orderBy('id')
-            ->get(['id', 'name'])
-            ->map(fn (QuestionnaireLevel $l): array => ['id' => (string) $l->id, 'name' => $l->name])
-            ->values()
-            ->all();
-
         $calendarSessions = AssessmentSession::query()
-            ->with(['questionnaireLevel:id,name', 'questionnaireType:id,name'])
+            ->with('questionnaireLevel:id,code,name')
             ->withCount([
                 'submissions as peserta_submissions_count' => fn (Builder $q) => $q->where('respondent_type', 'peserta'),
                 'submissions as pengawas_submissions_count' => fn (Builder $q) => $q->where('respondent_type', 'pengawas'),
@@ -212,10 +194,8 @@ class Dashboard extends BaseDashboard
                 'deliveryModeLabel' => TukType::labelFor($deliveryMode),
                 'isOnline' => TukType::isOnline($deliveryMode),
                 'location' => $session->location ?: 'Lokasi belum diisi',
-                'typeId' => $session->questionnaire_type_id ? (string) $session->questionnaire_type_id : '',
-                'levelId' => $session->questionnaire_level_id ? (string) $session->questionnaire_level_id : '',
-                'level' => $session->questionnaireLevel?->name ?? 'Semua Level',
-                'type' => $session->questionnaireType?->name ?? 'Uji Kompetensi',
+                'scheme' => (string) $session->exam_scheme,
+                'schemeLabel' => $session->examSchemeLabel() ?? ExamScheme::labelFor(null),
                 'registered' => $session->registered_participants,
                 'present' => $session->present_participants,
                 'participationRate' => $participationRate,
@@ -262,8 +242,6 @@ class Dashboard extends BaseDashboard
             'totalUsers' => $totalUsers,
             'approvedUsers' => $approvedUsers,
             'calendarEvents' => $calendarEvents,
-            'questionnaireTypes' => $questionnaireTypes,
-            'questionnaireLevels' => $questionnaireLevels,
             'initialCalendarDate' => $initialCalendarDate,
             'todayDate' => $nowJakarta->format('Y-m-d'),
             'ipsPbj' => collect(IpsPbjReport::accessibleLevels())->keys()->map(function (string $levelCode): array {

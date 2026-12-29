@@ -28,9 +28,6 @@ class ListAssessmentSessions extends ListRecords
 
     private const array TABLE_FILTER_LABELS = [
         'delivery_mode' => 'Jenis TUK',
-        'exam_scheme' => 'Skema Ujian',
-        'questionnaire_type_id' => 'Jenis Ujian',
-        'questionnaire_level_id' => 'Level Ujian',
         'missing_staff' => 'Belum Ada Petugas',
         'status' => 'Status Agenda',
         'is_attendance_matched' => 'Verifikasi Kehadiran',
@@ -96,16 +93,8 @@ class ListAssessmentSessions extends ListRecords
                 continue;
             }
 
-            if ($filterName === 'exam_scheme' && $this->activeTab === self::SCHEME_TAB_PREFIX.$filterValue) {
-                continue;
-            }
-
             $options = $this->getTable()->getFilter($filterName)?->getOptions() ?? [];
             $valueLabel = (string) ($options[$filterValue] ?? $filterValue);
-
-            if ($filterName === 'questionnaire_level_id') {
-                $valueLabel = self::shortLevelLabel($valueLabel);
-            }
 
             $contexts[] = $filterLabel.': '.$valueLabel;
         }
@@ -225,12 +214,5 @@ class ListAssessmentSessions extends ListRecords
         }
 
         return $this->filteredTabCountsCache[$cacheKey] = $tabCounts;
-    }
-
-    private static function shortLevelLabel(string $label): string
-    {
-        return preg_match('/\blevel[-\s]?(\d+)\b/i', $label, $matches) === 1
-            ? 'Level '.$matches[1]
-            : $label;
     }
 }

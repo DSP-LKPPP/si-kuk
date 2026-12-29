@@ -27,7 +27,7 @@ class PortalAuthController extends Controller
     public function __construct(private readonly EmailVerificationCodeService $verificationCodes) {}
 
     /** Email yang sudah melewati langkah pertama (cek email) pada sesi ini. */
-    private const AUTH_EMAIL_SESSION_KEY = 'auth_email';
+    public const AUTH_EMAIL_SESSION_KEY = 'auth_email';
 
     /**
      * Langkah email, atau langkah password bila email pada sesi sudah terdaftar.
@@ -39,10 +39,15 @@ class PortalAuthController extends Controller
         }
 
         $email = $this->checkedEmail($request);
+        $user = $email !== '' ? User::query()->where('email', $email)->first() : null;
+        $isFirstLogin = $user !== null && $user->last_login_at === null && $user->isManagedByMetabase();
 
         return view('auth.login', [
             'email' => $email,
-            'isPasswordStep' => $email !== '' && $this->isRegistered($email),
+            'isPasswordStep' => $user !== null,
+            'isFirstLogin' => $isFirstLogin,
+            // Akun yang dibuat lewat Google atau Metabase belum punya password yang diketahui pemiliknya.
+            'canUseGoogle' => $isFirstLogin || ($user?->socialAccounts()->where('provider', 'google')->exists() ?? false),
         ]);
     }
 
@@ -70,8 +75,37 @@ class PortalAuthController extends Controller
             return redirect()->route('portal.register');
         }
 
+        return redirect()->route('portal.account-missing');
+    }
+
+    /**
+     * Pilihan pendaftaran, hanya untuk email yang sudah dicek dan memang belum punya akun.
+     */
+    public function showAccountMissing(Request $request): View|RedirectResponse
+    {
+        $email = $this->checkedEmail($request);
+
+        if ($email === '' || $this->isRegistered($email)) {
+            return redirect()->route('portal.login');
+        }
+
+        return view('auth.account-missing', ['email' => $email]);
+    }
+
+    public function startRegistration(Request $request): RedirectResponse
+    {
+        $email = $this->checkedEmail($request);
+
+        if ($email === '' || $this->isRegistered($email)) {
+            return redirect()->route('portal.login');
+        }
+
+        if ($this->verificationCodes->isVerified($email)) {
+            return redirect()->route('portal.register');
+        }
+
         if (! $this->verificationCodes->hasPendingCode($email) && $error = $this->verificationCodes->send($email)) {
-            return redirect()->route('portal.login')->withErrors(['email' => $error]);
+            return redirect()->route('portal.account-missing')->withErrors(['email' => $error]);
         }
 
         return redirect()->route('portal.email.verify');
@@ -495,6 +529,7 @@ class PortalAuthController extends Controller
 
         Auth::login($user, true);
         $request->session()->regenerate();
+        $this->forgetCheckedEmail($request);
 
         $statusMessage = $linkedCount > 0
             ? "Berhasil masuk dengan Google dan menyinkronkan {$linkedCount} riwayat pengisian kuesioner lama Anda."

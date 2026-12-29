@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Integrations\Metabase\Models\ApiUserMapping;
+use App\Integrations\Monitoring\Models\ApiProvider;
 use App\Models\User;
 use App\Notifications\EmailVerificationCode;
 use Database\Factories\UserFactory;
@@ -58,7 +60,14 @@ test('a registered email continues to the password step', function () {
 
 test('an unknown email must be verified with a code before registration opens', function () {
     $this->post(route('portal.email.check'), ['email' => 'baru@example.test'])
-        ->assertRedirect(route('portal.email.verify'));
+        ->assertRedirect(route('portal.account-missing'));
+    $this->get(route('portal.account-missing'))
+        ->assertOk()
+        ->assertSee('baru@example.test')
+        ->assertSee(route('portal.auth.google'), false);
+    Notification::assertNothingSent();
+
+    $this->post(route('portal.register.start'))->assertRedirect(route('portal.email.verify'));
     $this->get(route('portal.email.verify'))->assertOk()->assertSee('baru@example.test');
     $this->get(route('portal.register'))->assertRedirect(route('portal.email.verify'));
 
@@ -110,6 +119,7 @@ test('registration is rejected when a different email was verified', function ()
 
 test('the correct code stops working after five wrong attempts', function () {
     $this->post(route('portal.email.check'), ['email' => 'baru@example.test']);
+    $this->post(route('portal.register.start'));
     $code = lastVerificationCode('baru@example.test');
 
     foreach (range(1, 5) as $attempt) {
@@ -122,6 +132,7 @@ test('the correct code stops working after five wrong attempts', function () {
 
 test('an expired code is rejected', function () {
     $this->post(route('portal.email.check'), ['email' => 'baru@example.test']);
+    $this->post(route('portal.register.start'));
     $code = lastVerificationCode('baru@example.test');
 
     $this->travel(11)->minutes();
@@ -131,6 +142,7 @@ test('an expired code is rejected', function () {
 
 test('a code can only be resent after a minute and at most five times per hour', function () {
     $this->post(route('portal.email.check'), ['email' => 'baru@example.test']);
+    $this->post(route('portal.register.start'));
     $this->post(route('portal.email.resend'))->assertSessionHasErrors('code');
     Notification::assertSentOnDemandTimes(EmailVerificationCode::class, 1);
 
@@ -175,3 +187,61 @@ test('email checks are throttled', function () {
 
     $this->post(route('portal.email.check'), ['email' => 'coba61@example.test'])->assertTooManyRequests();
 });
+
+test('the login page only offers signing in', function () {
+    $this->get(route('portal.login'))
+        ->assertOk()
+        ->assertSee('Masuk ke akun Anda')
+        ->assertDontSee(route('portal.auth.google'), false)
+        ->assertDontSee(route('portal.register'), false);
+});
+
+test('registration choices are closed without a checked email or for a registered one', function () {
+    UserFactory::new()->create(['email' => 'terdaftar@example.test']);
+
+    $this->get(route('portal.account-missing'))->assertRedirect(route('portal.login'));
+    $this->post(route('portal.register.start'))->assertRedirect(route('portal.login'));
+    $this->withSession(['auth_email' => 'terdaftar@example.test'])
+        ->post(route('portal.register.start'))
+        ->assertRedirect(route('portal.login'));
+
+    Notification::assertNothingSent();
+});
+
+test('a metabase account is told to create a password until its first login', function () {
+    $user = UserFactory::new()->create(['email' => 'ppsdm@example.test']);
+    ApiUserMapping::query()->create([
+        'provider_id' => ApiProvider::query()->create(['code' => 'metabase', 'name' => 'Metabase'])->id,
+        'user_id' => $user->id,
+        'external_id' => '9',
+    ]);
+    $this->withSession(['auth_email' => 'ppsdm@example.test']);
+
+    $this->get(route('portal.login'))
+        ->assertSee('Baru pertama kali masuk?')
+        ->assertSee(route('portal.auth.google'), false);
+    $this->get(route('password.request'))->assertSee('value="ppsdm@example.test"', false);
+
+    $user->forceFill(['last_login_at' => now()])->save();
+    $this->get(route('portal.login'))
+        ->assertDontSee('Baru pertama kali masuk?')
+        ->assertDontSee(route('portal.auth.google'), false);
+});
+
+test('an account created with google can still sign in with google', function () {
+    $user = UserFactory::new()->create(['email' => 'google@example.test']);
+    $user->socialAccounts()->create(['provider' => 'google', 'provider_user_id' => '1', 'provider_email' => 'google@example.test']);
+
+    $this->withSession(['auth_email' => 'google@example.test'])
+        ->get(route('portal.login'))
+        ->assertSee(route('portal.auth.google'), false);
+});
+
+test('public pages lead to signing in instead of registering', function (string $routeName) {
+    $this->get(route($routeName))
+        ->assertOk()
+        ->assertSee(route('portal.login'), false)
+        ->assertDontSee(route('portal.register'), false)
+        ->assertDontSee(route('portal.auth.google'), false)
+        ->assertDontSee('Buat akun baru');
+})->with(['home', 'legal.terms', 'legal.privacy']);

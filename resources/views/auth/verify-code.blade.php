@@ -37,7 +37,7 @@
                 <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m4 7 8 6 8-6"/></svg>
             </span>
             <h1>Masukkan kode verifikasi</h1>
-            <p>Email ini belum terdaftar. Kami mengirim kode 6 digit ke <strong>{{ $email }}</strong> untuk memulai pendaftaran.</p>
+            <p>Kami mengirim kode 6 digit ke <strong>{{ $email }}</strong> untuk memulai pendaftaran.</p>
         </div>
 
         @if(session('status'))<div class="auth-status" role="status">{{ session('status') }}</div>@endif

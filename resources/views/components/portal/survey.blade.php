@@ -50,7 +50,7 @@
                 @php($progress = $elapsed($program))
                 <li class="survey-item {{ $isCritical($program) ? 'is-critical' : ($isSoon($program) ? 'is-soon' : '') }}" data-reveal data-deadline-scope data-list-row data-tags="{{ $program->delivery_mode }}{{ $isSoon($program) ? ' soon' : '' }}" data-name="{{ mb_strtolower($program->name) }}" data-spotlight>
                     <div class="survey-item-head">
-                        <span class="portal-chip">{{ $program->questionnaireLevel?->name ?: 'Kegiatan' }}</span>
+                        <span class="portal-chip">{{ $program->examSchemeLabel() ?: 'Kegiatan' }}</span>
                         @if($program->questionnaire_closes_at)
                             <b class="portal-time" data-deadline="{{ $program->questionnaire_closes_at->toIso8601String() }}" data-deadline-format="text" data-deadline-prefix="Sisa ">Sisa {{ $program->questionnaire_closes_at->diffForHumans($now, ['parts' => 2, 'syntax' => Carbon\CarbonInterface::DIFF_ABSOLUTE]) }}</b>
                         @else

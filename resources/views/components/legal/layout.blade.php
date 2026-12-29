@@ -56,8 +56,7 @@
             @auth
                 <a class="legal-cta" href="{{ route('home') }}">Buka portal <span aria-hidden="true">→</span></a>
             @else
-                <a class="legal-signin" href="{{ route('portal.login') }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/></svg><span>Masuk</span></a>
-                <a class="legal-cta" href="{{ route('portal.register') }}">Daftar <span aria-hidden="true">→</span></a>
+                <a class="legal-cta" href="{{ route('portal.login') }}">Masuk <span aria-hidden="true">→</span></a>
             @endauth
         </div>
     </div>

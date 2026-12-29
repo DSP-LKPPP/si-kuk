@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 
 class SurveyQuestion extends Model
 {
@@ -24,6 +26,22 @@ class SurveyQuestion extends Model
             'is_active' => 'boolean',
             'config' => 'array',
         ];
+    }
+
+    /**
+     * Pertanyaan aktif pada versi terbaru tiap template yang belum dihapus.
+     *
+     * @param  Builder<SurveyQuestion>  $query
+     */
+    public function scopeInLatestTemplateVersion(Builder $query): void
+    {
+        $query->where('survey_questions.is_active', true)
+            ->whereHas('section.formVersion', fn (Builder $version): Builder => $version
+                ->whereHas('form')
+                ->whereNotExists(fn (QueryBuilder $newer): QueryBuilder => $newer
+                    ->from('survey_form_versions as newer_versions')
+                    ->whereColumn('newer_versions.survey_form_id', 'survey_form_versions.survey_form_id')
+                    ->whereColumn('newer_versions.version', '>', 'survey_form_versions.version')));
     }
 
     public function section()

@@ -81,7 +81,7 @@
                     <label class="field-label" for="email">Email</label>
                     <div class="input-wrap">
                         <svg class="input-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m4 7 8 6 8-6"/></svg>
-                        <input class="field-input" id="email" type="email" name="email" value="{{ old('email') }}" placeholder="nama@instansi.go.id" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" @error('email') aria-invalid="true" @enderror required autofocus>
+                        <input class="field-input" id="email" type="email" name="email" value="{{ old('email', $email) }}" placeholder="nama@instansi.go.id" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" @error('email') aria-invalid="true" @enderror required autofocus>
                     </div>
                 </div>
                 <button type="submit" class="auth-submit" data-idle-label="Kirim tautan reset" data-busy-label="Mengirim…"><span class="spinner" aria-hidden="true"></span><span data-submit-label>Kirim tautan reset</span> <span class="submit-arrow" aria-hidden="true">→</span></button>

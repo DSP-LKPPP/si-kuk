@@ -84,13 +84,13 @@ class ImportSurveyForm extends Page implements HasForms
                 Select::make('audience')->label('Diisi oleh')->options(RespondentType::FORM_LABELS)->native(false)->required(fn (): bool => $this->hasPreview),
                 Select::make('assessment_session_id')->label('Data Pelaksana Ujian terkait (Opsional)')->options(fn (): array => AssessmentSession::query()->orderByDesc('starts_at')->orderByDesc('id')->pluck('name', 'id')->all())->searchable()->native(false)->helperText('Kosongkan jika form ini dipakai sebagai Template Umum lintas Pelaksana Uji Kompetensi.'),
                 Select::make('survey_cluster_scheme_id')
-                    ->label('Skema kluster laporan')
-                    ->placeholder('Otomatis sesuai jenis responden & level')
+                    ->label('Kluster pertanyaan')
+                    ->placeholder('Otomatis sesuai jenis responden')
                     ->options(fn (Get $get): array => SurveyClusterScheme::query()->active()
                         ->when(filled($get('audience')), fn ($query) => $query->forAudience((string) $get('audience')))
                         ->orderBy('name')->pluck('name', 'id')->all())
                     ->native(false)
-                    ->helperText('Kolom "Kluster" pada sheet Struktur Form diisi nama atau kode kluster skema ini. Pertanyaan tanpa isian kluster diberi saran otomatis.'),
+                    ->helperText('Kolom "Kluster" pada sheet Struktur Form diisi nama atau kode kluster di kelompok ini. Pertanyaan tanpa isian kluster diberi saran otomatis.'),
                 Textarea::make('description')->label('Petunjuk untuk pengisi')->rows(3)->autosize()->maxLength(5000),
                 TextInput::make('section_title')->label('Nama bagian bawaan')->helperText('Dipakai untuk pertanyaan yang tidak memiliki nama bagian.')->maxLength(255)->required(fn (): bool => $this->hasPreview),
             ])->columns(1),

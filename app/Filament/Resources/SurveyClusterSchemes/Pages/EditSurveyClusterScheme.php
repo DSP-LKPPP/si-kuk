@@ -12,6 +12,18 @@ class EditSurveyClusterScheme extends EditRecord
 {
     protected static string $resource = SurveyClusterSchemeResource::class;
 
+    public function getTitle(): string
+    {
+        return 'Ubah '.$this->getRecord()->name;
+    }
+
+    protected function getRedirectUrl(): ?string
+    {
+        return SurveyClusterSchemeResource::canView($this->getRecord())
+            ? SurveyClusterSchemeResource::getUrl('view', ['record' => $this->getRecord()])
+            : null;
+    }
+
     /**
      * Pengaturan yang tidak tampil di formulir (mis. katalog butir rujukan) tetap dipertahankan.
      *
@@ -32,8 +44,9 @@ class EditSurveyClusterScheme extends EditRecord
     {
         return [
             DeleteAction::make()
-                ->label('Hapus skema')
-                ->modalDescription('Template yang memakai skema ini akan kembali tanpa skema, dan pertanyaannya kehilangan kluster. Laporan kembali dikelompokkan per bagian pertanyaan.'),
+                ->label('Hapus')
+                ->modalHeading('Hapus kluster pertanyaan ini?')
+                ->modalDescription('Template yang memakai kelompok ini akan kembali tanpa kelompok, dan pertanyaannya kehilangan kluster. Laporan kembali dikelompokkan per bagian pertanyaan.'),
         ];
     }
 }

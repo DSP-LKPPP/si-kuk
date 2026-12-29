@@ -20,6 +20,9 @@ class QuestionnaireLevelResource extends Resource
 
     protected static ?string $navigationLabel = 'Level Kuesioner';
 
+    /** Ditentukan otomatis dari skema ujian, jadi tidak perlu dikelola dari menu. */
+    protected static bool $shouldRegisterNavigation = false;
+
     protected static ?string $modelLabel = 'Level Kuesioner';
 
     protected static ?string $pluralModelLabel = 'Level Kuesioner';

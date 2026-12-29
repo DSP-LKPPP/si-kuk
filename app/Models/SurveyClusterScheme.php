@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Str;
 
 /**
  * Skema kluster: kumpulan kluster penilaian untuk satu jenis responden (dan opsional satu level),
@@ -64,6 +65,79 @@ class SurveyClusterScheme extends Model
             'settings' => 'array',
             'is_active' => 'boolean',
         ];
+    }
+
+    /**
+     * Kode dibuat sekali saat data dibuat dan tidak ikut berubah ketika nama diubah,
+     * karena laporan mengenali skema lewat kode ini.
+     */
+    protected static function booted(): void
+    {
+        static::creating(function (SurveyClusterScheme $scheme): void {
+            if (blank($scheme->code)) {
+                $scheme->code = self::uniqueCode((string) $scheme->name);
+            }
+        });
+    }
+
+    private static function uniqueCode(string $name): string
+    {
+        $base = Str::limit(Str::slug(str_replace(['–', '—'], ' ', $name), '_'), 70, '') ?: 'kluster_pertanyaan';
+        $code = $base;
+
+        for ($suffix = 2; self::query()->where('code', $code)->exists(); $suffix++) {
+            $code = $base.'_'.$suffix;
+        }
+
+        return $code;
+    }
+
+    /**
+     * Nama yang disarankan dari pilihan kuesioner dan pengisi, mis. "Level 1 – Peserta".
+     */
+    public static function suggestedName(?QuestionnaireLevel $level, ?string $audience): ?string
+    {
+        $audienceLabel = self::AUDIENCES[$audience] ?? null;
+
+        if ($audienceLabel === null) {
+            return null;
+        }
+
+        return ($level?->shortName() ?? 'Semua kuesioner').' – '.$audienceLabel;
+    }
+
+    public function levelLabel(): string
+    {
+        return $this->level?->shortName() ?? 'Semua kuesioner';
+    }
+
+    public function audienceLabel(): string
+    {
+        return self::AUDIENCES[$this->audience] ?? (string) $this->audience;
+    }
+
+    /**
+     * Menambahkan clustered_questions_count dan unclustered_questions_count (hanya pilihan/skala)
+     * dari versi terbaru template yang memakai skema ini.
+     *
+     * @param  Builder<SurveyClusterScheme>  $query
+     */
+    public function scopeWithQuestionProgress(Builder $query): void
+    {
+        $questions = fn (): Builder => SurveyQuestion::query()
+            ->inLatestTemplateVersion()
+            ->whereHas('section.formVersion.form', fn (Builder $form): Builder => $form
+                ->whereColumn('survey_forms.survey_cluster_scheme_id', 'survey_cluster_schemes.id'))
+            ->selectRaw('count(*)');
+        $ownCluster = fn (Builder $cluster): Builder => $cluster
+            ->whereColumn('survey_clusters.survey_cluster_scheme_id', 'survey_cluster_schemes.id');
+
+        $query->addSelect([
+            'clustered_questions_count' => $questions()->whereHas('cluster', $ownCluster),
+            'unclustered_questions_count' => $questions()
+                ->whereIn('survey_questions.type', SurveyCluster::SCORABLE_TYPES)
+                ->whereDoesntHave('cluster', $ownCluster),
+        ]);
     }
 
     public function level(): BelongsTo
@@ -121,7 +195,7 @@ class SurveyClusterScheme extends Model
      */
     public function answerWeights(): array
     {
-        $weights = is_array($this->settings['answer_weights'] ?? null) ? $this->settings['answer_weights'] : self::DEFAULT_ANSWER_WEIGHTS;
+        $weights = is_array($this->settings['answer_weights'] ?? null) && $this->settings['answer_weights'] !== [] ? $this->settings['answer_weights'] : self::DEFAULT_ANSWER_WEIGHTS;
 
         return collect($weights)
             ->mapWithKeys(fn ($weight, $label): array => [mb_strtolower(trim((string) $label)) => (int) $weight])

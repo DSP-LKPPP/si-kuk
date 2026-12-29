@@ -133,13 +133,13 @@ class EditSurveyForm extends Page
             : null;
 
         return [
-            'programs' => AssessmentSession::query()->with(['questionnaireType', 'questionnaireLevel'])
+            'programs' => AssessmentSession::query()->with('questionnaireLevel')
                 ->orderByDesc('starts_at')->orderByDesc('id')
-                ->get(['id', 'name', 'code', 'delivery_mode', 'status', 'questionnaire_type_id', 'questionnaire_level_id'])
+                ->get(['id', 'name', 'code', 'delivery_mode', 'status', 'exam_scheme', 'questionnaire_level_id'])
                 ->map(fn (AssessmentSession $program): array => [
                     'id' => $program->id, 'name' => $program->name, 'code' => $program->code,
                     'delivery_mode' => $program->delivery_mode, 'status' => $program->status,
-                    'type' => $program->questionnaireType?->name, 'level' => $program->questionnaireLevel?->name,
+                    'scheme' => $program->examSchemeLabel(),
                 ])->all(),
             'initialSections' => SurveyFormBuilder::withClusterSuggestions($this->record, SurveyFormBuilder::loadSections($this->record, $latestVersion)),
             'clusterSchemes' => SurveyFormBuilder::clusterSchemeOptions($this->record),

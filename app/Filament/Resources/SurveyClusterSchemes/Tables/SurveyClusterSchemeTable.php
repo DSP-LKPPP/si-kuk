@@ -4,45 +4,57 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\SurveyClusterSchemes\Tables;
 
+use App\Filament\Resources\SurveyClusterSchemes\Actions\AutoAssignClustersAction;
 use App\Models\SurveyClusterScheme;
-use App\Models\SurveyForm;
-use App\Services\SurveyClusterAssigner;
-use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Actions\EditAction;
-use Filament\Notifications\Notification;
+use Filament\Actions\ViewAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
-use Illuminate\Support\Facades\Gate;
+use Illuminate\Database\Eloquent\Builder;
 
 class SurveyClusterSchemeTable
 {
     public static function configure(Table $table): Table
     {
         return $table
-            ->heading('Skema Kluster')
-            ->description('Kluster laporan per jenis responden dan level. Template memilih skema, lalu tiap pertanyaan memilih kluster di editor template.')
-            ->modifyQueryUsing(fn ($query) => $query->with('level')->withCount(['clusters', 'forms']))
+            ->heading('Kluster Pertanyaan')
+            ->description('Topik penilaian yang mengelompokkan pertanyaan di laporan. Klik baris untuk melihat isinya.')
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query
+                ->with(['level', 'clusters'])
+                ->withCount(['clusters', 'forms'])
+                ->withQuestionProgress())
             ->columns([
                 TextColumn::make('name')
-                    ->label('Skema')
+                    ->label('Nama')
                     ->searchable()
                     ->sortable()
-                    ->description(fn (SurveyClusterScheme $record): string => $record->code),
+                    ->weight('semibold')
+                    ->description(fn (SurveyClusterScheme $record): string => $record->clusters_count.' kluster'),
                 TextColumn::make('audience')
                     ->label('Diisi oleh')
                     ->badge()
-                    ->formatStateUsing(fn (string $state): string => SurveyClusterScheme::AUDIENCES[$state] ?? $state),
-                TextColumn::make('level.name')
-                    ->label('Level')
-                    ->placeholder('Semua level'),
-                TextColumn::make('clusters_count')
-                    ->label('Kluster')
-                    ->sortable(),
-                TextColumn::make('forms_count')
-                    ->label('Template')
-                    ->sortable(),
+                    ->formatStateUsing(fn (SurveyClusterScheme $record): string => $record->audienceLabel()),
+                TextColumn::make('clusters.name')
+                    ->label('Isi kluster')
+                    ->badge()
+                    ->color('gray')
+                    ->wrap()
+                    ->limitList(3)
+                    ->expandableLimitedList()
+                    ->placeholder('Belum ada kluster'),
+                TextColumn::make('clustered_questions_count')
+                    ->label('Pertanyaan')
+                    ->state(fn (SurveyClusterScheme $record): string => match (true) {
+                        $record->forms_count === 0 => 'Belum dipakai template',
+                        default => $record->clustered_questions_count.' sudah masuk kluster',
+                    })
+                    ->color(fn (SurveyClusterScheme $record): ?string => $record->forms_count === 0 ? 'gray' : null)
+                    ->description(fn (SurveyClusterScheme $record): ?string => $record->unclustered_questions_count > 0
+                        ? $record->unclustered_questions_count.' di luar kluster'
+                        : null),
                 TextColumn::make('is_active')
                     ->label('Status')
                     ->badge()
@@ -61,29 +73,14 @@ class SurveyClusterSchemeTable
             ])
             ->defaultSort('name')
             ->recordActions([
-                Action::make('autoAssign')
-                    ->label('Kelompokkan otomatis')
-                    ->icon('heroicon-o-sparkles')
-                    ->color('gray')
-                    ->requiresConfirmation()
-                    ->modalHeading('Kelompokkan pertanyaan secara otomatis')
-                    ->modalDescription('Pertanyaan template yang memakai skema ini dan belum berkluster akan diberi kluster berdasarkan pertanyaan serupa yang sudah berkluster serta katalog skema. Kluster yang sudah dipilih tidak diubah.')
-                    ->modalSubmitActionLabel('Kelompokkan')
-                    ->visible(fn (SurveyClusterScheme $record): bool => Gate::allows('update', $record))
-                    ->action(function (SurveyClusterScheme $record): void {
-                        $assigner = app(SurveyClusterAssigner::class);
-                        $assigned = SurveyForm::query()
-                            ->where('survey_cluster_scheme_id', $record->id)
-                            ->get()
-                            ->sum(fn (SurveyForm $form): int => $assigner->assignForm($form));
-
-                        Notification::make()
-                            ->title("{$assigned} pertanyaan dikelompokkan")
-                            ->body($assigned === 0 ? 'Tidak ada pertanyaan baru yang cocok dengan kluster pada skema ini.' : 'Periksa hasilnya di editor template sebelum mempublikasikan versi berikutnya.')
-                            ->success()
-                            ->send();
-                    }),
-                EditAction::make()->label('Ubah'),
-            ]);
+                ActionGroup::make([
+                    ViewAction::make()->label('Lihat detail'),
+                    EditAction::make()->label('Ubah'),
+                    AutoAssignClustersAction::make(),
+                ])->tooltip('Pilihan'),
+            ])
+            ->emptyStateIcon('heroicon-o-squares-2x2')
+            ->emptyStateHeading('Belum ada kluster pertanyaan')
+            ->emptyStateDescription('Tambahkan kluster agar pertanyaan di laporan dikelompokkan per topik.');
     }
 }

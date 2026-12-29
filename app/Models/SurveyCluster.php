@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Str;
 
 /**
  * Kluster penilaian dalam satu skema kluster. Pertanyaan template terhubung lewat
@@ -38,6 +39,9 @@ class SurveyCluster extends Model
 
     public const CONFIG_KEYS = [self::CONFIG_ITEM, self::CONFIG_ORDER, self::CONFIG_SCORING, self::CONFIG_EXPECTED, self::CONFIG_LABEL];
 
+    /** Tipe pertanyaan yang dapat dinilai lewat kluster; isian teks dan tanggal tidak termasuk. */
+    public const SCORABLE_TYPES = ['radio', 'select', 'checkbox', 'linear_scale', 'rating', 'multiple_grid', 'checkbox_grid'];
+
     public const SCORING_SCALE = 'scale';
 
     public const SCORING_YES_NO = 'yes_no';
@@ -65,6 +69,31 @@ class SurveyCluster extends Model
         return [
             'sort_order' => 'integer',
         ];
+    }
+
+    /**
+     * Kode dibuat sekali saat kluster dibuat dan tidak ikut berubah ketika nama diubah,
+     * karena katalog rujukan dan file impor terhubung lewat kode ini.
+     */
+    protected static function booted(): void
+    {
+        static::creating(function (SurveyCluster $cluster): void {
+            if (blank($cluster->code)) {
+                $cluster->code = self::uniqueCode((string) $cluster->name, (int) $cluster->survey_cluster_scheme_id);
+            }
+        });
+    }
+
+    private static function uniqueCode(string $name, int $schemeId): string
+    {
+        $base = Str::limit(Str::slug($name, '_'), 70, '') ?: 'kluster';
+        $code = $base;
+
+        for ($suffix = 2; self::query()->where('survey_cluster_scheme_id', $schemeId)->where('code', $code)->exists(); $suffix++) {
+            $code = $base.'_'.$suffix;
+        }
+
+        return $code;
     }
 
     public function scheme(): BelongsTo

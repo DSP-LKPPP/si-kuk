@@ -25,6 +25,8 @@ Route::middleware('guest')->group(function (): void {
     Route::get('/masuk', [PortalAuthController::class, 'showLogin'])->name('portal.login');
     Route::post('/masuk', [PortalAuthController::class, 'login'])->name('portal.login.store');
     Route::post('/masuk/email', [PortalAuthController::class, 'checkEmail'])->middleware('throttle:60,1,email-check')->name('portal.email.check');
+    Route::get('/masuk/akun-tidak-ditemukan', [PortalAuthController::class, 'showAccountMissing'])->name('portal.account-missing');
+    Route::post('/masuk/daftar-mandiri', [PortalAuthController::class, 'startRegistration'])->middleware('throttle:60,1,register-start')->name('portal.register.start');
     Route::get('/masuk/verifikasi', [PortalAuthController::class, 'showVerifyEmail'])->name('portal.email.verify');
     Route::post('/masuk/verifikasi', [PortalAuthController::class, 'verifyEmail'])->middleware('throttle:60,1,email-verify')->name('portal.email.verify.store');
     Route::post('/masuk/verifikasi/kirim-ulang', [PortalAuthController::class, 'resendCode'])->middleware('throttle:60,1,email-resend')->name('portal.email.resend');

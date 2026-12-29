@@ -101,7 +101,7 @@ class AdminSurveyFormController extends Controller
         ], [
             'name.required' => 'Nama template wajib diisi.',
             'assessment_session_id.exists' => 'Program yang dipilih tidak ditemukan.',
-            'survey_cluster_scheme_id.exists' => 'Skema kluster yang dipilih tidak ditemukan.',
+            'survey_cluster_scheme_id.exists' => 'Kluster pertanyaan yang dipilih tidak ditemukan.',
             'sections.required' => 'Struktur pertanyaan wajib dikirim.',
         ]);
 
@@ -110,7 +110,7 @@ class AdminSurveyFormController extends Controller
         if ($payload['survey_cluster_scheme_id'] !== null
             && SurveyClusterScheme::query()->whereKey($payload['survey_cluster_scheme_id'])->value('audience') !== $payload['audience']) {
             throw ValidationException::withMessages([
-                'survey_cluster_scheme_id' => 'Skema kluster harus untuk jenis responden yang sama dengan template.',
+                'survey_cluster_scheme_id' => 'Kluster pertanyaan harus untuk jenis responden yang sama dengan template.',
             ]);
         }
 

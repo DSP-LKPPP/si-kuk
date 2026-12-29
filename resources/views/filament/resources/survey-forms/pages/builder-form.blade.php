@@ -122,16 +122,16 @@
                 <div class="kb-grid">
                     <div class="kb-field"><label>Nama template <b style="color:#ef4444">*</b></label><input class="kb-input" id="kbName" name="name" form="kbForm" value="{{ old('name', $form?->name) }}" placeholder="Contoh: Kuesioner Pelaksana Ujian Daerah" required></div>
                     <div class="kb-field"><label>Diisi oleh <b style="color:#ef4444">*</b></label><select class="kb-select" id="kbAudience" name="audience" form="kbForm" required>@foreach(\App\Support\RespondentType::LABELS as $audienceValue => $audienceLabel)<option value="{{ $audienceValue }}" @selected(old('audience', $form?->audience ?? 'peserta') === $audienceValue)>{{ $audienceLabel }}</option>@endforeach</select></div>
-                    <div class="kb-field full"><label>Program Ujian <span class="kb-help" style="display:inline">opsional · kosongkan jika template master</span></label><select class="kb-select" name="assessment_session_id" form="kbForm"><option value="">Template master — tidak terikat program</option>@foreach($programs as $program)<option value="{{ $program['id'] }}" @selected((string)old('assessment_session_id',$form?->assessment_session_id)===(string)$program['id'])>{{ $program['name'] }} · {{ $program['code'] }}{{ $program['type'] ? ' · '.$program['type'] : '' }}{{ $program['level'] ? ' · '.$program['level'] : '' }}</option>@endforeach</select></div>
+                    <div class="kb-field full"><label>Program Ujian <span class="kb-help" style="display:inline">opsional · kosongkan jika template master</span></label><select class="kb-select" name="assessment_session_id" form="kbForm"><option value="">Template master — tidak terikat program</option>@foreach($programs as $program)<option value="{{ $program['id'] }}" @selected((string)old('assessment_session_id',$form?->assessment_session_id)===(string)$program['id'])>{{ $program['name'] }} · {{ $program['code'] }}{{ $program['scheme'] ? ' · '.$program['scheme'] : '' }}</option>@endforeach</select></div>
                     <div class="kb-field full">
-                        <label>Skema kluster laporan <span class="kb-help" style="display:inline">opsional · menentukan kluster yang dapat dipilih tiap pertanyaan</span></label>
+                        <label>Kluster pertanyaan <span class="kb-help" style="display:inline">opsional · menentukan kluster yang dapat dipilih tiap pertanyaan</span></label>
                         <select class="kb-select" id="kbScheme" name="survey_cluster_scheme_id" form="kbForm" data-touched="{{ $isEdit ? '1' : '0' }}">
                             <option value="">Tanpa kluster — laporan dikelompokkan per bagian pertanyaan</option>
                             @foreach($clusterSchemes as $scheme)
                                 <option value="{{ $scheme['id'] }}" data-audience="{{ $scheme['audience'] }}" data-default="{{ $scheme['is_default_level'] ? '1' : '0' }}" @selected($selectedSchemeId === (string) $scheme['id'])>{{ $scheme['name'] }} · {{ $audienceLabels[$scheme['audience']] ?? $scheme['audience'] }}{{ $scheme['level'] ? ' · '.$scheme['level'] : ' · semua level' }}</option>
                             @endforeach
                         </select>
-                        <div class="kb-help">Kelola daftar kluster di menu <b>Kuesioner → Skema Kluster</b>. Mengganti skema membuat kluster pertanyaan dari skema lama dikosongkan saat disimpan.</div>
+                        <div class="kb-help">Kelola daftar kluster di menu <b>Kuesioner → Kluster Pertanyaan</b>. Mengganti pilihan ini membuat kluster pertanyaan yang lama dikosongkan saat disimpan.</div>
                     </div>
                     <div class="kb-field full"><label>Deskripsi</label><textarea class="kb-textarea" name="description" form="kbForm" placeholder="Tujuan, konteks, atau catatan internal template.">{{ old('description',$form?->description) }}</textarea></div>
                 </div>

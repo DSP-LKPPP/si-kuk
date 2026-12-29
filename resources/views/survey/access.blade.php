@@ -627,8 +627,8 @@
             </div>
             <p class="welcome-desc-text">
                 {{ $form?->name ?: 'Template UjiKom Level 1 Peserta Onsite · Kuesioner Uji Kompetensi' }}
-                @if($program->questionnaireType || $program->questionnaireLevel)
-                    · {{ $program->questionnaireType?->name }} {{ $program->questionnaireLevel ? '— '.$program->questionnaireLevel->name : '' }}
+                @if($program->examSchemeLabel())
+                    · {{ $program->examSchemeLabel() }}
                 @endif
             </p>
             <div class="welcome-meta-grid">
@@ -735,8 +735,8 @@
             <h1>{{ $program->name }}</h1>
             <p class="hero-desc">
                 {{ $form?->name ?: 'Kuesioner Evaluasi Uji Kompetensi' }}
-                @if($program->questionnaireType || $program->questionnaireLevel)
-                    · {{ $program->questionnaireType?->name }} {{ $program->questionnaireLevel ? '— '.$program->questionnaireLevel->name : '' }}
+                @if($program->examSchemeLabel())
+                    · {{ $program->examSchemeLabel() }}
                 @endif
             </p>
             <div class="meta-mini">
@@ -797,7 +797,7 @@
                     <div class="section-head">
                         <span class="section-step">Bagian 1 · Atribut Melekat</span>
                         <h2>Identitas & Informasi Pelaksanaan</h2>
-                        <p>Data pelaksanaan, tanggal, lokasi, dan email terkunci otomatis sesuai akun Google Anda.</p>
+                        <p>Data pelaksanaan, tanggal, lokasi, dan email terkunci otomatis sesuai akun Anda.</p>
                     </div>
 
                     <div class="form-grid">

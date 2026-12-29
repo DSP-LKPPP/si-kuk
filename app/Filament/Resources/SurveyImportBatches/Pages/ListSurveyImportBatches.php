@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\SurveyImportBatches\Pages;
 
+use App\Enums\Assessment\ExamScheme;
 use App\Filament\Resources\SurveyImportBatches\SurveyImportBatchResource;
-use App\Models\QuestionnaireLevel;
 use App\Models\User;
 use Carbon\Carbon;
 use Filament\Resources\Pages\ListRecords;
@@ -23,8 +23,6 @@ class ListSurveyImportBatches extends ListRecords
         'status' => 'Status Batch',
         'uploaded_by' => 'Diimpor oleh',
         'audience' => 'Responden',
-        'questionnaire_type_id' => 'Jenis Ujian',
-        'questionnaire_level_id' => 'Level Ujian',
     ];
 
     protected static string $resource = SurveyImportBatchResource::class;
@@ -36,14 +34,11 @@ class ListSurveyImportBatches extends ListRecords
                 ->badge(fn (): string => (string) ($this->getFilteredTabCounts()['all'] ?? 0)),
         ];
 
-        foreach (QuestionnaireLevel::query()->where('is_active', true)->orderBy('sort_order')->orderBy('name')->get(['id', 'name']) as $level) {
-            $levelId = (int) $level->getKey();
-            $tabKey = 'level-'.$levelId;
-
-            $tabs[$tabKey] = Tab::make(self::shortLevelLabel($level->name))
+        foreach ($this->schemeTabs() as $tabKey => $scheme) {
+            $tabs[$tabKey] = Tab::make(ExamScheme::tryFrom($scheme)?->getShortLabel() ?? ExamScheme::labelFor($scheme))
                 ->badge(fn (): string => (string) ($this->getFilteredTabCounts()[$tabKey] ?? 0))
                 ->badgeColor('primary')
-                ->modifyQueryUsing(fn (Builder $query): Builder => $query->where('options->questionnaire_level_id', $levelId));
+                ->modifyQueryUsing(fn (Builder $query): Builder => $query->forExamScheme($scheme));
         }
 
         return $tabs;
@@ -53,8 +48,8 @@ class ListSurveyImportBatches extends ListRecords
     {
         $heading = 'Riwayat Import Kuesioner';
 
-        if (($levelLabel = $this->getActiveLevelTabLabel()) !== null) {
-            $heading .= ' · '.$levelLabel;
+        if (($schemeLabel = $this->getActiveSchemeTabLabel()) !== null) {
+            $heading .= ' · '.$schemeLabel;
         }
 
         if ($this->hasActiveTableFilters()) {
@@ -72,8 +67,8 @@ class ListSurveyImportBatches extends ListRecords
     {
         $contexts = [];
 
-        if (($levelLabel = $this->getActiveLevelTabLabel()) !== null) {
-            $contexts[] = 'Level: '.$levelLabel;
+        if (($schemeLabel = $this->getActiveSchemeTabLabel()) !== null) {
+            $contexts[] = 'Skema Ujian: '.$schemeLabel;
         }
 
         foreach (self::TABLE_FILTER_LABELS as $filterName => $filterLabel) {
@@ -82,19 +77,11 @@ class ListSurveyImportBatches extends ListRecords
                 continue;
             }
 
-            if ($filterName === 'questionnaire_level_id' && $this->activeTab === 'level-'.$filterValue) {
-                continue;
-            }
-
             if ($filterName === 'uploaded_by') {
                 $valueLabel = (string) (User::query()->whereKey((int) $filterValue)->value('name') ?? $filterValue);
             } else {
                 $options = $this->getTable()->getFilter($filterName)?->getOptions() ?? [];
                 $valueLabel = (string) ($options[$filterValue] ?? $filterValue);
-            }
-
-            if ($filterName === 'questionnaire_level_id') {
-                $valueLabel = self::shortLevelLabel($valueLabel);
             }
 
             $contexts[] = $filterLabel.': '.$valueLabel;
@@ -117,7 +104,7 @@ class ListSurveyImportBatches extends ListRecords
             $contexts[] = 'Pencarian: '.str((string) $this->tableSearch)->limit(60)->toString();
         }
 
-        $description = 'Pantau arsip impor, jenis dan level ujian, responden, status proses, serta jumlah baris berhasil atau gagal.';
+        $description = 'Pantau arsip impor, skema ujian, responden, status proses, serta jumlah baris berhasil atau gagal.';
         if ($contexts === []) {
             return $description;
         }
@@ -131,7 +118,7 @@ class ListSurveyImportBatches extends ListRecords
         ];
     }
 
-    private function getActiveLevelTabLabel(): ?string
+    private function getActiveSchemeTabLabel(): ?string
     {
         if (blank($this->activeTab) || $this->activeTab === 'all') {
             return null;
@@ -190,24 +177,21 @@ class ListSurveyImportBatches extends ListRecords
 
         $tabCounts = ['all' => (clone $query)->count()];
 
-        foreach (array_keys($this->getCachedTabs()) as $tabKey) {
-            if (! is_string($tabKey) || ! str_starts_with($tabKey, 'level-')) {
-                continue;
-            }
-
-            $levelId = (int) substr($tabKey, strlen('level-'));
-            $tabCounts[$tabKey] = (clone $query)
-                ->where('options->questionnaire_level_id', $levelId)
-                ->count();
+        foreach ($this->schemeTabs() as $tabKey => $scheme) {
+            $tabCounts[$tabKey] = (clone $query)->forExamScheme($scheme)->count();
         }
 
         return $this->filteredTabCountsCache[$cacheKey] = $tabCounts;
     }
 
-    private static function shortLevelLabel(string $label): string
+    /**
+     * @return array<string, string> kode skema per kunci tab
+     */
+    private function schemeTabs(): array
     {
-        return preg_match('/\blevel[-\s]?(\d+)\b/i', $label, $matches) === 1
-            ? 'Level '.$matches[1]
-            : $label;
+        return collect(ExamScheme::importOptions())
+            ->keys()
+            ->mapWithKeys(static fn (string $scheme): array => ['skema-'.$scheme => $scheme])
+            ->all();
     }
 }

@@ -188,8 +188,7 @@
         @else
             <div class="header-actions guest-actions-top">
                 <x-theme-menu />
-                <a class="nav-signin" href="{{ route('portal.login') }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/></svg><span>Masuk</span></a>
-                <a class="btn btn-primary nav-cta" href="{{ route('portal.register') }}">Daftar <span class="nav-cta-arrow" aria-hidden="true">→</span></a>
+                <a class="btn btn-primary nav-cta" href="{{ route('portal.login') }}">Masuk <span class="nav-cta-arrow" aria-hidden="true">→</span></a>
             </div>
         @endif
         <span class="topbar-progress" aria-hidden="true"></span>
@@ -220,12 +219,12 @@
             <div class="story-deck" data-story-deck>
                 <div class="deck-stage" data-deck-stage tabindex="0" role="region" aria-roledescription="carousel" aria-label="Tiga langkah menggunakan KUK. Gunakan tombol panah, seret, atau geser kartu untuk berpindah.">
                     <div class="deck-glow" aria-hidden="true"></div>
-                    <article class="deck-card" data-deck-card data-pos="0" style="--j:0deg" aria-roledescription="slide" aria-label="Kartu 1 dari 3" data-label="Kartu Akses" data-caption="Pintu masuk Anda ke portal. Cukup satu akun Google atau email untuk membuka kuesioner yang memang ditugaskan kepada Anda.">
+                    <article class="deck-card" data-deck-card data-pos="0" style="--j:0deg" aria-roledescription="slide" aria-label="Kartu 1 dari 3" data-label="Kartu Akses" data-caption="Pintu masuk Anda ke portal. Masuk dengan email akun PPSDM LKPP untuk membuka kuesioner yang memang ditugaskan kepada Anda.">
                         <span class="deck-card-pin" data-deck-pin aria-hidden="true"></span>
                         <header class="deck-card-head"><span class="deck-card-chip">Langkah 01</span><span class="deck-card-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.6"/><path d="M4.8 20a7.2 7.2 0 0 1 14.4 0"/></svg></span></header>
                         <div class="step-art step-art-account"><span class="art-avatar">U</span><span class="art-line line-wide"></span><span class="art-line"></span><span class="art-pill">Akun Anda</span></div>
                         <h3>Masuk dengan mudah</h3>
-                        <p>Gunakan satu akun untuk melihat kuesioner atau kegiatan yang memang tersedia untuk Anda.</p>
+                        <p>Gunakan akun PPSDM LKPP Anda untuk melihat kuesioner atau kegiatan yang memang tersedia untuk Anda.</p>
                     </article>
                     <article class="deck-card" data-deck-card data-pos="1" style="--j:1.5deg" aria-roledescription="slide" aria-label="Kartu 2 dari 3" aria-hidden="true" data-label="Kartu Kuesioner" data-caption="Tempat Anda memberi penilaian. Pilih jawaban sesuai pengalaman, tinjau kembali, lalu kirim dalam beberapa langkah singkat.">
                         <span class="deck-card-pin" data-deck-pin aria-hidden="true"></span>
@@ -246,7 +245,7 @@
                     <div class="deck-note" data-deck-note aria-live="polite">
                         <span class="deck-note-kicker"><span class="deck-note-anchor" data-deck-anchor aria-hidden="true"></span><span><b data-deck-current>01</b> / 03</span></span>
                         <strong class="deck-note-label" data-deck-label>Kartu Akses</strong>
-                        <p class="deck-note-caption" data-deck-caption>Pintu masuk Anda ke portal. Cukup satu akun Google atau email untuk membuka kuesioner yang memang ditugaskan kepada Anda.</p>
+                        <p class="deck-note-caption" data-deck-caption>Pintu masuk Anda ke portal. Masuk dengan email akun PPSDM LKPP untuk membuka kuesioner yang memang ditugaskan kepada Anda.</p>
                     </div>
                     <div class="deck-controls">
                         <button type="button" class="deck-arrow" data-deck-prev aria-label="Kartu sebelumnya"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>
@@ -313,7 +312,7 @@
 
         <x-landing.faq />
 
-        <section class="landing-cta landing-shell" data-cta><div class="cta-pattern" aria-hidden="true"></div><div class="cta-spotlight" aria-hidden="true"></div><div class="cta-orbs" aria-hidden="true"><i></i><i></i><i></i></div><div class="cta-copy"><span class="landing-eyebrow">Mulai saat Anda siap</span><h2>Setiap masukan punya <em>arti.<svg class="cta-underline" viewBox="0 0 120 14" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M3 9c20-5 48-7 70-5s32 3 44 1"/></svg></em></h2><p>Masuk untuk melihat kegiatan yang tersedia, atau buat akun jika Anda belum terdaftar.</p></div><div class="cta-actions"><a href="{{ route('portal.login') }}" class="landing-btn landing-btn-primary">Masuk ke akun <span>↗</span></a><a href="{{ route('portal.register') }}" class="landing-btn landing-btn-light">Buat akun baru <span>→</span></a></div></section>
+        <section class="landing-cta landing-shell" data-cta><div class="cta-pattern" aria-hidden="true"></div><div class="cta-spotlight" aria-hidden="true"></div><div class="cta-orbs" aria-hidden="true"><i></i><i></i><i></i></div><div class="cta-copy"><span class="landing-eyebrow">Mulai saat Anda siap</span><h2>Setiap masukan punya <em>arti.<svg class="cta-underline" viewBox="0 0 120 14" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M3 9c20-5 48-7 70-5s32 3 44 1"/></svg></em></h2><p>Masuk dengan email akun PPSDM LKPP Anda untuk melihat kegiatan yang tersedia.</p></div><div class="cta-actions"><a href="{{ route('portal.login') }}" class="landing-btn landing-btn-primary">Masuk ke akun <span>↗</span></a></div></section>
         <x-landing.footer />
         <button type="button" class="back-to-top" id="backToTop" aria-label="Kembali ke atas" title="Kembali ke atas">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg>

@@ -2,8 +2,10 @@
 
 declare(strict_types=1);
 
+use App\Filament\Resources\SurveyClusterSchemes\Pages\CreateSurveyClusterScheme;
 use App\Filament\Resources\SurveyClusterSchemes\Pages\EditSurveyClusterScheme;
 use App\Filament\Resources\SurveyClusterSchemes\Pages\ListSurveyClusterSchemes;
+use App\Filament\Resources\SurveyClusterSchemes\Pages\ViewSurveyClusterScheme;
 use App\Filament\Resources\SurveyForms\SurveyFormResource;
 use App\Models\AssessmentSession;
 use App\Models\QuestionnaireLevel;
@@ -20,6 +22,7 @@ use App\Services\SurveyFormBuilder;
 use App\Services\SurveyFormImportService;
 use App\Services\SurveyReportAnalytics;
 use App\Support\YesNoAnswer;
+use Filament\Actions\Testing\TestAction;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
@@ -171,7 +174,7 @@ test('the cluster scheme of a template must be for the same respondent type', fu
     $this->actingAs($manager)
         ->get(SurveyFormResource::getUrl('edit', ['record' => $form]))
         ->assertOk()
-        ->assertSee('Skema kluster laporan')
+        ->assertSee('Kluster pertanyaan')
         ->assertSee('Level 1 – Penyelenggara (PUK)')
         ->assertSee('Pakai semua saran kluster');
 
@@ -293,4 +296,144 @@ test('managers can list and edit cluster schemes without losing the reference ca
         ->and($scheme->reportMeta()['sheet'])->toBe('PESERTA 2027')
         ->and($scheme->catalog())->toHaveCount($catalogSize)
         ->and($scheme->clusters)->toHaveCount(6);
+});
+
+test('a new cluster group gets its name and hidden codes from the system', function (): void {
+    Gate::before(fn (): bool => true);
+    $levelOneId = QuestionnaireLevel::query()->where('code', 'level_1')->value('id');
+
+    Livewire::actingAs(clusterTemplateManager())
+        ->test(CreateSurveyClusterScheme::class)
+        ->assertFormFieldDoesNotExist('code')
+        ->set('data.questionnaire_level_id', $levelOneId)
+        ->set('data.audience', 'asesor')
+        ->assertFormSet(['name' => 'Level 1 – Asesor'])
+        ->set('data.clusters', [
+            'satu' => ['name' => 'Materi Ujian', 'description' => null],
+            'dua' => ['name' => 'Materi: Ujian', 'description' => 'Kesesuaian soal'],
+        ])
+        ->call('create')
+        ->assertHasNoFormErrors();
+
+    $scheme = SurveyClusterScheme::query()->where('name', 'Level 1 – Asesor')->sole();
+
+    expect($scheme->code)->toBe('level_1_asesor')
+        ->and($scheme->is_active)->toBeTrue()
+        ->and($scheme->scale_max)->toBe(5)
+        ->and($scheme->questionnaire_level_id)->toBe($levelOneId)
+        ->and($scheme->answerWeights())->toBe(SurveyClusterScheme::DEFAULT_ANSWER_WEIGHTS)
+        ->and($scheme->clusters->pluck('code', 'name')->all())->toBe(['Materi Ujian' => 'materi_ujian', 'Materi: Ujian' => 'materi_ujian_2']);
+});
+
+test('a name typed by the manager is not replaced by the suggestion', function (): void {
+    Gate::before(fn (): bool => true);
+
+    Livewire::actingAs(clusterTemplateManager())
+        ->test(CreateSurveyClusterScheme::class)
+        ->set('data.name', 'Uji Coba Khusus')
+        ->set('data.questionnaire_level_id', 'semua')
+        ->set('data.audience', 'peserta')
+        ->assertFormSet(['name' => 'Uji Coba Khusus']);
+});
+
+test('two clusters in one group cannot share a name', function (): void {
+    Gate::before(fn (): bool => true);
+
+    Livewire::actingAs(clusterTemplateManager())
+        ->test(CreateSurveyClusterScheme::class)
+        ->set('data.questionnaire_level_id', 'semua')
+        ->set('data.audience', 'peserta')
+        ->set('data.clusters', ['satu' => ['name' => 'Materi'], 'dua' => ['name' => 'Materi']])
+        ->call('create')
+        ->assertHasFormErrors(['clusters.dua.name']);
+});
+
+test('renaming a group and its clusters keeps the codes used by reports and imports', function (): void {
+    Gate::before(fn (): bool => true);
+    $scheme = SurveyClusterScheme::query()->where('code', 'level_1_pelaksana')->sole();
+    $cluster = schemeCluster('level_1_pelaksana', 'tata_kelola');
+
+    Livewire::actingAs(clusterTemplateManager())
+        ->test(EditSurveyClusterScheme::class, ['record' => $scheme->getRouteKey()])
+        ->set('data.name', 'PUK Baru')
+        ->set("data.clusters.record-{$cluster->id}.name", 'Tata Kelola Baru')
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect($scheme->refresh())->name->toBe('PUK Baru')->code->toBe('level_1_pelaksana')
+        ->and($cluster->refresh())->name->toBe('Tata Kelola Baru')->code->toBe('tata_kelola');
+});
+
+test('the list is split by questionnaire', function (): void {
+    Gate::before(fn (): bool => true);
+    $levelOne = SurveyClusterScheme::query()->where('code', 'level_1_peserta')->sole();
+    $general = SurveyClusterScheme::factory()->create(['questionnaire_level_id' => null]);
+
+    Livewire::actingAs(clusterTemplateManager())
+        ->test(ListSurveyClusterSchemes::class)
+        ->set('activeTab', 'kuesioner-level_1')
+        ->assertCanSeeTableRecords([$levelOne])
+        ->assertCanNotSeeTableRecords([$general])
+        ->set('activeTab', 'semua-kuesioner')
+        ->assertCanSeeTableRecords([$general])
+        ->assertCanNotSeeTableRecords([$levelOne]);
+});
+
+test('the detail page counts only questions from the latest template version', function (): void {
+    Gate::before(fn (): bool => true);
+    ['form' => $form, 'question' => $oldQuestion] = publishedPukTemplate('Pertanyaan versi lama');
+    $cluster = schemeCluster('level_1_pelaksana', 'tata_kelola');
+    $oldQuestion->update(['survey_cluster_id' => $cluster->id]);
+
+    $latest = SurveyFormVersion::create(['survey_form_id' => $form->id, 'version' => 2, 'status' => 'draft']);
+    $section = SurveySection::create(['survey_form_version_id' => $latest->id, 'code' => 'SEC-2', 'title' => 'Pendapat', 'sort_order' => 1]);
+    foreach ([['Ruang ujian bersih', 'linear_scale', $cluster->id], ['Jenis kelamin', 'radio', null], ['Saran perbaikan', 'textarea', null]] as $index => [$label, $type, $clusterId]) {
+        SurveyQuestion::create(['survey_section_id' => $section->id, 'survey_cluster_id' => $clusterId, 'code' => 'V2-'.$index, 'type' => $type, 'label' => $label, 'is_required' => false, 'is_active' => true, 'sort_order' => $index]);
+    }
+
+    $progress = SurveyClusterScheme::query()->withQuestionProgress()->findOrFail($form->survey_cluster_scheme_id);
+    expect((int) $progress->clustered_questions_count)->toBe(1)
+        ->and((int) $progress->unclustered_questions_count)->toBe(1);
+
+    Livewire::actingAs(clusterTemplateManager())
+        ->test(ViewSurveyClusterScheme::class, ['record' => $form->survey_cluster_scheme_id])
+        ->assertOk()
+        ->assertSee('Ruang ujian bersih')
+        ->assertSee('Jenis kelamin')
+        ->assertDontSee('Saran perbaikan')
+        ->assertDontSee('Pertanyaan versi lama')
+        ->assertDontSee('level_1_pelaksana');
+});
+
+test('users without permission cannot open the cluster detail page', function (): void {
+    $scheme = SurveyClusterScheme::query()->where('code', 'level_1_peserta')->sole();
+
+    Livewire::actingAs(clusterTemplateManager())
+        ->test(ViewSurveyClusterScheme::class, ['record' => $scheme->getRouteKey()])
+        ->assertForbidden();
+});
+
+test('deleting a cluster asks for confirmation only when questions use it', function (): void {
+    Gate::before(fn (): bool => true);
+    ['form' => $form, 'question' => $question] = publishedPukTemplate('Ruang ujian bersih');
+    $used = schemeCluster('level_1_pelaksana', 'tata_kelola');
+    $unused = schemeCluster('level_1_pelaksana', 'sistem');
+    $question->update(['survey_cluster_id' => $used->id]);
+
+    $deleteCluster = fn (SurveyCluster $cluster): TestAction => TestAction::make('delete')
+        ->schemaComponent('clusters')
+        ->arguments(['item' => "record-{$cluster->id}"]);
+
+    Livewire::actingAs(clusterTemplateManager())
+        ->test(EditSurveyClusterScheme::class, ['record' => $form->survey_cluster_scheme_id])
+        ->mountAction($deleteCluster($unused))
+        ->assertActionNotMounted()
+        ->mountAction($deleteCluster($used))
+        ->assertMountedActionModalSee('1 pertanyaan memakai kluster ini')
+        ->callMountedAction()
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect(SurveyCluster::query()->whereKey([$used->id, $unused->id])->exists())->toBeFalse()
+        ->and($question->refresh()->survey_cluster_id)->toBeNull();
 });

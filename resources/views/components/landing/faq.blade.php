@@ -13,6 +13,10 @@
             'answer' => 'Bisa. Tampilan portal menyesuaikan layar ponsel, tablet, maupun komputer, sehingga Anda dapat mengisi dari perangkat yang paling nyaman.',
         ],
         [
+            'question' => 'Apakah saya perlu mendaftar?',
+            'answer' => 'Tidak perlu jika akun PPSDM LKPP Anda sudah terhubung. Cukup masuk dengan email yang sama, lalu buat password saat pertama kali masuk. Pilihan mendaftar baru muncul bila email Anda tidak ditemukan.',
+        ],
+        [
             'question' => 'Saya tidak melihat kuesioner yang seharusnya diisi.',
             'answer' => 'Pastikan akun Anda sudah disetujui, kegiatan telah dibuka, dan Anda masuk dengan akun yang sesuai dengan penugasan. Jika masih belum muncul, hubungi pengelola kegiatan.',
         ],

@@ -6,8 +6,8 @@
             <p class="hero-lead">Satu ruang sederhana untuk memberi masukan, mengevaluasi kegiatan, dan membantu layanan publik menjadi lebih baik, tanpa proses yang berbelit.</p>
             <div class="hero-conversion">
                 <div class="hero-actions">
-                    <a href="{{ route('portal.auth.google') }}" class="landing-btn landing-btn-primary">Masuk dengan Google <span aria-hidden="true">↗</span></a>
-                    <a href="{{ route('portal.register') }}" class="landing-btn landing-btn-light">Buat akun baru <span aria-hidden="true">→</span></a>
+                    <a href="{{ route('portal.login') }}" class="landing-btn landing-btn-primary">Masuk ke akun <span aria-hidden="true">↗</span></a>
+                    <a href="#cara-kerja" class="landing-btn landing-btn-light">Lihat cara kerja <span aria-hidden="true">↓</span></a>
                 </div>
                 <div class="hero-trust"><span class="trust-avatars" aria-hidden="true"><i class="trust-badge is-fast" title="Singkat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 1.5M9.5 2.5h5M12 2.5V6"/></svg></i><i class="trust-badge is-focus" title="Terarah"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".6" fill="currentColor"/></svg></i><i class="trust-badge is-meaning" title="Bermakna"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 13.9 9l5.6 1.9-5.6 1.9L12 18.5l-1.9-5.7L4.5 10.9 10.1 9 12 3.5Z"/><path d="M19 16.5v3M17.5 18h3"/></svg></i></span><span class="trust-copy"><strong>Singkat, terarah, dan bermakna.</strong><br><span>Masukan Anda menjadi bagian dari evaluasi.</span></span></div>
             </div>
@@ -25,7 +25,7 @@
                  * Bila kelak ada testimoni asli dari pengguna (atas izin), cukup ganti isi daftar ini.
                  */
                 $heroVoices = [
-                    ['text' => 'Masuk cukup dengan akun Google, tanpa perlu mengingat kata sandi baru.', 'feature' => 'Login sekali klik'],
+                    ['text' => 'Masuk dengan email akun PPSDM LKPP Anda, tanpa perlu mendaftar lagi.', 'feature' => 'Satu akun PPSDM'],
                     ['text' => 'Setelah masuk, Anda hanya melihat kuesioner yang memang untuk peran Anda.', 'feature' => 'Sesuai peran'],
                     ['text' => 'Jawaban yang dijanjikan rahasia tidak dapat dilihat pengawas maupun penyelenggara.', 'feature' => 'Privasi terjaga'],
                     ['text' => 'Tenggat setiap kuesioner terlihat jelas, jadi Anda bisa mengatur waktu dengan tenang.', 'feature' => 'Tenggat transparan'],
@@ -43,7 +43,7 @@
                     ['icon' => 'blue', 'title' => 'Jawaban tetap rahasia', 'text' => 'Tidak ditampilkan ke pengawas ujian'],
                 ];
                 $heroTickerItems = [
-                    ['title' => 'Login sekali klik', 'text' => 'Masuk dengan akun Google'],
+                    ['title' => 'Satu akun PPSDM', 'text' => 'Tidak perlu mendaftar lagi'],
                     ['title' => 'Sesuai peran', 'text' => 'Hanya kuesioner untuk peran Anda'],
                     ['title' => 'Privasi terjaga', 'text' => 'Jawaban rahasia tidak dilihat pengawas'],
                     ['title' => 'Masukan yang berarti', 'text' => 'Setiap jawaban jadi bahan evaluasi'],

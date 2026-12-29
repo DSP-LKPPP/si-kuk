@@ -14,6 +14,9 @@ use Filament\Support\Contracts\HasLabel;
  */
 enum ExamScheme: string implements HasLabel
 {
+    /** Pilihan import untuk file yang memuat beberapa skema Non Level 1 sekaligus. */
+    public const string MIXED_NON_LEVEL_ONE = NonLevelOneClusterCatalog::LEVEL_CODE;
+
     case LevelOne = 'TU01';
     case PengelolaMuda = 'SK07';
     case PengelolaMadya = 'SK08';
@@ -61,8 +64,20 @@ enum ExamScheme: string implements HasLabel
         ), 'label', 'value');
     }
 
+    /**
+     * @return array<string, string>
+     */
+    public static function importOptions(): array
+    {
+        return [...self::options(), self::MIXED_NON_LEVEL_ONE => self::labelFor(self::MIXED_NON_LEVEL_ONE)];
+    }
+
     public static function labelFor(?string $code): string
     {
-        return blank($code) ? 'Belum ditentukan' : (self::tryFrom($code)?->getLabel() ?? "Skema {$code}");
+        return match (true) {
+            blank($code) => 'Belum ditentukan',
+            $code === self::MIXED_NON_LEVEL_ONE => 'Non Level 1 (campuran)',
+            default => self::tryFrom($code)?->getLabel() ?? "Skema {$code}",
+        };
     }
 }

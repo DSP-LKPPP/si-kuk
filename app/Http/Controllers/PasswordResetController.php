@@ -18,9 +18,11 @@ use Illuminate\View\View;
  */
 class PasswordResetController extends Controller
 {
-    public function create(): View
+    public function create(Request $request): View
     {
-        return view('auth.forgot-password');
+        return view('auth.forgot-password', [
+            'email' => (string) $request->session()->get(PortalAuthController::AUTH_EMAIL_SESSION_KEY, ''),
+        ]);
     }
 
     /**

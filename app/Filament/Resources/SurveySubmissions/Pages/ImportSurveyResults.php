@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\SurveySubmissions\Pages;
 
+use App\Enums\Assessment\ExamScheme;
 use App\Filament\Resources\SurveySubmissions\SurveySubmissionResource;
 use App\Models\AssessmentSession;
 use App\Models\QuestionnaireLevel;
-use App\Models\QuestionnaireType;
 use App\Models\SurveyForm;
 use App\Models\SurveyImportBatch;
 use App\Services\SurveyFormImportService;
@@ -24,7 +24,9 @@ use Filament\Notifications\Notification;
 use Filament\Resources\Pages\Page;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
@@ -122,17 +124,13 @@ class ImportSurveyResults extends Page implements HasForms
         if (! RespondentType::isValid($audience)) {
             $audience = 'peserta';
         }
-        $defaultTypeId = QuestionnaireType::query()->where('is_active', true)->orderBy('id')->value('id');
-        $defaultLevelId = QuestionnaireLevel::query()->where('is_active', true)->orderBy('sort_order')->orderBy('id')->value('id');
-
         $this->form->fill([
             'mode' => 'existing',
             'session_mode' => $sessionId ? 'existing' : 'split_by_execution',
             'audience' => $audience,
             'assessment_session_id' => $sessionId,
             'delivery_mode' => 'online',
-            'questionnaire_type_id' => $defaultTypeId,
-            'questionnaire_level_id' => $defaultLevelId,
+            'exam_scheme' => self::defaultScheme($audience),
         ]);
 
         // Pulihkan otomatis progres import yang sedang berjalan (atau baru selesai) saat pengguna kembali dari menu lain
@@ -168,6 +166,25 @@ class ImportSurveyResults extends Page implements HasForms
         }
     }
 
+    /** Kuesioner Asesor dan Tim Layanan hanya ada untuk skema selain Level 1. */
+    private static function defaultScheme(string $audience): string
+    {
+        return in_array($audience, ['asesor', 'tim_layanan'], true) ? ExamScheme::MIXED_NON_LEVEL_ONE : ExamScheme::LevelOne->value;
+    }
+
+    /**
+     * @return array{exam_scheme: string|null, questionnaire_level_id: int|null}
+     */
+    private static function schemeOptions(?string $scheme): array
+    {
+        $levelCode = ExamScheme::tryFrom((string) $scheme)?->levelCode() ?? $scheme;
+
+        return [
+            'exam_scheme' => $scheme,
+            'questionnaire_level_id' => QuestionnaireLevel::query()->where('code', $levelCode)->value('id'),
+        ];
+    }
+
     public function form(Schema $schema): Schema
     {
         return $schema->statePath('data')->components([
@@ -175,7 +192,7 @@ class ImportSurveyResults extends Page implements HasForms
                 ->description('Pilih template responden, mode pelaksanaan, dan cara penempatan sesi ujian. Pilihan ini menentukan file apa saja yang perlu diunggah.')
                 ->icon('heroicon-o-adjustments-horizontal')
                 ->schema([
-                    Select::make('audience')->label('Template responden')->live()->options(['peserta' => 'Peserta', 'pengawas' => 'Pengawas', 'pelaksana' => 'Penyelenggara / Pelaksana (PUK)', 'asesor' => 'Asesor (Non Level 1)', 'tim_layanan' => 'Tim Layanan (Non Level 1)'])->native(false)->required(),
+                    Select::make('audience')->label('Template responden')->live()->afterStateUpdated(fn (Set $set, ?string $state): mixed => $set('exam_scheme', self::defaultScheme((string) $state)))->options(['peserta' => 'Peserta', 'pengawas' => 'Pengawas', 'pelaksana' => 'Penyelenggara / Pelaksana (PUK)', 'asesor' => 'Asesor (Non Level 1)', 'tim_layanan' => 'Tim Layanan (Non Level 1)'])->native(false)->required(),
                     Select::make('session_mode')
                         ->label('Penempatan Sesi Ujian')
                         ->options([
@@ -215,15 +232,14 @@ class ImportSurveyResults extends Page implements HasForms
                         ->live()
                         ->visible(fn (Get $get): bool => in_array($get('session_mode'), ['create', 'split_by_execution', 'split_by_exam_event'], true))
                         ->required(fn (Get $get): bool => in_array($get('session_mode'), ['create', 'split_by_execution', 'split_by_exam_event'], true)),
-                    Select::make('questionnaire_type_id')
-                        ->label('Jenis Kuesioner')
-                        ->options(fn (): array => QuestionnaireType::query()->where('is_active', true)->orderBy('name')->pluck('name', 'id')->all())
+                    Select::make('exam_scheme')
+                        ->label('Skema Ujian')
+                        ->options(fn (Get $get): array => self::defaultScheme((string) $get('audience')) === ExamScheme::LevelOne->value
+                            ? ExamScheme::importOptions()
+                            : Arr::except(ExamScheme::importOptions(), ExamScheme::LevelOne->value))
+                        ->helperText('Pilih "Non Level 1 (campuran)" bila satu file memuat beberapa skema.')
                         ->native(false)
-                        ->visible(fn (Get $get): bool => in_array($get('session_mode'), ['create', 'split_by_execution', 'split_by_exam_event'], true)),
-                    Select::make('questionnaire_level_id')
-                        ->label('Level Kuesioner')
-                        ->options(fn (): array => QuestionnaireLevel::query()->where('is_active', true)->orderBy('sort_order')->pluck('name', 'id')->all())
-                        ->native(false)
+                        ->required(fn (Get $get): bool => in_array($get('session_mode'), ['create', 'split_by_execution', 'split_by_exam_event'], true))
                         ->visible(fn (Get $get): bool => in_array($get('session_mode'), ['create', 'split_by_execution', 'split_by_exam_event'], true)),
                 ])->columns(['default' => 1, 'md' => 2]),
 
@@ -621,8 +637,7 @@ class ImportSurveyResults extends Page implements HasForms
                 $createdSession = SurveyResultImportService::createAssessmentSessionForImport([
                     'name' => $state['new_session_name'] ?? ($verifiedInspection['analysis']['suggested_program_name'] ?? 'Program Uji Kompetensi'),
                     'delivery_mode' => $state['delivery_mode'] ?? ($verifiedInspection['analysis']['delivery_mode_hint'] ?? 'online'),
-                    'questionnaire_type_id' => $state['questionnaire_type_id'] ?? null,
-                    'questionnaire_level_id' => $state['questionnaire_level_id'] ?? null,
+                    ...self::schemeOptions($state['exam_scheme'] ?? null),
                     'starts_at' => null,
                     'ends_at' => null,
                     'assessment_date' => $dateRange['min'] ?? null,
@@ -676,6 +691,9 @@ class ImportSurveyResults extends Page implements HasForms
                 $mapping = $state['mapping'] ?? SurveyResultImportService::buildMapping($this->preview['headers'], $form->versions()->orderByDesc('version')->first(), (string) ($state['audience'] ?? $form->audience ?? 'peserta'));
             }
 
+            // Import ke jadwal yang sudah ada mengikuti skema jadwal itu, bukan isian form yang tersembunyi.
+            $targetSession = $resolvedSessionId ? AssessmentSession::query()->with('questionnaireLevel')->find($resolvedSessionId) : null;
+
             $batch = SurveyResultImportService::queueImport([
                 'files' => $files,
                 'disk' => 'local',
@@ -686,8 +704,7 @@ class ImportSurveyResults extends Page implements HasForms
                 'session_mode' => $sessionMode,
                 'session_prefix' => $state['session_prefix'] ?? null,
                 'delivery_mode' => $deliveryMode,
-                'questionnaire_type_id' => $state['questionnaire_type_id'] ?? null,
-                'questionnaire_level_id' => $state['questionnaire_level_id'] ?? null,
+                ...self::schemeOptions($targetSession ? ($targetSession->exam_scheme ?? $targetSession->questionnaireLevel?->code) : ($state['exam_scheme'] ?? null)),
                 'audience' => $state['audience'] ?? $form->audience,
                 'total_rows' => (int) ($this->preview['total_rows'] ?? 0),
                 'cleaning_rules' => $cleaningRules,

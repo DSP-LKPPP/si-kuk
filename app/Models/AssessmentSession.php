@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\Assessment\ExamScheme;
 use App\Enums\Assessment\TukType;
 use App\Integrations\AssessmentSessions\Models\ApiAssessmentSessionMapping;
 use App\Integrations\Metabase\Clients\MetabaseClient;
@@ -41,6 +42,10 @@ class AssessmentSession extends Model
         static::saving(function (AssessmentSession $session): void {
             if ($session->delivery_mode === 'online') {
                 $session->location = null;
+            }
+
+            if ($session->isDirty('exam_scheme')) {
+                $session->applyExamScheme();
             }
 
             $session->code = self::uniqueCodeFromName(
@@ -163,6 +168,35 @@ class AssessmentSession extends Model
         $responses = $pesertaResponsesCount ?? (int) ($this->peserta_submissions_count ?? $this->submissions()->where('respondent_type', 'peserta')->count());
 
         return round(($responses / $denominator) * 100, 1);
+    }
+
+    /**
+     * Skema menentukan kuesioner yang dipakai, jadi level dan jenisnya tidak pernah dipilih terpisah.
+     */
+    private function applyExamScheme(): void
+    {
+        $scheme = ExamScheme::tryFrom((string) $this->exam_scheme);
+
+        if ($scheme === null) {
+            return;
+        }
+
+        $this->questionnaire_level_id = QuestionnaireLevel::query()->where('code', $scheme->levelCode())->value('id') ?? $this->questionnaire_level_id;
+        $this->questionnaire_type_id ??= QuestionnaireType::query()->where('is_active', true)->orderBy('id')->value('id');
+        $this->unsetRelation('questionnaireLevel');
+        $this->unsetRelation('questionnaireType');
+    }
+
+    /**
+     * Nama skema ujian. Jadwal lama tanpa skema memakai nama singkat kuesionernya.
+     */
+    public function examSchemeLabel(): ?string
+    {
+        if (filled($this->exam_scheme)) {
+            return ExamScheme::labelFor($this->exam_scheme);
+        }
+
+        return $this->questionnaireLevel?->shortName();
     }
 
     public function questionnaireType()

@@ -20,6 +20,9 @@ class QuestionnaireTypeResource extends Resource
 
     protected static ?string $navigationLabel = 'Jenis Kuesioner';
 
+    /** Ditentukan otomatis dari skema ujian, jadi tidak perlu dikelola dari menu. */
+    protected static bool $shouldRegisterNavigation = false;
+
     protected static ?string $modelLabel = 'Jenis Kuesioner';
 
     protected static ?string $pluralModelLabel = 'Jenis Kuesioner';

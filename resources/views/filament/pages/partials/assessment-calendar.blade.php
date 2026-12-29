@@ -7,8 +7,6 @@
 <div
     x-data="kukAssessmentCalendar({
         events: @js($calendarEvents ?? []),
-        questionnaireTypes: @js($questionnaireTypes ?? []),
-        questionnaireLevels: @js($questionnaireLevels ?? []),
         initialDate: @js($initialCalendarDate ?? now('Asia/Jakarta')->format('Y-m-d')),
         todayDate: @js($todayDate ?? now('Asia/Jakarta')->format('Y-m-d')),
     })"
@@ -115,7 +113,7 @@
             </div>
         </div>
 
-        {{-- FILTER BAR: PENCARIAN, MODE (DARING/LURING), JENIS KUESIONER, LEVEL KUESIONER, STATUS --}}
+        {{-- FILTER BAR: PENCARIAN, MODE (DARING/LURING), SKEMA UJIAN, STATUS --}}
         <div
             class="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-200/70 pt-3 dark:border-slate-800"
             @click.outside="filtersOpen = false"
@@ -168,28 +166,16 @@
                     @endforeach
                 </select>
 
-                {{-- Filter Jenis Kuesioner --}}
+                {{-- Filter Skema Ujian --}}
                 <select
-                    x-model="typeFilter"
-                    aria-label="Filter Jenis Kuesioner"
+                    x-model="schemeFilter"
+                    aria-label="Filter Skema Ujian"
                     class="w-full min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 sm:w-auto"
                 >
-                    <option value="all">Semua Jenis Kuesioner</option>
-                    <template x-for="qt in questionnaireTypes" :key="'qt-' + qt.id">
-                        <option :value="String(qt.id)" x-text="qt.name"></option>
-                    </template>
-                </select>
-
-                {{-- Filter Level Kuesioner --}}
-                <select
-                    x-model="levelFilter"
-                    aria-label="Filter Level Kuesioner"
-                    class="w-full min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 sm:w-auto"
-                >
-                    <option value="all">Semua Level Kuesioner</option>
-                    <template x-for="ql in questionnaireLevels" :key="'ql-' + ql.id">
-                        <option :value="String(ql.id)" x-text="ql.name"></option>
-                    </template>
+                    <option value="all">Semua Skema Ujian</option>
+                    @foreach (\App\Enums\Assessment\ExamScheme::options() as $value => $label)
+                        <option value="{{ $value }}">{{ $label }}</option>
+                    @endforeach
                 </select>
 
                 {{-- Filter Status & Kendala --}}
@@ -676,7 +662,7 @@
                             <div class="flex flex-wrap items-center gap-1.5">
                                 <span :class="eventPillClass(activeEvent)" class="rounded-md border px-2 py-0.5 text-[10px] font-bold" x-text="activeEvent.deliveryModeLabel"></span>
                                 <span class="rounded-md bg-slate-200/80 px-2 py-0.5 text-[10px] font-bold text-slate-700 dark:bg-slate-700 dark:text-slate-200" x-text="activeEvent.statusLabel"></span>
-                                <span class="text-[11px] font-semibold text-slate-500" x-text="activeEvent.level"></span>
+                                <span class="text-[11px] font-semibold text-slate-500" x-text="activeEvent.schemeLabel"></span>
                             </div>
                             <h3 class="text-base font-extrabold text-slate-900 dark:text-white" x-text="activeEvent.title"></h3>
                             <p class="font-mono text-[11px] text-slate-400" x-text="'Kode: ' + activeEvent.code"></p>
@@ -771,8 +757,6 @@
         document.addEventListener('alpine:init', () => {
             Alpine.data('kukAssessmentCalendar', (config) => ({
                 events: Array.isArray(config.events) ? config.events : [],
-                questionnaireTypes: Array.isArray(config.questionnaireTypes) ? config.questionnaireTypes : [],
-                questionnaireLevels: Array.isArray(config.questionnaireLevels) ? config.questionnaireLevels : [],
                 todayDate: config.todayDate,
                 selectedDate: config.initialDate || config.todayDate,
                 currentYear: 2026,
@@ -781,8 +765,7 @@
                 searchQuery: '',
                 filtersOpen: false,
                 modeFilter: 'all',
-                typeFilter: 'all',
-                levelFilter: 'all',
+                schemeFilter: 'all',
                 statusFilter: 'all',
                 activeEvent: null,
                 scheduleHours: [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20],
@@ -820,16 +803,14 @@
                 get hasActiveFilters() {
                     return this.searchQuery.trim() !== ''
                         || this.modeFilter !== 'all'
-                        || this.typeFilter !== 'all'
-                        || this.levelFilter !== 'all'
+                        || this.schemeFilter !== 'all'
                         || this.statusFilter !== 'all';
                 },
 
                 resetFilters() {
                     this.searchQuery = '';
                     this.modeFilter = 'all';
-                    this.typeFilter = 'all';
-                    this.levelFilter = 'all';
+                    this.schemeFilter = 'all';
                     this.statusFilter = 'all';
                 },
 
@@ -839,10 +820,7 @@
                         if (this.modeFilter !== 'all' && ev.deliveryMode !== this.modeFilter) {
                             return false;
                         }
-                        if (this.typeFilter !== 'all' && String(ev.typeId || '') !== String(this.typeFilter)) {
-                            return false;
-                        }
-                        if (this.levelFilter !== 'all' && String(ev.levelId || '') !== String(this.levelFilter)) {
+                        if (this.schemeFilter !== 'all' && ev.scheme !== this.schemeFilter) {
                             return false;
                         }
                         if (this.statusFilter === 'has_issue') {
@@ -851,7 +829,7 @@
                             return false;
                         }
                         if (q !== '') {
-                            const hay = `${ev.title} ${ev.code} ${ev.location} ${ev.type || ''} ${ev.level || ''} ${(ev.proctors || []).join(' ')}`.toLowerCase();
+                            const hay = `${ev.title} ${ev.code} ${ev.location} ${ev.schemeLabel || ''} ${(ev.proctors || []).join(' ')}`.toLowerCase();
                             if (!hay.includes(q)) return false;
                         }
                         return true;

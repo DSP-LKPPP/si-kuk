@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Support\LevelOneClusterCatalog;
+use App\Support\NonLevelOneClusterCatalog;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -18,6 +20,18 @@ class QuestionnaireLevel extends Model
     protected function casts(): array
     {
         return ['sort_order' => 'integer', 'is_active' => 'boolean'];
+    }
+
+    /**
+     * Nama pendek yang dikenal pengguna; nama resmi level terlalu panjang untuk pilihan dan tab.
+     */
+    public function shortName(): string
+    {
+        return match ($this->code) {
+            LevelOneClusterCatalog::LEVEL_CODE => 'Level 1',
+            NonLevelOneClusterCatalog::LEVEL_CODE => 'Non Level 1',
+            default => (string) $this->name,
+        };
     }
 
     public function users(): BelongsToMany

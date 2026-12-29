@@ -37,8 +37,7 @@
                                 @endif
                             </b>
                         </div>
-                        <div><small>Jenis Kuesioner</small><b>{{ $form->assessmentSession?->questionnaireType?->name ?: 'Template master' }}</b></div>
-                        <div><small>Level Kuesioner</small><b>{{ $form->assessmentSession?->questionnaireLevel?->name ?: '—' }}</b></div>
+                        <div><small>Skema Ujian</small><b>{{ $form->assessmentSession?->examSchemeLabel() ?? 'Template master' }}</b></div>
                         <div><small>Program</small><b>{{ $form->assessmentSession?->name ?: 'Belum ditautkan' }}</b></div>
                     </div>
                     @if(!empty($latestVersion))

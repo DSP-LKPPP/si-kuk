@@ -37,7 +37,6 @@
                     <li><a href="#privasi">Privasi &amp; kepercayaan</a></li>
                     <li><a href="#faq">Pertanyaan umum</a></li>
                     <li><a href="{{ route('portal.login') }}">Masuk ke akun</a></li>
-                    <li><a href="{{ route('portal.register') }}">Buat akun baru</a></li>
                 </ul>
             </nav>
 

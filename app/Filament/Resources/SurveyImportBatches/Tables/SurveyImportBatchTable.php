@@ -6,8 +6,6 @@ namespace App\Filament\Resources\SurveyImportBatches\Tables;
 
 use App\Filament\Resources\SurveyImportBatches\Pages\ListSurveyImportBatches;
 use App\Filament\Resources\SurveyImportBatches\SurveyImportBatchResource;
-use App\Models\QuestionnaireLevel;
-use App\Models\QuestionnaireType;
 use App\Models\SurveyImportBatch;
 use App\Services\SurveyResultImportService;
 use App\Support\RespondentType;
@@ -33,14 +31,6 @@ class SurveyImportBatchTable
         return $table
             ->heading(fn (ListSurveyImportBatches $livewire): string => $livewire->getContextualTableHeading())
             ->description(fn (ListSurveyImportBatches $livewire): string => $livewire->getContextualTableDescription())
-            ->modifyQueryUsing(fn (Builder $query): Builder => $query->addSelect([
-                'questionnaire_type_name' => QuestionnaireType::query()
-                    ->select('name')
-                    ->whereRaw("questionnaire_types.id = JSON_EXTRACT(survey_import_batches.options, '$.questionnaire_type_id')"),
-                'questionnaire_level_name' => QuestionnaireLevel::query()
-                    ->select('name')
-                    ->whereRaw("questionnaire_levels.id = JSON_EXTRACT(survey_import_batches.options, '$.questionnaire_level_id')"),
-            ]))
             ->recordUrl(fn (SurveyImportBatch $record): string => SurveyImportBatchResource::getUrl('view', ['record' => $record->id]))
             ->columns([
                 TextColumn::make('id')
@@ -80,21 +70,13 @@ class SurveyImportBatchTable
                     ->limit(32)
                     ->tooltip(fn (SurveyImportBatch $record): ?string => $record->options['form_name'] ?? null)
                     ->toggleable(),
-                TextColumn::make('questionnaire_type_name')
-                    ->label('Jenis Ujian')
+                TextColumn::make('exam_scheme')
+                    ->label('Skema Ujian')
+                    ->state(fn (SurveyImportBatch $record): ?string => $record->examSchemeLabel())
                     ->badge()
-                    ->color('primary')
+                    ->color('gray')
                     ->placeholder('—')
-                    ->width('16rem')
-                    ->limit(28)
-                    ->toggleable(isToggledHiddenByDefault: true),
-                TextColumn::make('questionnaire_level_name')
-                    ->label('Level Ujian')
-                    ->badge()
-                    ->color('info')
-                    ->formatStateUsing(fn (?string $state): string => self::shortLevelLabel($state ?? ''))
-                    ->placeholder('—')
-                    ->width('9rem')
+                    ->width('12rem')
                     ->toggleable(),
                 TextColumn::make('options.audience')
                     ->label('Responden')
@@ -185,18 +167,6 @@ class SurveyImportBatchTable
                     ->options(RespondentType::LABELS)
                     ->query(fn (Builder $query, array $data): Builder => filled($data['value'] ?? null)
                         ? $query->where('options->audience', $data['value'])
-                        : $query),
-                SelectFilter::make('questionnaire_type_id')
-                    ->label('Jenis Ujian')
-                    ->options(fn (): array => QuestionnaireType::query()->orderBy('name')->pluck('name', 'id')->all())
-                    ->query(fn (Builder $query, array $data): Builder => filled($data['value'] ?? null)
-                        ? $query->where('options->questionnaire_type_id', $data['value'])
-                        : $query),
-                SelectFilter::make('questionnaire_level_id')
-                    ->label('Level Ujian')
-                    ->options(fn (): array => QuestionnaireLevel::query()->where('is_active', true)->orderBy('sort_order')->pluck('name', 'id')->all())
-                    ->query(fn (Builder $query, array $data): Builder => filled($data['value'] ?? null)
-                        ? $query->where('options->questionnaire_level_id', $data['value'])
                         : $query),
                 Filter::make('import_date')
                     ->label('Tanggal import')
@@ -293,12 +263,5 @@ class SurveyImportBatchTable
             ->defaultSort('id', 'desc')
             ->striped()
             ->paginated([10, 25, 50]);
-    }
-
-    private static function shortLevelLabel(string $label): string
-    {
-        return preg_match('/\blevel[-\s]?(\d+)\b/i', $label, $matches) === 1
-            ? 'Level '.$matches[1]
-            : $label;
     }
 }
