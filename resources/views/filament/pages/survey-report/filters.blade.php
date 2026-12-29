@@ -1,10 +1,12 @@
-<form method="GET" action="{{ url()->current() }}" class="report-filters">
+<form method="GET" action="{{ $this::getUrl() }}" class="report-filters">
+    <input type="hidden" name="kuesioner" value="{{ $this->reportLevel }}" />
+    <input type="hidden" name="pengisi" value="{{ $this->reportAudience }}" />
     <div class="filter-heading">
         <div>
             <strong>Filter laporan</strong>
-            <span>Sesuaikan data Google Form ini yang ingin dianalisis (dapat memilih lebih dari satu program{{ $this->isNonLevelOneReport() ? ' dan skema' : '' }}).</span>
+            <span>Saring data {{ $this->reportLevelShortName }} yang ingin dilihat (dapat memilih lebih dari satu program{{ $this->hasSkemaFilter() ? ' dan skema' : '' }}).</span>
         </div>
-        <a href="{{ url()->current() }}" class="reset-filter">Reset filter</a>
+        <a href="{{ $this->tabUrl($this->reportLevel, $this->reportAudience, keepPeriod: false) }}" class="reset-filter">Reset filter</a>
     </div>
     <div class="filter-fields">
         <label>
@@ -16,14 +18,8 @@
             </select>
         </label>
 
-        {{-- Level tetap per laporan (satu Google Form) --}}
-        <div class="filter-fixed-level">
-            <span class="filter-field-label">Level kuesioner</span>
-            <span class="filter-fixed-value" title="{{ $this->getLevelLabel() }}">{{ $this->getLevelLabel() }}</span>
-        </div>
-
-        @if($this->isNonLevelOneReport())
-        {{-- Dropdown Checkbox Skema Uji Kompetensi (Non Level 1) --}}
+        @if($this->hasSkemaFilter())
+        {{-- Dropdown Checkbox Skema Ujian --}}
         <div class="filter-dropdown-wrap" x-data="{
             open: false,
             selected: @js(array_values($skemas)),
@@ -39,7 +35,7 @@
                 this.selected = [];
             }
         }" @click.outside="open = false" @keydown.escape.window="open = false">
-            <span class="filter-field-label">Skema uji kompetensi</span>
+            <span class="filter-field-label">Skema ujian</span>
             <button type="button" class="filter-dropdown-trigger" @click="open = !open" :aria-expanded="open" :title="label" title="{{ $this->getSkemaLabel() }}">
                 <span class="filter-trigger-text" x-text="label">{{ $this->getSkemaLabel() }}</span>
                 <span class="filter-count-badge" x-show="selected.length > 0" x-text="selected.length" @if(count($skemas) === 0) x-cloak style="display: none;" @endif>{{ count($skemas) }}</span>

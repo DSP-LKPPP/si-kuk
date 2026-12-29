@@ -295,6 +295,13 @@
     function richField(id,value,placeholder,handler,extraClass=''){
         return `<div class="kb-rich-wrap">${richToolbar(id)}<div id="${id}" class="kb-rich-editor ${extraClass}" contenteditable="true" role="textbox" aria-multiline="true" data-placeholder="${esc(placeholder)}" oninput="${handler}">${safeRich(value)}</div></div>`;
     }
+    function conditionHtml(q,si,qi){
+        const code=q.config?.show_if_question;
+        const source=code?state.flatMap(s=>s.questions||[]).find(item=>item.code===code):null;
+        if(!source) return '';
+        return `<div class="kb-type-help">Hanya tampil bila “${esc(new DOMParser().parseFromString(source.label||"","text/html").body.textContent.trim())}” dijawab “${esc(q.config.show_if_answer||'')}”. <button class="kb-add" type="button" onclick="kbDelCondition(${si},${qi})">Tampilkan untuk semua</button></div>`;
+    }
+    window.kbDelCondition=(si,qi)=>{const config=state[si].questions[qi].config;delete config.show_if_question;delete config.show_if_answer;render();};
     function questionHtml(q,si,qi){
         const choice=['radio','checkbox','select'].includes(q.type), grid=['multiple_grid','checkbox_grid'].includes(q.type);
         const qid=`kbq-${si}-${qi}`, iid=`kbi-${si}-${qi}`, pid=`kbp-${si}-${qi}`;
@@ -323,6 +330,7 @@
           <div class="kb-qrow"><div class="kb-field"><label>Pertanyaan ${qi+1} <span style="color:#ef4444">*</span></label>${richField(qid,q.label,'Tuliskan pertanyaan dengan jelas…',`kbSetRich(${si},${qi},'label',this)`)}<div class="kb-help">Teks pertanyaan mendukung tebal, miring, garis bawah, dan daftar.</div><div style="margin-top:13px"><label>Perintah / instruksi untuk pengisi</label>${richField(iid,q.help_text,'Contoh: Pilih satu jawaban yang paling sesuai dengan pengalaman Anda.',`kbSetRich(${si},${qi},'help_text',this)`,'kb-rich-editor-instruction')}<div class="kb-help">Instruksi bersifat opsional dan akan tampil di bawah teks pertanyaan.</div></div></div>
           <div class="kb-field"><label>Tipe jawaban</label><select class="kb-select" onchange="kbSetQ(${si},${qi},'type',this.value)">${types.map(t=>`<option value="${t[0]}" ${q.type===t[0]?'selected':''}>${t[1]}</option>`).join('')}</select><div class="kb-type-help">${typeHelp[q.type]||'Pilih format jawaban yang paling sesuai.'}</div><div class="kb-chip" style="margin-top:9px">${q.type==='text'?'Input pendek · ±2 baris':q.type==='textarea'?'Input paragraf · 4–5 baris':types.find(t=>t[0]===q.type)?.[1]||'Jawaban'}</div></div></div>
           ${settings}
+          ${conditionHtml(q,si,qi)}
           ${clusterHtml(q,si,qi)}
           <div class="kb-preview"><div class="kb-preview-title">Pratinjau tampilan pengisi</div><div class="kb-preview-rich">${safeRich(q.label)||'<span style="color:var(--kb-muted)">Pertanyaan Anda akan tampil di sini.</span>'}</div><div class="kb-preview-rich kb-preview-instruction" style="${q.help_text?'':'display:none'}">${safeRich(q.help_text)||'<span style="color:var(--kb-muted)">Instruksi untuk pengisi akan tampil di sini.</span>'}</div><div class="kb-preview-answer">${answer}</div></div>
           <div class="kb-qtools"><label class="kb-switch"><input type="checkbox" ${q.is_required?'checked':''} onchange="kbSetQ(${si},${qi},'is_required',this.checked)"> Wajib diisi</label><div style="display:flex;gap:5px"><button class="kb-icon" type="button" onclick="kbMoveQ(${si},${qi},-1)" aria-label="Pindah ke atas">↑</button><button class="kb-icon" type="button" onclick="kbMoveQ(${si},${qi},1)" aria-label="Pindah ke bawah">↓</button><button class="kb-icon" type="button" onclick="kbDupQ(${si},${qi})" aria-label="Duplikasi pertanyaan">⧉</button><button class="kb-icon" type="button" onclick="kbDelQ(${si},${qi})" aria-label="Hapus pertanyaan">×</button></div></div></div>`;

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Enums\Assessment\ExamScheme;
 use App\Enums\Assessment\TukType;
 use App\Models\AssessmentSession;
 use App\Models\SurveyAnswer;
@@ -132,7 +133,7 @@ class SurveyReportAnalytics
 
         $skemas = array_values(array_filter(array_map('strval', (array) ($this->filters['skema'] ?? [])), fn (string $skema): bool => $skema !== ''));
         if ($skemas !== []) {
-            $query->whereIn('metadata->execution_type', $skemas);
+            $this->applySkemaFilter($query, $skemas);
         }
 
         // ponytail: filter level via whereIn; upgrade to taxonomy group when nested levels exist.
@@ -167,6 +168,43 @@ class SurveyReportAnalytics
         }
 
         return $query;
+    }
+
+    /**
+     * Skema diambil dari jawaban responden (hasil impor); bila tidak dijawab, dari Skema Ujian jadwalnya.
+     *
+     * @param  list<string>  $skemas
+     */
+    private function applySkemaFilter(Builder $query, array $skemas): void
+    {
+        $schemeCodes = AssessmentSession::query()
+            ->whereNotNull('exam_scheme')
+            ->distinct()
+            ->pluck('exam_scheme')
+            ->filter(fn (string $code): bool => in_array(ExamScheme::labelFor($code), $skemas, true))
+            ->values()
+            ->all();
+        $inSchedule = fn (Builder $session): Builder => $session->whereIn('exam_scheme', $schemeCodes);
+
+        if (! $this->usesAnsweredSkema()) {
+            $query->whereHas('assessmentSession', $inSchedule);
+
+            return;
+        }
+
+        $query->where(fn (Builder $scoped) => $scoped
+            ->whereIn('metadata->execution_type', $skemas)
+            ->orWhere(fn (Builder $unanswered) => $unanswered
+                ->where(fn (Builder $answer) => $answer->whereNull('metadata->execution_type')->orWhere('metadata->execution_type', ''))
+                ->whereHas('assessmentSession', $inSchedule)));
+    }
+
+    /**
+     * Hanya kuesioner Non Level 1 yang menanyakan skema; pada level lain kolom itu berisi nama pelaksana.
+     */
+    private function usesAnsweredSkema(): bool
+    {
+        return in_array((string) ($this->filters['level_code'] ?? ''), ['', NonLevelOneClusterCatalog::LEVEL_CODE], true);
     }
 
     /**
@@ -215,7 +253,7 @@ class SurveyReportAnalytics
     }
 
     /**
-     * Skema Uji Kompetensi (Non Level 1) yang tersedia untuk filter laporan.
+     * Skema ujian yang tersedia untuk filter laporan.
      *
      * @return list<string>
      */
@@ -225,9 +263,16 @@ class SurveyReportAnalytics
         unset($filters['skema']);
 
         return (new self($this->audience, $filters))->submissionQuery()
-            ->whereNotNull('metadata')
-            ->pluck('metadata')
-            ->map(fn (mixed $metadata): string => trim((string) (is_array($metadata) ? ($metadata['execution_type'] ?? '') : '')))
+            ->with('assessmentSession:id,exam_scheme')
+            ->get(['id', 'metadata', 'assessment_session_id'])
+            ->map(function (SurveySubmission $submission): string {
+                $answered = $this->usesAnsweredSkema() && is_array($submission->metadata)
+                    ? trim((string) ($submission->metadata['execution_type'] ?? ''))
+                    : '';
+                $scheduled = $submission->assessmentSession?->exam_scheme;
+
+                return $answered === '' && filled($scheduled) ? ExamScheme::labelFor($scheduled) : $answered;
+            })
             ->filter()
             ->unique()
             ->sort()
@@ -612,7 +657,7 @@ class SurveyReportAnalytics
      */
     private function buildClusterSections(array $questionStats, Builder $base): array
     {
-        [$scheme, $scope] = $this->resolveClusterScheme();
+        [$scheme, $scope] = $this->resolveClusterScheme($questionStats);
         if ($scheme === null || $questionStats === []) {
             return ['section', [], null, [], null];
         }
@@ -640,19 +685,22 @@ class SurveyReportAnalytics
      */
     public function clusterSummary(): array
     {
-        [$scheme, $scope] = $this->resolveClusterScheme();
+        $base = $this->submissionQuery();
+        $questionStats = ($this->filters['level_code'] ?? '') !== ''
+            ? $this->collectQuestionStats((clone $base)->select('survey_submissions.id'))
+            : null;
+        [$scheme, $scope] = $this->resolveClusterScheme($questionStats ?? []);
         if ($scheme === null) {
             return ['scheme_code' => null, 'responses' => 0, 'sections' => []];
         }
 
-        $base = $this->submissionQuery();
         if ($scope === self::CLUSTER_SCOPE_DEFAULT && $scheme->questionnaire_level_id !== null) {
             $base = $this->scopeToSchemeLevel($base, $scheme);
         }
 
         $responses = (clone $base)->count();
         $sections = $responses > 0
-            ? $this->clusterSectionsForScheme($scheme, $this->collectQuestionStats((clone $base)->select('survey_submissions.id')))[0]
+            ? $this->clusterSectionsForScheme($scheme, $questionStats ?? $this->collectQuestionStats((clone $base)->select('survey_submissions.id')))[0]
             : [];
 
         return ['scheme_code' => $scheme->code, 'responses' => $responses, 'sections' => $sections];
@@ -673,19 +721,48 @@ class SurveyReportAnalytics
     }
 
     /**
+     * Skema untuk laporan yang dikunci ke satu level: skema yang dipakai template responden, yaitu yang
+     * paling banyak memuat pertanyaan terjawab. Bila sama atau belum ada, didahulukan skema level ini,
+     * lalu skema untuk semua kuesioner.
+     *
+     * @param  array<int, array<string, mixed>>  $questionStats
+     */
+    private function clusterSchemeForLevel(string $levelCode, array $questionStats): ?SurveyClusterScheme
+    {
+        $priority = fn (SurveyClusterScheme $scheme): int => match (true) {
+            $scheme->level?->code === $levelCode => 0,
+            $scheme->questionnaire_level_id === null => 1,
+            default => 2,
+        };
+        $schemes = SurveyClusterScheme::query()
+            ->active()
+            ->forAudience($this->audience)
+            ->with(['level', 'clusters'])
+            ->orderBy('id')
+            ->get()
+            ->sortBy($priority)
+            ->values();
+        $questionsPerCluster = array_count_values(array_filter(array_column($questionStats, 'cluster_id')));
+        $usage = $schemes->map(fn (SurveyClusterScheme $scheme): int => (int) $scheme->clusters->sum(
+            fn (SurveyCluster $cluster): int => $questionsPerCluster[$cluster->id] ?? 0,
+        ));
+
+        if ((int) $usage->max() > 0) {
+            return $schemes[$usage->search($usage->max(), true)];
+        }
+
+        return $schemes->first(fn (SurveyClusterScheme $scheme): bool => $priority($scheme) < 2);
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $questionStats
      * @return array{0: SurveyClusterScheme|null, 1: string|null}
      */
-    private function resolveClusterScheme(): array
+    private function resolveClusterScheme(array $questionStats = []): array
     {
         $levelCode = (string) ($this->filters['level_code'] ?? '');
         if ($levelCode !== '') {
-            $scheme = SurveyClusterScheme::query()
-                ->active()
-                ->forAudience($this->audience)
-                ->whereHas('level', fn (Builder $level) => $level->where('code', $levelCode))
-                ->with(['level', 'clusters'])
-                ->orderBy('id')
-                ->first();
+            $scheme = $this->clusterSchemeForLevel($levelCode, $questionStats);
 
             return [$scheme, $scheme ? self::CLUSTER_SCOPE_FILTERED : null];
         }
@@ -740,7 +817,7 @@ class SurveyReportAnalytics
             ? "Filter level belum dipilih: kluster dihitung dari data pelaksanaan {$scheme->level->name} (termasuk data tanpa level)."
             : null;
         $meta['unclustered_note'] = $this->unclusteredQuestionCount > 0
-            ? "{$this->unclusteredQuestionCount} pertanyaan pilihan/skala belum masuk kluster skema \"{$scheme->name}\" sehingga tidak ikut dihitung. Atur kluster di editor template."
+            ? "{$this->unclusteredQuestionCount} pertanyaan pilihan/skala belum masuk kluster \"{$scheme->name}\" sehingga tidak ikut dihitung. Atur kluster di editor template."
             : null;
 
         return $meta;

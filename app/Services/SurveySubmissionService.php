@@ -16,6 +16,7 @@ use App\Models\SurveyQuestion;
 use App\Models\SurveySubmission;
 use App\Models\SurveySubmissionIssue;
 use App\Models\User;
+use App\Support\ConditionalQuestion;
 use App\Support\OtherChoiceAnswer;
 use App\Support\RespondentType;
 use Illuminate\Http\Request;
@@ -281,6 +282,8 @@ class SurveySubmissionService
         $activeQuestions = $version->sections
             ->flatMap(fn ($section) => $section->questions->where('is_active', true)->sortBy('sort_order'))
             ->values();
+        // Pertanyaan bersyarat yang tidak tampil bagi responden ini tidak divalidasi dan tidak disimpan.
+        $activeQuestions = ConditionalQuestion::visible($activeQuestions, (array) $request->input('answers', []));
 
         foreach ($activeQuestions as $question) {
             $key = "answers.{$question->id}";

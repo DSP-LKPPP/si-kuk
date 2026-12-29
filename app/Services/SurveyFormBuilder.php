@@ -65,7 +65,7 @@ class SurveyFormBuilder
                         'label' => self::cleanRichText((string) $question->label),
                         'type' => $question->type,
                         'help_text' => self::cleanRichText((string) ($question->help_text ?? '')),
-                        'config' => $question->config ?? [],
+                        'config' => self::withEditableGrid($question->config ?? []),
                         'cluster_id' => $question->survey_cluster_id ? (int) $question->survey_cluster_id : null,
                         'is_required' => $question->is_required,
                         'options' => $question->options
@@ -1017,6 +1017,49 @@ class SurveyFormBuilder
         return $prefix.'-'.Str::upper(Str::random(12));
     }
 
+    /**
+     * Editor template menulis baris/kolom kisi sebagai teks (satu per baris), sedangkan portal, validasi,
+     * dan laporan membaca daftar grid_rows/grid_columns. Teks dari editor diubah menjadi daftar itu.
+     *
+     * @param  array<string, mixed>  $config
+     * @return array<string, mixed>
+     */
+    private static function withStoredGrid(array $config): array
+    {
+        foreach (['grid_rows', 'grid_columns'] as $gridKey) {
+            $labels = array_values(array_filter(
+                array_map('trim', preg_split('/\r\n|\r|\n/', (string) ($config[$gridKey.'_text'] ?? '')) ?: []),
+                static fn (string $label): bool => $label !== '',
+            ));
+            unset($config[$gridKey.'_text']);
+            if ($labels !== []) {
+                $config[$gridKey] = array_map(static fn (string $label): array => ['label' => $label], $labels);
+            }
+        }
+
+        return $config;
+    }
+
+    /**
+     * Kebalikan withStoredGrid(): baris/kolom kisi sebagai teks agar terisi di editor template.
+     *
+     * @param  array<string, mixed>  $config
+     * @return array<string, mixed>
+     */
+    private static function withEditableGrid(array $config): array
+    {
+        foreach (['grid_rows', 'grid_columns'] as $gridKey) {
+            if (is_array($config[$gridKey] ?? null)) {
+                $config[$gridKey.'_text'] = implode("\n", array_map(
+                    static fn (mixed $item): string => trim((string) (is_array($item) ? ($item['label'] ?? '') : $item)),
+                    $config[$gridKey],
+                ));
+            }
+        }
+
+        return $config;
+    }
+
     private static function cleanConfig(mixed $config): array
     {
         if (! is_array($config)) {
@@ -1024,7 +1067,7 @@ class SurveyFormBuilder
         }
 
         $clean = [];
-        foreach ($config as $key => $value) {
+        foreach (self::withStoredGrid($config) as $key => $value) {
             if (is_string($key) && str_starts_with($key, '_ui_')) {
                 continue;
             }

@@ -66,34 +66,18 @@
                             x-transition
                             class="mt-2 grid gap-1.5 rounded-xl border border-white/10 bg-slate-950/90 p-2 shadow-lg backdrop-blur-md sm:min-w-64"
                         >
-                            @foreach([
-                                'Laporan Level 1' => [
-                                    [\App\Filament\Pages\ParticipantSurveyReport::class, 'Peserta', 'heroicon-o-user-group', 'text-blue-300'],
-                                    [\App\Filament\Pages\SupervisorSurveyReport::class, 'Pengawas', 'heroicon-o-eye', 'text-emerald-300'],
-                                    [\App\Filament\Pages\OrganizerSurveyReport::class, 'PUK / Penyelenggara', 'heroicon-o-building-office', 'text-purple-300'],
-                                ],
-                                'Laporan Non Level 1' => [
-                                    [\App\Filament\Pages\NonLevelOneParticipantSurveyReport::class, 'Peserta', 'heroicon-o-user-group', 'text-blue-300'],
-                                    [\App\Filament\Pages\AssessorSurveyReport::class, 'Asesor', 'heroicon-o-academic-cap', 'text-amber-300'],
-                                    [\App\Filament\Pages\NonLevelOneSupervisorSurveyReport::class, 'Pengawas', 'heroicon-o-eye', 'text-emerald-300'],
-                                    [\App\Filament\Pages\NonLevelOneOrganizerSurveyReport::class, 'PUK / Penyelenggara', 'heroicon-o-building-office', 'text-purple-300'],
-                                    [\App\Filament\Pages\ServiceTeamSurveyReport::class, 'Tim Layanan', 'heroicon-o-lifebuoy', 'text-rose-300'],
-                                ],
-                            ] as $groupLabel => $reports)
-                                @php($reports = array_filter($reports, fn (array $report): bool => $report[0]::canAccess()))
-                                @if($reports !== [])
-                                    <span class="px-3 pt-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">{{ $groupLabel }}</span>
-                                    @foreach($reports as [$reportPage, $reportLabel, $reportIcon, $reportColor])
-                                        <a
-                                            href="{{ $reportPage::getUrl() }}"
-                                            @click="analyticsMenuOpen = false"
-                                            class="flex items-center gap-2.5 rounded-lg px-3 py-1.5 text-left text-xs font-semibold text-white/90 transition hover:bg-white/10 focus:bg-white/10 focus:outline-none"
-                                        >
-                                            <x-filament::icon :icon="$reportIcon" class="h-4 w-4 shrink-0 {{ $reportColor }}" />
-                                            <span>{{ $reportLabel }}</span>
-                                        </a>
-                                    @endforeach
-                                @endif
+                            @foreach($reportTabs as $levelCode => $reportTab)
+                                <span class="px-3 pt-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Laporan {{ $reportTab['label'] }}</span>
+                                @foreach(array_keys($reportTab['audiences']) as $reportAudience)
+                                    <a
+                                        href="{{ \App\Filament\Pages\QuestionnaireReport::getUrl(['kuesioner' => $levelCode, 'pengisi' => $reportAudience]) }}"
+                                        @click="analyticsMenuOpen = false"
+                                        class="flex items-center gap-2.5 rounded-lg px-3 py-1.5 text-left text-xs font-semibold text-white/90 transition hover:bg-white/10 focus:bg-white/10 focus:outline-none"
+                                    >
+                                        <x-filament::icon :icon="\App\Filament\Pages\QuestionnaireReport::AUDIENCE_ICONS[$reportAudience]" class="h-4 w-4 shrink-0 text-indigo-300" />
+                                        <span>{{ \App\Support\RespondentType::label($reportAudience) }}</span>
+                                    </a>
+                                @endforeach
                             @endforeach
                         </div>
                     </div>
@@ -207,7 +191,7 @@
                                 <h3 class="text-sm font-bold text-slate-900 dark:text-white">Pelaksana Uji Kompetensi Terbesar</h3>
                                 <p class="text-xs text-slate-500 dark:text-slate-400">Lembaga dengan kontribusi responden terbanyak</p>
                             </div>
-                            <a href="{{ route('filament.admin.pages.organizer-survey-report') }}" class="text-xs font-semibold text-indigo-600 hover:underline dark:text-indigo-400">
+                            <a href="{{ \App\Filament\Pages\QuestionnaireReport::getUrl(['pengisi' => 'pelaksana']) }}" class="text-xs font-semibold text-indigo-600 hover:underline dark:text-indigo-400">
                                 Selengkapnya
                             </a>
                         </div>

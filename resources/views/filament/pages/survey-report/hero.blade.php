@@ -6,7 +6,7 @@
         <div class="report-context">
             <span title="Jenis kuesioner"><strong>Jenis:</strong> Kuesioner Uji Kompetensi</span>
             <span title="Mode: {{ $this->getModeLabel() }}"><strong>Mode:</strong> {{ $this->getModeLabel() }}</span>
-            <span title="Level: {{ $this->getLevelLabel() }}"><strong>Level:</strong> {{ $this->getLevelLabel() }}</span>
+            <span title="Level: {{ $this->getLevelLabel() }}"><strong>Level:</strong> {{ $this->reportLevelShortName }}</span>
             <span title="Program: {{ $this->getProgramLabel() }}"><strong>Program:</strong> {{ $this->getProgramLabel() }}</span>
             <span title="Periode: {{ $this->getPeriodLabel() }}"><strong>Periode:</strong> {{ $this->getPeriodLabel() }}</span>
         </div>

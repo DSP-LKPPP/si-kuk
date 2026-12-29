@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Filament\Pages\Dashboard;
+use App\Filament\Pages\QuestionnaireReport;
 use App\Models\AssessmentSession;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -55,12 +56,12 @@ test('dasbor menampilkan pilihan analisis untuk peserta pengawas dan penyelengga
         ->assertSee('Lihat Analitik')
         ->assertSee('Laporan Level 1')
         ->assertSee('Laporan Non Level 1')
-        ->assertSee(route('filament.admin.pages.assessor-survey-report'), false)
-        ->assertSee(route('filament.admin.pages.service-team-survey-report'), false)
-        ->assertSee(route('filament.admin.pages.non-level-one-participant-survey-report'), false)
-        ->assertSee(route('filament.admin.pages.participant-survey-report'), false)
-        ->assertSee(route('filament.admin.pages.supervisor-survey-report'), false)
-        ->assertSee(route('filament.admin.pages.organizer-survey-report'), false);
+        ->assertSee(e(QuestionnaireReport::getUrl(['kuesioner' => 'non_level_1', 'pengisi' => 'asesor'])), false)
+        ->assertSee(e(QuestionnaireReport::getUrl(['kuesioner' => 'non_level_1', 'pengisi' => 'tim_layanan'])), false)
+        ->assertSee(e(QuestionnaireReport::getUrl(['kuesioner' => 'non_level_1', 'pengisi' => 'peserta'])), false)
+        ->assertSee(e(QuestionnaireReport::getUrl(['kuesioner' => 'level_1', 'pengisi' => 'peserta'])), false)
+        ->assertSee(e(QuestionnaireReport::getUrl(['kuesioner' => 'level_1', 'pengisi' => 'pengawas'])), false)
+        ->assertSee(e(QuestionnaireReport::getUrl(['kuesioner' => 'level_1', 'pengisi' => 'pelaksana'])), false);
 });
 
 test('pimpinan dapat melihat dasbor dengan tampilan ringkasan eksekutif dan evaluasi strategis', function (): void {

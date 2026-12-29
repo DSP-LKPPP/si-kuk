@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Filament\Pages\QuestionnaireReport;
 use App\Http\Controllers\AdminSurveyFormController;
 use App\Http\Controllers\LegalController;
 use App\Http\Controllers\PasswordResetController;
@@ -15,6 +16,8 @@ use App\Http\Middleware\EnsureTermsAccepted;
 use App\Models\SurveyImportBatch;
 use App\Services\SurveyResultImportService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [PortalHomeController::class, 'index'])->middleware(EnsureTermsAccepted::class)->name('home');
@@ -57,6 +60,23 @@ Route::middleware(['auth', EnsureTermsAccepted::class])->group(function (): void
 });
 
 Route::middleware(['auth', EnsureAdminPanelAccess::class])->prefix('admin')->group(function (): void {
+    // Alamat laporan lama (satu halaman per level dan pengisi) dialihkan ke tab Hasil Kuesioner.
+    foreach ([
+        'participant-survey-report' => ['level_1', 'peserta'],
+        'supervisor-survey-report' => ['level_1', 'pengawas'],
+        'organizer-survey-report' => ['level_1', 'pelaksana'],
+        'non-level-one-participant-survey-report' => ['non_level_1', 'peserta'],
+        'assessor-survey-report' => ['non_level_1', 'asesor'],
+        'non-level-one-supervisor-survey-report' => ['non_level_1', 'pengawas'],
+        'non-level-one-organizer-survey-report' => ['non_level_1', 'pelaksana'],
+        'service-team-survey-report' => ['non_level_1', 'tim_layanan'],
+    ] as $oldPath => [$levelCode, $audience]) {
+        Route::get($oldPath, fn (Request $request): RedirectResponse => redirect()->to(QuestionnaireReport::getUrl(
+            [...$request->query(), 'kuesioner' => $levelCode, 'pengisi' => $audience],
+            panel: 'admin',
+        )));
+    }
+
     Route::post('/survey-forms/custom-store', [AdminSurveyFormController::class, 'store'])->name('admin.survey-forms.store');
     Route::put('/survey-forms/{surveyForm}/custom-update', [AdminSurveyFormController::class, 'update'])->name('admin.survey-forms.update');
 

@@ -49,8 +49,6 @@ class AdminPanelProvider extends PanelProvider
             ])
             ->navigationGroups([
                 'Ringkasan',
-                'Laporan Level 1',
-                'Laporan Non Level 1',
                 'Ujian',
                 'Hasil & Distribusi',
                 'Kuesioner',

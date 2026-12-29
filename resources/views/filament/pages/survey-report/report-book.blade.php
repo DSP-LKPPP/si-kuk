@@ -19,7 +19,7 @@
             'mode' => $this->getModeLabel(),
             'level' => $this->getLevelLabel(),
             'program' => $this->getProgramLabel(),
-            'skema' => $this->isNonLevelOneReport() ? $this->getSkemaLabel() : null,
+            'skema' => $this->hasSkemaFilter() ? $this->getSkemaLabel() : null,
             'isNonLevelOne' => $this->isNonLevelOneReport(),
             'generatedAt' => now()->translatedFormat('d F Y'),
             'generatedMonth' => now()->translatedFormat('F Y'),

@@ -37,7 +37,9 @@
         </div>
     </div>
 
-    <form method="GET" action="{{ url()->current() }}" class="report-download-form" data-report-download-form>
+    <form method="GET" action="{{ $this::getUrl() }}" class="report-download-form" data-report-download-form>
+        <input type="hidden" name="kuesioner" value="{{ $this->reportLevel }}" />
+        <input type="hidden" name="pengisi" value="{{ $this->reportAudience }}" />
         <input type="hidden" name="mode" value="{{ $mode }}" />
         @foreach($skemas as $skema)
             <input type="hidden" name="skema[]" value="{{ $skema }}" />

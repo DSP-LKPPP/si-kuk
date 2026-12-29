@@ -62,6 +62,7 @@
                             </div>
                         </div>
                     @endif
+                    @php($questionLabelsByCode = collect($sections)->flatMap(fn ($section) => $section['questions'] ?? [])->pluck('label', 'code'))
                     @foreach($sections as $si=>$section)
                         <section class="kv-sec">
                             <div class="kv-sec-head">
@@ -78,6 +79,9 @@
                                     <div>
                                         <h3>{{ $qi+1 }}. {!! \App\Services\SurveyFormBuilder::cleanRichText((string) $q['label']) !!}</h3>
                                         @if($q['help_text'])<p>{!! \App\Services\SurveyFormBuilder::cleanRichText((string) $q['help_text']) !!}</p>@endif
+                                        @if(filled($conditionLabel = $questionLabelsByCode[$q['config'][\App\Support\ConditionalQuestion::CONFIG_QUESTION] ?? ''] ?? null))
+                                            <p>Hanya tampil bila “{{ \App\Services\SurveyFormBuilder::plainText((string) $conditionLabel) }}” dijawab “{{ $q['config'][\App\Support\ConditionalQuestion::CONFIG_ANSWER] ?? '' }}”.</p>
+                                        @endif
                                         @if(!empty($q['options']))
                                             <div class="kv-options">@foreach($q['options'] as $option)<span class="kv-option">{{ $option['label'] }}</span>@endforeach</div>
                                         @endif

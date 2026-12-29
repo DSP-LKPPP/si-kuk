@@ -32,6 +32,8 @@ trait BuildsSurveyReport
 
     public string $reportLevelName = '';
 
+    public string $reportLevelShortName = '';
+
     /** @var list<string> */
     public array $levelIds = [];
 
@@ -63,33 +65,14 @@ trait BuildsSurveyReport
     /**
      * Kode level kuesioner (Google Form) laporan ini, mis. level_1 atau non_level_1.
      */
-    abstract protected static function reportLevelCode(): string;
-
-    /**
-     * Operator berlingkup level hanya membuka laporan level yang diizinkan (tanpa daftar level = semua).
-     */
-    public static function canAccess(): bool
-    {
-        $user = auth()->user();
-        if ($user === null) {
-            return false;
-        }
-        if (! $user->isLevelScopedOperator()) {
-            return true;
-        }
-
-        $allowedLevels = $user->allowedQuestionnaireLevelIds();
-        $levelId = QuestionnaireLevel::query()->where('code', static::reportLevelCode())->value('id');
-
-        return $allowedLevels === [] || in_array((int) $levelId, $allowedLevels, true);
-    }
+    abstract protected function reportLevelCode(): string;
 
     public function isNonLevelOneReport(): bool
     {
-        return static::reportLevelCode() === NonLevelOneClusterCatalog::LEVEL_CODE;
+        return $this->reportLevelCode() === NonLevelOneClusterCatalog::LEVEL_CODE;
     }
 
-    public function mount(): void
+    protected function mountReportFilters(): void
     {
         $user = auth()->user();
         $isScoped = $user?->isLevelScopedOperator() ?? false;
@@ -97,8 +80,10 @@ trait BuildsSurveyReport
         $mode = (string) request()->query('mode', 'all');
         $this->mode = $isScoped ? 'all' : (array_key_exists($mode, $this->modeOptions()) ? $mode : 'all');
 
-        // Level tidak dipilih di laporan: setiap halaman laporan sudah satu level (satu Google Form).
-        $this->reportLevelName = (string) (QuestionnaireLevel::query()->where('code', static::reportLevelCode())->value('name') ?? '');
+        // Level tidak dipilih di filter: setiap tab laporan sudah satu level (satu Google Form).
+        $level = QuestionnaireLevel::query()->where('code', $this->reportLevelCode())->first();
+        $this->reportLevelName = (string) $level?->name;
+        $this->reportLevelShortName = (string) $level?->shortName();
         $this->levelIds = [];
         $this->levelId = 'all';
 
@@ -138,11 +123,20 @@ trait BuildsSurveyReport
         }
         $this->programId = count($this->programIds) === 1 ? $this->programIds[0] : (count($this->programIds) > 1 ? implode(',', $this->programIds) : 'all');
 
-        if ($this->isNonLevelOneReport()) {
-            $this->skemaOptions = (new SurveyReportAnalytics($this->audience(), ['mode' => 'all', 'level_code' => static::reportLevelCode()]))->skemaOptions();
+        $skemaOptions = (new SurveyReportAnalytics($this->audience(), ['mode' => 'all', 'level_code' => $this->reportLevelCode()]))->skemaOptions();
+        if ($this->isNonLevelOneReport() || count($skemaOptions) > 1) {
+            $this->skemaOptions = $skemaOptions;
             $rawSkemas = request()->query('skema', []);
             $this->skemas = array_values(array_intersect(array_map('strval', is_array($rawSkemas) ? $rawSkemas : [$rawSkemas]), $this->skemaOptions));
         }
+    }
+
+    /**
+     * Level dengan satu skema saja (mis. Level 1) tidak perlu filter skema.
+     */
+    public function hasSkemaFilter(): bool
+    {
+        return $this->isNonLevelOneReport() || $this->skemaOptions !== [];
     }
 
     /**
@@ -152,7 +146,7 @@ trait BuildsSurveyReport
      */
     private function reportSessionQuery(): Builder
     {
-        $levelCode = static::reportLevelCode();
+        $levelCode = $this->reportLevelCode();
 
         return AssessmentSession::query()->where(fn (Builder $query) => $query
             ->whereHas('questionnaireLevel', fn (Builder $level) => $level->where('code', $levelCode))
@@ -170,7 +164,7 @@ trait BuildsSurveyReport
     {
         return [
             'mode' => $mode,
-            'level_code' => static::reportLevelCode(),
+            'level_code' => $this->reportLevelCode(),
             'levels' => [],
             'level' => 'all',
             'programs' => $programIds,
@@ -195,6 +189,8 @@ trait BuildsSurveyReport
                 $this->reportFilters($this->mode, $this->programIds, $this->skemas, $from, $to, $this->period),
             ))->build(),
             'audience' => $this->audience(),
+            'reportTabs' => $reportTabs = static::reportTabs(),
+            'tabResponses' => $reportTabs[$this->reportLevelCode()]['audiences'][$this->audience()] ?? 0,
             'isNonLevelOneReport' => $this->isNonLevelOneReport(),
             'audienceLabel' => RespondentType::label($this->audience()),
         ];

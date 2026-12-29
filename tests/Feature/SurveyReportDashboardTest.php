@@ -2,9 +2,7 @@
 
 declare(strict_types=1);
 
-use App\Filament\Pages\OrganizerSurveyReport;
-use App\Filament\Pages\ParticipantSurveyReport;
-use App\Filament\Pages\SupervisorSurveyReport;
+use App\Filament\Pages\QuestionnaireReport;
 use App\Models\AssessmentSession;
 use App\Models\QuestionnaireLevel;
 use App\Models\QuestionnaireType;
@@ -111,12 +109,13 @@ test('participant, supervisor, and organizer report pages render the highcharts 
     $admin = User::create(['name' => 'Admin', 'email' => 'admin.report@example.com', 'password' => 'Password123!', 'account_status' => 'approved', 'approved_at' => now()]);
 
     foreach ([
-        [ParticipantSurveyReport::class, 'Hasil Kuesioner Peserta'],
-        [SupervisorSurveyReport::class, 'Hasil Kuesioner Pengawas'],
-        [OrganizerSurveyReport::class, 'Hasil Kuesioner Penyelenggara'],
-    ] as [$page, $heading]) {
+        ['peserta', 'Hasil Kuesioner Peserta'],
+        ['pengawas', 'Hasil Kuesioner Pengawas'],
+        ['pelaksana', 'Hasil Kuesioner Penyelenggara'],
+    ] as [$audience, $heading]) {
         Livewire::actingAs($admin)
-            ->test($page)
+            ->withQueryParams(['kuesioner' => 'level_1', 'pengisi' => $audience])
+            ->test(QuestionnaireReport::class)
             ->assertOk()
             ->assertSee($heading)
             ->assertSee('Kesiapan TUK')
@@ -158,7 +157,7 @@ test('old imported submissions appear by default and period filter uses the asse
     Gate::before(fn (): bool => true);
     $admin = User::create(['name' => 'Admin', 'email' => 'admin.old@example.com', 'password' => 'Password123!', 'account_status' => 'approved', 'approved_at' => now()]);
 
-    Livewire::actingAs($admin)->test(OrganizerSurveyReport::class)
+    Livewire::actingAs($admin)->withQueryParams(['kuesioner' => 'level_1', 'pengisi' => 'pelaksana'])->test(QuestionnaireReport::class)
         ->assertSee('Kesiapan TUK')
         ->assertDontSee('Belum ada hasil untuk filter ini');
 
@@ -233,8 +232,8 @@ test('calendar quarter and year reports filter event dates and group trends by m
         'approved_at' => now(),
     ]);
     $quarterPage = Livewire::actingAs($admin)
-        ->withQueryParams(['period' => 'quarter', 'year' => '2026', 'quarter' => '1'])
-        ->test(OrganizerSurveyReport::class)
+        ->withQueryParams(['kuesioner' => 'level_1', 'pengisi' => 'pelaksana', 'period' => 'quarter', 'year' => '2026', 'quarter' => '1'])
+        ->test(QuestionnaireReport::class)
         ->assertOk()
         ->assertSet('period', 'quarter')
         ->assertSet('year', 2026)
@@ -242,8 +241,8 @@ test('calendar quarter and year reports filter event dates and group trends by m
         ->assertSee('TW 1 2026')
         ->assertSee('Unduh Buku Laporan TW 1 2026 (PDF)');
     $yearPage = Livewire::actingAs($admin)
-        ->withQueryParams(['period' => 'year', 'year' => '2026'])
-        ->test(OrganizerSurveyReport::class)
+        ->withQueryParams(['kuesioner' => 'level_1', 'pengisi' => 'pelaksana', 'period' => 'year', 'year' => '2026'])
+        ->test(QuestionnaireReport::class)
         ->assertOk()
         ->assertSet('period', 'year')
         ->assertSet('year', 2026)
@@ -287,8 +286,8 @@ test('annual report in the running year combines TW 1 through the current quarte
     $this->travelTo(Carbon::parse('2026-06-15'));
 
     $page = Livewire::actingAs($admin)
-        ->withQueryParams(['period' => 'year', 'year' => '2026'])
-        ->test(OrganizerSurveyReport::class)
+        ->withQueryParams(['kuesioner' => 'level_1', 'pengisi' => 'pelaksana', 'period' => 'year', 'year' => '2026'])
+        ->test(QuestionnaireReport::class)
         ->assertOk()
         ->assertSee('Tahunan 2026 (TW 1–TW 2)')
         ->assertSee('Unduh Buku Laporan Tahunan 2026 (PDF)');
@@ -302,8 +301,8 @@ test('annual report in the running year combines TW 1 through the current quarte
     $this->travelTo(Carbon::parse('2027-01-10'));
 
     Livewire::actingAs($admin)
-        ->withQueryParams(['period' => 'year', 'year' => '2026'])
-        ->test(OrganizerSurveyReport::class)
+        ->withQueryParams(['kuesioner' => 'level_1', 'pengisi' => 'pelaksana', 'period' => 'year', 'year' => '2026'])
+        ->test(QuestionnaireReport::class)
         ->assertSee('Tahunan 2026 (TW 1–TW 4)');
 });
 
@@ -371,11 +370,11 @@ test('multi-select filter aggregates programs while each report page stays on it
     $admin = User::create(['name' => 'Admin Multi', 'email' => 'admin.multi@example.com', 'password' => 'Password123!', 'account_status' => 'approved', 'approved_at' => now()]);
 
     Livewire::actingAs($admin)
-        ->withQueryParams([
+        ->withQueryParams(['kuesioner' => 'level_1', 'pengisi' => 'peserta',
             'levels' => [(string) $level2->id],
             'programs' => [(string) $sessionA->id, (string) $sessionB->id, (string) $sessionC->id],
         ])
-        ->test(ParticipantSurveyReport::class)
+        ->test(QuestionnaireReport::class)
         ->assertOk()
         ->assertSee($level1->name)
         ->assertSet('programIds', [(string) $sessionA->id, (string) $sessionC->id])
@@ -398,7 +397,7 @@ test('organizer survey report in no_topbar layout preserves minimized sidebar st
 
     $this->actingAs($admin);
 
-    Livewire::test(OrganizerSurveyReport::class)
+    Livewire::withQueryParams(['kuesioner' => 'level_1', 'pengisi' => 'pelaksana'])->test(QuestionnaireReport::class)
         ->assertOk()
         ->assertSee('Hasil Kuesioner Penyelenggara')
         ->assertSee('Level kuesioner')
@@ -472,10 +471,10 @@ test('fullscreen chart advanced filter returns isolated report dataset without m
         'approved_at' => now(),
     ]);
 
-    $component = Livewire::actingAs($admin)->test(OrganizerSurveyReport::class);
+    $component = Livewire::actingAs($admin)->withQueryParams(['kuesioner' => 'level_1', 'pengisi' => 'pelaksana'])->test(QuestionnaireReport::class);
     $component->assertSet('mode', 'all');
 
-    /** @var OrganizerSurveyReport $instance */
+    /** @var QuestionnaireReport $instance */
     $instance = $component->instance();
     $filtered = $instance->filterFullscreenChartData([
         'mode' => 'online',
@@ -562,7 +561,7 @@ test('organizer report provides execution locations drilldown data and renders u
     ]);
 
     Livewire::actingAs($admin)
-        ->test(OrganizerSurveyReport::class)
+        ->withQueryParams(['kuesioner' => 'level_1', 'pengisi' => 'pelaksana'])->test(QuestionnaireReport::class)
         ->assertOk()
         ->assertSee('report-drilldown-panel', false)
         ->assertSee('rp-bd-exec-back-btn', false)
@@ -687,7 +686,7 @@ test('organizer report for level 1 groups scale questions into PUK clusters like
     $admin = User::create(['name' => 'Admin PUK', 'email' => 'admin.puk@example.com', 'password' => 'Password123!', 'account_status' => 'approved', 'approved_at' => now()]);
 
     Livewire::actingAs($admin)
-        ->test(OrganizerSurveyReport::class)
+        ->withQueryParams(['kuesioner' => 'level_1', 'pengisi' => 'pelaksana'])->test(QuestionnaireReport::class)
         ->assertOk()
         ->assertSee('KLUSTER PUK LEVEL 1')
         ->assertSee('FORMAT REKAP EXCEL PUK')

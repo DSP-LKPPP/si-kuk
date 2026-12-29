@@ -185,6 +185,7 @@
         .step-list::-webkit-scrollbar{width:4px}
         .step-list::-webkit-scrollbar-thumb{background:#d0dbea;border-radius:4px}
         .step-group{flex:none;position:relative}
+        .step-group[hidden],.step-item[hidden]{display:none}
         .step-head{
             display:flex;align-items:center;gap:8px;width:100%;padding:7px 9px;border:0;
             border-radius:9px;background:transparent;color:var(--ink);font:inherit;text-align:left;
@@ -994,7 +995,10 @@
                 </section>
 
                 {{-- HALAMAN PERTANYAAN: 1 PERTANYAAN PER HALAMAN AGAR FOKUS --}}
-                @php $questionCounter = 1; @endphp
+                @php
+                    $questionCounter = 1;
+                    $questionConditions = \App\Support\ConditionalQuestion::conditions($sections->flatMap(fn ($section) => $section->questions->where('is_active', true))->values());
+                @endphp
                 @foreach($sections as $sectionIndex => $section)
                     @php
                         $activeQuestions = $section->questions->where('is_active', true)->sortBy('sort_order')->values();
@@ -1021,6 +1025,10 @@
                             data-group-title="{{ $sectionTitle }}"
                             data-label="{{ \Illuminate\Support\Str::limit($qTitleText, 45) }}"
                             data-number="{{ $currentQNo }}"
+                            @isset($questionConditions[$qId])
+                                data-show-if-name="answers[{{ $questionConditions[$qId]['question_id'] }}]"
+                                data-show-if-value="{{ $questionConditions[$qId]['option_id'] }}"
+                            @endisset
                             data-required="{{ $question->is_required ? '1' : '0' }}">
 
                             <div class="section-head">
@@ -1390,6 +1398,26 @@
         let current = 0;
         let submitting = false;
 
+        /* Pertanyaan bersyarat: hanya tampil bila pertanyaan acuannya dijawab dengan pilihan tertentu.
+           Isian halaman yang tidak tampil dinonaktifkan sehingga tidak divalidasi dan tidak terkirim. */
+        const isHidden = (page) => page.dataset.hidden === '1';
+        const syncConditions = () => {
+            pages.filter((page) => page.dataset.showIfName).forEach((page) => {
+                const name = CSS.escape(page.dataset.showIfName);
+                const source = form.querySelector(`input[name="${name}"]:checked,select[name="${name}"]`);
+                const hidden = source?.value !== page.dataset.showIfValue;
+                page.dataset.hidden = hidden ? '1' : '0';
+                page.querySelectorAll('input,select,textarea').forEach((el) => { el.disabled = hidden; });
+            });
+        };
+        const visiblePagesOf = (group) => group.pages.filter((pIdx) => !isHidden(pages[pIdx]));
+        const visibleGroups = () => groups.filter((group) => visiblePagesOf(group).length > 0);
+        const nextVisible = (from, step) => {
+            let index = from + step;
+            while (pages[index] && isHidden(pages[index])) index += step;
+            return index;
+        };
+
         const fieldsOf = (page) => [...page.querySelectorAll('input,select,textarea')]
             .filter((el) => !el.disabled && el.type !== 'hidden' && !el.readOnly);
 
@@ -1455,7 +1483,7 @@
                 `;
 
                 li.querySelector('.step-head').addEventListener('click', () => {
-                    const targetFirstPage = group.pages[0];
+                    const targetFirstPage = visiblePagesOf(group)[0];
                     if (targetFirstPage <= current) {
                         go(targetFirstPage);
                         if (isMobileDrawer) closeDrawer();
@@ -1501,14 +1529,14 @@
            Format: nomor soal dalam bagian tsb (1, 2, 3...).
            Begitu soal terisi -> Otomatis berubah menjadi centang (✓). */
         const renderSectionPager = (groupKey) => {
-            if (activeRenderedGroupKey === groupKey) return;
-            activeRenderedGroupKey = groupKey;
-            numsWrap.innerHTML = '';
-
             const group = groups.find(g => g.key === groupKey);
             if (!group) return;
+            const renderKey = groupKey + ':' + visiblePagesOf(group).join(',');
+            if (activeRenderedGroupKey === renderKey) return;
+            activeRenderedGroupKey = renderKey;
+            numsWrap.innerHTML = '';
 
-            group.pages.forEach((pIdx, idxInGroup) => {
+            visiblePagesOf(group).forEach((pIdx, idxInGroup) => {
                 const page = pages[pIdx];
                 const btn = document.createElement('button');
                 btn.type = 'button';
@@ -1540,7 +1568,7 @@
 
         /* Update Status & Progress Secara Akurat */
         const refresh = () => {
-            const questionPages = pages.filter(p => p.dataset.kind === 'question');
+            const questionPages = pages.filter(p => p.dataset.kind === 'question' && !isHidden(p));
             const totalQuestions = questionPages.length;
             const answeredQuestions = questionPages.filter(isPageAnswered).length;
 
@@ -1572,13 +1600,14 @@
             const activePage = pages[current];
             const activeGroupKey = activePage.dataset.groupKey;
             const currentGroup = groups.find(g => g.key === activeGroupKey);
-            const currentGroupIndex = groups.indexOf(currentGroup);
-            const questionIdxInGroup = currentGroup.pages.indexOf(current) + 1;
+            const currentGroupIndex = visibleGroups().indexOf(currentGroup);
+            const currentGroupPages = visiblePagesOf(currentGroup);
+            const questionIdxInGroup = currentGroupPages.indexOf(current) + 1;
 
             document.getElementById('pageNow').textContent = activePage.dataset.kind === 'question'
-                ? `${questionIdxInGroup} dari ${currentGroup.pages.length} (${activePage.dataset.number ? 'No. ' + activePage.dataset.number : ''})`
-                : `${questionIdxInGroup} dari ${currentGroup.pages.length}`;
-            document.getElementById('pageTotal').textContent = `Bagian ${currentGroupIndex + 1} / ${groups.length}`;
+                ? `${questionIdxInGroup} dari ${currentGroupPages.length} (${activePage.dataset.number ? 'No. ' + activePage.dataset.number : ''})`
+                : `${questionIdxInGroup} dari ${currentGroupPages.length}`;
+            document.getElementById('pageTotal').textContent = `Bagian ${currentGroupIndex + 1} / ${visibleGroups().length}`;
             document.getElementById('pageGroup').textContent = activePage.dataset.groupTitle;
             document.getElementById('pageBar').style.width = (((current + 1) / pages.length) * 100) + '%';
 
@@ -1614,6 +1643,7 @@
                 container.querySelectorAll('.step-group').forEach((li) => {
                     const gKey = li.dataset.groupKey;
                     const group = groups.find(g => g.key === gKey);
+                    li.hidden = visiblePagesOf(group).length === 0;
                     const isActive = group.pages.includes(current);
                     const isGroupFullyAnswered = group.pages.every(pIdx => isPageAnswered(pages[pIdx]));
 
@@ -1624,13 +1654,14 @@
                     if (isGroupFullyAnswered) {
                         badge.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>`;
                     } else {
-                        const gIdx = groups.indexOf(group);
+                        const gIdx = visibleGroups().indexOf(group);
                         badge.textContent = gIdx + 1;
                     }
 
                     const items = li.querySelectorAll('.step-item');
                     items.forEach((item) => {
                         const pIdx = Number(item.dataset.pageIndex);
+                        item.hidden = isHidden(pages[pIdx]);
                         item.classList.toggle('is-current', pIdx === current);
                         item.classList.toggle('is-answered', isPageAnswered(pages[pIdx]));
                     });
@@ -1713,7 +1744,7 @@
         };
 
         prevBtn.addEventListener('click', () => {
-            if (current > 0) go(current - 1);
+            if (current > 0) go(nextVisible(current, -1));
         });
 
         nextBtn.addEventListener('click', () => {
@@ -1722,7 +1753,7 @@
                 return;
             }
             if (validateCurrent()) {
-                go(current + 1);
+                go(nextVisible(current, 1));
             }
         });
 
@@ -1771,6 +1802,7 @@
             const page = target.closest('[data-page]');
             if (!page) return;
             syncOtherFromTarget(target);
+            syncConditions();
             target.classList.remove('is-invalid');
             if (firstInvalid(page) === null && isPageAnswered(page)) {
                 page.classList.remove('has-error');
@@ -1783,7 +1815,7 @@
             if (target.type === 'radio' && !target.dataset.otherToggle && page.dataset.kind === 'question' && current < pages.length - 1) {
                 setTimeout(() => {
                     if (Number(page.dataset.index) === current && validateCurrent()) {
-                        go(current + 1);
+                        go(nextVisible(current, 1));
                     }
                 }, 380);
             }
@@ -1823,6 +1855,7 @@
         });
 
         pages[0].classList.add('is-active');
+        syncConditions();
         refresh();
         if (hasServerErrors) {
             const badIndex = pages.findIndex((p) => firstInvalid(p) !== null);

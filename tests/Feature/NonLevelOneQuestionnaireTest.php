@@ -2,10 +2,7 @@
 
 declare(strict_types=1);
 
-use App\Filament\Pages\NonLevelOneOrganizerSurveyReport;
-use App\Filament\Pages\NonLevelOneParticipantSurveyReport;
-use App\Filament\Pages\ParticipantSurveyReport;
-use App\Filament\Pages\ServiceTeamSurveyReport;
+use App\Filament\Pages\QuestionnaireReport;
 use App\Models\AssessmentSession;
 use App\Models\QuestionnaireLevel;
 use App\Models\SurveyAnswer;
@@ -233,17 +230,13 @@ test('each report page stays on its own Google Form level and filters Non Level 
     $admin->assignRole('admin');
 
     Livewire::actingAs($admin)
-        ->withQueryParams(['skema' => ['PPK Tipe B', 'Skema tidak dikenal']])
-        ->test(NonLevelOneOrganizerSurveyReport::class)
+        ->withQueryParams(['kuesioner' => 'non_level_1', 'pengisi' => 'pelaksana', 'skema' => ['PPK Tipe B', 'Skema tidak dikenal']])
+        ->test(QuestionnaireReport::class)
         ->assertOk()
         ->assertSet('skemaOptions', ['Kenaikan Jenjang Madya JFPPBJ', 'PPK Tipe B'])
         ->assertSet('skemas', ['PPK Tipe B'])
-        ->assertSee('Skema uji kompetensi')
+        ->assertSee('Skema ujian')
         ->assertSee('Lokasi ujian');
-
-    expect(ParticipantSurveyReport::getNavigationGroup())->toBe('Laporan Level 1')
-        ->and(NonLevelOneParticipantSurveyReport::getNavigationGroup())->toBe('Laporan Non Level 1')
-        ->and(ServiceTeamSurveyReport::getNavigationGroup())->toBe('Laporan Non Level 1');
 });
 
 test('IPS PBJ Non Level 1 averages every Google Form aspect and leaves out the assessor self declaration', function (): void {

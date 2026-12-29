@@ -224,6 +224,7 @@ class Dashboard extends BaseDashboard
 
         return [
             'user' => $user,
+            'reportTabs' => QuestionnaireReport::reportTabs(),
             'greeting' => $greeting,
             'currentDateFormatted' => Carbon::now('Asia/Jakarta')->translatedFormat('l, d F Y'),
             'roleBadge' => $roleBadge,

@@ -21,13 +21,15 @@
         $heroText = match ($audience) {
             'pengawas' => 'Ringkasan penilaian pengawas atas kesiapan TUK, ketertiban ujian, dan kehadiran peserta. Bandingkan antar mode, level, program, dan periode.',
             'pelaksana' => 'Ringkasan evaluasi penyelenggara / pelaksana uji kompetensi onsite, termasuk kesiapan sarana, koordinasi, dan kendala yang dilaporkan.',
-            'asesor' => 'Ringkasan penilaian asesor kompetensi (Non Level 1) atas pelaksanaan ujian, sarana & prasarana, Materi Uji Kompetensi, serta self declare asesor.',
-            'tim_layanan' => 'Ringkasan penilaian Tim Layanan LKPP (Non Level 1) atas pendaftaran, pelaksanaan ujian, Materi Uji Kompetensi, asesor, dan pengawas ujian.',
+            'asesor' => 'Ringkasan penilaian asesor kompetensi atas pelaksanaan ujian, sarana & prasarana, Materi Uji Kompetensi, serta self declare asesor.',
+            'tim_layanan' => 'Ringkasan penilaian Tim Layanan LKPP atas pendaftaran, pelaksanaan ujian, Materi Uji Kompetensi, asesor, dan pengawas ujian.',
             default => 'Ringkasan hasil evaluasi peserta Uji Kompetensi PBJP: kepuasan per aspek, profil responden, asal instansi, dan kendala yang dialami.',
         };
     @endphp
 
     <div class="kuk-report space-y-6">
+        @include('filament.pages.survey-report.tabs')
+
         @include('filament.pages.survey-report.hero')
 
         @include('filament.pages.survey-report.download')
@@ -39,9 +41,14 @@
         @if($kpi['responses'] === 0)
             <section class="report-empty">
                 <span class="empty-chart-icon"><x-filament::icon icon="heroicon-o-chart-bar-square" class="h-7 w-7" /></span>
-                <h2>Belum ada hasil untuk filter ini</h2>
-                <p>Coba pilih mode, level, program, atau periode yang berbeda. Grafik akan terisi otomatis ketika ada hasil kuesioner {{ strtolower($audienceLabel) }} berstatus terkirim (termasuk hasil import).</p>
-                <a href="{{ url()->current() }}" class="empty-reset">Tampilkan semua data</a>
+                @if($tabResponses > 0)
+                    <h2>Belum ada hasil untuk filter ini</h2>
+                    <p>Ada {{ number_format($tabResponses, 0, ',', '.') }} respons {{ $audienceLabel }} {{ $this->reportLevelShortName }}, tetapi tidak ada yang cocok dengan filter yang dipilih.</p>
+                    <a href="{{ $this->tabUrl($this->reportLevel, $this->reportAudience, keepPeriod: false) }}" class="empty-reset">Tampilkan semua data</a>
+                @else
+                    <h2>Belum ada respons {{ $audienceLabel }} {{ $this->reportLevelShortName }}</h2>
+                    <p>Grafik terisi otomatis setelah ada kuesioner yang dikirim atau hasil yang diimpor.</p>
+                @endif
             </section>
         @else
             @include('filament.pages.survey-report.charts')
