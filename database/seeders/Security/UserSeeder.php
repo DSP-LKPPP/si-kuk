@@ -104,6 +104,12 @@ class UserSeeder extends Seeder
                 'role' => RoleName::Pelaksana,
             ],
             [
+                'name' => 'Tim Layanan LKPP',
+                'email' => 'tim.layanan@survey.test',
+                'phone' => null,
+                'role' => RoleName::TimLayanan,
+            ],
+            [
                 'name' => 'Pimpinan Level 1',
                 'email' => 'pimpinan@survey.test',
                 'phone' => null,

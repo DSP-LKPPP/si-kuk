@@ -251,7 +251,7 @@
                                             {{ $session->name }}
                                         </div>
                                         <div class="text-[11px] text-slate-400">
-                                            {{ $session->location ?? ($session->delivery_mode === 'online' ? 'Ujian Online' : 'Lokasi Terdaftar') }}
+                                            {{ $session->location ?? $session->tukLabel() }}
                                         </div>
                                     </div>
                                     <span class="inline-flex flex-shrink-0 items-center rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider {{ $session->status === 'completed' ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300' : 'bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300' }}">

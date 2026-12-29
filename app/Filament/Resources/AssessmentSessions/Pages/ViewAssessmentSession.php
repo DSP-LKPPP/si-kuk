@@ -6,6 +6,7 @@ namespace App\Filament\Resources\AssessmentSessions\Pages;
 
 use App\Filament\Resources\AssessmentSessions\AssessmentSessionResource;
 use App\Models\AssessmentSession;
+use App\Support\RespondentType;
 use Filament\Actions\EditAction;
 use Filament\Resources\Pages\ViewRecord;
 
@@ -25,8 +26,9 @@ class ViewAssessmentSession extends ViewRecord
     protected function mutateFormDataBeforeFill(array $data): array
     {
         $data['code'] = AssessmentSession::uniqueCodeFromName($this->record->name, $this->record->getKey());
-        $data['pelaksana_ids'] = $this->record->pelaksana()->pluck('users.id')->all();
-        $data['pengawas_ids'] = $this->record->pengawas()->pluck('users.id')->all();
+        foreach (RespondentType::ASSIGNED_STAFF as $role) {
+            $data[$role.'_ids'] = $this->record->staff($role)->pluck('users.id')->all();
+        }
 
         return $data;
     }

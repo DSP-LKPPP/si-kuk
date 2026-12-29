@@ -155,8 +155,8 @@ test('only open sessions within starts_at and ends_at window can be accessed or 
     ]);
     $expiredSession = createOpenAssessmentSession([
         'name' => 'Sesi Sudah Lewat',
-        'starts_at' => now()->subHours(6),
-        'ends_at' => now()->subMinute(),
+        'starts_at' => now()->subDays(8),
+        'ends_at' => now()->subDays(7)->subMinute(),
     ]);
 
     foreach ([$openSession, $draftSession, $closedSession, $futureSession, $expiredSession] as $rosteredSession) {
@@ -223,6 +223,7 @@ test('peserta added to an onsite session sees it in the portal and can open its 
     ]);
     rosterParticipant($onsiteSession, $participant);
     rosterParticipant($onlineSession, $participant);
+    $onsiteSession->assignStaff('pengawas', [$proctor->id]);
 
     $this->actingAs($participant)
         ->get(route('home', ['tab' => 'survei']))
@@ -454,6 +455,7 @@ test('peserta and pengawas can submit questionnaires with structured attributes,
     ]);
     $pengawas->forceFill(['terms_accepted_at' => now()])->save();
     $pengawas->assignRole('pengawas');
+    $session->assignStaff('pengawas', [$pengawas->id]);
 
     $pengawasVersion = app(SurveySubmissionService::class)->resolveOrCreateFormVersion($session, 'pengawas');
     $pengawasAnswers = [];

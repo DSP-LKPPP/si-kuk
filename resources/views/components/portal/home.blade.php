@@ -10,21 +10,20 @@
     $completedCount = max(0, $activeProgramCount - $availableCount);
     $progress = $activeProgramCount > 0 ? (int) round($completedCount / $activeProgramCount * 100) : 0;
     $urgency = fn ($program): string => match (true) {
-        $program->ends_at === null => 'none',
-        $program->ends_at->lte($now->copy()->addDay()) => 'critical',
-        $program->ends_at->lte($now->copy()->addDays(3)) => 'soon',
+        $program->questionnaire_closes_at === null => 'none',
+        $program->questionnaire_closes_at->lte($now->copy()->addDay()) => 'critical',
+        $program->questionnaire_closes_at->lte($now->copy()->addDays(3)) => 'soon',
         default => 'normal',
     };
-    $modeLabel = fn ($program): string => $program->delivery_mode === 'online' ? 'Online' : 'Ujian daerah';
+    $modeLabel = fn ($program): string => $program->tukLabel();
     $remaining = function ($program) use ($now): array {
-        $seconds = max(0, (int) $now->diffInSeconds($program->ends_at));
+        $seconds = max(0, (int) $now->diffInSeconds($program->questionnaire_closes_at));
 
         return ['Hari' => intdiv($seconds, 86400), 'Jam' => intdiv($seconds % 86400, 3600), 'Menit' => intdiv($seconds % 3600, 60), 'Detik' => $seconds % 60];
     };
     $filters = collect([
         ['key' => 'soon', 'label' => 'Segera berakhir', 'count' => $surveys->filter(fn ($program): bool => in_array($urgency($program), ['critical', 'soon'], true))->count()],
-        ['key' => 'online', 'label' => 'Online', 'count' => $surveys->where('delivery_mode', 'online')->count()],
-        ['key' => 'onsite', 'label' => 'Ujian daerah', 'count' => $surveys->where('delivery_mode', '!=', 'online')->count()],
+        ...collect(App\Enums\Assessment\TukType::optionsWithLegacy())->map(fn (string $label, string $mode): array => ['key' => $mode, 'label' => App\Enums\Assessment\TukType::labelFor($mode), 'count' => $surveys->where('delivery_mode', $mode)->count()])->values()->all(),
     ])->filter(fn (array $filter): bool => $filter['count'] > 0 && $filter['count'] < $surveys->count());
     $accent = match (true) {
         $availableCount > 0 => "{$availableCount} kuesioner menunggu Anda.",
@@ -37,7 +36,7 @@
         $availableCount > 0 => 'Tidak ada tenggat mendesak. Isi saat pengalaman Anda masih segar.',
         default => null,
     };
-    $deadlinesByDay = $surveys->whereNotNull('ends_at')->countBy(fn ($program): string => $program->ends_at->toDateString());
+    $deadlinesByDay = $surveys->whereNotNull('questionnaire_closes_at')->countBy(fn ($program): string => $program->questionnaire_closes_at->toDateString());
 @endphp
 
 <x-portal.hero
@@ -52,7 +51,7 @@
         <section class="home-focus" aria-labelledby="homeFocusTitle" data-deadline-scope data-spotlight>
             <span class="home-focus-art" aria-hidden="true"><i></i><i></i><i></i></span>
             <div class="home-focus-copy">
-                <span class="home-focus-label">{{ $availableCount > 1 && $focus->ends_at ? 'Tenggat terdekat' : 'Siap diisi' }}</span>
+                <span class="home-focus-label">{{ $availableCount > 1 && $focus->questionnaire_closes_at ? 'Tenggat terdekat' : 'Siap diisi' }}</span>
                 <h2 id="homeFocusTitle">{{ $focus->name }}</h2>
                 <p>{{ $focus->description ?: 'Masukan Anda membantu memperbaiki pelaksanaan kegiatan berikutnya.' }}</p>
                 <ul class="home-tags">
@@ -63,13 +62,13 @@
                 </ul>
             </div>
             <div class="home-focus-action">
-                @if($focus->ends_at)
-                    <div class="home-countdown" role="timer" aria-label="Sisa waktu pengisian" data-deadline="{{ $focus->ends_at->toIso8601String() }}" data-deadline-format="blocks">
+                @if($focus->questionnaire_closes_at)
+                    <div class="home-countdown" role="timer" aria-label="Sisa waktu pengisian" data-deadline="{{ $focus->questionnaire_closes_at->toIso8601String() }}" data-deadline-format="blocks">
                         @foreach($remaining($focus) as $unit => $value)
                             <span><b data-unit="{{ $unit }}">{{ str_pad((string) $value, 2, '0', STR_PAD_LEFT) }}</b><small>{{ $unit }}</small></span>
                         @endforeach
                     </div>
-                    <small class="home-deadline-date">Ditutup {{ $focus->ends_at->translatedFormat('l, d M Y, H.i') }}</small>
+                    <small class="home-deadline-date">Ditutup {{ $focus->questionnaire_closes_at->translatedFormat('l, d M Y, H.i') }}</small>
                 @else
                     <small class="home-deadline-date">Tidak ada batas waktu pengisian</small>
                 @endif
@@ -122,13 +121,13 @@
 
             <ul class="home-list">
                 @foreach($surveys as $program)
-                    <li class="home-row is-{{ $urgency($program) }}" data-deadline-scope data-list-row data-tags="{{ $program->delivery_mode === 'online' ? 'online' : 'onsite' }}{{ in_array($urgency($program), ['critical', 'soon'], true) ? ' soon' : '' }}" data-day="{{ $program->ends_at?->toDateString() }}" data-name="{{ mb_strtolower($program->name) }}">
+                    <li class="home-row is-{{ $urgency($program) }}" data-deadline-scope data-list-row data-tags="{{ $program->delivery_mode }}{{ in_array($urgency($program), ['critical', 'soon'], true) ? ' soon' : '' }}" data-day="{{ $program->questionnaire_closes_at?->toDateString() }}" data-name="{{ mb_strtolower($program->name) }}">
                         <a href="{{ route('portal.program.open', $program) }}" data-deadline-link>
                             <span class="home-row-copy"><strong>{{ $program->name }}</strong><small>{{ $program->questionnaireLevel?->name ?: 'Kegiatan' }} · {{ $modeLabel($program) }}@if($program->location) · {{ $program->location }}@endif</small></span>
                             <span class="home-row-time">
-                                @if($program->ends_at)
-                                    <b data-deadline="{{ $program->ends_at->toIso8601String() }}" data-deadline-format="text">{{ $program->ends_at->diffForHumans($now, ['parts' => 2, 'syntax' => Carbon\CarbonInterface::DIFF_ABSOLUTE]) }}</b>
-                                    <small>{{ $program->ends_at->translatedFormat('d M, H.i') }}</small>
+                                @if($program->questionnaire_closes_at)
+                                    <b data-deadline="{{ $program->questionnaire_closes_at->toIso8601String() }}" data-deadline-format="text">{{ $program->questionnaire_closes_at->diffForHumans($now, ['parts' => 2, 'syntax' => Carbon\CarbonInterface::DIFF_ABSOLUTE]) }}</b>
+                                    <small>{{ $program->questionnaire_closes_at->translatedFormat('d M, H.i') }}</small>
                                 @else
                                     <b>Tanpa tenggat</b>
                                 @endif

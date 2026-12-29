@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Pages\Concerns;
 
+use App\Enums\Assessment\TukType;
 use App\Models\AssessmentSession;
 use App\Models\QuestionnaireLevel;
 use App\Services\SurveyReportAnalytics;
@@ -94,7 +95,7 @@ trait BuildsSurveyReport
         $isScoped = $user?->isLevelScopedOperator() ?? false;
 
         $mode = (string) request()->query('mode', 'all');
-        $this->mode = $isScoped ? 'all' : (in_array($mode, ['all', 'online', 'ujian_daerah'], true) ? $mode : 'all');
+        $this->mode = $isScoped ? 'all' : (array_key_exists($mode, $this->modeOptions()) ? $mode : 'all');
 
         // Level tidak dipilih di laporan: setiap halaman laporan sudah satu level (satu Google Form).
         $this->reportLevelName = (string) (QuestionnaireLevel::query()->where('code', static::reportLevelCode())->value('name') ?? '');
@@ -216,7 +217,7 @@ trait BuildsSurveyReport
         $user = auth()->user();
         $isScoped = $user?->isLevelScopedOperator() ?? false;
         $rawMode = (string) ($filters['mode'] ?? $this->mode);
-        $mode = $isScoped ? 'all' : (in_array($rawMode, ['all', 'online', 'ujian_daerah'], true) ? $rawMode : 'all');
+        $mode = $isScoped ? 'all' : (array_key_exists($rawMode, $this->modeOptions()) ? $rawMode : 'all');
 
         $rawSkemas = $filters['skema'] ?? $this->skemas;
         $skemaList = array_values(array_intersect(array_map('strval', is_array($rawSkemas) ? $rawSkemas : []), $this->skemaOptions));
@@ -325,13 +326,19 @@ trait BuildsSurveyReport
 
     public function getModeLabel(): string
     {
-        $nonLevelOne = $this->isNonLevelOneReport();
+        return $this->modeOptions()[$this->mode] ?? $this->modeOptions()['all'];
+    }
 
-        return match ($this->mode) {
-            'online' => 'Online',
-            'ujian_daerah' => $nonLevelOne ? 'Offline' : 'Ujian Daerah (Onsite)',
-            default => $nonLevelOne ? 'Semua lokasi' : 'Semua mode',
-        };
+    /**
+     * Non Level 1 menyaring lokasi yang dijawab responden, laporan lain menyaring jenis TUK.
+     *
+     * @return array<string, string>
+     */
+    public function modeOptions(): array
+    {
+        return $this->isNonLevelOneReport()
+            ? ['all' => 'Semua lokasi', 'online' => 'Online', 'ujian_daerah' => 'Offline']
+            : ['all' => 'Semua jenis TUK', ...TukType::optionsWithLegacy()];
     }
 
     public function getLevelLabel(): string

@@ -9,6 +9,7 @@ use App\Models\AssessmentSessionMember;
 use App\Models\SurveySubmission;
 use App\Models\User;
 use App\Support\IdentityNumberDisplay;
+use App\Support\RespondentType;
 use Closure;
 use Filament\Forms\Components\Select;
 use Filament\Schemas\Components\Utilities\Get;
@@ -203,7 +204,7 @@ class QuestionnaireRespondentSelect
     {
         $role = $respondentType instanceof Closure ? $respondentType($get) : $respondentType;
 
-        return in_array($role, ['peserta', 'pengawas', 'pelaksana'], true) ? $role : null;
+        return RespondentType::isValid($role) ? $role : null;
     }
 
     /**

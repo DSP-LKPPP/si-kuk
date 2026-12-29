@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Pages;
 
+use App\Enums\Assessment\TukType;
 use App\Models\AssessmentSession;
 use App\Models\QuestionnaireLevel;
 use App\Models\QuestionnaireType;
@@ -208,8 +209,9 @@ class Dashboard extends BaseDashboard
                 'status' => $status,
                 'statusLabel' => $statusLabel,
                 'deliveryMode' => $deliveryMode,
-                'deliveryModeLabel' => $deliveryMode === 'online' ? 'Online · Daring' : 'Ujian Daerah · Onsite',
-                'location' => $session->location ?: ($deliveryMode === 'online' ? 'Daring (Online)' : 'Lokasi TUK Daerah'),
+                'deliveryModeLabel' => TukType::labelFor($deliveryMode),
+                'isOnline' => TukType::isOnline($deliveryMode),
+                'location' => $session->location ?: 'Lokasi belum diisi',
                 'typeId' => $session->questionnaire_type_id ? (string) $session->questionnaire_type_id : '',
                 'levelId' => $session->questionnaire_level_id ? (string) $session->questionnaire_level_id : '',
                 'level' => $session->questionnaireLevel?->name ?? 'Semua Level',

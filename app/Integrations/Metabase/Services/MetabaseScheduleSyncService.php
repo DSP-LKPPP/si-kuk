@@ -1,0 +1,435 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Integrations\Metabase\Services;
+
+use App\Enums\Assessment\ExamScheme;
+use App\Enums\Assessment\TukType;
+use App\Enums\Security\RoleName;
+use App\Integrations\AssessmentSessions\Models\ApiAssessmentSessionMapping;
+use App\Integrations\AssessmentSessions\Models\ApiSyncLog;
+use App\Integrations\Metabase\Clients\MetabaseClient;
+use App\Integrations\Metabase\Exceptions\MetabaseRequestException;
+use App\Integrations\Metabase\Exceptions\MetabaseSyncException;
+use App\Integrations\Monitoring\Models\ApiProvider;
+use App\Models\AssessmentSession;
+use App\Models\AssessmentSessionMember;
+use App\Models\QuestionnaireLevel;
+use App\Models\QuestionnaireType;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
+use Throwable;
+
+/**
+ * Menyimpan satu jadwal ujian Metabase beserta pesertanya ke Data Pelaksana Ujian. Menyimpan ulang
+ * jadwal yang sama memperbarui data lama. Metabase menentukan nama, waktu, lokasi, jenis TUK, dan
+ * skema; status, kehadiran, serta perpanjangan waktu selesai tetap dikelola di aplikasi ini.
+ */
+class MetabaseScheduleSyncService
+{
+    private const QUESTIONNAIRE_TYPE_CODE = 'uji_kompetensi';
+
+    private const CANCELED = 'CANCELED';
+
+    /** Awalan ID bagi pengawas yang namanya tertulis di BAP tetapi akunnya tidak ditemukan. */
+    private const UNMATCHED_PROCTOR_PREFIX = 'bap:';
+
+    public function __construct(
+        private readonly MetabaseClient $client,
+        private readonly MetabaseUserSyncService $userSync,
+    ) {}
+
+    /**
+     * Alasan jadwal tidak dapat disimpan, atau null jika siap disimpan.
+     *
+     * @param  array<string, scalar|null>  $schedule
+     */
+    public function rejectionReason(array $schedule, bool $isStored): ?string
+    {
+        return match (true) {
+            ($schedule['status'] ?? null) === self::CANCELED => $isStored ? null : 'Dibatalkan di Metabase',
+            ($schedule['status'] ?? null) !== 'APPROVED' => 'Belum disetujui di Metabase',
+            TukType::tryFrom((string) ($schedule['jenis_tuk'] ?? '')) === null => 'Jenis TUK kosong atau tidak dikenal',
+            ! array_key_exists('kode_skema', $schedule) => 'Question belum mengirim kode_skema',
+            ExamScheme::tryFrom((string) ($schedule['kode_skema'] ?? '')) === null => 'Skema ujian kosong atau tidak dikenal',
+            blank($schedule['penyelenggara'] ?? null) && blank($schedule['nama_sesi'] ?? null) => 'Nama penyelenggara kosong',
+            blank($schedule['mulai'] ?? null) || blank($schedule['selesai'] ?? null) => 'Waktu ujian kosong',
+            default => null,
+        };
+    }
+
+    /**
+     * @param  list<string>  $scheduleIds
+     * @return array<string, array{session_id: int, synced_at: string|null}> per ID jadwal Metabase
+     */
+    public function storedSchedules(array $scheduleIds): array
+    {
+        return ApiAssessmentSessionMapping::query()
+            ->whereRelation('provider', 'code', MetabaseClient::PROVIDER_CODE)
+            ->whereIn('external_id', $scheduleIds)
+            ->get(['external_id', 'assessment_session_id', 'last_synced_at'])
+            ->mapWithKeys(static fn (ApiAssessmentSessionMapping $mapping): array => [$mapping->external_id => [
+                'session_id' => (int) $mapping->assessment_session_id,
+                'synced_at' => $mapping->last_synced_at?->toDateTimeString(),
+            ]])
+            ->all();
+    }
+
+    /**
+     * Mengirim satu request peserta ke Metabase; jadwal batal tidak membutuhkan request.
+     *
+     * @param  array<string, scalar|null>  $schedule  satu baris hasil MetabaseClient::fetchSchedules()
+     * @return array{session: AssessmentSession, created: bool, participants: int, accounts_created: int, without_account: int}
+     */
+    public function save(array $schedule, ?int $triggeredBy = null): array
+    {
+        $schedule = array_map(static fn (mixed $value): mixed => is_string($value) ? trim($value) : $value, $schedule);
+        $provider = $this->provider();
+        $syncLog = $this->startLog($provider, $triggeredBy);
+
+        try {
+            $this->validate($schedule);
+            $participants = $schedule['status'] === self::CANCELED ? null : $this->fetchParticipants($schedule);
+            $result = DB::transaction(fn (): array => $this->store($provider, $schedule, $participants));
+        } catch (Throwable $exception) {
+            $this->failLog($syncLog, $exception);
+
+            throw $exception;
+        }
+
+        $syncLog->update([
+            'status' => 'success',
+            'sessions_synced' => 1,
+            'actors_synced' => $result['participants'],
+            'message' => 'Jadwal '.$schedule['id_jadwal'].($result['created'] ? ' disimpan.' : ' diperbarui.'),
+            'finished_at' => now(),
+        ]);
+
+        return $result;
+    }
+
+    /**
+     * Mengisi pengawas jadwal yang sudah tersimpan dari baris jadwal yang sudah ditarik, tanpa request
+     * tambahan. BAP baru terisi setelah ujian, jadi pengawas biasanya menyusul.
+     *
+     * @param  list<array<string, scalar|null>>  $schedules
+     * @return array{sessions: int, accounts_created: int, without_account: int}
+     */
+    public function syncProctors(array $schedules, ?int $triggeredBy = null): array
+    {
+        $provider = $this->provider();
+        $syncLog = $this->startLog($provider, $triggeredBy);
+        $result = ['sessions' => 0, 'accounts_created' => 0, 'without_account' => 0];
+
+        try {
+            if ($schedules !== [] && ! array_key_exists('pengawas_bap', $schedules[0])) {
+                throw new MetabaseSyncException('Question jadwal belum mengirim kolom pengawas_bap.');
+            }
+
+            $schedules = collect($schedules)->where('status', 'APPROVED')->keyBy('id_jadwal');
+            $mappings = ApiAssessmentSessionMapping::query()
+                ->with('assessmentSession')
+                ->where('provider_id', $provider->id)
+                ->whereIn('external_id', $schedules->keys()->map(strval(...))->all())
+                ->get();
+
+            foreach ($mappings as $mapping) {
+                $proctors = self::reportedProctors($schedules[$mapping->external_id]);
+
+                if ($mapping->assessmentSession === null || $proctors->isEmpty()) {
+                    continue;
+                }
+
+                $accounts = DB::transaction(fn (): array => $this->syncMembers($provider, $mapping->assessmentSession, RoleName::Pengawas, $proctors));
+                $result['sessions']++;
+                $result['accounts_created'] += $accounts['created'];
+                $result['without_account'] += $accounts['missing'];
+            }
+        } catch (Throwable $exception) {
+            $this->failLog($syncLog, $exception);
+
+            throw $exception;
+        }
+
+        $syncLog->update([
+            'status' => 'success',
+            'sessions_synced' => $result['sessions'],
+            'message' => "Pengawas dari BAP diperbarui di {$result['sessions']} jadwal.",
+            'finished_at' => now(),
+        ]);
+
+        return $result;
+    }
+
+    /**
+     * Pengawas yang tertulis di BAP. Setiap orang dikirim sebagai "id|email|nama" dan dipisahkan ";;";
+     * id dan email kosong jika namanya tidak cocok dengan tepat satu akun pengawas.
+     *
+     * @param  array<string, scalar|null>  $schedule
+     * @return Collection<string, array<string, scalar|null>> per ID pengguna Metabase
+     */
+    public static function reportedProctors(array $schedule): Collection
+    {
+        return Str::of((string) ($schedule['pengawas_bap'] ?? ''))
+            ->explode(';;')
+            ->map(static fn (string $entry): array => array_map(trim(...), explode('|', $entry, 3)))
+            ->filter(static fn (array $entry): bool => filled($entry[2] ?? null))
+            ->mapWithKeys(static fn (array $entry): array => [
+                $entry[0] !== '' ? $entry[0] : self::UNMATCHED_PROCTOR_PREFIX.md5(Str::lower($entry[2])) => ['nama' => $entry[2], 'email' => $entry[1]],
+            ]);
+    }
+
+    private function provider(): ApiProvider
+    {
+        return ApiProvider::query()->firstOrCreate(
+            ['code' => MetabaseClient::PROVIDER_CODE],
+            ['name' => Str::headline(MetabaseClient::PROVIDER_CODE)],
+        );
+    }
+
+    private function startLog(ApiProvider $provider, ?int $triggeredBy): ApiSyncLog
+    {
+        return ApiSyncLog::query()->create([
+            'provider_id' => $provider->id,
+            'status' => 'running',
+            'started_at' => now(),
+            'triggered_by' => $triggeredBy,
+        ]);
+    }
+
+    private function failLog(ApiSyncLog $syncLog, Throwable $exception): void
+    {
+        $syncLog->update([
+            'status' => 'failed',
+            // Pesan exception database memuat nilai kolom, jadi hanya pesan milik sendiri yang dicatat.
+            'message' => $exception instanceof MetabaseSyncException || $exception instanceof MetabaseRequestException
+                ? $exception->getMessage()
+                : 'Kegagalan internal: '.class_basename($exception),
+            'finished_at' => now(),
+        ]);
+    }
+
+    /**
+     * @param  array<string, scalar|null>  $schedule
+     */
+    private function validate(array $schedule): void
+    {
+        $scheduleId = (string) ($schedule['id_jadwal'] ?? '');
+
+        if (($reason = $this->rejectionReason($schedule, isset($this->storedSchedules([$scheduleId])[$scheduleId]))) !== null) {
+            throw new MetabaseSyncException($reason.'.');
+        }
+
+        $validator = Validator::make($schedule, [
+            'id_jadwal' => ['required', 'regex:/^[0-9]+$/', 'max:100'],
+            'mulai' => ['nullable', 'date'],
+            'selesai' => ['nullable', 'date', 'after_or_equal:mulai'],
+            'peserta_terdaftar' => ['nullable', 'integer', 'min:0'],
+            'hadir_per_kegiatan' => ['nullable', 'integer', 'min:0'],
+        ]);
+
+        if ($validator->fails()) {
+            throw new MetabaseSyncException('Data jadwal tidak valid pada kolom: '.implode(', ', $validator->errors()->keys()).'.');
+        }
+    }
+
+    /**
+     * @param  array<string, scalar|null>  $schedule
+     * @return Collection<string, array<string, scalar|null>> per ID pengguna Metabase
+     */
+    private function fetchParticipants(array $schedule): Collection
+    {
+        $participants = collect($this->client->fetchScheduleParticipants((string) $schedule['id_jadwal']))
+            ->filter(static fn (array $participant): bool => filled($participant['id_pengguna'] ?? null))
+            ->keyBy(static fn (array $participant): string => (string) $participant['id_pengguna']);
+
+        // Daftar kosong yang tidak wajar tidak boleh menghapus peserta yang sudah tersimpan.
+        if ($participants->isEmpty() && (int) ($schedule['peserta_terdaftar'] ?? 0) > 0) {
+            throw new MetabaseSyncException('Metabase mencatat '.$schedule['peserta_terdaftar'].' peserta, tetapi daftar pesertanya kosong.');
+        }
+
+        return $participants;
+    }
+
+    /**
+     * @param  array<string, scalar|null>  $schedule
+     * @param  Collection<string, array<string, scalar|null>>|null  $participants  null jika jadwal batal
+     * @return array{session: AssessmentSession, created: bool, participants: int, accounts_created: int, without_account: int}
+     */
+    private function store(ApiProvider $provider, array $schedule, ?Collection $participants): array
+    {
+        $mapping = ApiAssessmentSessionMapping::query()->firstOrNew([
+            'provider_id' => $provider->id,
+            'external_id' => (string) $schedule['id_jadwal'],
+        ]);
+        $session = $mapping->assessmentSession ?? new AssessmentSession;
+        $isNew = ! $session->exists;
+        $accounts = ['created' => 0, 'missing' => 0];
+
+        if ($participants === null) {
+            $session->update(['status' => 'cancelled']);
+        } else {
+            $session->fill($this->sessionAttributes($schedule, $mapping, $session))->save();
+            $accounts = $this->syncMembers($provider, $session, RoleName::Peserta, $participants);
+            $organizer = $this->organizerAccount($schedule);
+
+            if ($organizer !== null) {
+                $organizerAccounts = $this->syncMembers($provider, $session, RoleName::Pelaksana, $organizer);
+                $accounts['created'] += $organizerAccounts['created'];
+                $accounts['missing'] += $organizerAccounts['missing'];
+            }
+
+            $proctors = self::reportedProctors($schedule);
+
+            // BAP yang belum diisi tidak menghapus pengawas yang sudah tercatat.
+            if ($proctors->isNotEmpty()) {
+                $proctorAccounts = $this->syncMembers($provider, $session, RoleName::Pengawas, $proctors);
+                $accounts['created'] += $proctorAccounts['created'];
+                $accounts['missing'] += $proctorAccounts['missing'];
+            }
+        }
+
+        $mapping->fill([
+            'assessment_session_id' => $session->id,
+            'external_status' => $schedule['status'],
+            'payload' => $schedule,
+            'last_synced_at' => now(),
+        ])->save();
+
+        return ['session' => $session, 'created' => $isNew, 'participants' => $participants?->count() ?? 0, 'accounts_created' => $accounts['created'], 'without_account' => $accounts['missing']];
+    }
+
+    /**
+     * @param  array<string, scalar|null>  $schedule
+     * @return array<string, mixed>
+     */
+    private function sessionAttributes(array $schedule, ApiAssessmentSessionMapping $mapping, AssessmentSession $session): array
+    {
+        $scheme = ExamScheme::from((string) $schedule['kode_skema']);
+        $levelId = QuestionnaireLevel::query()->where('code', $scheme->levelCode())->value('id');
+        $typeId = QuestionnaireType::query()->where('code', self::QUESTIONNAIRE_TYPE_CODE)->value('id');
+
+        if ($levelId === null || $typeId === null) {
+            throw new MetabaseSyncException('Level atau jenis kuesioner untuk skema ini belum ada di master data.');
+        }
+
+        $sessionCount = (int) ($schedule['jumlah_sesi'] ?? 1);
+        $name = collect([$schedule['penyelenggara'] ?? null, $sessionCount > 1 || blank($schedule['penyelenggara'] ?? null) ? $schedule['nama_sesi'] ?? null : null])
+            ->filter()
+            ->implode(' · ');
+
+        $attributes = [
+            'questionnaire_type_id' => $typeId,
+            'questionnaire_level_id' => $levelId,
+            'exam_scheme' => $scheme->value,
+            'name' => Str::limit($name, 252),
+            'delivery_mode' => $schedule['jenis_tuk'],
+            'location' => Str::limit(collect([$schedule['nama_tuk'] ?? null, $schedule['alamat_tuk'] ?? null])->filter()->unique()->implode(', '), 252) ?: null,
+            'starts_at' => $schedule['mulai'],
+            'registered_participants' => $schedule['peserta_terdaftar'] ?? null,
+        ];
+
+        // Waktu selesai yang diperpanjang admin bertahan selama jadwal di Metabase tidak berubah.
+        if (($mapping->payload['selesai'] ?? null) !== $schedule['selesai']) {
+            $attributes['ends_at'] = $schedule['selesai'];
+        }
+
+        if (! $session->exists || $mapping->external_status === self::CANCELED) {
+            $attributes['status'] = 'open';
+        }
+
+        // Kehadiran di Metabase tercatat per kegiatan, jadi hanya akurat jika kegiatannya satu sesi.
+        if ($session->present_participants === null && $sessionCount === 1 && filled($schedule['hadir_per_kegiatan'] ?? null)) {
+            $attributes['present_participants'] = (int) $schedule['hadir_per_kegiatan'];
+        }
+
+        return $attributes;
+    }
+
+    /**
+     * Akun lembaga pembuat jadwal di PPSDM, dalam bentuk baris peserta.
+     *
+     * @param  array<string, scalar|null>  $schedule
+     * @return Collection<string, array<string, scalar|null>>|null null jika question belum mengirim akunnya
+     */
+    private function organizerAccount(array $schedule): ?Collection
+    {
+        if (! array_key_exists('id_akun_penyelenggara', $schedule)) {
+            return null;
+        }
+
+        if (blank($schedule['id_akun_penyelenggara'])) {
+            return collect();
+        }
+
+        return collect([(string) $schedule['id_akun_penyelenggara'] => [
+            'id_pengguna' => $schedule['id_akun_penyelenggara'],
+            'nama' => ($schedule['nama_akun_penyelenggara'] ?? null) ?: ($schedule['penyelenggara'] ?? null),
+            'email' => $schedule['email_akun_penyelenggara'] ?? null,
+            'instansi' => $schedule['penyelenggara'] ?? null,
+        ]]);
+    }
+
+    /**
+     * Setiap orang dibuatkan atau dihubungkan ke akun portal. Yang akunnya tidak dapat dibuat tetap
+     * tercatat di daftar. Orang yang ditambahkan manual tidak pernah dihapus.
+     *
+     * @param  Collection<string, array<string, scalar|null>>  $people  per ID pengguna Metabase
+     * @return array{created: int, missing: int}
+     */
+    private function syncMembers(ApiProvider $provider, AssessmentSession $session, RoleName $role, Collection $people): array
+    {
+        $members = $session->sessionMembers()->where('role', $role->value)->get();
+        $keptIds = [];
+        $accounts = ['created' => 0, 'missing' => 0];
+
+        foreach ($people as $externalId => $person) {
+            $externalId = (string) $externalId;
+            $email = Str::lower(trim((string) ($person['email'] ?? ''))) ?: null;
+            $identityNumber = trim((string) ($person['nip'] ?? '')) ?: (trim((string) ($person['nik'] ?? '')) ?: null);
+            $account = $this->userSync->ensureRespondent($provider, [
+                'id' => $externalId,
+                'name' => $person['nama'] ?? null,
+                'email' => $email,
+                'nip' => $person['nip'] ?? null,
+                'nik' => $person['nik'] ?? null,
+                'institution' => $person['instansi'] ?? null,
+            ], $role);
+            $userId = $account['user']?->id;
+            $accounts['created'] += (int) $account['created'];
+            $accounts['missing'] += (int) ($userId === null);
+
+            $name = Str::lower(trim((string) ($person['nama'] ?? '')));
+
+            $member = $members->firstWhere('external_id', $externalId)
+                ?? $members->first(static fn (AssessmentSessionMember $member): bool => ($member->external_id === null || str_starts_with($member->external_id, self::UNMATCHED_PROCTOR_PREFIX))
+                    && (($userId !== null && (int) $member->user_id === $userId)
+                        || ($email !== null && Str::lower((string) $member->email) === $email)
+                        || ($identityNumber !== null && $member->identity_number === $identityNumber)
+                        || ($role === RoleName::Pengawas && $name !== '' && Str::lower(trim((string) $member->full_name)) === $name)))
+                ?? new AssessmentSessionMember(['assessment_session_id' => $session->id, 'role' => $role->value]);
+            $isUserListed = $members->contains(static fn (AssessmentSessionMember $other): bool => $other->isNot($member) && (int) $other->user_id === $userId);
+
+            $member->fill([
+                'external_id' => $externalId,
+                'user_id' => $member->user_id ?? ($isUserListed ? null : $userId),
+                'full_name' => Str::limit(trim((string) ($person['nama'] ?? '')), 252) ?: $member->full_name,
+                'email' => $email ?? $member->email,
+                'identity_number' => $identityNumber ?? $member->identity_number,
+            ])->save();
+            $keptIds[] = $member->id;
+        }
+
+        $session->sessionMembers()
+            ->where('role', $role->value)
+            ->whereNotNull('external_id')
+            ->whereNull('attendance_status')
+            ->whereNotIn('id', $keptIds)
+            ->delete();
+
+        return $accounts;
+    }
+}

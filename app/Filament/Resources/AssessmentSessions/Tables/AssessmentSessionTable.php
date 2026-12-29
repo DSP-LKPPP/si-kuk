@@ -4,12 +4,18 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\AssessmentSessions\Tables;
 
+use App\Enums\Assessment\ExamScheme;
+use App\Enums\Assessment\TukType;
 use App\Filament\Resources\AssessmentSessions\Pages\ListAssessmentSessions;
+use App\Filament\Resources\AssessmentSessions\Schemas\AssessmentSessionForm;
 use App\Models\AssessmentSession;
 use App\Models\QuestionnaireLevel;
 use App\Models\QuestionnaireType;
+use App\Support\NonLevelOneClusterCatalog;
+use App\Support\RespondentType;
 use Carbon\Carbon;
 use Filament\Actions\Action;
+use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -28,6 +34,7 @@ use Filament\Tables\Filters\Indicator;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 
 class AssessmentSessionTable
 {
@@ -36,7 +43,7 @@ class AssessmentSessionTable
         return $table
             ->heading(fn (ListAssessmentSessions $livewire): string => $livewire->getContextualTableHeading())
             ->description(fn (ListAssessmentSessions $livewire): string => $livewire->getContextualTableDescription())
-            ->modifyQueryUsing(fn (Builder $query) => $query->withCount([
+            ->modifyQueryUsing(fn (Builder $query) => $query->with('metabaseMapping')->withCount([
                 'submissions as peserta_submissions_count' => fn (Builder $q) => $q->where('respondent_type', 'peserta'),
                 'submissions as pengawas_submissions_count' => fn (Builder $q) => $q->where('respondent_type', 'pengawas'),
                 'submissions as pelaksana_submissions_count' => fn (Builder $q) => $q->where('respondent_type', 'pelaksana'),
@@ -73,10 +80,26 @@ class AssessmentSessionTable
                             : $description;
                     }),
                 TextColumn::make('delivery_mode')
-                    ->label('Mode')
+                    ->label('Jenis TUK')
                     ->badge()
-                    ->color(fn (?string $state): string => $state === 'online' ? 'info' : 'success')
-                    ->formatStateUsing(fn (?string $state): string => $state === 'online' ? 'Online' : 'Daerah'),
+                    ->color(fn (?string $state): string => TukType::colorFor($state))
+                    ->formatStateUsing(fn (?string $state): string => TukType::labelFor($state)),
+                TextColumn::make('exam_scheme')
+                    ->label('Skema Ujian')
+                    ->badge()
+                    ->color('gray')
+                    ->formatStateUsing(fn (?string $state): string => ExamScheme::labelFor($state))
+                    ->placeholder('—')
+                    ->toggleable(),
+                TextColumn::make('source')
+                    ->label('Sumber')
+                    ->state(fn (AssessmentSession $record): string => $record->isManagedByMetabase() ? 'Metabase' : 'Manual')
+                    ->badge()
+                    ->color(fn (string $state): string => $state === 'Metabase' ? 'info' : 'gray')
+                    ->tooltip(fn (AssessmentSession $record): ?string => $record->metabaseMapping?->last_synced_at !== null
+                        ? 'Terakhir disinkronkan '.$record->metabaseMapping->last_synced_at->diffForHumans()
+                        : null)
+                    ->toggleable(),
                 TextColumn::make('attendance_summary')
                     ->label('Terdaftar / Hadir')
                     ->state(fn (AssessmentSession $record): string => implode(' / ', [
@@ -225,17 +248,29 @@ class AssessmentSessionTable
                         return $indicators;
                     }),
                 SelectFilter::make('delivery_mode')
-                    ->label('Mode Pelaksanaan')
-                    ->options([
-                        'ujian_daerah' => 'Ujian Daerah · Luring / Onsite',
-                        'online' => 'Online · Daring',
-                    ]),
+                    ->label('Jenis TUK')
+                    ->options(TukType::optionsWithLegacy()),
+                SelectFilter::make('exam_scheme')
+                    ->label('Skema Ujian')
+                    ->options(ExamScheme::options()),
                 SelectFilter::make('questionnaire_type_id')
                     ->label('Jenis Ujian')
                     ->options(fn (): array => QuestionnaireType::query()->where('is_active', true)->orderBy('name')->pluck('name', 'id')->all()),
                 SelectFilter::make('questionnaire_level_id')
                     ->label('Level Ujian')
                     ->options(fn (): array => QuestionnaireLevel::query()->where('is_active', true)->orderBy('sort_order')->pluck('name', 'id')->all()),
+                SelectFilter::make('missing_staff')
+                    ->label('Belum Ada Petugas')
+                    ->options(array_intersect_key(RespondentType::LABELS, array_flip(RespondentType::ASSIGNED_STAFF)))
+                    ->query(fn (Builder $query, array $data): Builder => $query->when(
+                        in_array($data['value'] ?? null, RespondentType::ASSIGNED_STAFF, true),
+                        fn (Builder $query): Builder => $query
+                            ->whereDoesntHave('sessionMembers', fn (Builder $members): Builder => $members
+                                ->where('role', $data['value'])
+                                ->where(fn (Builder $linked): Builder => $linked->whereNotNull('user_id')->orWhereNotNull('email')))
+                            ->when($data['value'] === RespondentType::ASESOR, fn (Builder $query): Builder => $query
+                                ->whereRelation('questionnaireLevel', 'code', NonLevelOneClusterCatalog::LEVEL_CODE)),
+                    )),
                 SelectFilter::make('status')
                     ->label('Status Agenda')
                     ->options([
@@ -340,6 +375,30 @@ class AssessmentSessionTable
                 EditAction::make()->label('Kelola'),
             ])
             ->toolbarActions([
+                BulkAction::make('assign_staff')
+                    ->label('Tugaskan petugas')
+                    ->icon('heroicon-o-user-plus')
+                    ->authorizeIndividualRecords('update')
+                    ->modalHeading('Tugaskan petugas ke jadwal yang dipilih')
+                    ->modalDescription('Petugas yang sudah ada tidak dihapus. Asesor hanya ditugaskan ke jadwal Non Level 1.')
+                    ->modalSubmitActionLabel('Tugaskan')
+                    ->schema(array_map(static fn (string $role): Select => Select::make($role)
+                        ->label(RespondentType::label($role))
+                        ->options(fn (): array => AssessmentSessionForm::staffOptions($role))
+                        ->multiple()
+                        ->searchable()
+                        ->native(false), RespondentType::ASSIGNED_STAFF))
+                    ->deselectRecordsAfterCompletion()
+                    ->action(function (Collection $records, array $data): void {
+                        $assignmentCount = $records->loadMissing('questionnaireLevel')->sum(fn (AssessmentSession $session): int => array_sum(array_map(
+                            static fn (string $role): int => $session->assignStaff($role, $data[$role] ?? [], auth()->id()),
+                            RespondentType::ASSIGNED_STAFF,
+                        )));
+
+                        $assignmentCount > 0
+                            ? Notification::make()->success()->title("{$assignmentCount} penugasan baru di {$records->count()} jadwal")->send()
+                            : Notification::make()->warning()->title('Tidak ada penugasan baru')->body('Belum ada petugas yang dipilih, sudah ditugaskan, atau tidak sesuai level jadwalnya.')->send();
+                    }),
                 BulkActionGroup::make([
                     DeleteBulkAction::make(),
                 ]),

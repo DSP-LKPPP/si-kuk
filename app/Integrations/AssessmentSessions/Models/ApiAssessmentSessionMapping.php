@@ -16,12 +16,14 @@ class ApiAssessmentSessionMapping extends Model
         'assessment_session_id',
         'external_id',
         'external_status',
+        'payload',
         'last_synced_at',
     ];
 
     protected function casts(): array
     {
         return [
+            'payload' => 'array',
             'last_synced_at' => 'datetime',
         ];
     }

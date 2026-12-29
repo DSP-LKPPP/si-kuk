@@ -4,18 +4,30 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\Assessment\TukType;
+use App\Integrations\AssessmentSessions\Models\ApiAssessmentSessionMapping;
+use App\Integrations\Metabase\Clients\MetabaseClient;
+use App\Support\LevelOneClusterCatalog;
 use App\Support\NonLevelOneClusterCatalog;
 use App\Support\RespondentType;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
 class AssessmentSession extends Model
 {
     use HasFactory;
+
+    /** Kuesioner tetap bisa diisi selama sekian hari setelah ujian selesai. */
+    public const QUESTIONNAIRE_OPEN_DAYS_AFTER_EXAM = 7;
 
     protected static function booted(): void
     {
@@ -45,6 +57,7 @@ class AssessmentSession extends Model
     protected $fillable = [
         'questionnaire_type_id',
         'questionnaire_level_id',
+        'exam_scheme',
         'code',
         'name',
         'description',
@@ -104,6 +117,20 @@ class AssessmentSession extends Model
         return $this->hasMany(SurveySubmissionIssue::class, 'assessment_session_id');
     }
 
+    public function metabaseMapping(): HasOne
+    {
+        return $this->hasOne(ApiAssessmentSessionMapping::class)
+            ->whereRelation('provider', 'code', MetabaseClient::PROVIDER_CODE);
+    }
+
+    /**
+     * Identitas jadwal yang terhubung hanya berubah lewat penarikan dari Metabase, bukan lewat formulir.
+     */
+    public function isManagedByMetabase(): bool
+    {
+        return $this->metabaseMapping !== null;
+    }
+
     public function participantMembers(): HasMany
     {
         return $this->hasMany(AssessmentSessionMember::class)->where('role', 'peserta');
@@ -153,7 +180,7 @@ class AssessmentSession extends Model
         return $this->belongsTo(User::class, 'created_by');
     }
 
-    public function members()
+    public function members(): BelongsToMany
     {
         return $this->belongsToMany(User::class, 'assessment_session_members')
             ->withPivot(['role', 'assigned_by', 'identity_number', 'email', 'full_name', 'attendance_status'])
@@ -168,6 +195,35 @@ class AssessmentSession extends Model
     public function pengawas()
     {
         return $this->members()->wherePivot('role', 'pengawas');
+    }
+
+    public function staff(string $role): BelongsToMany
+    {
+        return $this->members()->wherePivot('role', $role);
+    }
+
+    /**
+     * Menugaskan akun tanpa mengubah penugasan yang sudah ada.
+     *
+     * @param  array<int, int|string>  $userIds
+     * @return int jumlah penugasan baru
+     */
+    public function assignStaff(string $role, array $userIds, ?int $assignedBy = null): int
+    {
+        if ($userIds === [] || ! $this->allowsAudience($role)) {
+            return 0;
+        }
+
+        $newIds = collect($userIds)
+            ->map(static fn (int|string $userId): int => (int) $userId)
+            ->unique()
+            ->diff($this->staff($role)->pluck('users.id')->map(static fn (mixed $userId): int => (int) $userId));
+
+        $this->members()->attach($newIds->mapWithKeys(static fn (int $userId): array => [
+            $userId => ['role' => $role, 'assigned_by' => $assignedBy],
+        ])->all());
+
+        return $newIds->count();
     }
 
     public function forms()
@@ -195,7 +251,7 @@ class AssessmentSession extends Model
                 $q->whereNull('starts_at')->orWhere('starts_at', '<=', $now);
             })
             ->where(function (Builder $q) use ($now): void {
-                $q->whereNull('ends_at')->orWhere('ends_at', '>=', $now);
+                $q->whereNull('ends_at')->orWhere('ends_at', '>=', $now->copy()->subDays(self::QUESTIONNAIRE_OPEN_DAYS_AFTER_EXAM));
             });
     }
 
@@ -251,6 +307,16 @@ class AssessmentSession extends Model
         });
     }
 
+    /**
+     * Batas pengisian kuesioner; ends_at tetap berarti jam selesai ujian.
+     *
+     * @return Attribute<Carbon|null, never>
+     */
+    protected function questionnaireClosesAt(): Attribute
+    {
+        return Attribute::get(fn (): ?Carbon => $this->ends_at?->copy()->addDays(self::QUESTIONNAIRE_OPEN_DAYS_AFTER_EXAM));
+    }
+
     public function isCurrentlyOpen(?CarbonInterface $now = null): bool
     {
         $now ??= now();
@@ -263,7 +329,7 @@ class AssessmentSession extends Model
             return false;
         }
 
-        if ($this->ends_at !== null && $now->greaterThan($this->ends_at)) {
+        if ($this->questionnaire_closes_at !== null && $now->greaterThan($this->questionnaire_closes_at)) {
             return false;
         }
 
@@ -282,11 +348,21 @@ class AssessmentSession extends Model
             return 'Waktu pengisian kuesioner belum dimulai. Jadwal mulai: '.$this->starts_at->translatedFormat('d M Y, H:i').'.';
         }
 
-        if ($this->ends_at !== null && $now->greaterThan($this->ends_at)) {
-            return 'Waktu pengisian kuesioner telah berakhir pada '.$this->ends_at->translatedFormat('d M Y, H:i').'.';
+        if ($this->questionnaire_closes_at !== null && $now->greaterThan($this->questionnaire_closes_at)) {
+            return 'Waktu pengisian kuesioner telah berakhir pada '.$this->questionnaire_closes_at->translatedFormat('d M Y, H:i').'.';
         }
 
         return 'Kuesioner tidak dapat diakses saat ini.';
+    }
+
+    public function isOnline(): bool
+    {
+        return TukType::isOnline($this->delivery_mode);
+    }
+
+    public function tukLabel(): string
+    {
+        return TukType::labelFor($this->delivery_mode);
     }
 
     public function allowsAudience(string $audience): bool
@@ -296,7 +372,8 @@ class AssessmentSession extends Model
 
     /**
      * Jenis responden yang mengisi kuesioner sesi ini. Non Level 1 memakai kelima jenis responden
-     * (online maupun offline); level lain: ujian online hanya Peserta, ujian daerah Peserta, Penyelenggara, dan Pengawas.
+     * (online maupun offline); level lain: semua jenis TUK diisi Peserta, Penyelenggara, dan Pengawas,
+     * sedangkan jadwal lama bermode "online" tetap hanya diisi Peserta.
      *
      * @return list<string>
      */
@@ -335,8 +412,10 @@ class AssessmentSession extends Model
             ->where('audience', $audience)
             ->where('is_active', true)
             ->whereHas('versions.sections.questions', fn (Builder $q) => $q->where('is_active', true))
+            ->with('clusterScheme.level')
             ->latest('id')
             ->get();
+        $templateForms = $this->templatesForLevel($templateForms);
 
         if ($templateForms->isNotEmpty()) {
             $preferredForm = $templateForms->first(function (SurveyForm $form) use ($audience): bool {
@@ -347,7 +426,7 @@ class AssessmentSession extends Model
                 $isOnlineTemplate = str_contains($haystack, 'online') || str_contains($haystack, 'daring');
                 $isDaerahTemplate = str_contains($haystack, 'daerah') || str_contains($haystack, 'onsite');
 
-                if ($this->delivery_mode === 'online') {
+                if ($this->isOnline()) {
                     return $isOnlineTemplate || ! $isDaerahTemplate;
                 }
 
@@ -362,6 +441,23 @@ class AssessmentSession extends Model
         }
 
         return null;
+    }
+
+    /**
+     * Template tanpa skema kluster dianggap milik Level 1. Sesi Level 1 tidak pernah memakai template
+     * level lain; level lain memakai template apa pun yang tersedia jika miliknya sendiri belum ada.
+     *
+     * @param  Collection<int, SurveyForm>  $templates
+     * @return Collection<int, SurveyForm>
+     */
+    private function templatesForLevel(Collection $templates): Collection
+    {
+        $levelCode = $this->questionnaireLevel?->code ?? LevelOneClusterCatalog::LEVEL_CODE;
+        $matching = $templates->filter(
+            static fn (SurveyForm $form): bool => ($form->clusterScheme?->level?->code ?? LevelOneClusterCatalog::LEVEL_CODE) === $levelCode,
+        );
+
+        return $matching->isEmpty() && $levelCode !== LevelOneClusterCatalog::LEVEL_CODE ? $templates : $matching;
     }
 
     /**
@@ -425,7 +521,7 @@ class AssessmentSession extends Model
      */
     public function availableIssueHandlerOptions(): array
     {
-        if ($this->delivery_mode !== 'online') {
+        if (! $this->isOnline()) {
             return [];
         }
 

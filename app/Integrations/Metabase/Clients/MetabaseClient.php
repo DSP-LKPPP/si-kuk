@@ -35,13 +35,92 @@ class MetabaseClient
         'institution',
     ];
 
+    private const SCHEDULE_COLUMNS = [
+        'id_jadwal',
+        'id_kegiatan',
+        'nama_sesi',
+        'id_lembaga',
+        'penyelenggara',
+        'id_akun_penyelenggara',
+        'nama_akun_penyelenggara',
+        'email_akun_penyelenggara',
+        'pengawas_bap',
+        'mulai',
+        'selesai',
+        'status',
+        'jenis_tuk',
+        'kode_skema',
+        'nama_skema',
+        'nama_tuk',
+        'alamat_tuk',
+        'kuota',
+        'peserta_terdaftar',
+        'jumlah_sesi',
+        'hadir_per_kegiatan',
+    ];
+
+    private const SCHEDULE_PARTICIPANT_COLUMNS = [
+        'id_jadwal',
+        'id_pengguna',
+        'nama',
+        'email',
+        'nip',
+        'nik',
+        'instansi',
+    ];
+
+    /** Metabase memotong hasil di jumlah ini tanpa memberi tahu. */
+    private const MAX_ROWS = 2000;
+
     public function __construct(private readonly ApiRequestLogger $requestLogger) {}
 
     public function isConfigured(): bool
     {
-        return filled(config('integrations.metabase.base_url'))
-            && filled(config('integrations.metabase.api_key'))
-            && (int) config('integrations.metabase.supervisor_card_id') > 0;
+        return $this->hasCredentials() && $this->cardId('supervisor_card_id') > 0;
+    }
+
+    public function isScheduleConfigured(): bool
+    {
+        return $this->hasCredentials()
+            && $this->cardId('schedule_card_id') > 0
+            && $this->cardId('schedule_participants_card_id') > 0;
+    }
+
+    /**
+     * @param  string  $from  tanggal awal, format Y-m-d
+     * @param  string  $until  tanggal akhir (termasuk), format Y-m-d
+     * @return list<array<string, scalar|null>>
+     */
+    public function fetchSchedules(string $from, string $until): array
+    {
+        return $this->fetchRows('schedule_card_id', [
+            'ignore_cache' => true,
+            'parameters' => [
+                $this->parameter('date/single', 'dari', $from),
+                $this->parameter('date/single', 'sampai', $until),
+            ],
+        ], self::SCHEDULE_COLUMNS, 'id_jadwal');
+    }
+
+    /**
+     * @return list<array<string, scalar|null>>
+     */
+    public function fetchScheduleParticipants(string $scheduleId): array
+    {
+        $rows = $this->fetchRows('schedule_participants_card_id', [
+            'ignore_cache' => true,
+            'parameters' => [$this->parameter('number/=', 'id_jadwal', [(int) $scheduleId])],
+        ], self::SCHEDULE_PARTICIPANT_COLUMNS, 'id_jadwal');
+
+        foreach ($rows as $row) {
+            if ((string) $row['id_jadwal'] !== $scheduleId) {
+                $this->failLoggedRequest('schedule_mismatch');
+
+                throw new MetabaseRequestException('Metabase mengembalikan peserta dari jadwal yang berbeda. Periksa variabel {{id_jadwal}}.');
+            }
+        }
+
+        return $rows;
     }
 
     /**
@@ -63,11 +142,7 @@ class MetabaseClient
     {
         $row = $this->fetchRow([
             'ignore_cache' => true,
-            'parameters' => [[
-                'type' => 'number/=',
-                'target' => ['variable', ['template-tag', self::USER_ID_VARIABLE]],
-                'value' => [(int) $externalId],
-            ]],
+            'parameters' => [$this->parameter('number/=', self::USER_ID_VARIABLE, [(int) $externalId])],
         ]);
 
         // Tanpa pemeriksaan ini, question yang mengabaikan variabel akan menimpa akun dengan data orang lain.
@@ -81,22 +156,42 @@ class MetabaseClient
     }
 
     /**
-     * Menjalankan satu saved question Metabase dengan tepat satu request HTTP, tanpa retry.
-     * SQL dikunci di Metabase; aplikasi hanya mengirim nilai variabel.
-     *
      * @param  array<string, mixed>  $payload
      * @return array<string, scalar|null>|null null jika tidak ada pengguna yang cocok
      */
     private function fetchRow(array $payload): ?array
     {
-        $response = $this->runSupervisorCard($payload);
+        $rows = $this->fetchRows('supervisor_card_id', $payload, self::ALLOWED_COLUMNS);
+
+        if (count($rows) > 1) {
+            $this->failLoggedRequest('too_many_rows');
+
+            throw new MetabaseRequestException('Metabase mengembalikan lebih dari 1 data. Periksa filter ID dan LIMIT 1 pada question.');
+        }
+
+        return $rows[0] ?? null;
+    }
+
+    /**
+     * Menjalankan satu saved question Metabase dengan tepat satu request HTTP, tanpa retry.
+     * SQL dikunci di Metabase; aplikasi hanya mengirim nilai variabel.
+     *
+     * @param  array<string, mixed>  $payload
+     * @param  list<string>  $allowedColumns
+     * @return list<array<string, scalar|null>>
+     */
+    private function fetchRows(string $cardConfigKey, array $payload, array $allowedColumns, ?string $requiredColumn = null): array
+    {
+        $response = $this->runCard($cardConfigKey, $payload);
 
         if (! $response->successful()) {
             // Metabase membalas HTTP 500, bukan 400, saat variabel yang dikirim tidak ada di question.
             if (str_contains((string) $response->json('message'), 'does not have a template tag')) {
                 $this->failLoggedRequest('missing_variable');
 
-                throw new MetabaseRequestException('Question di Metabase belum memakai variabel {{user_id}}, jadi belum bisa mengambil pengguna tertentu. Ganti ID di SQL question menjadi {{user_id}} bertipe Number.');
+                $variables = array_map(static fn (array $parameter): string => '{{'.$parameter['target'][1][1].'}}', $payload['parameters'] ?? []);
+
+                throw new MetabaseRequestException('Question di Metabase belum memakai variabel '.implode(' dan ', $variables).'. Periksa SQL dan nama variabelnya, lalu simpan question.');
             }
 
             throw new MetabaseRequestException($this->httpErrorMessage($response->status()));
@@ -120,37 +215,56 @@ class MetabaseClient
             throw new MetabaseRequestException('Format respons Metabase tidak dikenali.');
         }
 
-        if (count($rows) > 1) {
+        if (count($rows) >= self::MAX_ROWS) {
             $this->failLoggedRequest('too_many_rows');
 
-            throw new MetabaseRequestException('Metabase mengembalikan lebih dari 1 data. Periksa filter ID dan LIMIT 1 pada question.');
-        }
-
-        if ($rows === []) {
-            return null;
+            throw new MetabaseRequestException('Hasilnya mencapai batas '.self::MAX_ROWS.' baris sehingga mungkin terpotong. Persempit rentang datanya.');
         }
 
         $columnNames = array_column($columns, 'name');
 
-        if (! is_array($rows[0]) || count($columnNames) !== count($rows[0])) {
-            $this->failLoggedRequest('invalid_response');
+        if ($rows !== [] && $requiredColumn !== null && ! in_array($requiredColumn, $columnNames, true)) {
+            $this->failLoggedRequest('missing_column');
 
-            throw new MetabaseRequestException('Format respons Metabase tidak dikenali.');
+            throw new MetabaseRequestException("Question tidak mengirim kolom {$requiredColumn}. Pastikan nomor question di .env tidak tertukar.");
         }
 
-        return array_intersect_key(
-            array_combine($columnNames, $rows[0]),
-            array_flip(self::ALLOWED_COLUMNS),
-        );
+        return array_map(function (mixed $row) use ($columnNames, $allowedColumns): array {
+            if (! is_array($row) || count($columnNames) !== count($row)) {
+                $this->failLoggedRequest('invalid_response');
+
+                throw new MetabaseRequestException('Format respons Metabase tidak dikenali.');
+            }
+
+            return array_intersect_key(array_combine($columnNames, $row), array_flip($allowedColumns));
+        }, array_values($rows));
+    }
+
+    /**
+     * @return array{type: string, target: array{string, array{string, string}}, value: mixed}
+     */
+    private function parameter(string $type, string $variable, mixed $value): array
+    {
+        return ['type' => $type, 'target' => ['variable', ['template-tag', $variable]], 'value' => $value];
+    }
+
+    private function hasCredentials(): bool
+    {
+        return filled(config('integrations.metabase.base_url')) && filled(config('integrations.metabase.api_key'));
+    }
+
+    private function cardId(string $configKey): int
+    {
+        return (int) config("integrations.metabase.{$configKey}");
     }
 
     /**
      * @param  array<string, mixed>  $payload
      */
-    private function runSupervisorCard(array $payload): Response
+    private function runCard(string $cardConfigKey, array $payload): Response
     {
-        if (! $this->isConfigured()) {
-            throw new MetabaseRequestException('METABASE_URL, METABASE_API_KEY, dan METABASE_SUPERVISOR_CARD_ID wajib diisi di file .env.');
+        if (! $this->hasCredentials() || $this->cardId($cardConfigKey) <= 0) {
+            throw new MetabaseRequestException('METABASE_URL, METABASE_API_KEY, dan METABASE_'.Str::upper($cardConfigKey).' wajib diisi di file .env.');
         }
 
         $baseUrl = rtrim((string) config('integrations.metabase.base_url'), '/');
@@ -170,7 +284,7 @@ class MetabaseClient
         try {
             return $this->requestLogger
                 ->instrument($request, self::PROVIDER_CODE)
-                ->post($baseUrl.'/api/card/'.(int) config('integrations.metabase.supervisor_card_id').'/query', $payload);
+                ->post($baseUrl.'/api/card/'.$this->cardId($cardConfigKey).'/query', $payload);
         } catch (ConnectionException $exception) {
             throw new MetabaseRequestException($this->connectionErrorMessage($exception));
         }
@@ -193,10 +307,10 @@ class MetabaseClient
     private function httpErrorMessage(int $status): string
     {
         return match (true) {
-            $status === 400 => 'HTTP 400: Metabase menolak parameter. Pastikan variabel {{user_id}} bertipe Number.',
+            $status === 400 => 'HTTP 400: Metabase menolak parameter. Periksa tipe variabel di question.',
             $status === 401 => 'HTTP 401: API key tidak valid.',
             $status === 403 => 'HTTP 403: grup API key belum punya izin membuka question ini.',
-            $status === 404 => 'HTTP 404: question tidak ditemukan. Periksa METABASE_URL dan METABASE_SUPERVISOR_CARD_ID.',
+            $status === 404 => 'HTTP 404: question tidak ditemukan. Periksa METABASE_URL dan nomor question di file .env.',
             $status >= 300 && $status < 400 => "HTTP {$status}: Metabase mengalihkan request. Periksa METABASE_URL (https dan domainnya).",
             $status >= 500 => "HTTP {$status}: terjadi kesalahan di server Metabase. Coba lagi nanti.",
             default => "HTTP {$status}: Metabase menolak atau gagal memproses request.",

@@ -3,21 +3,20 @@
 @php
     $now = now();
     $completedCount = max(0, $activeProgramCount - $availableCount);
-    $isSoon = fn ($program): bool => $program->ends_at !== null && $program->ends_at->lte($now->copy()->addDays(3));
-    $isCritical = fn ($program): bool => $program->ends_at !== null && $program->ends_at->lte($now->copy()->addDay());
+    $isSoon = fn ($program): bool => $program->questionnaire_closes_at !== null && $program->questionnaire_closes_at->lte($now->copy()->addDays(3));
+    $isCritical = fn ($program): bool => $program->questionnaire_closes_at !== null && $program->questionnaire_closes_at->lte($now->copy()->addDay());
     $onPage = $surveys->getCollection();
     $filters = collect([
         ['key' => 'soon', 'label' => 'Segera berakhir', 'count' => $onPage->filter($isSoon)->count()],
-        ['key' => 'online', 'label' => 'Online', 'count' => $onPage->where('delivery_mode', 'online')->count()],
-        ['key' => 'onsite', 'label' => 'Ujian daerah', 'count' => $onPage->where('delivery_mode', '!=', 'online')->count()],
+        ...collect(App\Enums\Assessment\TukType::optionsWithLegacy())->map(fn (string $label, string $mode): array => ['key' => $mode, 'label' => App\Enums\Assessment\TukType::labelFor($mode), 'count' => $onPage->where('delivery_mode', $mode)->count()])->values()->all(),
     ])->filter(fn (array $filter): bool => $filter['count'] > 0 && $filter['count'] < $onPage->count());
     /* Bagian masa pengisian yang sudah lewat, dalam persen. */
     $elapsed = function ($program) use ($now): ?int {
-        if ($program->starts_at === null || $program->ends_at === null || $program->ends_at->lte($program->starts_at)) {
+        if ($program->starts_at === null || $program->questionnaire_closes_at === null || $program->questionnaire_closes_at->lte($program->starts_at)) {
             return null;
         }
 
-        return (int) round(min(1, $program->starts_at->diffInSeconds($now) / $program->starts_at->diffInSeconds($program->ends_at)) * 100);
+        return (int) round(min(1, $program->starts_at->diffInSeconds($now) / $program->starts_at->diffInSeconds($program->questionnaire_closes_at)) * 100);
     };
 @endphp
 
@@ -49,11 +48,11 @@
         <ul class="survey-list">
             @foreach($onPage as $program)
                 @php($progress = $elapsed($program))
-                <li class="survey-item {{ $isCritical($program) ? 'is-critical' : ($isSoon($program) ? 'is-soon' : '') }}" data-reveal data-deadline-scope data-list-row data-tags="{{ $program->delivery_mode === 'online' ? 'online' : 'onsite' }}{{ $isSoon($program) ? ' soon' : '' }}" data-name="{{ mb_strtolower($program->name) }}" data-spotlight>
+                <li class="survey-item {{ $isCritical($program) ? 'is-critical' : ($isSoon($program) ? 'is-soon' : '') }}" data-reveal data-deadline-scope data-list-row data-tags="{{ $program->delivery_mode }}{{ $isSoon($program) ? ' soon' : '' }}" data-name="{{ mb_strtolower($program->name) }}" data-spotlight>
                     <div class="survey-item-head">
                         <span class="portal-chip">{{ $program->questionnaireLevel?->name ?: 'Kegiatan' }}</span>
-                        @if($program->ends_at)
-                            <b class="portal-time" data-deadline="{{ $program->ends_at->toIso8601String() }}" data-deadline-format="text" data-deadline-prefix="Sisa ">Sisa {{ $program->ends_at->diffForHumans($now, ['parts' => 2, 'syntax' => Carbon\CarbonInterface::DIFF_ABSOLUTE]) }}</b>
+                        @if($program->questionnaire_closes_at)
+                            <b class="portal-time" data-deadline="{{ $program->questionnaire_closes_at->toIso8601String() }}" data-deadline-format="text" data-deadline-prefix="Sisa ">Sisa {{ $program->questionnaire_closes_at->diffForHumans($now, ['parts' => 2, 'syntax' => Carbon\CarbonInterface::DIFF_ABSOLUTE]) }}</b>
                         @else
                             <b class="portal-time">Tanpa tenggat</b>
                         @endif
@@ -61,14 +60,14 @@
                     <h2>{{ $program->name }}</h2>
                     <p>{{ $program->description ?: 'Masukan Anda membantu memperbaiki pelaksanaan kegiatan berikutnya.' }}</p>
                     <ul class="survey-item-facts">
-                        <li><x-portal.icon name="monitor" size="16" />{{ $program->delivery_mode === 'online' ? 'Online' : 'Ujian daerah' }}</li>
+                        <li><x-portal.icon name="monitor" size="16" />{{ $program->tukLabel() }}</li>
                         @if($program->location)<li><x-portal.icon name="pin" size="16" />{{ $program->location }}</li>@endif
                         @isset($questionCounts[$program->id])<li><x-portal.icon name="form" size="16" />{{ $questionCounts[$program->id] }} pertanyaan</li>@endisset
                     </ul>
                     <div class="survey-item-foot">
                         <div class="survey-window">
                             @if($progress !== null)<span class="survey-window-bar" aria-hidden="true"><i style="--elapsed:{{ $progress }}%"></i></span>@endif
-                            <small>{{ $program->ends_at ? 'Ditutup '.$program->ends_at->translatedFormat('l, d M Y, H.i') : 'Dapat diisi selama kegiatan dibuka' }}</small>
+                            <small>{{ $program->questionnaire_closes_at ? 'Ditutup '.$program->questionnaire_closes_at->translatedFormat('l, d M Y, H.i') : 'Dapat diisi selama kegiatan dibuka' }}</small>
                         </div>
                         <a class="landing-btn landing-btn-primary" href="{{ route('portal.program.open', $program) }}" aria-label="Isi kuesioner {{ $program->name }}" data-deadline-link>Isi kuesioner <span aria-hidden="true">→</span></a>
                     </div>

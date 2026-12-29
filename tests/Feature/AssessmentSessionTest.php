@@ -3,6 +3,7 @@
 use App\Filament\Resources\AssessmentSessions\AssessmentSessionResource;
 use App\Filament\Resources\AssessmentSessions\Pages\EditAssessmentSession;
 use App\Filament\Resources\AssessmentSessions\Pages\ViewAssessmentSession;
+use App\Filament\Resources\AssessmentSessions\RelationManagers\AsesorRelationManager;
 use App\Filament\Resources\AssessmentSessions\RelationManagers\IssuesRelationManager;
 use App\Filament\Resources\AssessmentSessions\RelationManagers\PelaksanaRelationManager;
 use App\Filament\Resources\AssessmentSessions\RelationManagers\PengawasRelationManager;
@@ -172,6 +173,7 @@ test('places relation manager tabs at the top with Ringkasan as the content tab'
         PesertaRelationManager::class,
         PengawasRelationManager::class,
         PelaksanaRelationManager::class,
+        AsesorRelationManager::class,
         IssuesRelationManager::class,
     ]);
 });

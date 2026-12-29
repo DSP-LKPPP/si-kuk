@@ -6,13 +6,18 @@ namespace App\Filament\Resources\AssessmentSessions\Pages;
 
 use App\Filament\Resources\AssessmentSessions\AssessmentSessionResource;
 use App\Models\AssessmentSession;
-use App\Models\AssessmentSessionMember;
+use App\Support\RespondentType;
 use Filament\Actions\ViewAction;
 use Filament\Resources\Pages\EditRecord;
+use Livewire\Attributes\Locked;
 
 class EditAssessmentSession extends EditRecord
 {
     protected static string $resource = AssessmentSessionResource::class;
+
+    /** @var array<string, list<int>> petugas per peran saat formulir dibuka */
+    #[Locked]
+    public array $loadedStaffIds = [];
 
     protected function getHeaderActions(): array
     {
@@ -26,15 +31,16 @@ class EditAssessmentSession extends EditRecord
     protected function mutateFormDataBeforeFill(array $data): array
     {
         $data['code'] = AssessmentSession::uniqueCodeFromName($this->record->name, $this->record->getKey());
-        $data['pelaksana_ids'] = $this->record->pelaksana()->pluck('users.id')->all();
-        $data['pengawas_ids'] = $this->record->pengawas()->pluck('users.id')->all();
+        foreach (RespondentType::ASSIGNED_STAFF as $role) {
+            $data[$role.'_ids'] = $this->loadedStaffIds[$role] = $this->record->staff($role)->pluck('users.id')->all();
+        }
 
         return $data;
     }
 
     protected function mutateFormDataBeforeSave(array $data): array
     {
-        unset($data['pelaksana_ids'], $data['pengawas_ids']);
+        unset($data['pelaksana_ids'], $data['pengawas_ids'], $data['asesor_ids']);
 
         if (isset($data['present_participants']) && $data['present_participants'] !== $this->record->present_participants) {
             $data['attendance_recorded_by'] = auth()->id();
@@ -48,64 +54,34 @@ class EditAssessmentSession extends EditRecord
     {
         $state = $this->form->getState();
         $session = $this->record;
-        $pelaksanaIds = $session->delivery_mode === 'ujian_daerah'
-            ? array_merge($state['pelaksana_ids'] ?? [], $this->assignedAccountMemberIds($session, 'pelaksana'))
-            : $this->assignedAccountMemberIds($session, 'pelaksana');
-        $pengawasIds = array_merge($state['pengawas_ids'] ?? [], $this->assignedAccountMemberIds($session, 'pengawas'));
 
-        $this->syncAccountMembers($session, 'pelaksana', $pelaksanaIds);
-        $this->syncAccountMembers($session, 'pengawas', $pengawasIds);
+        foreach (RespondentType::ASSIGNED_STAFF as $role) {
+            // Pilihan yang disembunyikan tidak mengubah penugasan.
+            if (array_key_exists($role.'_ids', $state)) {
+                $this->syncStaff($session, $role, $state[$role.'_ids'] ?? []);
+            }
+        }
 
         $this->record->forms()->whereNotIn('audience', $session->allowedAudiences())->update(['is_active' => false]);
     }
 
     /**
-     * @return list<int>
+     * Hanya petugas yang tampil saat formulir dibuka yang dapat dilepas, sehingga petugas yang
+     * ditambahkan dari tab lain selama formulir terbuka tetap aman.
+     *
+     * @param  array<int, int|string>  $selectedIds
      */
-    private function assignedAccountMemberIds(AssessmentSession $session, string $role): array
+    private function syncStaff(AssessmentSession $session, string $role, array $selectedIds): void
     {
-        return $session->sessionMembers()
-            ->where('role', $role)
-            ->whereNotNull('assigned_by')
-            ->whereNotNull('user_id')
-            ->pluck('user_id')
-            ->map(static fn (mixed $userId): int => (int) $userId)
-            ->all();
-    }
+        $selectedIds = array_map(intval(...), $selectedIds);
+        $removedIds = array_diff($this->loadedStaffIds[$role] ?? [], $selectedIds);
 
-    /**
-     * @param  array<int, int|string>  $userIds
-     */
-    private function syncAccountMembers(AssessmentSession $session, string $role, array $userIds): void
-    {
-        $selectedUserIds = collect($userIds)
-            ->map(static fn (mixed $userId): int => (int) $userId)
-            ->filter()
-            ->unique()
-            ->values();
-
-        $existingMembers = AssessmentSessionMember::query()
-            ->where('assessment_session_id', $session->getKey())
-            ->where('role', $role)
-            ->whereNotNull('user_id')
-            ->get(['id', 'user_id']);
-
-        $membersToRemove = $existingMembers
-            ->whereNotIn('user_id', $selectedUserIds->all())
-            ->modelKeys();
-
-        if ($membersToRemove !== []) {
-            AssessmentSessionMember::query()->whereKey($membersToRemove)->delete();
+        if ($removedIds !== []) {
+            $session->sessionMembers()->where('role', $role)->whereIn('user_id', $removedIds)->delete();
         }
 
-        $existingUserIds = $existingMembers->pluck('user_id')->map(static fn (mixed $userId): int => (int) $userId);
-
-        foreach ($selectedUserIds->diff($existingUserIds) as $userId) {
-            $session->members()->attach($userId, [
-                'role' => $role,
-                'assigned_by' => auth()->id(),
-            ]);
-        }
+        $session->assignStaff($role, $selectedIds, auth()->id());
+        $this->loadedStaffIds[$role] = $session->staff($role)->pluck('users.id')->all();
     }
 
     public function hasCombinedRelationManagerTabsWithContent(): bool

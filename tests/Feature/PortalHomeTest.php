@@ -7,6 +7,7 @@ use App\Models\SurveyForm;
 use App\Models\SurveySubmission;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Spatie\Permission\Models\Role;
 
 uses(RefreshDatabase::class);
@@ -23,13 +24,13 @@ beforeEach(function (): void {
     $this->participant->forceFill(['terms_accepted_at' => now()])->save();
     $this->participant->assignRole('peserta');
 
-    $this->createSession = function (string $name, ?string $endsAt, bool $isRostered = true): AssessmentSession {
+    $this->createSession = function (string $name, ?string $closesAt, bool $isRostered = true): AssessmentSession {
         $session = AssessmentSession::create([
             'name' => $name,
             'delivery_mode' => 'online',
             'status' => 'open',
-            'starts_at' => now()->subDay(),
-            'ends_at' => $endsAt,
+            'starts_at' => now()->subDays(8),
+            'ends_at' => $closesAt === null ? null : Carbon::parse($closesAt)->subDays(AssessmentSession::QUESTIONNAIRE_OPEN_DAYS_AFTER_EXAM),
         ]);
 
         if ($isRostered) {

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Enums\Assessment\TukType;
 use App\Models\AssessmentSession;
 use App\Models\SurveyAccessLink;
 use App\Models\SurveyAnswer;
@@ -16,6 +17,7 @@ use App\Models\SurveySubmission;
 use App\Models\SurveySubmissionIssue;
 use App\Models\User;
 use App\Support\OtherChoiceAnswer;
+use App\Support\RespondentType;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
@@ -33,9 +35,16 @@ class SurveySubmissionService
             return $version->loadMissing(['form', 'sections.questions.options']);
         }
 
+        // Pertanyaan bawaan hanya tersedia untuk responden Level 1.
+        if (! in_array($audience, RespondentType::LEVEL_ONE, true)) {
+            throw ValidationException::withMessages([
+                'survey' => 'Template kuesioner '.RespondentType::label($audience).' belum tersedia. Hubungi pengelola.',
+            ])->redirectTo(route('home', ['tab' => 'survei']));
+        }
+
         return SurveyFormActivityLog::withoutRecording(function () use ($session, $audience): SurveyFormVersion {
             return DB::transaction(function () use ($session, $audience): SurveyFormVersion {
-                $isOnline = $session->delivery_mode === 'online';
+                $isOnline = $session->isOnline();
                 $templateCode = match ($audience) {
                     'pengawas' => 'TPL-PENGAWAS',
                     'pelaksana' => 'TPL-PELAKSANA',
@@ -145,7 +154,7 @@ class SurveySubmissionService
             ]];
         }
 
-        if ($deliveryMode === 'online') {
+        if (TukType::isOnline($deliveryMode)) {
             return [
                 [
                     'title' => 'Evaluasi Pendaftaran & Kesiapan TUK Tersebar-Sewaktu (Online)',
@@ -233,9 +242,9 @@ class SurveySubmissionService
             $proctorRules[] = Rule::in($proctorOptions);
         }
 
-        // Tim kendala HANYA ada di Ujian Online dan terpisah dari Pengawas
+        // Tim kendala HANYA ada di ujian daring (TUK Sewaktu Tersebar) dan terpisah dari Pengawas
         $issueHandlerRules = ['nullable', 'string', 'max:191'];
-        if ($session->delivery_mode === 'online' && $issueHandlerOptions !== []) {
+        if ($session->isOnline() && $issueHandlerOptions !== []) {
             if (count($issueHandlerOptions) > 1) {
                 $issueHandlerRules[] = 'required_if:has_issue,1';
             }
@@ -356,9 +365,7 @@ class SurveySubmissionService
             $lockedEmail = mb_strtolower(trim((string) $user->email));
             $lockedDate = $session->starts_at?->toDateString() ?? now()->toDateString();
             $lockedExecutionLabel = $session->name;
-            $lockedLocation = $session->delivery_mode === 'online'
-                ? 'Online'
-                : ($session->location ?: null);
+            $lockedLocation = $session->location ?: ($session->isOnline() ? 'Online' : null);
 
             $selectedProctor = trim((string) ($validated['main_proctor_name'] ?? ''));
             if ($selectedProctor === '' && count($proctorOptions) === 1) {
@@ -396,7 +403,7 @@ class SurveySubmissionService
 
             if ($hasIssue && filled($validated['issue_description'] ?? null)) {
                 $selectedHandler = null;
-                if ($session->delivery_mode === 'online') {
+                if ($session->isOnline()) {
                     $rawHandler = trim((string) ($validated['issue_handler_name'] ?? ''));
                     if ($rawHandler === '' && count($issueHandlerOptions) === 1) {
                         $rawHandler = $issueHandlerOptions[0];

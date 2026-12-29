@@ -90,7 +90,7 @@ test('template managers can open the demo of a draft template with a sample exam
         ->assertSee('Demo · Kuesioner Peserta Level-1')
         ->assertSee('Pengawas memeriksa identitas peserta')
         ->assertSee('name="answers_other['.$choice->id.']"', false)
-        ->assertSee('action="'.e(route('admin.survey-forms.demo.submit', ['surveyForm' => $form->id, 'version' => $version->id, 'mode' => 'ujian_daerah'])).'"', false);
+        ->assertSee('action="'.e(route('admin.survey-forms.demo.submit', ['surveyForm' => $form->id, 'version' => $version->id, 'mode' => 'tuk_sewaktu_terpusat'])).'"', false);
 
     expect(AssessmentSession::query()->count())->toBe(0);
 });
@@ -114,7 +114,7 @@ test('demo answers are validated like real submissions but never stored', functi
             'answers_other' => [$choice->id => 'Hanya sebagian peserta'],
         ])
         ->assertSessionHasNoErrors()
-        ->assertRedirect(route('admin.survey-forms.demo.result', ['surveyForm' => $form->id, 'version' => $version->id, 'mode' => 'ujian_daerah']));
+        ->assertRedirect(route('admin.survey-forms.demo.result', ['surveyForm' => $form->id, 'version' => $version->id, 'mode' => 'tuk_sewaktu_terpusat']));
 
     $this->actingAs($manager)
         ->get(route('admin.survey-forms.demo.result', ['surveyForm' => $form->id, 'version' => $version->id]))
@@ -133,7 +133,7 @@ test('the demo result page sends managers back to the demo when there is no fini
 
     $this->actingAs(createTemplateManager())
         ->get(route('admin.survey-forms.demo.result', ['surveyForm' => $form->id, 'version' => $version->id]))
-        ->assertRedirect(route('admin.survey-forms.demo', ['surveyForm' => $form->id, 'version' => $version->id, 'mode' => 'ujian_daerah']));
+        ->assertRedirect(route('admin.survey-forms.demo', ['surveyForm' => $form->id, 'version' => $version->id, 'mode' => 'tuk_sewaktu_terpusat']));
 });
 
 test('users without permission to view templates cannot open the demo', function (): void {

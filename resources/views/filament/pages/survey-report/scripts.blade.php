@@ -2131,7 +2131,7 @@
                     const panel = chart.renderTo.closest('.report-panel');
                     const baseSubtitle = panel?.querySelector('.panel-heading p')?.textContent?.trim() || '';
                     const activeSummaryParts = [];
-                    if (mode !== 'all') activeSummaryParts.push(`Mode: ${mode === 'online' ? 'Online' : 'Onsite'}`);
+                    if (mode !== 'all') activeSummaryParts.push(@js($this->modeOptions())[mode] || mode);
                     if (period !== pageDefaultFilters.period || year !== pageDefaultFilters.year || quarter !== pageDefaultFilters.quarter || start_date || end_date) {
                         const quarterLabel = ['I', 'II', 'III', 'IV'][quarter - 1] || 'I';
                         const periodLabel = period === 'quarter'

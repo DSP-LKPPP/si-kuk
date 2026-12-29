@@ -7,6 +7,7 @@ namespace App\Services;
 use App\Models\AssessmentSession;
 use App\Models\SurveySubmission;
 use App\Models\User;
+use App\Support\RespondentType;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Spatie\Permission\Models\Role;
@@ -75,7 +76,7 @@ class AccountLinkingService
     public static function linkSubmissionToUser(SurveySubmission $submission, User $user, ?int $actorId = null): array
     {
         return DB::transaction(function () use ($submission, $user, $actorId): array {
-            $roleName = in_array($submission->respondent_type, ['peserta', 'pengawas', 'pelaksana'], true)
+            $roleName = RespondentType::isValid($submission->respondent_type)
                 ? $submission->respondent_type
                 : 'peserta';
 
@@ -142,7 +143,7 @@ class AccountLinkingService
     public static function createOrLinkUserFromSubmission(SurveySubmission $submission, array $data, ?int $actorId = null): array
     {
         $mode = (string) ($data['link_mode'] ?? 'existing');
-        $roleName = in_array($submission->respondent_type, ['peserta', 'pengawas', 'pelaksana'], true)
+        $roleName = RespondentType::isValid($submission->respondent_type)
             ? $submission->respondent_type
             : 'peserta';
 
@@ -189,6 +190,9 @@ class AccountLinkingService
     /**
      * Sinkronkan akun User dengan seluruh data lama (SurveySubmission & AssessmentSession).
      *
+     * Penugasan lewat kecocokan nama hanya dilakukan jika dijalankan admin ($actorId terisi), karena
+     * nama dan instansi dapat diubah sendiri oleh pemilik akun.
+     *
      * @return array{linked_submissions: int, linked_sessions: int}
      */
     public static function linkUserToLegacyData(User $user, ?int $actorId = null): array
@@ -198,7 +202,7 @@ class AccountLinkingService
         $nameLower = Str::lower(trim((string) $user->name));
         $instLower = Str::lower(trim((string) $user->institution));
 
-        $existingRoles = array_values(array_intersect(['peserta', 'pengawas', 'pelaksana'], $user->getRoleNames()->all()));
+        $existingRoles = array_values(array_intersect(RespondentType::values(), $user->getRoleNames()->all()));
         $allowedRespondentTypes = $existingRoles !== [] ? $existingRoles : ['peserta'];
 
         $query = SurveySubmission::query()
@@ -244,9 +248,12 @@ class AccountLinkingService
         if (in_array('pengawas', $userRoles, true) && $nameLower !== '') {
             $sessionIds = SurveySubmission::query()
                 ->whereNotNull('assessment_session_id')
-                ->where(function ($q) use ($user, $nameLower): void {
-                    $q->where(fn ($sub) => $sub->where('user_id', $user->id)->where('respondent_type', 'pengawas'))
-                        ->orWhereRaw('LOWER(TRIM(main_proctor_name)) = ?', [$nameLower]);
+                ->where(function ($q) use ($user, $nameLower, $actorId): void {
+                    $q->where(fn ($sub) => $sub->where('user_id', $user->id)->where('respondent_type', 'pengawas'));
+
+                    if ($actorId !== null) {
+                        $q->orWhereRaw('LOWER(TRIM(main_proctor_name)) = ?', [$nameLower]);
+                    }
                 })
                 ->distinct()
                 ->pluck('assessment_session_id')
@@ -273,10 +280,10 @@ class AccountLinkingService
         }
 
         if (in_array('pelaksana', $userRoles, true)) {
-            $matchNames = array_values(array_filter([$nameLower, $instLower]));
-            if ($matchNames !== []) {
+            $matchNames = $actorId === null ? [] : array_values(array_filter([$nameLower, $instLower]));
+            if ($nameLower !== '' || $instLower !== '') {
                 $sessionIds = AssessmentSession::query()
-                    ->where('delivery_mode', 'ujian_daerah')
+                    ->where('delivery_mode', '!=', 'online')
                     ->where(function ($q) use ($matchNames, $user): void {
                         foreach ($matchNames as $mn) {
                             $q->orWhereRaw('LOWER(TRIM(name)) = ?', [$mn]);

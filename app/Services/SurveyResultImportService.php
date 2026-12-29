@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Enums\Assessment\TukType;
 use App\Jobs\ImportSurveyResultsJob;
 use App\Models\AssessmentSession;
 use App\Models\QuestionnaireLevel;
@@ -1936,8 +1937,8 @@ class SurveyResultImportService
     public static function createAssessmentSessionForImport(array $config, ?int $userId = null): AssessmentSession
     {
         $name = self::normalizeOrganizerName((string) ($config['name'] ?? '')) ?: 'Pelaksana Uji Kompetensi (Import)';
-        $deliveryMode = in_array(($config['delivery_mode'] ?? 'online'), ['online', 'ujian_daerah'], true)
-            ? (string) $config['delivery_mode']
+        $deliveryMode = array_key_exists((string) ($config['delivery_mode'] ?? 'online'), TukType::optionsWithLegacy())
+            ? (string) ($config['delivery_mode'] ?? 'online')
             : 'online';
 
         $typeId = $config['questionnaire_type_id'] ?? QuestionnaireType::query()->where('is_active', true)->orderBy('id')->value('id');
@@ -2332,7 +2333,7 @@ class SurveyResultImportService
 
             if (! empty($meta['pelaksana'])) {
                 $organizers[] = self::normalizeOrganizerName((string) $meta['pelaksana']);
-            } elseif ($sub->execution_label && $session->delivery_mode === 'ujian_daerah') {
+            } elseif ($sub->execution_label && $session->delivery_mode !== 'online') {
                 $organizers[] = self::normalizeOrganizerName((string) $sub->execution_label);
             }
 
@@ -2432,7 +2433,7 @@ class SurveyResultImportService
         $existingProctors = is_array($sessionMeta['proctors'] ?? null) ? $sessionMeta['proctors'] : [];
         $existingFacilitators = is_array($sessionMeta['facilitators'] ?? null) ? $sessionMeta['facilitators'] : [];
         $existingIssueHandlers = is_array($sessionMeta['issue_handlers'] ?? null) ? $sessionMeta['issue_handlers'] : [];
-        $importedIssueHandlers = $session->delivery_mode === 'online'
+        $importedIssueHandlers = $session->isOnline()
             ? $session->issues()->whereNotNull('issue_handler_name')->where('issue_handler_name', '!=', '')->distinct()->pluck('issue_handler_name')->all()
             : [];
         $sessionMeta['organizers'] = array_values(array_unique(array_filter($organizers)));
@@ -2442,7 +2443,7 @@ class SurveyResultImportService
         $sessionMeta['proctors'] = array_values(array_unique(array_filter(array_merge($existingProctors, $proctors))));
         $sessionMeta['facilitators'] = array_values(array_unique(array_filter(array_merge($existingFacilitators, $facilitators))));
         $sessionMeta['exam_relations'] = $examRelations;
-        if ($session->delivery_mode === 'online') {
+        if ($session->isOnline()) {
             $sessionMeta['issue_handlers'] = array_values(array_unique(array_filter(array_merge($existingIssueHandlers, $importedIssueHandlers))));
         }
         $sessionMeta['total_submissions'] = $submissions->count();
@@ -2474,7 +2475,7 @@ class SurveyResultImportService
 
         $updates = ['metadata' => $sessionMeta];
 
-        if ($session->delivery_mode === 'ujian_daerah' && $uniqueLocations !== [] && (empty($session->location) || $session->location === 'Lokasi Ujian')) {
+        if ($session->delivery_mode !== 'online' && $uniqueLocations !== [] && (empty($session->location) || $session->location === 'Lokasi Ujian')) {
             $updates['location'] = Str::limit(implode(' · ', array_slice($uniqueLocations, 0, 2)), 255, '');
         }
 
@@ -2517,7 +2518,7 @@ class SurveyResultImportService
                 : ($sub->assessmentSession?->delivery_mode ?: 'online');
 
             $rowMeta = [
-                'pelaksana' => $deliveryMode === 'ujian_daerah' ? $execLabel : null,
+                'pelaksana' => $deliveryMode !== 'online' ? $execLabel : null,
                 'execution_type' => $deliveryMode === 'online' ? $execLabel : null,
                 'assessment_date' => $sub->assessment_date?->format('Y-m-d') ?: ($meta['assessment_date'] ?? null),
                 'main_proctor' => $sub->main_proctor_name ?: ($meta['main_proctor'] ?? ($sub->respondent_type === 'pengawas' ? $sub->respondent_name : null)),

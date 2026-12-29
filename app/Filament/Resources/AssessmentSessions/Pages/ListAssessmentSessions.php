@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\AssessmentSessions\Pages;
 
+use App\Filament\Pages\Monitoring\MetabaseSchedulePage;
 use App\Filament\Resources\AssessmentSessions\AssessmentSessionResource;
 use App\Filament\Resources\SurveySubmissions\SurveySubmissionResource;
 use App\Models\QuestionnaireLevel;
@@ -22,9 +23,11 @@ class ListAssessmentSessions extends ListRecords
     private array $filteredTabCountsCache = [];
 
     private const array TABLE_FILTER_LABELS = [
-        'delivery_mode' => 'Mode Pelaksanaan',
+        'delivery_mode' => 'Jenis TUK',
+        'exam_scheme' => 'Skema Ujian',
         'questionnaire_type_id' => 'Jenis Ujian',
         'questionnaire_level_id' => 'Level Ujian',
+        'missing_staff' => 'Belum Ada Petugas',
         'status' => 'Status Agenda',
         'is_attendance_matched' => 'Verifikasi Kehadiran',
     ];
@@ -125,6 +128,12 @@ class ListAssessmentSessions extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
+            Action::make('metabase_schedules')
+                ->label('Ambil dari Metabase')
+                ->icon('heroicon-o-cloud-arrow-down')
+                ->color('gray')
+                ->visible(fn (): bool => MetabaseSchedulePage::canAccess())
+                ->url(fn (): string => MetabaseSchedulePage::getUrl()),
             Action::make('import_results')
                 ->label('Import Hasil Kuesioner')
                 ->icon('heroicon-o-arrow-up-tray')

@@ -22,7 +22,7 @@ class CreateAssessmentSession extends CreateRecord
     protected function mutateFormDataBeforeCreate(array $data): array
     {
         $data['created_by'] = auth()->id();
-        unset($data['pelaksana_ids'], $data['pengawas_ids']);
+        unset($data['pelaksana_ids'], $data['pengawas_ids'], $data['asesor_ids']);
 
         return $data;
     }
@@ -32,11 +32,8 @@ class CreateAssessmentSession extends CreateRecord
         $state = $this->form->getState();
         $session = $this->record;
 
-        foreach (($state['pelaksana_ids'] ?? []) as $userId) {
-            $session->members()->syncWithoutDetaching([(int) $userId => ['role' => 'pelaksana', 'assigned_by' => auth()->id()]]);
-        }
-        foreach (($state['pengawas_ids'] ?? []) as $userId) {
-            $session->members()->syncWithoutDetaching([(int) $userId => ['role' => 'pengawas', 'assigned_by' => auth()->id()]]);
+        foreach (RespondentType::ASSIGNED_STAFF as $role) {
+            $session->assignStaff($role, $state[$role.'_ids'] ?? [], auth()->id());
         }
 
         foreach ($session->allowedAudiences() as $audience) {

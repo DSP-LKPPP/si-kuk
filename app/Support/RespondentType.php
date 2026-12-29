@@ -41,6 +41,9 @@ final class RespondentType
     /** Jenis responden yang dipakai kuesioner Level 1. @var list<string> */
     public const LEVEL_ONE = [self::PESERTA, self::PENGAWAS, self::PELAKSANA];
 
+    /** Petugas yang hanya mengakses jadwal yang ditugaskan kepadanya. @var list<string> */
+    public const ASSIGNED_STAFF = [self::PENGAWAS, self::PELAKSANA, self::ASESOR];
+
     /**
      * @return list<string>
      */

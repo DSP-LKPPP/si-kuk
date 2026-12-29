@@ -15,6 +15,7 @@ use App\Models\ParticipantProfile;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Spatie\Permission\Models\Role;
@@ -27,6 +28,8 @@ use Throwable;
  */
 class MetabaseUserSyncService
 {
+    private ?string $unusablePassword = null;
+
     public function __construct(private readonly MetabaseClient $client) {}
 
     /**
@@ -49,6 +52,28 @@ class MetabaseUserSyncService
         }
 
         return $this->sync($source, $triggeredBy);
+    }
+
+    /**
+     * Memastikan responden jadwal punya akun portal dengan peran yang sesuai. Data diri akun admin
+     * dan akun yang bentrok tidak disentuh.
+     *
+     * @param  array<string, scalar|null>  $source
+     * @return array{user: User|null, created: bool} user null jika akunnya tidak dapat dibuat atau dihubungkan
+     */
+    public function ensureRespondent(ApiProvider $provider, array $source, RoleName $role): array
+    {
+        try {
+            $result = $this->store($provider, $this->validated($source), $role);
+        } catch (MetabaseSyncException) {
+            return ['user' => null, 'created' => false];
+        }
+
+        if (! $result['user']->hasAdminRole() && ! $result['user']->hasRole($role->value)) {
+            $result['user']->assignRole(Role::findOrCreate($role->value, 'web'));
+        }
+
+        return ['user' => $result['user'], 'created' => $result['created']];
     }
 
     /**
@@ -140,7 +165,7 @@ class MetabaseUserSyncService
      * @param  array<string, scalar|null>  $data
      * @return array{user: User, created: bool, changed: list<string>}
      */
-    private function store(ApiProvider $provider, array $data): array
+    private function store(ApiProvider $provider, array $data, RoleName $role = RoleName::Peserta): array
     {
         $mapping = ApiUserMapping::query()
             ->where('provider_id', $provider->id)
@@ -167,7 +192,7 @@ class MetabaseUserSyncService
             throw new MetabaseSyncException('Email dari Metabase sudah dipakai akun lokal lain.');
         }
 
-        $user ??= $this->createUser($data);
+        $user ??= $this->createUser($data, $role);
 
         if ($user->email !== $data['email']) {
             $user->forceFill(['email_verified_at' => null]);
@@ -208,23 +233,23 @@ class MetabaseUserSyncService
     }
 
     /**
-     * Password acak: pemilik akun masuk pertama kali lewat "Lupa password".
+     * Password acak yang tidak diketahui siapa pun: pemilik akun masuk pertama kali lewat
+     * "Lupa password" atau Google. Hash dipakai ulang agar menyimpan banyak peserta tetap cepat.
      *
      * @param  array<string, scalar|null>  $data
      */
-    private function createUser(array $data): User
+    private function createUser(array $data, RoleName $role): User
     {
-        $role = RoleName::Peserta->value;
-        Role::findOrCreate($role, 'web');
+        Role::findOrCreate($role->value, 'web');
 
         $user = User::query()->create([
             'name' => $data['name'],
             'email' => $data['email'],
-            'password' => Str::random(40),
+            'password' => $this->unusablePassword ??= Hash::make(Str::random(40)),
             'account_status' => 'approved',
             'approved_at' => now(),
         ]);
-        $user->syncRoles([$role]);
+        $user->syncRoles([$role->value]);
 
         return $user;
     }

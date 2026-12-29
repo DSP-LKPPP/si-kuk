@@ -33,6 +33,8 @@ return [
         'base_url' => env('METABASE_URL'),
         'api_key' => env('METABASE_API_KEY'),
         'supervisor_card_id' => env('METABASE_SUPERVISOR_CARD_ID'),
+        'schedule_card_id' => env('METABASE_SCHEDULE_CARD_ID'),
+        'schedule_participants_card_id' => env('METABASE_SCHEDULE_PARTICIPANTS_CARD_ID'),
         // The LKPP server omits its intermediate certificate, so PHP needs it from this bundle.
         'ca_bundle' => env('METABASE_CA_BUNDLE', app_path('Integrations/Metabase/Certificates/lkpp-ca-chain.pem')),
         'connect_timeout' => (int) env('METABASE_CONNECT_TIMEOUT', 15),

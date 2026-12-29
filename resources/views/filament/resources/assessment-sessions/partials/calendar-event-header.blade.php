@@ -17,7 +17,13 @@
             return $wire.get('data.code') || 'terbentuk-otomatis';
         },
         get mode() {
-            return $wire.get('data.delivery_mode') || 'ujian_daerah';
+            return $wire.get('data.delivery_mode') || '';
+        },
+        get isOnline() {
+            return @js(\App\Enums\Assessment\TukType::onlineValues()).includes(this.mode);
+        },
+        get modeLabel() {
+            return @js(\App\Enums\Assessment\TukType::optionsWithLegacy())[this.mode] || 'Jenis TUK belum dipilih';
         },
         get status() {
             return $wire.get('data.status') || 'open';
@@ -93,8 +99,8 @@
     {{-- Top Google Calendar Color Bar --}}
     <div
         :class="{
-            'bg-gradient-to-r from-emerald-500 via-teal-500 to-indigo-600': status === 'open' && mode !== 'online',
-            'bg-gradient-to-r from-sky-500 via-blue-500 to-indigo-600': status === 'open' && mode === 'online',
+            'bg-gradient-to-r from-emerald-500 via-teal-500 to-indigo-600': status === 'open' && !isOnline,
+            'bg-gradient-to-r from-sky-500 via-blue-500 to-indigo-600': status === 'open' && isOnline,
             'bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600': status === 'scheduled',
             'bg-gradient-to-r from-slate-500 via-slate-600 to-slate-700': status === 'closed' || status === 'draft',
             'bg-gradient-to-r from-rose-500 via-red-500 to-rose-600': status === 'cancelled'
@@ -129,14 +135,14 @@
                     </span>
 
                     <span
-                        :class="mode === 'online'
+                        :class="isOnline
                             ? 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300'
                             : 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300'"
                         class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold"
                     >
-                        <x-filament::icon icon="heroicon-m-video-camera" x-show="mode === 'online'" class="h-3.5 w-3.5" />
-                        <x-filament::icon icon="heroicon-m-building-office-2" x-show="mode !== 'online'" class="h-3.5 w-3.5" />
-                        <span x-text="mode === 'online' ? 'Ujian Online · Daring' : 'Ujian Daerah · Onsite'"></span>
+                        <x-filament::icon icon="heroicon-m-video-camera" x-show="isOnline" class="h-3.5 w-3.5" />
+                        <x-filament::icon icon="heroicon-m-building-office-2" x-show="!isOnline" class="h-3.5 w-3.5" />
+                        <span x-text="modeLabel"></span>
                     </span>
 
                     <span class="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300" x-text="'#' + code"></span>

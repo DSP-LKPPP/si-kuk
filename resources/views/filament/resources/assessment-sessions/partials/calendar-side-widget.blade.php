@@ -17,12 +17,13 @@
                     return [
                         'id' => $s->id,
                         'title' => $s->name,
-                        'mode' => $s->delivery_mode ?: 'ujian_daerah',
+                        'isOnline' => $s->isOnline(),
+                        'modeLabel' => $s->tukLabel(),
                         'status' => $s->status ?: 'open',
                         'startDate' => $st->format('Y-m-d'),
                         'endDate' => $en->format('Y-m-d'),
                         'timeRange' => $st->format('H:i').' – '.$en->format('H:i'),
-                        'location' => $s->location ?: ($s->delivery_mode === 'online' ? 'Online' : 'Lokasi TUK'),
+                        'location' => $s->location ?: 'Lokasi belum diisi',
                         'url' => route('filament.admin.resources.assessment-sessions.edit', ['record' => $s->id]),
                     ];
                 })
@@ -372,9 +373,9 @@
                     <div class="flex items-center justify-between gap-2">
                         <span class="truncate font-bold text-slate-800 dark:text-slate-200" x-text="item.title"></span>
                         <span
-                            :class="item.mode === 'online' ? 'bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300' : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'"
+                            :class="item.isOnline ? 'bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300' : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'"
                             class="flex-shrink-0 rounded px-1.5 py-0.5 text-[9px] font-bold"
-                            x-text="item.mode === 'online' ? 'Online' : 'Daerah'"
+                            x-text="item.modeLabel"
                         ></span>
                     </div>
                     <div class="mt-1 flex items-center justify-between text-[10px] text-slate-500 dark:text-slate-400">

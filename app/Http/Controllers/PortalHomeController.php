@@ -12,6 +12,8 @@ use App\Models\SurveySubmission;
 use App\Models\User;
 use App\Services\AccountLinkingService;
 use App\Services\SurveySubmissionService;
+use App\Support\NonLevelOneClusterCatalog;
+use App\Support\RespondentType;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -59,7 +61,7 @@ class PortalHomeController extends Controller
         AccountLinkingService::linkUserToLegacyData($user);
 
         $userRoles = $user->getRoleNames()->all();
-        $respondentTypes = array_values(array_intersect(['peserta', 'pengawas', 'pelaksana'], $userRoles));
+        $respondentTypes = array_values(array_intersect(RespondentType::values(), $userRoles));
         $respondentTypes = $respondentTypes ?: ['peserta'];
         $now = now();
 
@@ -109,7 +111,7 @@ class PortalHomeController extends Controller
             ->latest('starts_at')
             ->latest('id');
         $availableCount = $surveyQuery->count();
-        $endingSoonCount = (clone $surveyQuery)->where('ends_at', '<=', $now->copy()->addDays(3))->count();
+        $endingSoonCount = (clone $surveyQuery)->where('ends_at', '<=', $now->copy()->addDays(3 - AssessmentSession::QUESTIONNAIRE_OPEN_DAYS_AFTER_EXAM))->count();
         $surveys = $tab === 'survei'
             ? $surveyQuery->paginate(12)->withQueryString()
             : $surveyQuery->limit(30)->get();
@@ -317,9 +319,9 @@ class PortalHomeController extends Controller
     }
 
     /**
-     * Keep the portal session list in line with resolveUserAudienceForSession():
-     * peserta only see sessions (online or onsite) whose roster lists them, while
-     * pengawas and pelaksana see onsite (ujian daerah) sessions.
+     * Keep the portal session list in line with resolveUserAudienceForSession(): respondents only
+     * see sessions whose roster lists them under their role, except tim layanan who sees every
+     * Non Level 1 session.
      *
      * @param  Builder<AssessmentSession>  $query
      * @param  list<string>  $respondentTypes
@@ -329,12 +331,20 @@ class PortalHomeController extends Controller
         $query->where(function (Builder $visible) use ($user, $respondentTypes): void {
             $visible->whereRaw('1 = 0');
 
-            if (in_array('peserta', $respondentTypes, true)) {
-                $visible->orWhere(fn (Builder $rostered): Builder => $rostered->whereRostered($user, 'peserta'));
-            }
+            foreach ($respondentTypes as $role) {
+                $visible->orWhere(function (Builder $session) use ($user, $role): void {
+                    if ($role !== RespondentType::TIM_LAYANAN) {
+                        $session->whereRostered($user, $role);
+                    }
 
-            if (array_intersect(['pengawas', 'pelaksana'], $respondentTypes)) {
-                $visible->orWhere('delivery_mode', '!=', 'online');
+                    match ($role) {
+                        RespondentType::PESERTA => null,
+                        RespondentType::PENGAWAS, RespondentType::PELAKSANA => $session->where(fn (Builder $query) => $query
+                            ->where('delivery_mode', '!=', 'online')
+                            ->orWhereRelation('questionnaireLevel', 'code', NonLevelOneClusterCatalog::LEVEL_CODE)),
+                        default => $session->whereRelation('questionnaireLevel', 'code', NonLevelOneClusterCatalog::LEVEL_CODE),
+                    };
+                });
             }
         });
     }
@@ -342,7 +352,7 @@ class PortalHomeController extends Controller
     private function resolveUserAudienceForSession(User $user, AssessmentSession $session, string $preferredRole = ''): ?string
     {
         $roles = $user->getRoleNames()->all();
-        $candidateRoles = array_values(array_intersect(['peserta', 'pengawas', 'pelaksana'], $roles));
+        $candidateRoles = array_values(array_intersect(RespondentType::values(), $roles));
         if ($candidateRoles === []) {
             $candidateRoles = ['peserta'];
         }
@@ -350,7 +360,7 @@ class PortalHomeController extends Controller
         $allowedRoles = array_values(array_filter(
             $candidateRoles,
             fn (string $role): bool => $session->allowsAudience($role)
-                && ($role !== 'peserta' || $session->hasRosteredMember($user, 'peserta'))
+                && ($role === RespondentType::TIM_LAYANAN || $session->hasRosteredMember($user, $role))
         ));
 
         if ($allowedRoles === []) {

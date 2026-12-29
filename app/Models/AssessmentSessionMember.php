@@ -12,6 +12,7 @@ class AssessmentSessionMember extends Model
     protected $fillable = [
         'assessment_session_id',
         'user_id',
+        'external_id',
         'identity_number',
         'email',
         'full_name',

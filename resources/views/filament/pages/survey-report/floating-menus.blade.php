@@ -123,11 +123,11 @@
         <div class="chart-fs-modal-body">
             <div class="chart-fs-grid">
                 <label class="chart-fs-field">
-                    <span>Mode ujian</span>
+                    <span>{{ $this->isNonLevelOneReport() ? 'Lokasi ujian' : 'Jenis TUK' }}</span>
                     <select id="cfs-mode">
-                        <option value="all">Semua mode</option>
-                        <option value="online">Online</option>
-                        <option value="ujian_daerah">Ujian Daerah (Onsite)</option>
+                        @foreach ($this->modeOptions() as $value => $label)
+                            <option value="{{ $value }}">{{ $label }}</option>
+                        @endforeach
                     </select>
                 </label>
 

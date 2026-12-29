@@ -17,7 +17,7 @@
     $lockedDate = $program->starts_at?->toDateString() ?? now()->toDateString();
     $lockedDateFormatted = ($program->starts_at ?? now())->translatedFormat('d F Y');
     $lockedExecutionLabel = $program->name;
-    $lockedLocation = $program->delivery_mode === 'online' ? 'Online (Daring)' : ($program->location ?: 'Sesuai Lokasi TUK');
+    $lockedLocation = $program->location ?: ($program->isOnline() ? 'Online (Daring)' : 'Sesuai Lokasi TUK');
 
     $proctorOptions = $program->availableProctorOptions();
     $issueHandlerOptions = $program->availableIssueHandlerOptions();
@@ -621,8 +621,8 @@
         <div class="welcome-info-box">
             <div class="welcome-info-title">
                 <strong>{{ $program->name }}</strong>
-                <span class="pill {{ $program->delivery_mode === 'online' ? 'amber' : 'green' }}" style="flex:none">
-                    {{ $program->delivery_mode === 'online' ? 'Online' : 'Onsite' }}
+                <span class="pill {{ $program->isOnline() ? 'amber' : 'green' }}" style="flex:none">
+                    {{ $program->tukLabel() }}
                 </span>
             </div>
             <p class="welcome-desc-text">
@@ -638,7 +638,7 @@
                 </div>
                 <div class="welcome-meta-cell">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-                    <span>Batas: <b>{{ $program->ends_at?->translatedFormat('d M Y, H:i') ?: '29 Nov 2026, 23:59' }}</b></span>
+                    <span>Batas: <b>{{ $program->questionnaire_closes_at?->translatedFormat('d M Y, H:i') ?: '29 Nov 2026, 23:59' }}</b></span>
                 </div>
                 <div class="welcome-meta-cell">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
@@ -676,13 +676,13 @@
                 <span class="demo-meta">
                     {{ $demoInfo['version_label'] ?? '' }}
                     @if($demoInfo['uses_sample_program'] ?? false)
-                        · memakai contoh data pelaksanaan ({{ ($demoInfo['delivery_mode'] ?? '') === 'online' ? 'Online' : 'Ujian Daerah' }})
+                        · memakai contoh data pelaksanaan ({{ $program->tukLabel() }})
                     @endif
                 </span>
             </span>
             <span class="demo-bar-actions">
                 @if(filled($demoInfo['alternate_mode_url'] ?? null))
-                    <a href="{{ $demoInfo['alternate_mode_url'] }}">Coba mode {{ ($demoInfo['delivery_mode'] ?? '') === 'online' ? 'Ujian Daerah' : 'Online' }}</a>
+                    <a href="{{ $demoInfo['alternate_mode_url'] }}">Coba {{ $program->isOnline() ? 'TUK Sewaktu Terpusat' : 'TUK Sewaktu Tersebar' }}</a>
                 @endif
                 <a href="{{ request()->fullUrl() }}">Ulangi dari awal</a>
                 <a href="{{ $portalUrl }}">Keluar demo</a>
@@ -729,7 +729,7 @@
                 </span>
                 <span class="pill amber">
                     <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>
-                    {{ $program->delivery_mode === 'online' ? 'Online' : 'Onsite' }}
+                    {{ $program->tukLabel() }}
                 </span>
             </div>
             <h1>{{ $program->name }}</h1>
@@ -746,7 +746,7 @@
                 </div>
                 <div class="meta-item">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-                    <span>Batas: <b>{{ $program->ends_at?->translatedFormat('d M Y, H:i') ?: 'Selama status Open' }}</b></span>
+                    <span>Batas: <b>{{ $program->questionnaire_closes_at?->translatedFormat('d M Y, H:i') ?: 'Selama status Open' }}</b></span>
                 </div>
                 <div class="meta-item">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
@@ -827,7 +827,7 @@
 
                         <div class="field">
                             <label class="field-label" for="execution_label_display">
-                                <span>{{ $program->delivery_mode === 'online' ? 'Data Pelaksanaan Ujian' : 'Pelaksana Uji Kompetensi' }}</span>
+                                <span>{{ $program->isOnline() ? 'Data Pelaksanaan Ujian' : 'Pelaksana Uji Kompetensi' }}</span>
                                 <span class="lock-tag">
                                     <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
                                     Terkunci
@@ -869,7 +869,7 @@
 
                             <div class="field">
                                 <label class="field-label" for="main_proctor_name">
-                                    <span>{{ $program->delivery_mode === 'online' ? 'Pengawas Ujian / BreakoutRoom' : 'Nama Pengawas Ujian' }} @if($proctorOptions !== [])<span class="req">*</span>@endif</span>
+                                    <span>{{ $program->isOnline() ? 'Pengawas Ujian / BreakoutRoom' : 'Nama Pengawas Ujian' }} @if($proctorOptions !== [])<span class="req">*</span>@endif</span>
                                 </label>
                                 @if($proctorOptions !== [])
                                     <select class="select" id="main_proctor_name" name="main_proctor_name" required>
@@ -983,6 +983,11 @@
                             <div class="field">
                                 <label class="field-label" for="facilitator_name"><span>Nama Pengajar / Fasilitator Pelatihan</span></label>
                                 <input class="input" id="facilitator_name" name="facilitator_name" value="{{ old('facilitator_name') }}" placeholder="Isi jika didahului pelatihan (opsional)">
+                            </div>
+                        @else
+                            <div class="field">
+                                <label class="field-label" for="institution"><span>Asal Instansi / Unit Kerja</span></label>
+                                <input class="input" id="institution" name="institution" value="{{ old('institution', $user?->institution) }}">
                             </div>
                         @endif
                     </div>
@@ -1179,7 +1184,7 @@
                         </div>
 
                         <div id="issueDetailsContainer" class="issue-box" style="{{ $hasIssueOld === '1' ? 'display:grid' : 'display:none' }}">
-                            @if($program->delivery_mode === 'online')
+                            @if($program->isOnline())
                                 <div class="field">
                                     <label class="field-label" for="issue_handler_name">
                                         <span>Siapa Tim / Petugas yang Menangani Kendala? @if($issueHandlerOptions !== [])<span class="req">*</span>@endif</span>
@@ -1252,7 +1257,7 @@
                         {{ $audienceLabel }}
                     </span>
                     <span class="pill green">OPEN</span>
-                    <span class="pill amber">{{ $program->delivery_mode === 'online' ? 'Online' : 'Onsite' }}</span>
+                    <span class="pill amber">{{ $program->tukLabel() }}</span>
                 </div>
                 <h1>{{ $program->name }}</h1>
                 <p class="hero-desc">{{ $form?->name ?: 'Kuesioner Evaluasi Uji Kompetensi' }}</p>
@@ -1263,7 +1268,7 @@
                     </div>
                     <div class="meta-item">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-                        <span>Batas: <b>{{ $program->ends_at?->translatedFormat('d M Y, H:i') ?: 'Selama status Open' }}</b></span>
+                        <span>Batas: <b>{{ $program->questionnaire_closes_at?->translatedFormat('d M Y, H:i') ?: 'Selama status Open' }}</b></span>
                     </div>
                     <div class="meta-item">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>

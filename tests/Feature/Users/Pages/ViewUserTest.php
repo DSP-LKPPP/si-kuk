@@ -135,7 +135,7 @@ test('sync explains that the question has no user variable yet', function (): vo
         ->assertNotified(Notification::make()
             ->danger()
             ->title('Sync gagal, data tidak berubah')
-            ->body('Question di Metabase belum memakai variabel {{user_id}}, jadi belum bisa mengambil pengguna tertentu. Ganti ID di SQL question menjadi {{user_id}} bertipe Number.')
+            ->body('Question di Metabase belum memakai variabel {{user_id}}. Periksa SQL dan nama variabelnya, lalu simpan question.')
             ->persistent());
 
     $this->assertDatabaseHas('api_request_logs', ['status_code' => 500, 'error_type' => 'missing_variable']);

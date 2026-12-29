@@ -156,15 +156,16 @@
                 class="w-full gap-2 sm:contents"
                 :class="filtersOpen ? 'grid sm:contents' : 'hidden sm:contents'"
             >
-                {{-- Filter Mode Pelaksanaan --}}
+                {{-- Filter Jenis TUK --}}
                 <select
                     x-model="modeFilter"
-                    aria-label="Filter Mode Pelaksanaan"
+                    aria-label="Filter Jenis TUK"
                     class="w-full min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 sm:w-auto"
                 >
-                    <option value="all">Semua Mode (Daring & Luring)</option>
-                    <option value="ujian_daerah">Daerah · Luring / Onsite</option>
-                    <option value="online">Online · Daring</option>
+                    <option value="all">Semua Jenis TUK</option>
+                    @foreach (\App\Enums\Assessment\TukType::optionsWithLegacy() as $value => $label)
+                        <option value="{{ $value }}">{{ $label }}</option>
+                    @endforeach
                 </select>
 
                 {{-- Filter Jenis Kuesioner --}}
@@ -287,16 +288,30 @@
                     <div class="flex items-center justify-between">
                         <span class="flex items-center gap-2 text-slate-600 dark:text-slate-300">
                             <span class="h-2.5 w-2.5 rounded-sm bg-emerald-500"></span>
-                            <span>Ujian Daerah (Onsite)</span>
+                            <span>TUK Mandiri</span>
                         </span>
-                        <span class="font-bold text-slate-800 dark:text-slate-200" x-text="monthEventsSummary.onsite"></span>
+                        <span class="font-bold text-slate-800 dark:text-slate-200" x-text="monthEventsSummary.mandiri"></span>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span class="flex items-center gap-2 text-slate-600 dark:text-slate-300">
+                            <span class="h-2.5 w-2.5 rounded-sm bg-violet-500"></span>
+                            <span>TUK Sewaktu Terpusat</span>
+                        </span>
+                        <span class="font-bold text-slate-800 dark:text-slate-200" x-text="monthEventsSummary.terpusat"></span>
                     </div>
                     <div class="flex items-center justify-between">
                         <span class="flex items-center gap-2 text-slate-600 dark:text-slate-300">
                             <span class="h-2.5 w-2.5 rounded-sm bg-sky-500"></span>
-                            <span>Ujian Online (Daring)</span>
+                            <span>TUK Sewaktu Tersebar</span>
                         </span>
-                        <span class="font-bold text-slate-800 dark:text-slate-200" x-text="monthEventsSummary.online"></span>
+                        <span class="font-bold text-slate-800 dark:text-slate-200" x-text="monthEventsSummary.tersebar"></span>
+                    </div>
+                    <div x-show="monthEventsSummary.legacy > 0" class="flex items-center justify-between">
+                        <span class="flex items-center gap-2 text-slate-600 dark:text-slate-300">
+                            <span class="h-2.5 w-2.5 rounded-sm bg-slate-400"></span>
+                            <span>Data lama</span>
+                        </span>
+                        <span class="font-bold text-slate-800 dark:text-slate-200" x-text="monthEventsSummary.legacy"></span>
                     </div>
                     <div class="flex items-center justify-between">
                         <span class="flex items-center gap-2 text-slate-600 dark:text-slate-300">
@@ -887,8 +902,10 @@
                     const list = this.currentMonthEventsList;
                     return {
                         total: list.length,
-                        onsite: list.filter((e) => e.deliveryMode !== 'online').length,
-                        online: list.filter((e) => e.deliveryMode === 'online').length,
+                        mandiri: list.filter((e) => e.deliveryMode === 'tuk_mandiri').length,
+                        terpusat: list.filter((e) => e.deliveryMode === 'tuk_sewaktu_terpusat').length,
+                        tersebar: list.filter((e) => e.deliveryMode === 'tuk_sewaktu_tersebar').length,
+                        legacy: list.filter((e) => ['online', 'ujian_daerah'].includes(e.deliveryMode)).length,
                         scheduled: list.filter((e) => e.status === 'scheduled').length,
                         issues: list.filter((e) => (e.issuesCount || 0) > 0).length,
                     };
@@ -1009,17 +1026,21 @@
                     if (ev.status === 'scheduled') {
                         return 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/70 dark:text-amber-200';
                     }
-                    if (ev.deliveryMode === 'online') {
-                        return 'border-sky-300 bg-sky-50 text-sky-900 dark:border-sky-800 dark:bg-sky-950/70 dark:text-sky-200';
-                    }
-                    return 'border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-200';
+                    return {
+                        tuk_mandiri: 'border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-200',
+                        tuk_sewaktu_terpusat: 'border-violet-300 bg-violet-50 text-violet-900 dark:border-violet-800 dark:bg-violet-950/70 dark:text-violet-200',
+                        tuk_sewaktu_tersebar: 'border-sky-300 bg-sky-50 text-sky-900 dark:border-sky-800 dark:bg-sky-950/70 dark:text-sky-200',
+                    }[ev.deliveryMode] || 'border-slate-300 bg-slate-50 text-slate-900 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-200';
                 },
 
                 eventDotClass(ev) {
                     if ((ev.issuesCount || 0) > 0) return 'bg-rose-500';
                     if (ev.status === 'scheduled') return 'bg-amber-500';
-                    if (ev.deliveryMode === 'online') return 'bg-sky-500';
-                    return 'bg-emerald-500';
+                    return {
+                        tuk_mandiri: 'bg-emerald-500',
+                        tuk_sewaktu_terpusat: 'bg-violet-500',
+                        tuk_sewaktu_tersebar: 'bg-sky-500',
+                    }[ev.deliveryMode] || 'bg-slate-400';
                 },
 
                 formatShortMonth(dateStr) {

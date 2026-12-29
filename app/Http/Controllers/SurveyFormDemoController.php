@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Enums\Assessment\TukType;
 use App\Filament\Resources\SurveyForms\SurveyFormResource;
 use App\Models\AssessmentSession;
 use App\Models\SurveyForm;
@@ -26,7 +27,8 @@ class SurveyFormDemoController extends Controller
 {
     public const RECAP_SESSION_KEY = 'survey_demo_recap';
 
-    private const DELIVERY_MODES = ['ujian_daerah', 'online'];
+    /** Dua jenis TUK yang mewakili template luring dan daring. */
+    private const DELIVERY_MODES = [TukType::SewaktuTerpusat->value, TukType::SewaktuTersebar->value];
 
     public function show(Request $request, SurveyForm $surveyForm): View
     {
@@ -127,14 +129,14 @@ class SurveyFormDemoController extends Controller
         $program = new AssessmentSession([
             'name' => 'Demo · '.$surveyForm->name,
             'delivery_mode' => $deliveryMode,
-            'location' => $deliveryMode === 'online' ? null : 'Lokasi TUK (contoh)',
+            'location' => 'Lokasi TUK (contoh)',
             'status' => 'open',
             'starts_at' => now()->startOfHour(),
             'ends_at' => now()->addDay()->startOfHour(),
             'registered_participants' => 30,
             'metadata' => [
                 'proctors' => ['Pengawas Contoh 1', 'Pengawas Contoh 2'],
-                'issue_handlers' => $deliveryMode === 'online' ? ['Tim Helpdesk (contoh)'] : [],
+                'issue_handlers' => TukType::isOnline($deliveryMode) ? ['Tim Helpdesk (contoh)'] : [],
             ],
         ]);
 
@@ -144,12 +146,12 @@ class SurveyFormDemoController extends Controller
     private function deliveryMode(Request $request, SurveyForm $surveyForm): string
     {
         if ($surveyForm->audience !== 'peserta') {
-            return 'ujian_daerah';
+            return TukType::SewaktuTerpusat->value;
         }
 
-        $mode = (string) $request->query('mode', 'ujian_daerah');
+        $mode = (string) $request->query('mode', TukType::SewaktuTerpusat->value);
 
-        return in_array($mode, self::DELIVERY_MODES, true) ? $mode : 'ujian_daerah';
+        return in_array($mode, self::DELIVERY_MODES, true) ? $mode : TukType::SewaktuTerpusat->value;
     }
 
     /**
@@ -172,7 +174,7 @@ class SurveyFormDemoController extends Controller
     private function demoInfo(SurveyForm $surveyForm, SurveyFormVersion $version, AssessmentSession $program): array
     {
         $usesSampleProgram = ! $program->exists;
-        $alternateMode = $program->delivery_mode === 'online' ? 'ujian_daerah' : 'online';
+        $alternateMode = $program->isOnline() ? TukType::SewaktuTerpusat->value : TukType::SewaktuTersebar->value;
 
         return [
             'version_label' => 'Versi #'.$version->version.($version->status === 'draft' ? ' (draf)' : ''),

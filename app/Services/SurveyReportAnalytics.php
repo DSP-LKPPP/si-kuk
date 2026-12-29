@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Enums\Assessment\TukType;
 use App\Models\AssessmentSession;
 use App\Models\SurveyAnswer;
 use App\Models\SurveyCluster;
@@ -11,6 +12,7 @@ use App\Models\SurveyClusterScheme;
 use App\Models\SurveySubmission;
 use App\Models\SurveySubmissionIssue;
 use App\Support\LevelOneClusterCatalog;
+use App\Support\NonLevelOneClusterCatalog;
 use App\Support\YesNoAnswer;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
@@ -116,8 +118,11 @@ class SurveyReportAnalytics
             ->whereIn('status', ['submitted', 'completed'])
             ->whereNull('voided_at');
 
-        if (in_array($this->filters['mode'] ?? 'all', ['online', 'ujian_daerah'], true)) {
-            $this->applyModeFilter($query, (string) $this->filters['mode']);
+        $mode = (string) ($this->filters['mode'] ?? 'all');
+        if (TukType::tryFrom($mode) !== null) {
+            $query->whereHas('assessmentSession', fn (Builder $session) => $session->where('delivery_mode', $mode));
+        } elseif (in_array($mode, ['online', 'ujian_daerah'], true)) {
+            $this->applyModeFilter($query, $mode);
         }
 
         $levelCode = (string) ($this->filters['level_code'] ?? '');
@@ -166,17 +171,28 @@ class SurveyReportAnalytics
 
     /**
      * Mode pelaksanaan. Kuesioner Non Level 1 menyimpan "Lokasi Pelaksanaan Ujian" Online/Offline per
-     * jawaban; Level 1 memakai mode Data Pelaksana Ujian (online / ujian daerah).
+     * jawaban; laporan lain memakai mode jadwal lama (online / ujian daerah), tanpa jadwal berjenis TUK.
      */
     private function applyModeFilter(Builder $query, string $mode): void
     {
         $locationValue = $mode === 'online' ? 'online' : 'offline';
+        $tukTypes = array_keys(TukType::options());
+        $isNonLevelOne = ($this->filters['level_code'] ?? '') === NonLevelOneClusterCatalog::LEVEL_CODE;
+        $sessionModes = match (true) {
+            ! $isNonLevelOne => [$mode],
+            $mode === 'online' => TukType::onlineValues(),
+            default => ['ujian_daerah', ...array_diff($tukTypes, TukType::onlineValues())],
+        };
+
+        if (! $isNonLevelOne) {
+            $query->whereDoesntHave('assessmentSession', fn (Builder $session) => $session->whereIn('delivery_mode', $tukTypes));
+        }
 
         $query->where(fn (Builder $scoped) => $scoped
             ->whereRaw('LOWER(TRIM(location)) = ?', [$locationValue])
             ->orWhere(fn (Builder $bySession) => $bySession
                 ->where(fn (Builder $location) => $location->whereNull('location')->orWhereRaw("LOWER(TRIM(location)) NOT IN ('online', 'offline')"))
-                ->whereHas('assessmentSession', fn (Builder $session) => $session->where('delivery_mode', $mode))));
+                ->whereHas('assessmentSession', fn (Builder $session) => $session->whereIn('delivery_mode', $sessionModes))));
     }
 
     /**

@@ -8,6 +8,7 @@ use App\Filament\Resources\AssessmentSessions\Pages\CreateAssessmentSession;
 use App\Filament\Resources\AssessmentSessions\Pages\EditAssessmentSession;
 use App\Filament\Resources\AssessmentSessions\Pages\ListAssessmentSessions;
 use App\Filament\Resources\AssessmentSessions\Pages\ViewAssessmentSession;
+use App\Filament\Resources\AssessmentSessions\RelationManagers\AsesorRelationManager;
 use App\Filament\Resources\AssessmentSessions\RelationManagers\IssuesRelationManager;
 use App\Filament\Resources\AssessmentSessions\RelationManagers\PelaksanaRelationManager;
 use App\Filament\Resources\AssessmentSessions\RelationManagers\PengawasRelationManager;
@@ -51,6 +52,7 @@ class AssessmentSessionResource extends Resource
             PesertaRelationManager::class,
             PengawasRelationManager::class,
             PelaksanaRelationManager::class,
+            AsesorRelationManager::class,
             IssuesRelationManager::class,
         ];
     }

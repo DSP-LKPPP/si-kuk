@@ -8,11 +8,11 @@
     </div>
     <div class="filter-fields">
         <label>
-            <span>{{ $this->isNonLevelOneReport() ? 'Lokasi ujian' : 'Mode ujian' }}</span>
+            <span>{{ $this->isNonLevelOneReport() ? 'Lokasi ujian' : 'Jenis TUK' }}</span>
             <select name="mode">
-                <option value="all" @selected($mode === 'all')>{{ $this->isNonLevelOneReport() ? 'Semua lokasi' : 'Semua mode' }}</option>
-                <option value="online" @selected($mode === 'online')>Online</option>
-                <option value="ujian_daerah" @selected($mode === 'ujian_daerah')>{{ $this->isNonLevelOneReport() ? 'Offline' : 'Ujian Daerah (Onsite)' }}</option>
+                @foreach ($this->modeOptions() as $value => $label)
+                    <option value="{{ $value }}" @selected($mode === $value)>{{ $label }}</option>
+                @endforeach
             </select>
         </label>
 

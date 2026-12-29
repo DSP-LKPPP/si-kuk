@@ -1,0 +1,309 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Filament\Resources\AssessmentSessions\Pages\EditAssessmentSession;
+use App\Filament\Resources\AssessmentSessions\Pages\ListAssessmentSessions;
+use App\Integrations\Metabase\Exceptions\MetabaseSyncException;
+use App\Integrations\Metabase\Models\ApiUserMapping;
+use App\Integrations\Metabase\Services\MetabaseScheduleSyncService;
+use App\Integrations\Monitoring\Models\ApiProvider;
+use App\Models\AssessmentSession;
+use App\Models\SurveyClusterScheme;
+use App\Models\SurveyForm;
+use App\Models\User;
+use Database\Factories\UserFactory;
+use Database\Seeders\QuestionnaireMasterSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Factory;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Http;
+use Livewire\Livewire;
+use Spatie\Permission\Models\Role;
+
+uses(RefreshDatabase::class);
+
+beforeEach(function (): void {
+    config([
+        'integrations.metabase.base_url' => 'https://metabase.test',
+        'integrations.metabase.api_key' => 'mb_secret',
+        'integrations.metabase.schedule_card_id' => 21,
+        'integrations.metabase.schedule_participants_card_id' => 22,
+    ]);
+    Http::preventStrayRequests();
+    $this->seed(QuestionnaireMasterSeeder::class);
+});
+
+/**
+ * @param  array<string, mixed>  $overrides
+ * @param  list<array<string, mixed>>  $participants
+ */
+function syncSchedule(array $overrides = [], array $participants = [['id_pengguna' => 9, 'nama' => 'Budi Contoh', 'email' => 'Budi@example.test', 'nip' => '1987']]): AssessmentSession
+{
+    $schedule = [
+        'id_jadwal' => 501, 'nama_sesi' => 'Sesi 1', 'penyelenggara' => 'Lembaga Contoh', 'mulai' => '2026-12-19 08:00:00',
+        'selesai' => '2026-12-19 11:00:00', 'status' => 'APPROVED', 'jenis_tuk' => 'tuk_mandiri', 'kode_skema' => 'TU01',
+        'nama_tuk' => 'Lab Contoh', 'alamat_tuk' => 'Jl. Contoh 1', 'peserta_terdaftar' => count($participants),
+        'jumlah_sesi' => 1, 'hadir_per_kegiatan' => null, ...$overrides,
+    ];
+    $rows = array_map(fn (array $row): array => ['id_jadwal' => $schedule['id_jadwal'], 'email' => null, 'nip' => null, 'nik' => null, 'instansi' => null, ...$row], $participants);
+
+    Http::swap(new Factory);
+    Http::fake(['metabase.test/api/card/22/query' => Http::response(['status' => 'completed', 'data' => [
+        'cols' => array_map(fn (string $name): array => ['name' => $name], array_keys($rows[0] ?? [])),
+        'rows' => array_map(array_values(...), $rows),
+    ]], 202)]);
+
+    return app(MetabaseScheduleSyncService::class)->save($schedule)['session']->refresh();
+}
+
+test('a schedule is stored with its questionnaire level and participants', function (string $schemeCode, string $levelCode): void {
+    $session = syncSchedule(['kode_skema' => $schemeCode]);
+
+    expect($session->questionnaireLevel->code)->toBe($levelCode)
+        ->and($session->only(['name', 'delivery_mode', 'location', 'status', 'exam_scheme', 'registered_participants']))->toBe([
+            'name' => 'Lembaga Contoh', 'delivery_mode' => 'tuk_mandiri', 'location' => 'Lab Contoh, Jl. Contoh 1',
+            'status' => 'open', 'exam_scheme' => $schemeCode, 'registered_participants' => 1,
+        ])
+        ->and($session->starts_at->toDateTimeString())->toBe('2026-12-19 08:00:00')
+        ->and($session->participantMembers()->sole()->only(['external_id', 'full_name', 'email', 'identity_number']))
+        ->toBe(['external_id' => '9', 'full_name' => 'Budi Contoh', 'email' => 'budi@example.test', 'identity_number' => '1987']);
+    $this->assertDatabaseHas('api_sync_logs', ['status' => 'success', 'sessions_synced' => 1, 'actors_synced' => 1]);
+})->with([
+    'level 1' => ['TU01', 'level_1'],
+    'ppk tipe c' => ['SK12', 'non_level_1'],
+]);
+
+test('participants linked to a metabase account are attached to that account', function (): void {
+    $user = UserFactory::new()->create();
+    ApiUserMapping::query()->create([
+        'provider_id' => ApiProvider::query()->firstOrCreate(['code' => 'metabase'], ['name' => 'Metabase'])->id,
+        'user_id' => $user->id,
+        'external_id' => '9',
+    ]);
+
+    expect(syncSchedule()->hasRosteredMember($user, 'peserta'))->toBeTrue();
+});
+
+test('each participant gets a portal account that can open the questionnaire', function (): void {
+    $this->travelTo('2026-12-19 12:00:00');
+    $session = syncSchedule();
+    $user = User::query()->where('email', 'budi@example.test')->sole();
+    $user->forceFill(['terms_accepted_at' => now()])->save();
+
+    expect($user->hasRole('peserta'))->toBeTrue()
+        ->and($user->account_status)->toBe('approved')
+        ->and($user->metabaseMapping->external_id)->toBe('9')
+        ->and($session->participantMembers()->sole()->user_id)->toBe($user->id);
+    $this->actingAs($user)->get(route('home', ['tab' => 'survei']))->assertSee('Lembaga Contoh');
+
+    syncSchedule(['id_jadwal' => 502]);
+    expect(User::query()->where('email', 'budi@example.test')->count())->toBe(1);
+});
+
+test('the institution that created the schedule becomes its organizer', function (): void {
+    $organizer = ['id_akun_penyelenggara' => 70, 'nama_akun_penyelenggara' => 'Admin Lembaga', 'email_akun_penyelenggara' => 'lembaga@example.test'];
+    $session = syncSchedule($organizer);
+    $user = User::query()->where('email', 'lembaga@example.test')->sole();
+
+    expect($user->getRoleNames()->all())->toBe(['pelaksana'])
+        ->and($user->institution)->toBe('Lembaga Contoh')
+        ->and($session->hasRosteredMember($user, 'pelaksana'))->toBeTrue();
+
+    $manual = UserFactory::new()->create();
+    $session->assignStaff('pelaksana', [$manual->id]);
+    syncSchedule(['id_akun_penyelenggara' => 71, 'nama_akun_penyelenggara' => 'Admin Baru', 'email_akun_penyelenggara' => 'baru@example.test']);
+
+    expect($session->staff('pelaksana')->pluck('users.email')->sort()->values()->all())->toBe(collect([$manual->email, 'baru@example.test'])->sort()->values()->all());
+});
+
+test('people whose account cannot be created stay on the roster', function (): void {
+    $admin = UserFactory::new()->create(['email' => 'admin@example.test']);
+    $admin->assignRole(Role::findOrCreate('super_admin', 'web'));
+
+    $session = syncSchedule(participants: [
+        ['id_pengguna' => 9, 'nama' => 'Tanpa Email'],
+        ['id_pengguna' => 10, 'nama' => 'Email Admin', 'email' => 'admin@example.test'],
+        ['id_pengguna' => 11, 'nama' => 'Email Sama', 'email' => 'sama@example.test'],
+        ['id_pengguna' => 12, 'nama' => 'Email Sama Dua', 'email' => 'sama@example.test'],
+    ]);
+
+    expect($session->participantMembers()->count())->toBe(4)
+        ->and($session->participantMembers()->whereNotNull('user_id')->pluck('full_name')->all())->toBe(['Email Sama'])
+        ->and($admin->refresh()->getRoleNames()->all())->toBe(['super_admin']);
+});
+
+test('an existing staff account also becomes a participant without losing its role', function (): void {
+    $user = UserFactory::new()->create(['email' => 'budi@example.test']);
+    $user->assignRole(Role::findOrCreate('pengawas', 'web'));
+
+    syncSchedule();
+
+    expect($user->refresh()->getRoleNames()->sort()->values()->all())->toBe(['pengawas', 'peserta']);
+});
+
+test('proctors are filled from the official report after the exam', function (): void {
+    $this->travelTo('2026-12-20 06:00:00');
+    $session = syncSchedule(['pengawas_bap' => null]);
+    expect($session->sessionMembers()->where('role', 'pengawas')->count())->toBe(0);
+
+    $columns = ['id_jadwal' => 501, 'status' => 'APPROVED', 'pengawas_bap' => '80|awas@example.test|Pengawas Satu;;||Nama Tanpa Akun'];
+    Http::swap(new Factory);
+    Http::fake(['metabase.test/api/card/21/query' => Http::response(['status' => 'completed', 'data' => [
+        'cols' => array_map(fn (string $name): array => ['name' => $name], array_keys($columns)),
+        'rows' => [array_values($columns)],
+    ]], 202)]);
+    $this->artisan('metabase:sync-proctors')->assertSuccessful();
+    $this->artisan('metabase:sync-proctors')->assertSuccessful();
+
+    $user = User::query()->where('email', 'awas@example.test')->sole();
+    expect($user->getRoleNames()->all())->toBe(['pengawas'])
+        ->and($session->hasRosteredMember($user, 'pengawas'))->toBeTrue()
+        ->and($session->sessionMembers()->where('role', 'pengawas')->orderBy('id')->pluck('full_name')->all())->toBe(['Pengawas Satu', 'Nama Tanpa Akun'])
+        ->and($session->participantMembers()->count())->toBe(1);
+    Http::assertSentCount(2);
+});
+
+test('a proctor linked by an admin keeps the account when the report is matched later', function (): void {
+    $session = syncSchedule(['pengawas_bap' => '||Pengawas Satu']);
+    $user = UserFactory::new()->create(['email' => 'awas@example.test']);
+    $session->sessionMembers()->where('role', 'pengawas')->sole()->update(['user_id' => $user->id]);
+
+    syncSchedule(['pengawas_bap' => '80|awas@example.test|Pengawas Satu']);
+
+    expect($session->sessionMembers()->where('role', 'pengawas')->sole()->only(['external_id', 'user_id']))
+        ->toBe(['external_id' => '80', 'user_id' => $user->id]);
+
+    syncSchedule(['pengawas_bap' => null]);
+    expect($session->hasRosteredMember($user, 'pengawas'))->toBeTrue();
+});
+
+test('the proctor command explains a missing report column', function (): void {
+    Http::fake(['metabase.test/api/card/21/query' => Http::response(['status' => 'completed', 'data' => [
+        'cols' => [['name' => 'id_jadwal']], 'rows' => [[501]],
+    ]], 202)]);
+
+    $this->artisan('metabase:sync-proctors')->expectsOutputToContain('pengawas_bap')->assertFailed();
+});
+
+test('sessions whose proctor has no account stay in the missing staff filter', function (): void {
+    $admin = UserFactory::new()->create();
+    $admin->assignRole(Role::findOrCreate('super_admin', 'web'));
+    Gate::before(fn (): bool => true);
+    $unlinked = syncSchedule(['pengawas_bap' => '||Nama Tanpa Akun']);
+    $linked = syncSchedule(['id_jadwal' => 502, 'pengawas_bap' => '80|awas@example.test|Pengawas Satu']);
+
+    Livewire::actingAs($admin)->test(ListAssessmentSessions::class)
+        ->filterTable('missing_staff', 'pengawas')
+        ->assertCanSeeTableRecords([$unlinked])
+        ->assertCanNotSeeTableRecords([$linked]);
+});
+
+test('storing the same schedule again updates it and keeps local work', function (): void {
+    $session = syncSchedule(participants: [
+        ['id_pengguna' => 9, 'nama' => 'Budi', 'email' => 'budi@example.test'],
+        ['id_pengguna' => 10, 'nama' => 'Keluar', 'email' => 'keluar@example.test'],
+    ]);
+    $session->update(['status' => 'closed', 'ends_at' => '2026-12-31 23:00:00', 'present_participants' => 1]);
+    $session->sessionMembers()->create(['full_name' => 'Tambahan Manual', 'email' => 'manual@example.test', 'role' => 'peserta']);
+
+    $updated = syncSchedule(['nama_tuk' => 'Lab Baru', 'hadir_per_kegiatan' => 5], [
+        ['id_pengguna' => 9, 'nama' => 'Budi Baru', 'email' => 'budi@example.test'],
+    ]);
+
+    expect(AssessmentSession::query()->count())->toBe(1)
+        ->and($updated->location)->toBe('Lab Baru, Jl. Contoh 1')
+        ->and($updated->status)->toBe('closed')
+        ->and($updated->ends_at->toDateTimeString())->toBe('2026-12-31 23:00:00')
+        ->and($updated->present_participants)->toBe(1)
+        ->and($updated->participantMembers()->orderBy('full_name')->pluck('full_name')->all())->toBe(['Budi Baru', 'Tambahan Manual']);
+});
+
+test('a manually added participant is not duplicated', function (): void {
+    $session = syncSchedule(participants: [['id_pengguna' => 10, 'nama' => 'Lain', 'email' => 'lain@example.test']]);
+    $session->sessionMembers()->create(['full_name' => 'Budi', 'email' => 'budi@example.test', 'role' => 'peserta']);
+
+    syncSchedule();
+
+    expect($session->participantMembers()->pluck('email')->all())->toBe(['budi@example.test']);
+});
+
+test('a stored schedule that is canceled and later approved follows metabase', function (): void {
+    syncSchedule();
+
+    expect(syncSchedule(['status' => 'CANCELED', 'jenis_tuk' => null])->status)->toBe('cancelled')
+        ->and(syncSchedule()->status)->toBe('open');
+});
+
+test('unusable schedules are refused without storing anything', function (array $overrides): void {
+    expect(fn () => syncSchedule($overrides))->toThrow(MetabaseSyncException::class);
+
+    $this->assertDatabaseCount('assessment_sessions', 0);
+    $this->assertDatabaseHas('api_sync_logs', ['status' => 'failed']);
+})->with([
+    'empty tuk' => [['jenis_tuk' => null]],
+    'unknown scheme' => [['kode_skema' => 'XX99']],
+    'never stored and canceled' => [['status' => 'CANCELED']],
+    'ends before it starts' => [['selesai' => '2026-12-18 08:00:00']],
+]);
+
+test('an unexpectedly empty participant list keeps the stored participants', function (): void {
+    $session = syncSchedule();
+
+    expect(fn () => syncSchedule(['peserta_terdaftar' => 1], []))->toThrow(MetabaseSyncException::class)
+        ->and($session->participantMembers()->count())->toBe(1);
+});
+
+test('activities with several sessions show the session name and leave attendance empty', function (): void {
+    $session = syncSchedule(['jumlah_sesi' => 2, 'hadir_per_kegiatan' => 40]);
+
+    expect($session->name)->toBe('Lembaga Contoh · Sesi 1')
+        ->and($session->present_participants)->toBeNull();
+});
+
+test('stored schedules appear in the exam list and their metabase fields are locked', function (): void {
+    foreach (['peserta', 'pengawas', 'pelaksana'] as $roleName) {
+        Role::findOrCreate($roleName, 'web');
+    }
+    Gate::before(fn (): bool => true);
+    $admin = UserFactory::new()->create(['account_status' => 'approved']);
+    $admin->assignRole(Role::findOrCreate('super_admin', 'web'));
+    $session = syncSchedule(['kode_skema' => 'SK12']);
+
+    Livewire::actingAs($admin)->test(ListAssessmentSessions::class)
+        ->assertCanSeeTableRecords([$session])
+        ->assertSee(['PPK Tipe C', 'Metabase'])
+        ->filterTable('exam_scheme', 'TU01')
+        ->assertCanNotSeeTableRecords([$session]);
+
+    Livewire::actingAs($admin)->test(EditAssessmentSession::class, ['record' => $session->id])
+        ->assertFormFieldDisabled('name')
+        ->assertFormFieldDisabled('delivery_mode')
+        ->assertFormFieldEnabled('ends_at')
+        ->fillForm(['ends_at' => '2026-12-20 11:00:00'])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect($session->refresh()->only(['name', 'delivery_mode', 'exam_scheme']))->toBe(['name' => 'Lembaga Contoh', 'delivery_mode' => 'tuk_mandiri', 'exam_scheme' => 'SK12'])
+        ->and($session->ends_at->toDateTimeString())->toBe('2026-12-20 11:00:00');
+});
+
+test('each level uses its own questionnaire template', function (): void {
+    $levelOneForm = SurveyForm::query()->create(['code' => 'TPL-L1', 'name' => 'Template Level 1', 'audience' => 'pengawas', 'is_active' => true]);
+    $nonLevelOneForm = SurveyForm::query()->create([
+        'code' => 'TPL-NL1', 'name' => 'Template Non Level 1', 'audience' => 'pengawas', 'is_active' => true,
+        'survey_cluster_scheme_id' => SurveyClusterScheme::query()->where('code', 'non_level_1_pengawas')->value('id'),
+    ]);
+    foreach ([$levelOneForm, $nonLevelOneForm] as $form) {
+        $form->versions()->create(['version' => 1, 'status' => 'published'])
+            ->sections()->create(['code' => 'bagian', 'title' => 'Bagian', 'sort_order' => 1])
+            ->questions()->create(['code' => 'q-'.$form->id, 'label' => 'Pertanyaan', 'type' => 'short_text', 'sort_order' => 1, 'is_active' => true]);
+    }
+
+    expect(syncSchedule(['kode_skema' => 'TU01'])->resolveActiveFormVersion('pengawas')->survey_form_id)->toBe($levelOneForm->id)
+        ->and(syncSchedule(['id_jadwal' => 502, 'kode_skema' => 'SK12'])->resolveActiveFormVersion('pengawas')->survey_form_id)->toBe($nonLevelOneForm->id);
+
+    $levelOneForm->delete();
+
+    expect(AssessmentSession::query()->first()->resolveActiveFormVersion('pengawas'))->toBeNull();
+});

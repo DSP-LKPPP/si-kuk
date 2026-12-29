@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\AssessmentSessions\Schemas;
 
+use App\Enums\Assessment\TukType;
 use App\Models\AssessmentSession;
 use App\Models\QuestionnaireLevel;
 use App\Models\QuestionnaireType;
 use App\Models\User;
+use App\Support\NonLevelOneClusterCatalog;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Placeholder;
@@ -21,6 +23,7 @@ use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
+use Spatie\Permission\Models\Role;
 
 class AssessmentSessionForm
 {
@@ -36,22 +39,23 @@ class AssessmentSessionForm
                     ->columnSpanFull(),
 
                 Group::make([
-                    Section::make(fn (Get $get): string => $get('delivery_mode') === 'online'
-                        ? 'Detail Acara & Jadwal Kalender (Ujian Online)'
-                        : 'Detail Acara & Jadwal Kalender (Ujian Daerah / Onsite)')
+                    Section::make('Detail Acara & Jadwal Kalender')
                         ->icon('heroicon-o-calendar-days')
-                        ->description(fn (Get $get): string => $get('delivery_mode') === 'online'
-                            ? 'Atur judul pelaksanaan daring, rentang waktu mulai–selesai pada kalender, serta kategori kuesioner Peserta.'
-                            : 'Atur nama instansi Pelaksana Uji Kompetensi, jadwal mulai–selesai pada kalender, lokasi TUK, dan kategori kuesioner.')
+                        ->description(fn (Get $get, ?AssessmentSession $record): string => $record?->isManagedByMetabase()
+                            ? 'Nama, jenis TUK, waktu mulai, lokasi, dan level mengikuti Metabase. Waktu selesai dan status boleh diubah di sini.'
+                            : (TukType::isOnline($get('delivery_mode'))
+                            ? 'Atur judul pelaksanaan daring, rentang waktu mulai–selesai pada kalender, serta kategori kuesioner.'
+                            : 'Atur nama instansi Pelaksana Uji Kompetensi, jadwal mulai–selesai pada kalender, lokasi TUK, dan kategori kuesioner.'))
                         ->schema([
                             TextInput::make('name')
-                                ->label(fn (Get $get): string => $get('delivery_mode') === 'online'
+                                ->label(fn (Get $get): string => TukType::isOnline($get('delivery_mode'))
                                     ? 'Judul Acara / Data Pelaksanaan Ujian'
                                     : 'Judul Acara / Pelaksana Uji Kompetensi')
-                                ->placeholder(fn (Get $get): string => $get('delivery_mode') === 'online'
+                                ->placeholder(fn (Get $get): string => TukType::isOnline($get('delivery_mode'))
                                     ? 'Contoh: Ujian Khusus Satu Instansi'
                                     : 'Contoh: Balai Diklat Aparatur KKP / LPKN / DPD IAPI JATIM')
                                 ->prefixIcon('heroicon-o-bookmark-square')
+                                ->disabled(self::isLockedByMetabase(...))
                                 ->required()
                                 ->maxLength(255)
                                 ->live(debounce: 250)
@@ -62,19 +66,18 @@ class AssessmentSessionForm
                                 ->columnSpanFull(),
 
                             Select::make('delivery_mode')
-                                ->label('Mode Pelaksanaan')
-                                ->prefixIcon('heroicon-o-globe-alt')
-                                ->options([
-                                    'ujian_daerah' => 'Ujian Daerah · Onsite (Pelaksana Uji Kompetensi)',
-                                    'online' => 'Online · Daring (Data Pelaksanaan Ujian)',
-                                ])
+                                ->label('Jenis TUK')
+                                ->prefixIcon('heroicon-o-building-office-2')
+                                ->disabled(self::isLockedByMetabase(...))
+                                ->options(fn (?AssessmentSession $record): array => $record === null || TukType::tryFrom((string) $record->delivery_mode) !== null
+                                    ? TukType::options()
+                                    : TukType::optionsWithLegacy())
                                 ->native(false)
                                 ->live()
-                                ->default('ujian_daerah')
                                 ->required()
                                 ->helperText(fn (Get $get): string => $get('delivery_mode') === 'online'
-                                    ? 'Hanya menampilkan tab Respon Peserta.'
-                                    : 'Menampilkan tab Respon Peserta, Penyelenggara, dan Pengawas.'),
+                                    ? 'Data lama: hanya diisi Peserta.'
+                                    : 'Kuesioner diisi Peserta, Penyelenggara, dan Pengawas.'),
 
                             Select::make('status')
                                 ->label('Status Warna Kalender')
@@ -107,6 +110,7 @@ class AssessmentSessionForm
                                 ->label('Waktu Mulai Pelaksanaan (Opsional / Nullable)')
                                 ->placeholder('Kosongkan jika hanya memakai Tanggal Pelaksanaan')
                                 ->prefixIcon('heroicon-o-calendar')
+                                ->disabled(self::isLockedByMetabase(...))
                                 ->native(false)
                                 ->displayFormat('d/m/Y H:i')
                                 ->seconds(false)
@@ -124,28 +128,32 @@ class AssessmentSessionForm
                                 ->nullable()
                                 ->live()
                                 ->after('starts_at')
-                                ->helperText('Biarkan kosong (nullable) untuk data import yang tidak memiliki jam selesai.'),
+                                ->helperText('Jam selesai ujian. Kuesioner tetap bisa diisi sampai '.AssessmentSession::QUESTIONNAIRE_OPEN_DAYS_AFTER_EXAM.' hari setelahnya. Boleh kosong untuk data import.'),
 
                             TextInput::make('location')
                                 ->label('Lokasi Pelaksanaan / TUK')
                                 ->placeholder('Contoh: Universitas Negeri Malang / Hotel Sunlake Sunter')
                                 ->prefixIcon('heroicon-o-map-pin')
+                                ->disabled(self::isLockedByMetabase(...))
                                 ->maxLength(255)
                                 ->live(debounce: 250)
-                                ->visible(fn (Get $get): bool => $get('delivery_mode') === 'ujian_daerah')
+                                ->visible(fn (Get $get): bool => $get('delivery_mode') !== 'online')
                                 ->helperText('Otomatis terisi dari lokasi TUK pada file import jika dikosongkan.')
                                 ->columnSpanFull(),
 
                             Select::make('questionnaire_type_id')
                                 ->label('Jenis Kuesioner')
                                 ->prefixIcon('heroicon-o-clipboard-document')
+                                ->disabled(self::isLockedByMetabase(...))
                                 ->options(fn (): array => QuestionnaireType::query()->where('is_active', true)->orderBy('name')->pluck('name', 'id')->all())
                                 ->searchable()->preload()->native(false)->required(),
 
                             Select::make('questionnaire_level_id')
                                 ->label('Level Kuesioner')
                                 ->prefixIcon('heroicon-o-academic-cap')
+                                ->disabled(self::isLockedByMetabase(...))
                                 ->options(fn (): array => QuestionnaireLevel::query()->where('is_active', true)->orderBy('sort_order')->pluck('name', 'id')->all())
+                                ->live()
                                 ->searchable()->preload()->native(false)->required(),
 
                             TextInput::make('code')
@@ -239,16 +247,14 @@ class AssessmentSessionForm
                         ])
                         ->columns(3),
 
-                    Section::make(fn (Get $get): string => $get('delivery_mode') === 'online'
-                        ? 'Penyelenggara, Pengawas BreakoutRoom & Tim Kendala (Online)'
-                        : 'Penyelenggara, Pengawas Ujian & Tim Pelaksana (Daerah)')
+                    Section::make('Penyelenggara, Pengawas & Tim Pelaksana')
                         ->icon('heroicon-o-shield-check')
-                        ->description(fn (Get $get): string => $get('delivery_mode') === 'online'
-                            ? 'Daftar Pengawas BreakoutRoom dan Tim Penanganan Kendala yang akan tampil pada dropdown kuesioner Peserta Ujian Online.'
-                            : 'Daftar Pengawas Ujian dan Penyelenggara yang bertugas pada pelaksanaan Ujian Daerah.')
+                        ->description(fn (Get $get): string => TukType::isOnline($get('delivery_mode'))
+                            ? 'Daftar Pengawas BreakoutRoom dan Tim Penanganan Kendala yang akan tampil pada dropdown kuesioner Peserta.'
+                            : 'Daftar Pengawas Ujian dan Penyelenggara yang bertugas pada pelaksanaan ujian.')
                         ->schema([
                             TagsInput::make('metadata.proctors')
-                                ->label(fn (Get $get): string => $get('delivery_mode') === 'online'
+                                ->label(fn (Get $get): string => TukType::isOnline($get('delivery_mode'))
                                     ? 'Daftar Nama Pengawas Utama di BreakoutRoom (Dropdown Peserta)'
                                     : 'Daftar Nama Pengawas Ujian (Dropdown Peserta & Penyelenggara)')
                                 ->placeholder('Ketik nama pengawas lalu tekan Enter (bisa lebih dari 1)…')
@@ -256,35 +262,42 @@ class AssessmentSessionForm
                                 ->columnSpanFull(),
 
                             TagsInput::make('metadata.issue_handlers')
-                                ->label('Daftar Tim / Petugas Penanganan Kendala (Khusus Ujian Online)')
+                                ->label('Daftar Tim / Petugas Penanganan Kendala (TUK Sewaktu Tersebar)')
                                 ->placeholder('Ketik nama petugas/tim kendala lalu tekan Enter…')
-                                ->visible(fn (Get $get): bool => $get('delivery_mode') === 'online')
+                                ->visible(fn (Get $get): bool => TukType::isOnline($get('delivery_mode')))
                                 ->helperText('Muncul sebagai pilihan dropdown saat peserta memilih "Ya, terdapat kendala".')
                                 ->columnSpanFull(),
 
                             Select::make('pengawas_ids')
-                                ->label('Kaitkan Akun Pengawas Terdaftar (Opsional)')
+                                ->label('Akun Pengawas yang Bertugas')
                                 ->options(fn (?AssessmentSession $record): array => self::staffOptions('pengawas', $record))
                                 ->multiple()->searchable()->preload()->native(false)
-                                ->helperText('Otomatis masuk ke dalam pilihan dropdown pengawas.'),
+                                ->helperText('Hanya akun yang ditugaskan yang bisa membuka kuesioner jadwal ini. Namanya otomatis masuk dropdown pengawas.'),
 
                             Select::make('pelaksana_ids')
-                                ->label('Kaitkan Akun Penyelenggara Terdaftar (Opsional)')
+                                ->label('Akun Penyelenggara yang Bertugas')
                                 ->options(fn (?AssessmentSession $record): array => self::staffOptions('pelaksana', $record))
                                 ->multiple()->searchable()->preload()->native(false)
-                                ->visible(fn (Get $get): bool => $get('delivery_mode') === 'ujian_daerah')
-                                ->helperText('Opsional jika penyelenggara mengisi langsung melalui akun portal.'),
+                                ->visible(fn (Get $get): bool => $get('delivery_mode') !== 'online')
+                                ->helperText('Hanya akun yang ditugaskan yang bisa membuka kuesioner jadwal ini.'),
+
+                            Select::make('asesor_ids')
+                                ->label('Akun Asesor yang Bertugas')
+                                ->options(fn (?AssessmentSession $record): array => self::staffOptions('asesor', $record))
+                                ->multiple()->searchable()->preload()->native(false)
+                                ->visible(fn (Get $get): bool => self::isNonLevelOne($get('questionnaire_level_id')))
+                                ->helperText('Hanya untuk Non Level 1. Tim Layanan tidak perlu ditugaskan.'),
 
                             Placeholder::make('onsite_locations_summary')
                                 ->label('Daftar Lokasi TUK Terdeteksi dari Import')
-                                ->visible(fn (Get $get): bool => $get('delivery_mode') === 'ujian_daerah')
+                                ->visible(fn (Get $get): bool => $get('delivery_mode') !== 'online')
                                 ->content(fn (?AssessmentSession $record): string => ! empty($record?->metadata['locations'])
                                     ? implode(' · ', (array) $record->metadata['locations'])
                                     : 'Otomatis direkap dari kolom "Lokasi Pelaksanaan Uji" saat import.'),
 
                             Placeholder::make('online_institutions_summary')
                                 ->label('Jumlah Instansi Peserta Terdeteksi')
-                                ->visible(fn (Get $get): bool => $get('delivery_mode') === 'online')
+                                ->visible(fn (Get $get): bool => TukType::isOnline($get('delivery_mode')))
                                 ->content(fn (?AssessmentSession $record): string => isset($record?->metadata['institutions_count'])
                                     ? number_format((int) $record->metadata['institutions_count'], 0, ',', '.').' instansi'
                                     : 'Otomatis direkap dari kolom "Asal Instansi" saat import.'),
@@ -303,21 +316,32 @@ class AssessmentSessionForm
             ]);
     }
 
+    private static function isLockedByMetabase(?AssessmentSession $record): bool
+    {
+        return $record?->isManagedByMetabase() ?? false;
+    }
+
+    private static function isNonLevelOne(mixed $levelId): bool
+    {
+        return filled($levelId)
+            && QuestionnaireLevel::query()->whereKey($levelId)->value('code') === NonLevelOneClusterCatalog::LEVEL_CODE;
+    }
+
     /**
      * @return array<int, string>
      */
-    private static function staffOptions(string $role, ?AssessmentSession $record): array
+    public static function staffOptions(string $role, ?AssessmentSession $record = null): array
     {
+        if (! Role::query()->where('name', $role)->exists()) {
+            return [];
+        }
+
         $users = User::role($role)
             ->where('account_status', 'approved')
             ->get(['id', 'name']);
 
         if ($record) {
-            $assignedUsers = $role === 'pengawas'
-                ? $record->pengawas()->get(['users.id', 'users.name'])
-                : $record->pelaksana()->get(['users.id', 'users.name']);
-
-            $users = $users->concat($assignedUsers)->unique('id');
+            $users = $users->concat($record->staff($role)->get(['users.id', 'users.name']))->unique('id');
         }
 
         return $users
