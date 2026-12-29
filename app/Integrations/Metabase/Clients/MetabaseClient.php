@@ -44,6 +44,7 @@ class MetabaseClient
         'id_akun_penyelenggara',
         'nama_akun_penyelenggara',
         'email_akun_penyelenggara',
+        'pengawas_penugasan',
         'pengawas_bap',
         'mulai',
         'selesai',
@@ -69,6 +70,8 @@ class MetabaseClient
         'instansi',
     ];
 
+    private const PROCTOR_COLUMNS = ['id_pengawas', 'nama', 'email'];
+
     /** Metabase memotong hasil di jumlah ini tanpa memberi tahu. */
     private const MAX_ROWS = 2000;
 
@@ -84,6 +87,21 @@ class MetabaseClient
         return $this->hasCredentials()
             && $this->cardId('schedule_card_id') > 0
             && $this->cardId('schedule_participants_card_id') > 0;
+    }
+
+    public function isProctorDirectoryConfigured(): bool
+    {
+        return $this->hasCredentials() && $this->cardId('proctors_card_id') > 0;
+    }
+
+    /**
+     * Semua akun yang berperan sebagai pengawas di PPSDM.
+     *
+     * @return list<array<string, scalar|null>>
+     */
+    public function fetchProctors(): array
+    {
+        return $this->fetchRows('proctors_card_id', ['ignore_cache' => true], self::PROCTOR_COLUMNS, 'id_pengawas');
     }
 
     /**

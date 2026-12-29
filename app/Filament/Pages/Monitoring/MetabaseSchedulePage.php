@@ -280,11 +280,19 @@ class MetabaseSchedulePage extends Page implements HasTable
                     ->sortable()
                     ->formatStateUsing(fn (mixed $state, array $record): string => $state.' / '.($record['kuota'] ?? '—'))
                     ->tooltip('Terdaftar / kuota'),
-                TextColumn::make('pengawas_bap')
-                    ->label('Pengawas (BAP)')
-                    ->state(fn (array $record): ?string => MetabaseScheduleSyncService::reportedProctors($record)->pluck('nama')->implode(', ') ?: null)
+                TextColumn::make('pengawas')
+                    ->label('Pengawas')
+                    ->state(fn (array $record): array => MetabaseScheduleSyncService::reportedProctors($record)->pluck('nama')->all())
+                    ->listWithLineBreaks()
+                    ->limitList(3)
+                    ->expandableLimitedList()
                     ->wrap()
                     ->placeholder('Belum ada')
+                    ->description(fn (array $record): ?string => match (true) {
+                        filled($record['pengawas_penugasan'] ?? null) => 'Dari penugasan',
+                        filled($record['pengawas_bap'] ?? null) => 'Dari BAP',
+                        default => null,
+                    })
                     ->visible(fn (): bool => $this->hasProctorColumn()),
                 TextColumn::make('state')
                     ->label('Status simpan')
@@ -383,14 +391,14 @@ class MetabaseSchedulePage extends Page implements HasTable
     public function syncProctorsAction(): Action
     {
         return Action::make('syncProctors')
-            ->label('Isi pengawas dari BAP')
+            ->label('Perbarui pengawas')
             ->icon('heroicon-o-identification')
             ->color('gray')
             ->authorize(fn (): bool => self::canAccess())
             ->requiresConfirmation()
-            ->modalHeading('Isi pengawas dari BAP?')
-            ->modalDescription('Pengawas di jadwal yang sudah tersimpan diisi dari BAP pada data yang baru ditarik, tanpa request tambahan ke Metabase. Jadwal yang BAP-nya belum ada tidak berubah.')
-            ->modalSubmitActionLabel('Ya, isi')
+            ->modalHeading('Perbarui pengawas?')
+            ->modalDescription('Pengawas di jadwal yang sudah tersimpan disamakan dengan penugasan di PPSDM pada data yang baru ditarik. Jika penugasannya kosong, dipakai nama dari BAP. Jadwal tanpa keduanya tidak berubah.')
+            ->modalSubmitActionLabel('Ya, perbarui pengawas')
             ->action(function (): void {
                 try {
                     $result = resolve(MetabaseScheduleSyncService::class)->syncProctors($this->schedules ?? [], Auth::id());
@@ -410,7 +418,7 @@ class MetabaseSchedulePage extends Page implements HasTable
 
     private function hasProctorColumn(): bool
     {
-        return filled($this->schedules) && array_key_exists('pengawas_bap', $this->schedules[0]);
+        return filled($this->schedules) && MetabaseScheduleSyncService::sendsProctors($this->schedules[0]);
     }
 
     /**
@@ -519,7 +527,7 @@ class MetabaseSchedulePage extends Page implements HasTable
                 $isStopped ? "Dihentikan. {$remainingCount} jadwal belum diproses." : null,
                 $failedCount > 0 ? 'Alasannya tertulis di kolom Status simpan.' : null,
                 "{$this->accountsCreated} akun baru dibuat.",
-                $this->peopleWithoutAccount > 0 ? "{$this->peopleWithoutAccount} orang belum terhubung ke akun: emailnya kosong, tidak valid, atau bentrok, atau nama pengawas di BAP tidak cocok dengan satu akun." : null,
+                $this->peopleWithoutAccount > 0 ? "{$this->peopleWithoutAccount} orang belum terhubung ke akun: emailnya kosong, tidak valid, atau bentrok, atau nama pengawas di BAP cocok dengan nol atau beberapa akun." : null,
             ])->filter()->implode(' '))
             ->actions([
                 Action::make('open_sessions')
@@ -626,7 +634,8 @@ class MetabaseSchedulePage extends Page implements HasTable
             'isConfigured' => resolve(MetabaseClient::class)->isScheduleConfigured(),
             'isSchemeMissing' => filled($this->schedules) && ! array_key_exists('kode_skema', $this->schedules[0]),
             'isOrganizerMissing' => filled($this->schedules) && ! array_key_exists('id_akun_penyelenggara', $this->schedules[0]),
-            'isProctorMissing' => filled($this->schedules) && ! $this->hasProctorColumn(),
+            'isProctorMissing' => filled($this->schedules) && ! array_key_exists('pengawas_penugasan', $this->schedules[0]),
+            'isProctorDirectoryMissing' => ! resolve(MetabaseClient::class)->isProctorDirectoryConfigured(),
             'updatableCount' => $this->updatableRows()->count(),
             'cards' => [
                 ['state' => '', 'label' => 'Semua jadwal', 'count' => $this->rows->count(), 'hint' => number_format((int) $this->rows->sum('peserta_terdaftar'), 0, ',', '.').' peserta', 'dot' => 'bg-gray-400'],

@@ -8,7 +8,7 @@
     $onPage = $surveys->getCollection();
     $filters = collect([
         ['key' => 'soon', 'label' => 'Segera berakhir', 'count' => $onPage->filter($isSoon)->count()],
-        ...collect(App\Enums\Assessment\TukType::optionsWithLegacy())->map(fn (string $label, string $mode): array => ['key' => $mode, 'label' => App\Enums\Assessment\TukType::labelFor($mode), 'count' => $onPage->where('delivery_mode', $mode)->count()])->values()->all(),
+        ...collect(App\Enums\Assessment\TukType::options())->map(fn (string $label, string $mode): array => ['key' => $mode, 'label' => $label, 'count' => $onPage->where('delivery_mode', $mode)->count()])->values()->all(),
     ])->filter(fn (array $filter): bool => $filter['count'] > 0 && $filter['count'] < $onPage->count());
     /* Bagian masa pengisian yang sudah lewat, dalam persen. */
     $elapsed = function ($program) use ($now): ?int {

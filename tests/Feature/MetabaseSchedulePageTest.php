@@ -290,10 +290,10 @@ test('stored schedules can all be refreshed and report new accounts', function (
     expect(AssessmentSession::query()->count())->toBe(1);
 });
 
-test('proctors of stored schedules are filled from the fetched report', function (): void {
+test('proctors of stored schedules are filled from the fetched assignment', function (): void {
     $this->seed(QuestionnaireMasterSeeder::class);
     Http::fake([
-        'metabase.test/api/card/21/query' => Http::response(metabaseRows([[...scheduleRow(), 'pengawas_bap' => '80|awas@example.test|Pengawas Satu']]), 202),
+        'metabase.test/api/card/21/query' => Http::response(metabaseRows([[...scheduleRow(), 'pengawas_penugasan' => '80|awas@example.test|Pengawas Satu', 'pengawas_bap' => '||Nama BAP']]), 202),
         'metabase.test/api/card/22/query' => Http::response(metabaseRows([scheduleParticipantRow()]), 202),
     ]);
 
@@ -302,7 +302,9 @@ test('proctors of stored schedules are filled from the fetched report', function
         ->fillForm(DECEMBER_RANGE, 'rangeForm')
         ->call('fetchSchedules')
         ->assertSee('Pengawas Satu')
-        ->assertDontSee('Pengawas dari BAP belum dikirim')
+        ->assertSee('Dari penugasan')
+        ->assertDontSee('Nama BAP')
+        ->assertDontSee('Penugasan pengawas belum dikirim')
         ->callAction('saveAllReady')
         ->call('saveNext');
     AssessmentSession::query()->sole()->sessionMembers()->where('role', 'pengawas')->delete();

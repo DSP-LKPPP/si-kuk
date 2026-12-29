@@ -71,8 +71,7 @@ class SessionRespondentTableRecords
                 static fn (array $record): mixed => $record[$sortColumn] ?? '',
                 SORT_NATURAL | SORT_FLAG_CASE,
                 $sortDirection === 'desc',
-            )
-            ->values();
+            );
 
         if (! $canViewFullIdentityNumber) {
             $records = $records->map(static function (array $record): array {

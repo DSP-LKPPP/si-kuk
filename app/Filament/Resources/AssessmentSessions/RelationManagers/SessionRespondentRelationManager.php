@@ -5,16 +5,23 @@ declare(strict_types=1);
 namespace App\Filament\Resources\AssessmentSessions\RelationManagers;
 
 use App\Filament\Resources\AssessmentSessions\Forms\QuestionnaireRespondentSelect;
+use App\Filament\Resources\AssessmentSessions\Schemas\AssessmentSessionForm;
 use App\Filament\Resources\AssessmentSessions\Tables\SessionRespondentTableRecords;
 use App\Models\AssessmentSession;
 use App\Models\AssessmentSessionMember;
 use App\Models\SurveySubmission;
+use App\Models\User;
+use App\Services\AccountLinkingService;
 use App\Support\IdentityNumberDisplay;
+use App\Support\RespondentType;
+use DomainException;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\RelationManagers\RelationManager;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Enums\FiltersLayout;
@@ -131,8 +138,8 @@ abstract class SessionRespondentRelationManager extends RelationManager
                     ->label('Akun')
                     ->badge()
                     ->color(fn (?string $state): string => $state ? 'success' : 'gray')
-                    ->formatStateUsing(fn (?string $state): string => $state ?: '—')
-                    ->toggleable(isToggledHiddenByDefault: true),
+                    ->placeholder('Belum ada akun')
+                    ->toggleable(isToggledHiddenByDefault: ! in_array($role, RespondentType::ASSIGNED_STAFF, true)),
                 TextColumn::make('questionnaire_status')
                     ->label('Status Kuesioner')
                     ->badge()
@@ -274,6 +281,50 @@ abstract class SessionRespondentRelationManager extends RelationManager
                             ->success()
                             ->send();
 
+                        $this->resetTable();
+                    }),
+                Action::make('link_account')
+                    ->label('Hubungkan akun')
+                    ->icon('heroicon-o-link')
+                    ->color('warning')
+                    ->modalHeading(fn (array $record): string => 'Hubungkan akun · '.$record['full_name'])
+                    ->modalDescription('Orang ini baru bisa mengisi kuesioner setelah punya akun. Pilih akun yang sudah ada, atau isi emailnya untuk membuat akun baru.')
+                    ->modalSubmitActionLabel('Hubungkan')
+                    ->schema([
+                        Select::make('user_id')
+                            ->label('Akun '.static::$respondentLabel)
+                            ->options(fn (): array => AssessmentSessionForm::staffOptions($role))
+                            ->searchable()
+                            ->native(false)
+                            ->live()
+                            ->requiredWithout('email'),
+                        TextInput::make('email')
+                            ->label('Email akun baru')
+                            ->email()
+                            ->maxLength(255)
+                            ->visible(fn (Get $get): bool => blank($get('user_id')) && Gate::allows('create', User::class))
+                            ->helperText('Pemilik akun masuk pertama kali lewat "Lupa password" atau Google.'),
+                    ])
+                    ->fillForm(fn (array $record): array => ['email' => $record['email']])
+                    ->visible(fn (array $record): bool => in_array($role, RespondentType::ASSIGNED_STAFF, true)
+                        && blank($record['user_id'])
+                        && $this->canManageMember($record, 'update'))
+                    ->action(function (Action $action, array $record, array $data): void {
+                        $member = $this->memberForRecord($record);
+                        Gate::authorize('update', $member);
+
+                        try {
+                            $user = filled($data['user_id'] ?? null)
+                                ? AccountLinkingService::linkMemberToAccount($member, User::query()->findOrFail((int) $data['user_id']))
+                                : AccountLinkingService::linkMemberToEmail($member, (string) $data['email'], auth()->id());
+                        } catch (DomainException $exception) {
+                            Notification::make()->danger()->title('Akun belum terhubung')->body($exception->getMessage())->send();
+                            $action->halt();
+
+                            return;
+                        }
+
+                        Notification::make()->success()->title('Terhubung ke akun '.$user->name)->send();
                         $this->resetTable();
                     }),
                 Action::make('edit_member')

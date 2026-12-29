@@ -23,7 +23,7 @@
     };
     $filters = collect([
         ['key' => 'soon', 'label' => 'Segera berakhir', 'count' => $surveys->filter(fn ($program): bool => in_array($urgency($program), ['critical', 'soon'], true))->count()],
-        ...collect(App\Enums\Assessment\TukType::optionsWithLegacy())->map(fn (string $label, string $mode): array => ['key' => $mode, 'label' => App\Enums\Assessment\TukType::labelFor($mode), 'count' => $surveys->where('delivery_mode', $mode)->count()])->values()->all(),
+        ...collect(App\Enums\Assessment\TukType::options())->map(fn (string $label, string $mode): array => ['key' => $mode, 'label' => $label, 'count' => $surveys->where('delivery_mode', $mode)->count()])->values()->all(),
     ])->filter(fn (array $filter): bool => $filter['count'] > 0 && $filter['count'] < $surveys->count());
     $accent = match (true) {
         $availableCount > 0 => "{$availableCount} kuesioner menunggu Anda.",

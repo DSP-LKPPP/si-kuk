@@ -14,15 +14,17 @@ use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 
 #[Signature('metabase:sync-proctors')]
-#[Description('Mengisi pengawas jadwal tersimpan dari BAP di Metabase selama kuesionernya masih dibuka')]
+#[Description('Memperbarui pengawas jadwal tersimpan dari penugasan atau BAP di Metabase, dari ujian mendatang sampai kuesionernya ditutup')]
 class SyncMetabaseProctors extends Command
 {
+    private const UPCOMING_DAYS = 14;
+
     public function handle(MetabaseClient $client, MetabaseScheduleSyncService $service): int
     {
         try {
             $schedules = $client->fetchSchedules(
                 today()->subDays(AssessmentSession::QUESTIONNAIRE_OPEN_DAYS_AFTER_EXAM)->toDateString(),
-                today()->toDateString(),
+                today()->addDays(self::UPCOMING_DAYS)->toDateString(),
             );
             $result = $service->syncProctors($schedules);
         } catch (MetabaseRequestException|MetabaseSyncException $exception) {

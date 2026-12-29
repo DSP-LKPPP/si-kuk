@@ -161,7 +161,7 @@
                     class="w-full min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 sm:w-auto"
                 >
                     <option value="all">Semua Jenis TUK</option>
-                    @foreach (\App\Enums\Assessment\TukType::optionsWithLegacy() as $value => $label)
+                    @foreach (\App\Enums\Assessment\TukType::options() as $value => $label)
                         <option value="{{ $value }}">{{ $label }}</option>
                     @endforeach
                 </select>

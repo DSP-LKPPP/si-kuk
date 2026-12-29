@@ -64,14 +64,14 @@ test('assessment date filters update the session list and each exam scheme tab b
         ]);
     };
 
-    $beforeRange = $createSession($levelOne, 'Sesi Sebelum Rentang', 'ujian_daerah', '2026-01-01 09:00:00');
-    $startBoundary = $createSession($levelOne, 'Sesi Batas Awal', 'online', '2026-01-02 00:00:00');
-    $outsideAfterRange = $createSession($levelOne, 'Sesi Setelah Rentang', 'online', '2026-01-04 00:00:00');
-    $endBoundary = $createSession($levelTwo, 'Sesi Batas Akhir', 'ujian_daerah', '2026-01-03 23:59:59');
-    $legacyDateInRange = $createSession($levelTwo, 'Sesi Tanggal Metadata', 'online', null, [
+    $beforeRange = $createSession($levelOne, 'Sesi Sebelum Rentang', 'tuk_mandiri', '2026-01-01 09:00:00');
+    $startBoundary = $createSession($levelOne, 'Sesi Batas Awal', 'tuk_sewaktu_tersebar', '2026-01-02 00:00:00');
+    $outsideAfterRange = $createSession($levelOne, 'Sesi Setelah Rentang', 'tuk_sewaktu_tersebar', '2026-01-04 00:00:00');
+    $endBoundary = $createSession($levelTwo, 'Sesi Batas Akhir', 'tuk_mandiri', '2026-01-03 23:59:59');
+    $legacyDateInRange = $createSession($levelTwo, 'Sesi Tanggal Metadata', 'tuk_sewaktu_tersebar', null, [
         'assessment_date' => '2026-01-03',
     ]);
-    $legacyDateOutsideRange = $createSession($levelTwo, 'Sesi Metadata Di Luar Rentang', 'online', null, [
+    $legacyDateOutsideRange = $createSession($levelTwo, 'Sesi Metadata Di Luar Rentang', 'tuk_sewaktu_tersebar', null, [
         'assessment_date' => '2026-01-05',
     ]);
 
@@ -101,7 +101,7 @@ test('assessment date filters update the session list and each exam scheme tab b
         ->and($tabBadges['skema-SK10'])->toBe('2');
 
     $page
-        ->filterTable('delivery_mode', 'online')
+        ->filterTable('delivery_mode', 'tuk_sewaktu_tersebar')
         ->assertCanSeeTableRecords([$startBoundary, $legacyDateInRange])
         ->assertCanNotSeeTableRecords([$beforeRange, $endBoundary, $outsideAfterRange, $legacyDateOutsideRange]);
 

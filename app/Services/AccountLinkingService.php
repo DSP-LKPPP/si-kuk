@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Models\AssessmentSession;
+use App\Models\AssessmentSessionMember;
 use App\Models\SurveySubmission;
 use App\Models\User;
 use App\Support\RespondentType;
+use DomainException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Spatie\Permission\Models\Role;
 
@@ -391,6 +394,54 @@ class AccountLinkingService
             'linked_sessions' => $totalLinkedSessions,
             'created_users' => $createdUsers,
         ];
+    }
+
+    /**
+     * Menghubungkan nama di daftar petugas ke akun, sekaligus memberi peran yang sesuai.
+     */
+    public static function linkMemberToAccount(AssessmentSessionMember $member, User $user): User
+    {
+        if ($user->hasAdminRole()) {
+            throw new DomainException('Akun admin tidak dapat dijadikan petugas ujian.');
+        }
+
+        if ($user->account_status !== 'approved') {
+            throw new DomainException('Akun ini belum disetujui atau sedang tidak aktif.');
+        }
+
+        $isAlreadyListed = AssessmentSessionMember::query()
+            ->where('assessment_session_id', $member->assessment_session_id)
+            ->where('role', $member->role)
+            ->where('user_id', $user->id)
+            ->whereKeyNot($member->id)
+            ->exists();
+
+        if ($isAlreadyListed) {
+            throw new DomainException('Akun ini sudah bertugas dengan peran yang sama di jadwal ini.');
+        }
+
+        DB::transaction(function () use ($member, $user): void {
+            self::ensureUserHasRole($user, $member->role);
+            $member->update(['user_id' => $user->id, 'email' => $user->email]);
+        });
+
+        return $user;
+    }
+
+    /**
+     * Memakai akun dengan email tersebut, atau membuatnya dengan password acak yang tidak diketahui siapa pun.
+     */
+    public static function linkMemberToEmail(AssessmentSessionMember $member, string $email, ?int $actorId = null): User
+    {
+        $email = Str::lower(trim($email));
+
+        return DB::transaction(fn (): User => self::linkMemberToAccount($member, User::query()->firstOrCreate(['email' => $email], [
+            'name' => $member->full_name,
+            'password' => Hash::make(Str::random(40)),
+            'account_status' => 'approved',
+            'approved_at' => now(),
+            'approved_by' => $actorId,
+        ])));
     }
 
     public static function ensureUserHasRole(User $user, string $roleName): void

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Filament\Resources\AssessmentSessions\Pages\EditAssessmentSession;
 use App\Filament\Resources\AssessmentSessions\Pages\ListAssessmentSessions;
+use App\Filament\Resources\AssessmentSessions\RelationManagers\PengawasRelationManager;
 use App\Integrations\Metabase\Exceptions\MetabaseSyncException;
 use App\Integrations\Metabase\Models\ApiUserMapping;
 use App\Integrations\Metabase\Services\MetabaseScheduleSyncService;
@@ -12,6 +13,7 @@ use App\Models\AssessmentSession;
 use App\Models\SurveyClusterScheme;
 use App\Models\SurveyForm;
 use App\Models\User;
+use App\Services\AccountLinkingService;
 use Database\Factories\UserFactory;
 use Database\Seeders\QuestionnaireMasterSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -306,4 +308,124 @@ test('each level uses its own questionnaire template', function (): void {
     $levelOneForm->delete();
 
     expect(AssessmentSession::query()->first()->resolveActiveFormVersion('pengawas'))->toBeNull();
+});
+
+test('several proctors written in one report text become separate people', function (): void {
+    $account = UserFactory::new()->create(['name' => 'Osi Contoh', 'account_status' => 'approved']);
+    $account->assignRole(Role::findOrCreate('pengawas', 'web'));
+    UserFactory::new()->create(['name' => 'Fajar', 'account_status' => 'approved'])->assignRole('pengawas');
+    UserFactory::new()->create(['name' => 'Umi Peserta', 'account_status' => 'approved'])->assignRole(Role::findOrCreate('peserta', 'web'));
+
+    $report = ['pengawas_bap' => '80|awas@example.test|Pengawas Satu;;||Dimas Contoh, S.H., M.M., Osi Contoh, Fajar, Umi Peserta, Pengawas Satu.'];
+    $session = syncSchedule($report);
+    $proctors = fn (): array => $session->sessionMembers()->where('role', 'pengawas')->orderBy('id')->get()
+        ->mapWithKeys(fn ($member): array => [$member->full_name => $member->user_id !== null])->all();
+    $expected = ['Pengawas Satu' => true, 'Dimas Contoh, S.H., M.M.' => false, 'Osi Contoh' => true, 'Fajar' => false, 'Umi Peserta' => false];
+
+    expect($proctors())->toBe($expected)
+        ->and($session->hasRosteredMember($account, 'pengawas'))->toBeTrue();
+
+    syncSchedule($report);
+    expect($proctors())->toBe($expected);
+});
+
+test('a merged proctor entry from an earlier sync is replaced by separate people', function (): void {
+    $session = syncSchedule();
+    $session->sessionMembers()->create(['external_id' => 'bap:lama', 'full_name' => 'Satu Contoh, Dua Contoh.', 'role' => 'pengawas']);
+
+    syncSchedule(['pengawas_bap' => '||Satu Contoh, Dua Contoh.']);
+
+    expect($session->sessionMembers()->where('role', 'pengawas')->orderBy('id')->pluck('full_name')->all())->toBe(['Satu Contoh', 'Dua Contoh']);
+});
+
+test('a session stays in the missing staff filter while one of its proctors has no account', function (): void {
+    $admin = UserFactory::new()->create();
+    $admin->assignRole(Role::findOrCreate('super_admin', 'web'));
+    Gate::before(fn (): bool => true);
+    $session = syncSchedule(['pengawas_bap' => '80|awas@example.test|Pengawas Satu;;||Tanpa Akun']);
+
+    Livewire::actingAs($admin)->test(ListAssessmentSessions::class)
+        ->filterTable('missing_staff', 'pengawas')
+        ->assertCanSeeTableRecords([$session]);
+});
+
+test('an admin gives a proctor without an account access from the schedule', function (): void {
+    $admin = UserFactory::new()->create(['account_status' => 'approved']);
+    $admin->assignRole(Role::findOrCreate('super_admin', 'web'));
+    Gate::before(fn (): bool => true);
+    $session = syncSchedule(['pengawas_bap' => '||Satu Contoh, Dua Contoh']);
+    [$first, $second] = $session->sessionMembers()->where('role', 'pengawas')->orderBy('id')->get()->all();
+    $existing = UserFactory::new()->create(['account_status' => 'approved']);
+    $existing->assignRole(Role::findOrCreate('pengawas', 'web'));
+
+    $page = Livewire::actingAs($admin)
+        ->test(PengawasRelationManager::class, ['ownerRecord' => $session, 'pageClass' => EditAssessmentSession::class])
+        ->assertSee('Belum ada akun')
+        ->callTableAction('link_account', 'member-'.$first->id, ['email' => 'satu@example.test'])
+        ->assertHasNoTableActionErrors()
+        ->callTableAction('link_account', 'member-'.$second->id, ['user_id' => $existing->id, 'email' => null])
+        ->assertHasNoTableActionErrors();
+
+    $created = User::query()->where('email', 'satu@example.test')->sole();
+    expect($created->name)->toBe('Satu Contoh')
+        ->and($created->getRoleNames()->all())->toBe(['pengawas'])
+        ->and($first->refresh()->user_id)->toBe($created->id)
+        ->and($second->refresh()->user_id)->toBe($existing->id);
+    $page->assertDontSee('Belum ada akun');
+});
+
+test('an admin account cannot be linked as a proctor', function (): void {
+    $admin = UserFactory::new()->create(['email' => 'admin@example.test', 'account_status' => 'approved']);
+    $admin->assignRole(Role::findOrCreate('super_admin', 'web'));
+    $member = syncSchedule(['pengawas_bap' => '||Satu Contoh'])->sessionMembers()->where('role', 'pengawas')->sole();
+
+    expect(fn () => AccountLinkingService::linkMemberToEmail($member, 'admin@example.test'))->toThrow(DomainException::class)
+        ->and($member->refresh()->user_id)->toBeNull()
+        ->and($admin->refresh()->getRoleNames()->all())->toBe(['super_admin']);
+});
+
+test('assigned proctors come before the report and get an account before the exam', function (): void {
+    $this->travelTo('2026-12-18 09:00:00');
+    $session = syncSchedule(['pengawas_penugasan' => '', 'pengawas_bap' => '||Nama BAP']);
+    $proctors = fn (): array => $session->sessionMembers()->where('role', 'pengawas')->orderBy('id')->pluck('full_name')->all();
+    expect($proctors())->toBe(['Nama BAP']);
+
+    syncSchedule(['pengawas_penugasan' => '80|satu@example.test|Pengawas Satu;;81|dua@example.test|Pengawas Dua', 'pengawas_bap' => '||Nama BAP']);
+
+    expect($proctors())->toBe(['Pengawas Satu', 'Pengawas Dua']);
+    foreach (['satu@example.test', 'dua@example.test'] as $email) {
+        $user = User::query()->where('email', $email)->sole();
+        expect($user->getRoleNames()->all())->toBe(['pengawas'])
+            ->and($session->hasRosteredMember($user, 'pengawas'))->toBeTrue();
+    }
+});
+
+test('the proctor command also covers upcoming exams', function (): void {
+    $this->travelTo('2026-12-18 09:00:00');
+    Http::fake(['metabase.test/api/card/21/query' => Http::response(['status' => 'completed', 'data' => ['cols' => [['name' => 'id_jadwal'], ['name' => 'pengawas_penugasan']], 'rows' => []]], 202)]);
+
+    $this->artisan('metabase:sync-proctors')->assertSuccessful();
+
+    Http::assertSent(fn ($request): bool => collect($request['parameters'])->pluck('value')->all() === ['2026-12-11', '2027-01-01']);
+});
+
+test('names in the report are matched to the proctor accounts and get a portal account', function (): void {
+    config(['integrations.metabase.proctors_card_id' => 23]);
+    $session = syncSchedule(['pengawas_bap' => null]);
+    $session->sessionMembers()->create(['external_id' => 'bap:lama', 'full_name' => 'Zulham', 'role' => 'pengawas']);
+    $schedule = ['id_jadwal' => 501, 'status' => 'APPROVED', 'pengawas_bap' => '||Osi Contoh, Zulham, M. Abu Contoh, Fajar, Orang Luar.'];
+    $rows = [[80, 'Osi Contoh', 'osi@example.test'], [81, 'Zulham Hakim', 'zulham@example.test'], [82, 'Muhammad Abu Contoh', 'abu@example.test'], [83, 'Fajar Satu', 'fajar1@example.test'], [84, 'Fajar Dua', 'fajar2@example.test']];
+    Http::swap(new Factory);
+    Http::fake(['metabase.test/api/card/23/query' => Http::response(['status' => 'completed', 'data' => [
+        'cols' => [['name' => 'id_pengawas'], ['name' => 'nama'], ['name' => 'email']], 'rows' => $rows,
+    ]], 202)]);
+
+    $result = app(MetabaseScheduleSyncService::class)->syncProctors([$schedule]);
+    app(MetabaseScheduleSyncService::class)->syncProctors([$schedule]);
+
+    expect($result)->toBe(['sessions' => 1, 'accounts_created' => 3, 'without_account' => 2])
+        ->and($session->staff('pengawas')->pluck('users.email')->sort()->values()->all())->toBe(['abu@example.test', 'osi@example.test', 'zulham@example.test'])
+        ->and($session->sessionMembers()->where('role', 'pengawas')->whereNull('user_id')->orderBy('full_name')->pluck('full_name')->all())->toBe(['Fajar', 'Orang Luar'])
+        ->and(User::query()->where('email', 'zulham@example.test')->sole()->getRoleNames()->all())->toBe(['pengawas']);
+    Http::assertSentCount(1);
 });

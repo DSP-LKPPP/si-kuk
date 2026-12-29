@@ -42,8 +42,15 @@
 
     @if ($isProctorMissing)
         <x-filament::section icon="heroicon-o-information-circle" icon-color="info">
-            <x-slot name="heading">Pengawas dari BAP belum dikirim</x-slot>
-            <x-slot name="description">Jadwal tetap bisa disimpan, tetapi pengawasnya belum terisi. Tambahkan kolom pengawas_bap di question jadwal, lalu tarik ulang.</x-slot>
+            <x-slot name="heading">Penugasan pengawas belum dikirim</x-slot>
+            <x-slot name="description">Jadwal tetap bisa disimpan, tetapi pengawasnya hanya diambil dari BAP. Tambahkan kolom pengawas_penugasan di question jadwal, lalu tarik ulang.</x-slot>
+        </x-filament::section>
+    @endif
+
+    @if ($isConfigured && $isProctorDirectoryMissing)
+        <x-filament::section icon="heroicon-o-information-circle" icon-color="info">
+            <x-slot name="heading">Daftar akun pengawas belum dihubungkan</x-slot>
+            <x-slot name="description">Nama pengawas di BAP belum bisa dicocokkan otomatis ke akun PPSDM. Isi METABASE_PROCTORS_CARD_ID di file .env dengan nomor question daftar pengawas.</x-slot>
         </x-filament::section>
     @endif
 

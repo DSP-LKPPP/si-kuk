@@ -10,7 +10,7 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-// BAP biasanya masuk sehari setelah ujian, jadi pengawas ditarik menyusul.
+// Penugasan bisa berubah menjelang ujian dan BAP masuk sesudahnya, jadi pengawas ditarik berkala.
 Schedule::command(SyncMetabaseProctors::class)
     ->twiceDaily(6, 13)
     ->when(fn (): bool => resolve(MetabaseClient::class)->isScheduleConfigured())

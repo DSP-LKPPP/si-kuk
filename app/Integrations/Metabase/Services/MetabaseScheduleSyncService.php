@@ -17,7 +17,10 @@ use App\Models\AssessmentSession;
 use App\Models\AssessmentSessionMember;
 use App\Models\QuestionnaireLevel;
 use App\Models\QuestionnaireType;
+use App\Models\User;
+use App\Support\ProctorNames;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
@@ -36,6 +39,8 @@ class MetabaseScheduleSyncService
 
     /** Awalan ID bagi pengawas yang namanya tertulis di BAP tetapi akunnya tidak ditemukan. */
     private const UNMATCHED_PROCTOR_PREFIX = 'bap:';
+
+    private const PROCTOR_DIRECTORY_CACHE_KEY = 'metabase.proctor-directory';
 
     public function __construct(
         private readonly MetabaseClient $client,
@@ -93,7 +98,8 @@ class MetabaseScheduleSyncService
         try {
             $this->validate($schedule);
             $participants = $schedule['status'] === self::CANCELED ? null : $this->fetchParticipants($schedule);
-            $result = DB::transaction(fn (): array => $this->store($provider, $schedule, $participants));
+            $proctors = $participants === null ? collect() : $this->identifyProctors(self::reportedProctors($schedule));
+            $result = DB::transaction(fn (): array => $this->store($provider, $schedule, $participants, $proctors));
         } catch (Throwable $exception) {
             $this->failLog($syncLog, $exception);
 
@@ -113,7 +119,7 @@ class MetabaseScheduleSyncService
 
     /**
      * Mengisi pengawas jadwal yang sudah tersimpan dari baris jadwal yang sudah ditarik, tanpa request
-     * tambahan. BAP baru terisi setelah ujian, jadi pengawas biasanya menyusul.
+     * tambahan. Penugasan bisa berubah menjelang ujian dan BAP baru terisi sesudahnya.
      *
      * @param  list<array<string, scalar|null>>  $schedules
      * @return array{sessions: int, accounts_created: int, without_account: int}
@@ -125,8 +131,8 @@ class MetabaseScheduleSyncService
         $result = ['sessions' => 0, 'accounts_created' => 0, 'without_account' => 0];
 
         try {
-            if ($schedules !== [] && ! array_key_exists('pengawas_bap', $schedules[0])) {
-                throw new MetabaseSyncException('Question jadwal belum mengirim kolom pengawas_bap.');
+            if ($schedules !== [] && ! self::sendsProctors($schedules[0])) {
+                throw new MetabaseSyncException('Question jadwal belum mengirim kolom pengawas_penugasan atau pengawas_bap.');
             }
 
             $schedules = collect($schedules)->where('status', 'APPROVED')->keyBy('id_jadwal');
@@ -143,6 +149,8 @@ class MetabaseScheduleSyncService
                     continue;
                 }
 
+                $proctors = $this->identifyProctors($proctors);
+
                 $accounts = DB::transaction(fn (): array => $this->syncMembers($provider, $mapping->assessmentSession, RoleName::Pengawas, $proctors));
                 $result['sessions']++;
                 $result['accounts_created'] += $accounts['created'];
@@ -157,7 +165,7 @@ class MetabaseScheduleSyncService
         $syncLog->update([
             'status' => 'success',
             'sessions_synced' => $result['sessions'],
-            'message' => "Pengawas dari BAP diperbarui di {$result['sessions']} jadwal.",
+            'message' => "Pengawas diperbarui di {$result['sessions']} jadwal.",
             'finished_at' => now(),
         ]);
 
@@ -165,21 +173,84 @@ class MetabaseScheduleSyncService
     }
 
     /**
-     * Pengawas yang tertulis di BAP. Setiap orang dikirim sebagai "id|email|nama" dan dipisahkan ";;";
-     * id dan email kosong jika namanya tidak cocok dengan tepat satu akun pengawas.
+     * Pengawas yang ditugaskan di PPSDM, atau yang tertulis di BAP jika penugasannya kosong. Setiap orang dikirim sebagai "id|email|nama" dan dipisahkan ";;";
+     * id dan email kosong jika namanya tidak cocok dengan tepat satu akun pengawas. Teks tanpa id bisa
+     * berisi beberapa nama sekaligus, jadi dipecah menjadi satu baris per orang.
      *
      * @param  array<string, scalar|null>  $schedule
      * @return Collection<string, array<string, scalar|null>> per ID pengguna Metabase
      */
     public static function reportedProctors(array $schedule): Collection
     {
-        return Str::of((string) ($schedule['pengawas_bap'] ?? ''))
+        [$matched, $unmatched] = Str::of(filled($schedule['pengawas_penugasan'] ?? null) ? (string) $schedule['pengawas_penugasan'] : (string) ($schedule['pengawas_bap'] ?? ''))
             ->explode(';;')
             ->map(static fn (string $entry): array => array_map(trim(...), explode('|', $entry, 3)))
             ->filter(static fn (array $entry): bool => filled($entry[2] ?? null))
-            ->mapWithKeys(static fn (array $entry): array => [
-                $entry[0] !== '' ? $entry[0] : self::UNMATCHED_PROCTOR_PREFIX.md5(Str::lower($entry[2])) => ['nama' => $entry[2], 'email' => $entry[1]],
-            ]);
+            ->partition(static fn (array $entry): bool => $entry[0] !== '');
+
+        $proctors = $matched->mapWithKeys(static fn (array $entry): array => [$entry[0] => ['nama' => $entry[2], 'email' => $entry[1]]]);
+        $matchedNames = $proctors->map(static fn (array $proctor): string => ProctorNames::normalize($proctor['nama']));
+
+        return $proctors->union($unmatched
+            ->flatMap(static fn (array $entry): array => ProctorNames::split($entry[2]))
+            ->reject(static fn (string $name): bool => $matchedNames->contains(ProctorNames::normalize($name)))
+            ->mapWithKeys(static fn (string $name): array => [
+                self::UNMATCHED_PROCTOR_PREFIX.md5(ProctorNames::normalize($name)) => ['nama' => $name, 'email' => null],
+            ]));
+    }
+
+    /**
+     * @param  array<string, scalar|null>  $schedule
+     */
+    public static function sendsProctors(array $schedule): bool
+    {
+        return array_key_exists('pengawas_penugasan', $schedule) || array_key_exists('pengawas_bap', $schedule);
+    }
+
+    /**
+     * Mengganti nama yang hanya diketik di BAP dengan akun PPSDM-nya. Nama yang tidak cocok dengan tepat
+     * satu akun pengawas dibiarkan apa adanya.
+     *
+     * @param  Collection<array-key, array<string, scalar|null>>  $proctors
+     * @return Collection<array-key, array<string, scalar|null>>
+     */
+    private function identifyProctors(Collection $proctors): Collection
+    {
+        $isUnmatched = static fn (mixed $proctor, int|string $id): bool => str_starts_with((string) $id, self::UNMATCHED_PROCTOR_PREFIX);
+
+        if (! $proctors->contains($isUnmatched) || ! $this->client->isProctorDirectoryConfigured()) {
+            return $proctors;
+        }
+
+        $directory = $this->proctorDirectory();
+        $names = array_map(static fn (array $proctor): string => (string) $proctor['nama'], $directory);
+        $identified = $proctors->reject($isUnmatched);
+
+        foreach ($proctors->filter($isUnmatched) as $id => $proctor) {
+            $accountId = ProctorNames::match((string) $proctor['nama'], $names);
+
+            if ($accountId === null) {
+                $identified->put($id, $proctor);
+            } elseif (! $identified->has($accountId)) {
+                $identified->put($accountId, $directory[$accountId]);
+            }
+        }
+
+        return $identified;
+    }
+
+    /**
+     * @return array<array-key, array{nama: string, email: string|null}> per ID pengguna Metabase
+     */
+    private function proctorDirectory(): array
+    {
+        return Cache::remember(self::PROCTOR_DIRECTORY_CACHE_KEY, now()->addHour(), fn (): array => collect($this->client->fetchProctors())
+            ->filter(static fn (array $proctor): bool => filled($proctor['id_pengawas'] ?? null) && filled($proctor['nama'] ?? null))
+            ->mapWithKeys(static fn (array $proctor): array => [(string) $proctor['id_pengawas'] => [
+                'nama' => trim((string) $proctor['nama']),
+                'email' => $proctor['email'] ?? null,
+            ]])
+            ->all());
     }
 
     private function provider(): ApiProvider
@@ -257,9 +328,10 @@ class MetabaseScheduleSyncService
     /**
      * @param  array<string, scalar|null>  $schedule
      * @param  Collection<string, array<string, scalar|null>>|null  $participants  null jika jadwal batal
+     * @param  Collection<array-key, array<string, scalar|null>>  $proctors
      * @return array{session: AssessmentSession, created: bool, participants: int, accounts_created: int, without_account: int}
      */
-    private function store(ApiProvider $provider, array $schedule, ?Collection $participants): array
+    private function store(ApiProvider $provider, array $schedule, ?Collection $participants, Collection $proctors): array
     {
         $mapping = ApiAssessmentSessionMapping::query()->firstOrNew([
             'provider_id' => $provider->id,
@@ -282,9 +354,7 @@ class MetabaseScheduleSyncService
                 $accounts['missing'] += $organizerAccounts['missing'];
             }
 
-            $proctors = self::reportedProctors($schedule);
-
-            // BAP yang belum diisi tidak menghapus pengawas yang sudah tercatat.
+            // Penugasan dan BAP yang belum diisi tidak menghapus pengawas yang sudah tercatat.
             if ($proctors->isNotEmpty()) {
                 $proctorAccounts = $this->syncMembers($provider, $session, RoleName::Pengawas, $proctors);
                 $accounts['created'] += $proctorAccounts['created'];
@@ -390,26 +460,27 @@ class MetabaseScheduleSyncService
             $externalId = (string) $externalId;
             $email = Str::lower(trim((string) ($person['email'] ?? ''))) ?: null;
             $identityNumber = trim((string) ($person['nip'] ?? '')) ?: (trim((string) ($person['nik'] ?? '')) ?: null);
-            $account = $this->userSync->ensureRespondent($provider, [
-                'id' => $externalId,
-                'name' => $person['nama'] ?? null,
-                'email' => $email,
-                'nip' => $person['nip'] ?? null,
-                'nik' => $person['nik'] ?? null,
-                'institution' => $person['instansi'] ?? null,
-            ], $role);
+            $account = str_starts_with($externalId, self::UNMATCHED_PROCTOR_PREFIX)
+                ? ['user' => $this->proctorAccountByName((string) $person['nama']), 'created' => false]
+                : $this->userSync->ensureRespondent($provider, [
+                    'id' => $externalId,
+                    'name' => $person['nama'] ?? null,
+                    'email' => $email,
+                    'nip' => $person['nip'] ?? null,
+                    'nik' => $person['nik'] ?? null,
+                    'institution' => $person['instansi'] ?? null,
+                ], $role);
             $userId = $account['user']?->id;
             $accounts['created'] += (int) $account['created'];
-            $accounts['missing'] += (int) ($userId === null);
 
-            $name = Str::lower(trim((string) ($person['nama'] ?? '')));
+            $name = ProctorNames::normalize($person['nama'] ?? null);
 
             $member = $members->firstWhere('external_id', $externalId)
                 ?? $members->first(static fn (AssessmentSessionMember $member): bool => ($member->external_id === null || str_starts_with($member->external_id, self::UNMATCHED_PROCTOR_PREFIX))
                     && (($userId !== null && (int) $member->user_id === $userId)
                         || ($email !== null && Str::lower((string) $member->email) === $email)
                         || ($identityNumber !== null && $member->identity_number === $identityNumber)
-                        || ($role === RoleName::Pengawas && $name !== '' && Str::lower(trim((string) $member->full_name)) === $name)))
+                        || ($role === RoleName::Pengawas && $name !== '' && ProctorNames::normalize($member->full_name) === $name)))
                 ?? new AssessmentSessionMember(['assessment_session_id' => $session->id, 'role' => $role->value]);
             $isUserListed = $members->contains(static fn (AssessmentSessionMember $other): bool => $other->isNot($member) && (int) $other->user_id === $userId);
 
@@ -420,7 +491,12 @@ class MetabaseScheduleSyncService
                 'email' => $email ?? $member->email,
                 'identity_number' => $identityNumber ?? $member->identity_number,
             ])->save();
+            $accounts['missing'] += (int) ($member->user_id === null);
             $keptIds[] = $member->id;
+
+            if (! $members->contains($member)) {
+                $members->push($member);
+            }
         }
 
         $session->sessionMembers()
@@ -431,5 +507,27 @@ class MetabaseScheduleSyncService
             ->delete();
 
         return $accounts;
+    }
+
+    /**
+     * Akun pengawas yang namanya sama persis. Nama panggilan satu kata tidak dicocokkan karena akun
+     * yang salah akan mendapat akses ke kuesioner jadwal ini.
+     */
+    private function proctorAccountByName(string $name): ?User
+    {
+        $name = ProctorNames::normalize($name);
+
+        if (! str_contains($name, ' ')) {
+            return null;
+        }
+
+        $users = User::query()
+            ->whereRelation('roles', 'name', RoleName::Pengawas->value)
+            ->where('account_status', 'approved')
+            ->whereRaw('LOWER(TRIM(name)) = ?', [$name])
+            ->limit(2)
+            ->get();
+
+        return $users->count() === 1 && ! $users->first()->hasAdminRole() ? $users->first() : null;
     }
 }

@@ -3,8 +3,10 @@
 declare(strict_types=1);
 
 use App\Enums\Assessment\TukType;
+use App\Filament\Pages\QuestionnaireReport;
 use App\Filament\Resources\AssessmentSessions\Pages\CreateAssessmentSession;
 use App\Filament\Resources\AssessmentSessions\Pages\EditAssessmentSession;
+use App\Filament\Resources\AssessmentSessions\Pages\ListAssessmentSessions;
 use App\Models\AssessmentSession;
 use App\Models\QuestionnaireLevel;
 use App\Models\QuestionnaireType;
@@ -18,6 +20,7 @@ use Database\Factories\UserFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Livewire;
+use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 
 uses(RefreshDatabase::class);
@@ -120,3 +123,17 @@ test('reports separate each tuk type from old data', function (string $mode, int
     'tersebar' => ['tuk_sewaktu_tersebar', 2],
     'old online' => ['online', 3],
 ]);
+
+test('tuk type filters only offer the three metabase tuk types', function (): void {
+    $admin = User::create(['name' => 'Admin TUK', 'email' => 'admin.tuk@example.com', 'password' => 'password123', 'account_status' => 'approved']);
+    $admin->assignRole(Role::findOrCreate('super_admin', 'web'));
+    $admin->givePermissionTo(Permission::findOrCreate('ViewAny:AssessmentSession', 'web'));
+    $tukTypes = ['tuk_mandiri', 'tuk_sewaktu_terpusat', 'tuk_sewaktu_tersebar'];
+
+    $table = Livewire::actingAs($admin)->test(ListAssessmentSessions::class)->instance()->getTable();
+    $report = Livewire::actingAs($admin)->withQueryParams(['kuesioner' => 'level_1', 'mode' => 'online'])->test(QuestionnaireReport::class);
+
+    expect(array_keys($table->getFilter('delivery_mode')->getOptions()))->toBe($tukTypes)
+        ->and(array_keys($report->instance()->modeOptions()))->toBe(['all', ...$tukTypes])
+        ->and($report->get('mode'))->toBe('all');
+});

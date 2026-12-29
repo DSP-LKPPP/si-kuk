@@ -246,16 +246,19 @@ class AssessmentSessionTable
                     }),
                 SelectFilter::make('delivery_mode')
                     ->label('Jenis TUK')
-                    ->options(TukType::optionsWithLegacy()),
+                    ->options(TukType::options()),
                 SelectFilter::make('missing_staff')
-                    ->label('Belum Ada Petugas')
+                    ->label('Petugas Belum Lengkap')
                     ->options(array_intersect_key(RespondentType::LABELS, array_flip(RespondentType::ASSIGNED_STAFF)))
                     ->query(fn (Builder $query, array $data): Builder => $query->when(
                         in_array($data['value'] ?? null, RespondentType::ASSIGNED_STAFF, true),
                         fn (Builder $query): Builder => $query
-                            ->whereDoesntHave('sessionMembers', fn (Builder $members): Builder => $members
-                                ->where('role', $data['value'])
-                                ->where(fn (Builder $linked): Builder => $linked->whereNotNull('user_id')->orWhereNotNull('email')))
+                            ->where(fn (Builder $sessions): Builder => $sessions
+                                ->whereDoesntHave('sessionMembers', fn (Builder $members): Builder => $members->where('role', $data['value']))
+                                ->orWhereHas('sessionMembers', fn (Builder $members): Builder => $members
+                                    ->where('role', $data['value'])
+                                    ->whereNull('user_id')
+                                    ->whereNull('email')))
                             ->when($data['value'] === RespondentType::ASESOR, fn (Builder $query): Builder => $query
                                 ->whereRelation('questionnaireLevel', 'code', NonLevelOneClusterCatalog::LEVEL_CODE)),
                     )),

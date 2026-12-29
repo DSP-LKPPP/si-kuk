@@ -334,7 +334,7 @@ trait BuildsSurveyReport
     {
         return $this->isNonLevelOneReport()
             ? ['all' => 'Semua lokasi', 'online' => 'Online', 'ujian_daerah' => 'Offline']
-            : ['all' => 'Semua jenis TUK', ...TukType::optionsWithLegacy()];
+            : ['all' => 'Semua jenis TUK', ...TukType::options()];
     }
 
     public function getLevelLabel(): string
