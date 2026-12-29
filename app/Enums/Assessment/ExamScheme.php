@@ -35,6 +35,16 @@ enum ExamScheme: string implements HasLabel
         };
     }
 
+    /** Label ringkas untuk tab. */
+    public function getShortLabel(): string
+    {
+        return match ($this) {
+            self::PengelolaMuda => 'Pengelola PBJ Muda',
+            self::PengelolaMadya => 'Pengelola PBJ Madya',
+            default => $this->getLabel(),
+        };
+    }
+
     public function levelCode(): string
     {
         return $this === self::LevelOne ? LevelOneClusterCatalog::LEVEL_CODE : NonLevelOneClusterCatalog::LEVEL_CODE;

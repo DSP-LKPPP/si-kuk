@@ -136,3 +136,40 @@ test('identity numbers are masked outside the super admin user table', function 
         ->test(CreateUser::class)
         ->assertFormFieldExists('identity_number');
 });
+
+test('the top tabs follow the roles and count users matching the active filters', function (): void {
+    foreach (['super_admin', 'pengawas', 'peserta', 'pelaksana'] as $roleName) {
+        Role::query()->create(['name' => $roleName, 'guard_name' => 'web']);
+    }
+
+    $createUser = function (string $email, array $roles, string $status = 'approved'): User {
+        $user = User::query()->create(['name' => $email, 'email' => $email, 'password' => 'password', 'account_status' => $status]);
+
+        return $user->assignRole($roles);
+    };
+    $admin = $createUser('admin@example.test', ['super_admin']);
+    $admin->givePermissionTo(Permission::query()->create(['name' => 'ViewAny:User', 'guard_name' => 'web']));
+    $participant = $createUser('peserta@example.test', ['peserta']);
+    $pendingParticipant = $createUser('menunggu@example.test', ['peserta'], 'pending');
+    $participantAndProctor = $createUser('ganda@example.test', ['peserta', 'pengawas']);
+
+    $page = Livewire::actingAs($admin)->test(ListUsers::class)
+        ->set('activeTab', 'peran-peserta')
+        ->assertCanSeeTableRecords([$participant, $pendingParticipant, $participantAndProctor])
+        ->assertCanNotSeeTableRecords([$admin])
+        ->assertSeeText('Pengguna · Peserta');
+    $badges = fn ($page): array => collect($page->instance()->getCachedTabs())
+        ->mapWithKeys(fn ($tab): array => [$tab->getLabel() => $tab->getBadge()])
+        ->all();
+
+    expect($badges($page))->toBe(['Semua' => '4', 'Peserta' => '3', 'Penyelenggara' => '0', 'Pengawas' => '1', 'Super Admin' => '1']);
+
+    $page->filterTable('account_status', 'pending');
+    expect($badges($page))->toBe(['Semua' => '1', 'Peserta' => '1', 'Penyelenggara' => '0', 'Pengawas' => '0', 'Super Admin' => '0']);
+
+    $withoutRole = $createUser('tanpa@example.test', []);
+    Livewire::actingAs($admin)->test(ListUsers::class)
+        ->set('activeTab', 'tanpa-peran')
+        ->assertCanSeeTableRecords([$withoutRole])
+        ->assertCanNotSeeTableRecords([$admin, $participant]);
+});

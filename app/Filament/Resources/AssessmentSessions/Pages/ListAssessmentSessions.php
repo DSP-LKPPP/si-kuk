@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\AssessmentSessions\Pages;
 
+use App\Enums\Assessment\ExamScheme;
 use App\Filament\Pages\Monitoring\MetabaseSchedulePage;
 use App\Filament\Resources\AssessmentSessions\AssessmentSessionResource;
 use App\Filament\Resources\SurveySubmissions\SurveySubmissionResource;
-use App\Models\QuestionnaireLevel;
 use Carbon\Carbon;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
@@ -17,6 +17,10 @@ use Illuminate\Database\Eloquent\Builder;
 
 class ListAssessmentSessions extends ListRecords
 {
+    private const string SCHEME_TAB_PREFIX = 'skema-';
+
+    private const string NO_SCHEME_TAB = 'tanpa-skema';
+
     /**
      * @var array<string, array<string, int>>
      */
@@ -41,13 +45,19 @@ class ListAssessmentSessions extends ListRecords
                 ->badge(fn (): string => (string) ($this->getFilteredTabCounts()['all'] ?? 0)),
         ];
 
-        foreach (QuestionnaireLevel::query()->where('is_active', true)->orderBy('sort_order')->orderBy('name')->get(['id', 'name']) as $level) {
-            $levelId = (int) $level->getKey();
-            $tabLabel = self::shortLevelLabel($level->name);
+        foreach (ExamScheme::cases() as $scheme) {
+            $tabKey = self::SCHEME_TAB_PREFIX.$scheme->value;
 
-            $tabs['level-'.$levelId] = Tab::make($tabLabel)
-                ->badge(fn (): string => (string) ($this->getFilteredTabCounts()['level-'.$levelId] ?? 0))
-                ->modifyQueryUsing(fn (Builder $query): Builder => $query->where('questionnaire_level_id', $levelId));
+            $tabs[$tabKey] = Tab::make($scheme->getShortLabel())
+                ->badge(fn (): string => (string) ($this->getFilteredTabCounts()[$tabKey] ?? 0))
+                ->modifyQueryUsing(fn (Builder $query): Builder => $query->where('exam_scheme', $scheme->value));
+        }
+
+        // Jadwal yang dibuat manual tidak memiliki skema; tabnya hanya muncul bila ada datanya.
+        if (AssessmentSessionResource::getEloquentQuery()->whereNull('exam_scheme')->exists()) {
+            $tabs[self::NO_SCHEME_TAB] = Tab::make(ExamScheme::labelFor(null))
+                ->badge(fn (): string => (string) ($this->getFilteredTabCounts()[self::NO_SCHEME_TAB] ?? 0))
+                ->modifyQueryUsing(fn (Builder $query): Builder => $query->whereNull('exam_scheme'));
         }
 
         return $tabs;
@@ -57,8 +67,8 @@ class ListAssessmentSessions extends ListRecords
     {
         $heading = 'Data Pelaksana Ujian';
 
-        if (($levelLabel = $this->getActiveLevelTabLabel()) !== null) {
-            $heading .= ' · '.$levelLabel;
+        if (($schemeLabel = $this->getActiveSchemeTabLabel()) !== null) {
+            $heading .= ' · '.$schemeLabel;
         }
 
         if ($this->hasActiveTableFilters()) {
@@ -76,8 +86,8 @@ class ListAssessmentSessions extends ListRecords
     {
         $contexts = [];
 
-        if (($levelLabel = $this->getActiveLevelTabLabel()) !== null) {
-            $contexts[] = 'Level: '.$levelLabel;
+        if (($schemeLabel = $this->getActiveSchemeTabLabel()) !== null) {
+            $contexts[] = 'Skema Ujian: '.$schemeLabel;
         }
 
         foreach (self::TABLE_FILTER_LABELS as $filterName => $filterLabel) {
@@ -86,7 +96,7 @@ class ListAssessmentSessions extends ListRecords
                 continue;
             }
 
-            if ($filterName === 'questionnaire_level_id' && $this->activeTab === 'level-'.$filterValue) {
+            if ($filterName === 'exam_scheme' && $this->activeTab === self::SCHEME_TAB_PREFIX.$filterValue) {
                 continue;
             }
 
@@ -144,7 +154,7 @@ class ListAssessmentSessions extends ListRecords
         ];
     }
 
-    private function getActiveLevelTabLabel(): ?string
+    private function getActiveSchemeTabLabel(): ?string
     {
         if (blank($this->activeTab) || $this->activeTab === 'all') {
             return null;
@@ -201,22 +211,17 @@ class ListAssessmentSessions extends ListRecords
             return $this->filteredTabCountsCache[$cacheKey] = ['all' => 0];
         }
 
-        $countsByLevel = $query
+        $countsByScheme = $query
             ->reorder()
-            ->select('questionnaire_level_id')
+            ->select('exam_scheme')
             ->selectRaw('COUNT(*) AS sessions_count')
-            ->groupBy('questionnaire_level_id')
-            ->pluck('sessions_count', 'questionnaire_level_id');
+            ->groupBy('exam_scheme')
+            ->pluck('sessions_count', 'exam_scheme');
 
-        $tabCounts = ['all' => (int) $countsByLevel->sum()];
+        $tabCounts = ['all' => (int) $countsByScheme->sum()];
 
-        foreach (array_keys($this->getCachedTabs()) as $tabKey) {
-            if (! is_string($tabKey) || ! str_starts_with($tabKey, 'level-')) {
-                continue;
-            }
-
-            $levelId = (int) substr($tabKey, strlen('level-'));
-            $tabCounts[$tabKey] = (int) ($countsByLevel[$levelId] ?? 0);
+        foreach ($countsByScheme as $schemeCode => $count) {
+            $tabCounts[blank($schemeCode) ? self::NO_SCHEME_TAB : self::SCHEME_TAB_PREFIX.$schemeCode] = (int) $count;
         }
 
         return $this->filteredTabCountsCache[$cacheKey] = $tabCounts;

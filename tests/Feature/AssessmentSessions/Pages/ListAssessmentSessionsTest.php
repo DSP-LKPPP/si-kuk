@@ -13,7 +13,7 @@ use Spatie\Permission\Models\Permission;
 
 uses(RefreshDatabase::class);
 
-test('assessment date filters update the session list and each level tab badge', function (): void {
+test('assessment date filters update the session list and each exam scheme tab badge', function (): void {
     $this->travelTo('2026-01-03 12:00:00');
 
     $type = QuestionnaireType::query()->create([
@@ -57,6 +57,7 @@ test('assessment date filters update the session list and each level tab badge',
             'questionnaire_level_id' => $level->id,
             'name' => $name,
             'delivery_mode' => $deliveryMode,
+            'exam_scheme' => $level->sort_order === 1 ? 'TU01' : 'SK10',
             'status' => 'open',
             'starts_at' => $startsAt,
             'metadata' => $metadata,
@@ -96,8 +97,8 @@ test('assessment date filters update the session list and each level tab badge',
     $tabBadges = $getTabBadges();
 
     expect($tabBadges['all'])->toBe('3')
-        ->and($tabBadges['level-'.$levelOne->id])->toBe('1')
-        ->and($tabBadges['level-'.$levelTwo->id])->toBe('2');
+        ->and($tabBadges['skema-TU01'])->toBe('1')
+        ->and($tabBadges['skema-SK10'])->toBe('2');
 
     $page
         ->filterTable('delivery_mode', 'online')
@@ -109,19 +110,19 @@ test('assessment date filters update the session list and each level tab badge',
     $tabBadges = $getTabBadges();
 
     expect($tabBadges['all'])->toBe('2')
-        ->and($tabBadges['level-'.$levelOne->id])->toBe('1')
-        ->and($tabBadges['level-'.$levelTwo->id])->toBe('1');
+        ->and($tabBadges['skema-TU01'])->toBe('1')
+        ->and($tabBadges['skema-SK10'])->toBe('1');
 
     $page
-        ->set('activeTab', 'level-'.$levelTwo->id)
+        ->set('activeTab', 'skema-SK10')
         ->assertCanSeeTableRecords([$legacyDateInRange])
         ->assertCanNotSeeTableRecords([$beforeRange, $startBoundary, $endBoundary]);
 
     $tabBadges = $getTabBadges();
 
     expect($tabBadges['all'])->toBe('2')
-        ->and($tabBadges['level-'.$levelOne->id])->toBe('1')
-        ->and($tabBadges['level-'.$levelTwo->id])->toBe('1');
+        ->and($tabBadges['skema-TU01'])->toBe('1')
+        ->and($tabBadges['skema-SK10'])->toBe('1');
 
     $startDateOnlyPage = Livewire::actingAs($admin)
         ->test(ListAssessmentSessions::class)
@@ -149,4 +150,34 @@ test('assessment date filters update the session list and each level tab badge',
 
     expect($endDateOnlyPage->instance()->getTable()->getActiveFiltersCount())->toBe(1)
         ->and($endDateOnlyPage->instance()->getContextualTableDescription())->toContain('Tanggal Pelaksanaan hingga');
+});
+
+test('the top tabs follow the exam schemes and separate sessions without a scheme', function (): void {
+    $type = QuestionnaireType::query()->create(['code' => 'tipe', 'name' => 'Tipe', 'is_active' => true]);
+    $level = QuestionnaireLevel::query()->create(['code' => 'level', 'name' => 'Level', 'sort_order' => 1, 'is_active' => true]);
+    $admin = User::query()->create(['name' => 'Admin', 'email' => 'admin-skema@example.test', 'password' => 'password', 'account_status' => 'approved']);
+    $admin->givePermissionTo(Permission::query()->create(['name' => 'ViewAny:AssessmentSession', 'guard_name' => 'web']));
+    $createSession = fn (?string $scheme): AssessmentSession => AssessmentSession::query()->create([
+        'questionnaire_type_id' => $type->id, 'questionnaire_level_id' => $level->id, 'name' => 'Sesi '.$scheme,
+        'delivery_mode' => 'tuk_mandiri', 'status' => 'open', 'exam_scheme' => $scheme,
+    ]);
+    $ppk = $createSession('SK10');
+    $ppkTipeC = $createSession('SK12');
+    $labels = fn ($page): array => collect($page->instance()->getCachedTabs())->map(fn ($tab): string => $tab->getLabel())->values()->all();
+    $schemeLabels = ['Semua', 'Level 1', 'Pengelola PBJ Muda', 'Pengelola PBJ Madya', 'Okupasi Pokja', 'PPK', 'Pejabat Pengadaan', 'PPK Tipe C'];
+
+    $page = Livewire::actingAs($admin)->test(ListAssessmentSessions::class)
+        ->set('activeTab', 'skema-SK10')
+        ->assertCanSeeTableRecords([$ppk])
+        ->assertCanNotSeeTableRecords([$ppkTipeC])
+        ->assertSeeText('Data Pelaksana Ujian · PPK');
+    expect($labels($page))->toBe($schemeLabels);
+
+    $manual = $createSession(null);
+    $page = Livewire::actingAs($admin)->test(ListAssessmentSessions::class)
+        ->set('activeTab', 'tanpa-skema')
+        ->assertCanSeeTableRecords([$manual])
+        ->assertCanNotSeeTableRecords([$ppk, $ppkTipeC]);
+    expect($labels($page))->toBe([...$schemeLabels, 'Belum ditentukan'])
+        ->and($page->instance()->getCachedTabs()['tanpa-skema']->getBadge())->toBe('1');
 });

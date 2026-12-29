@@ -4,20 +4,76 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\Users\Pages;
 
+use App\Enums\Security\RoleName;
 use App\Filament\Resources\Users\UserResource;
 use Carbon\Carbon;
 use Filament\Actions\CreateAction;
 use Filament\Resources\Pages\ListRecords;
+use Filament\Schemas\Components\Tabs\Tab;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Str;
 use Spatie\Permission\Models\Role;
 
 class ListUsers extends ListRecords
 {
+    private const string ROLE_TAB_PREFIX = 'peran-';
+
+    private const string NO_ROLE_TAB = 'tanpa-peran';
+
+    /** Urutan tab: responden kuesioner lebih dulu, lalu pengelola aplikasi. */
+    private const array ROLE_TAB_ORDER = [
+        RoleName::Peserta->value,
+        RoleName::Pelaksana->value,
+        RoleName::Pengawas->value,
+        RoleName::Asesor->value,
+        RoleName::TimLayanan->value,
+        RoleName::Pimpinan->value,
+        RoleName::Pengelola->value,
+        RoleName::Admin->value,
+        RoleName::SuperAdmin->value,
+    ];
+
     protected static string $resource = UserResource::class;
+
+    /**
+     * @var array<string, array<string, int>>
+     */
+    private array $filteredTabCountsCache = [];
+
+    public function getTabs(): array
+    {
+        $tabs = [
+            'all' => Tab::make('Semua')
+                ->badge(fn (): string => self::formatCount($this->getFilteredTabCounts()['all'] ?? 0)),
+        ];
+
+        $roleNames = Role::query()->orderBy('name')->pluck('name')
+            ->sortBy(static fn (string $name): int => ($position = array_search($name, self::ROLE_TAB_ORDER, true)) === false ? count(self::ROLE_TAB_ORDER) : $position);
+
+        foreach ($roleNames as $roleName) {
+            $tabKey = self::ROLE_TAB_PREFIX.$roleName;
+
+            $tabs[$tabKey] = Tab::make(self::roleLabel($roleName))
+                ->badge(fn (): string => self::formatCount($this->getFilteredTabCounts()[$tabKey] ?? 0))
+                ->modifyQueryUsing(fn (Builder $query): Builder => $query->whereRelation('roles', 'name', $roleName));
+        }
+
+        if (UserResource::getEloquentQuery()->whereDoesntHave('roles')->exists()) {
+            $tabs[self::NO_ROLE_TAB] = Tab::make('Belum ada peran')
+                ->badge(fn (): string => self::formatCount($this->getFilteredTabCounts()[self::NO_ROLE_TAB] ?? 0))
+                ->modifyQueryUsing(fn (Builder $query): Builder => $query->whereDoesntHave('roles'));
+        }
+
+        return $tabs;
+    }
 
     public function getContextualTableHeading(): string
     {
         $heading = 'Pengguna';
+
+        if (($tabLabel = $this->getActiveRoleTabLabel()) !== null) {
+            $heading .= ' · '.$tabLabel;
+        }
 
         if ($this->hasActiveTableFilters()) {
             $heading .= ' · Hasil Filter';
@@ -75,6 +131,68 @@ class ListUsers extends ListRecords
         return [
             CreateAction::make()->label('Tambah pengguna'),
         ];
+    }
+
+    private function getActiveRoleTabLabel(): ?string
+    {
+        if (blank($this->activeTab) || $this->activeTab === 'all') {
+            return null;
+        }
+
+        $label = ($this->getCachedTabs()[$this->activeTab] ?? null)?->getLabel();
+
+        return is_string($label) ? $label : null;
+    }
+
+    /**
+     * Jumlah akun per tab sesuai filter dan pencarian. Akun dengan beberapa peran dihitung di setiap perannya.
+     *
+     * @return array<string, int>
+     */
+    private function getFilteredTabCounts(): array
+    {
+        $cacheKey = serialize([
+            $this->tableFilters ?? [],
+            $this->getTableSearch(),
+            $this->getTableColumnSearches(),
+        ]);
+
+        if (array_key_exists($cacheKey, $this->filteredTabCountsCache)) {
+            return $this->filteredTabCountsCache[$cacheKey];
+        }
+
+        $activeTab = $this->activeTab;
+        $this->activeTab = 'all';
+
+        try {
+            $query = $this->getFilteredTableQuery();
+        } finally {
+            $this->activeTab = $activeTab;
+        }
+
+        if ($query === null) {
+            return $this->filteredTabCountsCache[$cacheKey] = ['all' => 0];
+        }
+
+        $query->reorder()->select('users.id');
+        $tabCounts = [
+            'all' => $query->clone()->count(),
+            self::NO_ROLE_TAB => $query->clone()->whereDoesntHave('roles')->count(),
+        ];
+        $roles = Role::query()
+            ->withCount(['users' => fn (Builder $users): Builder => $users->whereIn('users.id', $query->clone()->toBase())])
+            ->get();
+
+        foreach ($roles as $role) {
+            $tabCounts[self::ROLE_TAB_PREFIX.$role->name] = (int) $role->getAttribute('users_count');
+        }
+
+        return $this->filteredTabCountsCache[$cacheKey] = $tabCounts;
+    }
+
+    private static function formatCount(int $count): string
+    {
+        return number_format($count, 0, ',', '.');
     }
 
     private function hasActiveTableFilters(): bool
