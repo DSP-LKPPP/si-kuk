@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Integrations\Metabase\Clients\MetabaseClient;
+use App\Integrations\Metabase\Models\ApiUserMapping;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Spatie\Permission\Traits\HasRoles;
@@ -82,8 +85,15 @@ class User extends Authenticatable implements FilamentUser
      */
     public function hasAdminPanelAccess(): bool
     {
-        return $this->account_status === 'approved'
-            && $this->hasAnyRole(['super_admin', 'admin', 'pimpinan', 'stakeholder', 'pengelola']);
+        return $this->account_status === 'approved' && $this->hasAdminRole();
+    }
+
+    /**
+     * Memiliki peran operasional admin, termasuk saat akunnya sedang tidak aktif.
+     */
+    public function hasAdminRole(): bool
+    {
+        return $this->hasAnyRole(['super_admin', 'admin', 'pimpinan', 'stakeholder', 'pengelola']);
     }
 
     /**
@@ -132,6 +142,25 @@ class User extends Authenticatable implements FilamentUser
         return $this->belongsToMany(AssessmentSession::class, 'assessment_session_members')
             ->withPivot(['role', 'assigned_by'])
             ->withTimestamps();
+    }
+
+    public function participantProfile(): HasOne
+    {
+        return $this->hasOne(ParticipantProfile::class);
+    }
+
+    public function metabaseMapping(): HasOne
+    {
+        return $this->hasOne(ApiUserMapping::class)
+            ->whereRelation('provider', 'code', MetabaseClient::PROVIDER_CODE);
+    }
+
+    /**
+     * Data diri akun yang terhubung hanya berubah lewat sinkronisasi, bukan lewat formulir.
+     */
+    public function isManagedByMetabase(): bool
+    {
+        return $this->metabaseMapping !== null;
     }
 
     public function socialAccounts()

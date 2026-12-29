@@ -9,7 +9,10 @@ use Spatie\Permission\Models\Role;
 uses(RefreshDatabase::class);
 
 it('renders the login form with placeholders and a password visibility toggle', function (): void {
-    $this->get(route('portal.login'))
+    User::create(['name' => 'Peserta Uji', 'email' => 'peserta@example.com', 'password' => 'Password123!']);
+
+    $this->withSession(['auth_email' => 'peserta@example.com'])
+        ->get(route('portal.login'))
         ->assertOk()
         ->assertSee('placeholder="nama@instansi.go.id"', false)
         ->assertSee('placeholder="Masukkan password Anda"', false)
@@ -19,7 +22,8 @@ it('renders the login form with placeholders and a password visibility toggle', 
 });
 
 it('renders the register form with placeholders, strength meter and confirmation check', function (): void {
-    $this->get(route('portal.register'))
+    $this->withSession(['auth_email' => 'baru@example.com', 'auth_email_verified' => 'baru@example.com'])
+        ->get(route('portal.register'))
         ->assertOk()
         ->assertSee('placeholder="Nama sesuai identitas resmi"', false)
         ->assertSee('placeholder="Minimal 8 karakter"', false)
@@ -30,15 +34,15 @@ it('renders the register form with placeholders, strength meter and confirmation
 });
 
 it('shows validation errors next to the related register fields', function (): void {
-    $this->from(route('portal.register'))
+    $this->withSession(['auth_email' => 'baru@example.com', 'auth_email_verified' => 'baru@example.com'])
+        ->from(route('portal.register'))
         ->followingRedirects()
         ->post(route('portal.register.store'), [
-            'name' => 'Peserta Uji',
-            'email' => 'bukan-email',
+            'name' => '',
             'password' => 'rahasia123',
             'password_confirmation' => 'berbeda123',
         ])
-        ->assertSee('id="email-error"', false)
+        ->assertSee('id="name-error"', false)
         ->assertSee('id="password-error"', false)
         ->assertSee('Periksa kembali isian yang ditandai merah di bawah.');
 });
@@ -58,7 +62,7 @@ it('renders the public terms and privacy pages', function (): void {
 it('requires accepting the terms when registering and records the acceptance time', function (): void {
     Role::findOrCreate('peserta', 'web');
 
-    $this->post(route('portal.register.store'), [
+    $this->withSession(['auth_email' => 'setuju@example.com', 'auth_email_verified' => 'setuju@example.com'])->post(route('portal.register.store'), [
         'name' => 'Peserta Tanpa Centang',
         'email' => 'tanpa.centang@example.com',
         'password' => 'Password123!',

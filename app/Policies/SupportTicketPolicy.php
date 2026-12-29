@@ -5,40 +5,70 @@ declare(strict_types=1);
 namespace App\Policies;
 
 use App\Models\SupportTicket;
-use App\Models\User;
+use Illuminate\Auth\Access\HandlesAuthorization;
+use Illuminate\Foundation\Auth\User as AuthUser;
 
-/**
- * Laporan pengguna hanya dikelola admin dan super admin. Laporan dibuat dari portal, bukan dari panel.
- */
 class SupportTicketPolicy
 {
-    public function viewAny(User $user): bool
+    use HandlesAuthorization;
+
+    public function viewAny(AuthUser $authUser): bool
     {
-        return $user->hasAnyRole(['admin', 'super_admin']);
+        return $authUser->can('ViewAny:SupportTicket');
     }
 
-    public function view(User $user, SupportTicket $supportTicket): bool
+    public function view(AuthUser $authUser, SupportTicket $supportTicket): bool
     {
-        return $this->viewAny($user);
+        return $authUser->can('View:SupportTicket');
     }
 
-    public function create(User $user): bool
+    public function create(AuthUser $authUser): bool
     {
-        return false;
+        return $authUser->can('Create:SupportTicket');
     }
 
-    public function update(User $user, SupportTicket $supportTicket): bool
+    public function update(AuthUser $authUser, SupportTicket $supportTicket): bool
     {
-        return $this->viewAny($user);
+        return $authUser->can('Update:SupportTicket');
     }
 
-    public function delete(User $user, SupportTicket $supportTicket): bool
+    public function delete(AuthUser $authUser, SupportTicket $supportTicket): bool
     {
-        return false;
+        return $authUser->can('Delete:SupportTicket');
     }
 
-    public function deleteAny(User $user): bool
+    public function deleteAny(AuthUser $authUser): bool
     {
-        return false;
+        return $authUser->can('DeleteAny:SupportTicket');
+    }
+
+    public function restore(AuthUser $authUser, SupportTicket $supportTicket): bool
+    {
+        return $authUser->can('Restore:SupportTicket');
+    }
+
+    public function forceDelete(AuthUser $authUser, SupportTicket $supportTicket): bool
+    {
+        return $authUser->can('ForceDelete:SupportTicket');
+    }
+
+    public function forceDeleteAny(AuthUser $authUser): bool
+    {
+        return $authUser->can('ForceDeleteAny:SupportTicket');
+    }
+
+    public function restoreAny(AuthUser $authUser): bool
+    {
+        return $authUser->can('RestoreAny:SupportTicket');
+    }
+
+    public function replicate(AuthUser $authUser, SupportTicket $supportTicket): bool
+    {
+        return $authUser->can('Replicate:SupportTicket');
+    }
+
+    public function reorder(AuthUser $authUser): bool
+    {
+        return $authUser->can('Reorder:SupportTicket');
     }
 }

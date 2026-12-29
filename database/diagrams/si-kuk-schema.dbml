@@ -28,6 +28,25 @@ Table users {
   navbar_behavior varchar(16)
 }
 
+Table participant_profiles {
+  id bigint [pk, not null, increment]
+  user_id bigint [unique, not null]
+  nip varchar(191)
+  nik varchar(20)
+  nrp varchar(20)
+  gender tinyint
+  last_education text
+  exam_number varchar(191) [unique]
+  employment text
+  created_at timestamp
+  updated_at timestamp
+
+  Indexes {
+    nip
+    nik
+  }
+}
+
 Table social_accounts {
   id bigint [pk, not null, increment]
   user_id bigint [not null]
@@ -210,6 +229,21 @@ Table api_assessment_session_mappings {
   Indexes {
     (provider_id, external_id) [unique]
     (provider_id, assessment_session_id) [unique]
+  }
+}
+
+Table api_user_mappings {
+  id bigint [pk, not null, increment]
+  provider_id bigint [not null]
+  user_id bigint [not null]
+  external_id varchar(100) [not null]
+  last_synced_at timestamp
+  created_at timestamp
+  updated_at timestamp
+
+  Indexes {
+    (provider_id, external_id) [unique]
+    (provider_id, user_id) [unique]
   }
 }
 
@@ -499,6 +533,7 @@ Table survey_form_activity_logs {
 }
 
 Ref: users.approved_by > users.id [delete: set null]
+Ref: participant_profiles.user_id - users.id [delete: cascade]
 Ref: social_accounts.user_id > users.id [delete: cascade]
 Ref: model_has_roles.role_id > roles.id [delete: cascade]
 Ref: model_has_permissions.permission_id > permissions.id [delete: cascade]
@@ -515,6 +550,8 @@ Ref: api_sync_logs.provider_id > api_providers.id [delete: set null]
 Ref: api_sync_logs.triggered_by > users.id [delete: set null]
 Ref: api_assessment_session_mappings.provider_id > api_providers.id [delete: restrict]
 Ref: api_assessment_session_mappings.assessment_session_id > assessment_sessions.id [delete: cascade]
+Ref: api_user_mappings.provider_id > api_providers.id [delete: restrict]
+Ref: api_user_mappings.user_id > users.id [delete: cascade]
 Ref: api_request_logs.provider_id > api_providers.id [delete: restrict]
 Ref: survey_forms.assessment_session_id > assessment_sessions.id [delete: set null]
 Ref: survey_form_versions.published_by > users.id [delete: set null]

@@ -483,7 +483,7 @@ test('peserta and pengawas can submit questionnaires with structured attributes,
 });
 
 test('online session separates pengawas breakoutroom and tim kendala, and registration assigns peserta role automatically', function (): void {
-    $this->post(route('portal.register.store'), [
+    $this->withSession(['auth_email' => 'rizky.baru@example.com', 'auth_email_verified' => 'rizky.baru@example.com'])->post(route('portal.register.store'), [
         'name' => 'Rizky Peserta Baru',
         'email' => 'rizky.baru@example.com',
         'password' => 'Password123!',

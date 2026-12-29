@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\Users\Tables;
 
+use App\Filament\Resources\Users\Actions\SyncFromMetabaseAction;
 use App\Filament\Resources\Users\Pages\ListUsers;
 use App\Models\User;
 use App\Services\AccountLinkingService;
@@ -12,6 +13,7 @@ use Carbon\Carbon;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\EditAction;
+use Filament\Actions\ViewAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Notifications\Notification;
 use Filament\Tables\Columns\TextColumn;
@@ -31,7 +33,7 @@ class UserTable
         return $table
             ->heading(fn (ListUsers $livewire): string => $livewire->getContextualTableHeading())
             ->description(fn (ListUsers $livewire): string => $livewire->getContextualTableDescription())
-            ->modifyQueryUsing(fn (Builder $query): Builder => $query->withCount('submissions')->with('roles'))
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->withCount('submissions')->with(['roles', 'metabaseMapping']))
             ->columns([
                 TextColumn::make('name')
                     ->label('Pengguna')
@@ -82,6 +84,13 @@ class UserTable
                         default => 'gray',
                     })
                     ->width('9rem'),
+                TextColumn::make('data_source')
+                    ->label('Sumber data')
+                    ->state(fn (User $record): string => $record->isManagedByMetabase() ? 'Metabase' : 'Lokal')
+                    ->badge()
+                    ->color(fn (string $state): string => $state === 'Metabase' ? 'info' : 'gray')
+                    ->width('8rem')
+                    ->toggleable(),
                 TextColumn::make('submissions_count')
                     ->label('Kuesioner terkait')
                     ->badge()
@@ -179,13 +188,15 @@ class UserTable
                     ->color('info')
                     ->tooltip('Lihat panduan tabel')
                     ->modalHeading('Panduan Pengguna')
-                    ->modalDescription('Setiap baris mewakili satu akun. Nama dan email ditampilkan bersama agar mudah dikenali. NIK/NIP disembunyikan dari kolom awal dan dimasking untuk selain super admin; kolom tambahan dapat diatur melalui Pilih kolom. Gunakan pencarian atau Filter untuk menyaring status akun, peran, dan tanggal pembuatan. Sinkronisasi riwayat lama dan perubahan akun tersedia pada menu Aksi di setiap baris.')
+                    ->modalDescription('Setiap baris mewakili satu akun. Nama dan email ditampilkan bersama agar mudah dikenali. NIK/NIP disembunyikan dari kolom awal dan dimasking untuk selain super admin; kolom tambahan dapat diatur melalui Pilih kolom. Gunakan pencarian atau Filter untuk menyaring status akun, peran, dan tanggal pembuatan. Akun bersumber Metabase diperbarui lewat Sync dari Metabase, sedangkan peran, status, dan password diatur lewat Atur akses. Semua tindakan tersedia pada menu Aksi di setiap baris.')
                     ->modalSubmitAction(false)
                     ->modalCancelActionLabel('Tutup')
                     ->action(fn (): null => null),
             ])
             ->recordActions([
                 ActionGroup::make([
+                    ViewAction::make()->label('Lihat detail'),
+                    SyncFromMetabaseAction::make(),
                     Action::make('sync_legacy')
                         ->label('Kaitkan riwayat lama')
                         ->icon('heroicon-o-link')
@@ -202,7 +213,7 @@ class UserTable
                                 ->success()
                                 ->send();
                         }),
-                    EditAction::make()->label('Ubah akun'),
+                    EditAction::make()->label(fn (User $record): string => $record->isManagedByMetabase() ? 'Atur akses' : 'Ubah akun'),
                 ])
                     ->label('Aksi')
                     ->icon('heroicon-o-ellipsis-horizontal'),

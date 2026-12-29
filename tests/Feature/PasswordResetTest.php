@@ -23,7 +23,10 @@ function createPortalUser(): User
 }
 
 it('links the login page to the forgot password page', function (): void {
-    $this->get(route('portal.login'))
+    $user = createPortalUser();
+
+    $this->withSession(['auth_email' => $user->email])
+        ->get(route('portal.login'))
         ->assertOk()
         ->assertSee(route('password.request'), false);
 
@@ -34,7 +37,8 @@ it('links the login page to the forgot password page', function (): void {
 });
 
 it('applies the saved theme in the head before the page renders', function (string $routeName): void {
-    $this->get(route($routeName))
+    $this->withSession(['auth_email' => 'baru@example.com', 'auth_email_verified' => 'baru@example.com'])
+        ->get(route($routeName))
         ->assertOk()
         ->assertSeeInOrder(['<head>', 'kuk-theme', '</head>', '<body'], false);
 })->with(['portal.login', 'portal.register', 'password.request']);

@@ -24,6 +24,7 @@ Membuat role aplikasi melalui Spatie Laravel Permission:
 - `pengawas`
 - `pelaksana`
 - `pimpinan`
+- `pengelola`
 
 Nama role disimpan di `App\\Enums\\Security\\RoleName` agar tidak tersebar sebagai string literal di banyak file.
 
@@ -34,15 +35,10 @@ Membuat akun development/staging dan memberikan role masing-masing. Seeder bersi
 - akun dicari berdasarkan email;
 - akun yang sudah ada tidak dibuat ulang;
 - password akun yang sudah ada tidak ditimpa;
-- role disinkronkan menggunakan `syncRoles()`.
+- role disinkronkan menggunakan `syncRoles()`;
+- di production seeder ini dilewati, jadi akun administrator pertama harus dibuat terpisah.
 
-Password awal dibaca dari environment variable:
-
-```env
-SEED_DEFAULT_PASSWORD=password
-```
-
-> Jangan gunakan password development tersebut untuk production. Untuk production, gunakan password yang kuat/secret management atau buat akun administrator melalui proses deployment yang aman.
+Email memakai domain `.test` yang tidak pernah dipakai orang sungguhan, sehingga tidak bertabrakan dengan email dari Metabase.
 
 ## Menjalankan
 
@@ -65,9 +61,11 @@ Akun yang dibuat:
 |---|---|
 | Super Admin | `superadmin@survey.test` |
 | Admin | `admin@survey.test` |
+| Asesor | `asesor@survey.test` |
 | Peserta | `peserta@survey.test` |
 | Pengawas | `pengawas@survey.test` |
 | Pelaksana | `pelaksana@survey.test` |
-| Pimpinan | `pimpinan@survey.test` |
+| Pimpinan (Level 1) | `pimpinan@survey.test` |
+| Pengelola (Level 1) | `pengelola.level1@survey.test` |
 
 Akun baru menggunakan nilai `DEFAULT_PASSWORD` pada `Security/UserSeeder.php` saat pertama kali dibuat.

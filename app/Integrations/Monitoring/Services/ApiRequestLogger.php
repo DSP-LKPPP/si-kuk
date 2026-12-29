@@ -38,6 +38,18 @@ class ApiRequestLogger
         ]);
     }
 
+    /**
+     * Koreksi hasil request terakhir saat HTTP 2xx ternyata membawa kegagalan di dalam body.
+     */
+    public function markLatestAsFailed(string $providerCode, string $errorType): void
+    {
+        ApiRequestLog::query()
+            ->whereRelation('provider', 'code', $providerCode)
+            ->latest('id')
+            ->first()
+            ?->update(['outcome' => 'failed', 'error_type' => $errorType]);
+    }
+
     private function record(ApiProvider $provider, TransferStats $stats): void
     {
         $request = $stats->getRequest();
@@ -53,9 +65,19 @@ class ApiRequestLogger
             'status_code' => $statusCode,
             'duration_ms' => $durationMilliseconds,
             'outcome' => $succeeded ? 'success' : 'failed',
-            'error_type' => $succeeded ? null : ($statusCode === null ? 'connection_error' : 'http_error'),
+            'error_type' => $succeeded ? null : ($statusCode === null ? $this->connectionErrorType($stats) : 'http_error'),
             'requested_at' => now()->subMilliseconds($durationMilliseconds),
         ]);
+    }
+
+    /**
+     * Kode cURL membedakan penyebabnya, misalnya 28 (waktu habis) dan 60 (sertifikat HTTPS).
+     */
+    private function connectionErrorType(TransferStats $stats): string
+    {
+        $curlErrorCode = $stats->getHandlerErrorData();
+
+        return is_int($curlErrorCode) && $curlErrorCode > 0 ? "connection_error:{$curlErrorCode}" : 'connection_error';
     }
 
     private function endpoint(RequestInterface $request): string

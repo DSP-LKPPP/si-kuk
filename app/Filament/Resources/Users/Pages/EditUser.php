@@ -12,6 +12,24 @@ class EditUser extends EditRecord
 {
     protected static string $resource = UserResource::class;
 
+    public function getTitle(): string
+    {
+        return ($this->record->isManagedByMetabase() ? 'Atur Akses · ' : 'Ubah Akun · ').$this->record->name;
+    }
+
+    /**
+     * Status akun disembunyikan dari serialisasi model, jadi harus diisi sendiri ke formulir.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    protected function mutateFormDataBeforeFill(array $data): array
+    {
+        $data['account_status'] = $this->record->account_status;
+
+        return $data;
+    }
+
     protected function afterSave(): void
     {
         if ($this->record->account_status === 'approved' && ! $this->record->approved_at) {

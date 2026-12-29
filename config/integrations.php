@@ -19,4 +19,23 @@ return [
             'timeout' => (int) env('ASSESSMENT_SESSIONS_API_TIMEOUT', 10),
         ],
     ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Metabase
+    |--------------------------------------------------------------------------
+    |
+    | The SQL lives in a saved question inside Metabase. The application only
+    | runs that question by its ID and never sends SQL of its own.
+    |
+    */
+    'metabase' => [
+        'base_url' => env('METABASE_URL'),
+        'api_key' => env('METABASE_API_KEY'),
+        'supervisor_card_id' => env('METABASE_SUPERVISOR_CARD_ID'),
+        // The LKPP server omits its intermediate certificate, so PHP needs it from this bundle.
+        'ca_bundle' => env('METABASE_CA_BUNDLE', app_path('Integrations/Metabase/Certificates/lkpp-ca-chain.pem')),
+        'connect_timeout' => (int) env('METABASE_CONNECT_TIMEOUT', 15),
+        'timeout' => (int) env('METABASE_TIMEOUT', 30),
+    ],
 ];

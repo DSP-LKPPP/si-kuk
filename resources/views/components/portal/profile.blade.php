@@ -1,7 +1,26 @@
 @props(['user', 'initials', 'avatarUrl' => null, 'googleAccount' => null])
 
 @php
+    use App\Enums\Participant\Gender;
     use App\Support\RespondentType;
+
+    $isManaged = $user->isManagedByMetabase();
+    $participantProfile = $user->participantProfile;
+    $mask = fn (?string $number): ?string => filled($number) ? Str::mask($number, '•', 0, -4) : null;
+    $managedFacts = $isManaged ? [
+        'Nama lengkap' => $user->name,
+        'Jenis kelamin' => Gender::tryFrom((int) $participantProfile?->gender)?->label(),
+        'Tanggal lahir' => $user->birth_date?->translatedFormat('d F Y'),
+        'Email' => $user->email,
+        'Nomor telepon' => $user->phone,
+        'NIP' => $mask($participantProfile?->nip),
+        'NIK' => $mask($participantProfile?->nik),
+        'NRP' => $mask($participantProfile?->nrp),
+        'Nomor ujian' => $participantProfile?->exam_number,
+        'Pendidikan terakhir' => $participantProfile?->last_education,
+        'Pekerjaan' => $participantProfile?->employment,
+        'Asal instansi' => $user->institution,
+    ] : [];
 
     $roles = $user->getRoleNames()->filter(fn (string $role): bool => RespondentType::isValid($role))->map(fn (string $role): string => RespondentType::label($role))->implode(', ') ?: 'Peserta';
     $checklist = [
@@ -18,8 +37,8 @@
 
 <x-portal.hero
     eyebrow="Profil saya"
-    title="Isi sekali,"
-    accent="terisi otomatis."
+    :title="$isManaged ? 'Data Anda,' : 'Isi sekali,'"
+    :accent="$isManaged ? 'sudah tersedia.' : 'terisi otomatis.'"
     lead="Nama, NIK/NIP, dan instansi di sini langsung mengisi bagian identitas setiap kali Anda membuka kuesioner."
 />
 
@@ -36,6 +55,7 @@
             </dl>
         </section>
 
+        @unless($isManaged)
         <section class="portal-panel" aria-labelledby="profileProgressTitle">
             <div class="profile-progress-head"><h2 id="profileProgressTitle">Kelengkapan</h2><b><span data-profile-percent>{{ $progress }}</span>%</b></div>
             <div class="profile-progress-bar" aria-hidden="true"><i style="--value:{{ $progress / 100 }}" data-profile-bar></i></div>
@@ -45,9 +65,21 @@
                 @endforeach
             </ul>
         </section>
+        @endunless
     </aside>
 
     <div class="profile-main">
+        @if($isManaged)
+        <section class="portal-panel" aria-labelledby="profileIdentityTitle">
+            <h2 id="profileIdentityTitle">Data diri</h2>
+            <p>Data ini mengikuti database utama LKPP dan tidak dapat diubah di sini. Jika ada yang keliru, sampaikan lewat menu Bantuan.</p>
+            <dl class="profile-facts">
+                @foreach($managedFacts as $label => $value)
+                    <div><dt>{{ $label }}</dt><dd>{{ filled($value) ? $value : 'Tidak tercatat' }}</dd></div>
+                @endforeach
+            </dl>
+        </section>
+        @else
         <form method="post" action="{{ route('portal.profile.update') }}" class="portal-panel profile-form" data-profile-form>
             @csrf
             @method('put')
@@ -83,6 +115,7 @@
                 <button type="submit" class="landing-btn landing-btn-primary">Simpan profil</button>
             </div>
         </form>
+        @endif
 
         <section class="portal-panel" aria-labelledby="profileSecurityTitle" data-reveal>
             <h2 id="profileSecurityTitle">Keamanan akun</h2>

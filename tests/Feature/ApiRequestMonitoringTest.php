@@ -5,7 +5,10 @@ declare(strict_types=1);
 use App\Integrations\AssessmentSessions\Clients\DemoAssessmentSessionApiClient;
 use App\Integrations\Monitoring\Models\ApiProvider;
 use App\Integrations\Monitoring\Models\ApiRequestLog;
+use App\Integrations\Monitoring\Services\ApiRequestLogger;
 use App\Integrations\Monitoring\Services\ApiRequestMetrics;
+use GuzzleHttp\Psr7\Request;
+use GuzzleHttp\TransferStats;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 
@@ -43,6 +46,19 @@ test('outbound retry attempts are logged separately without query parameters', f
     ]);
     $this->assertDatabaseMissing('api_request_logs', [
         'endpoint' => '/api/demo/assessment-sessions?api_key=must-not-be-saved',
+    ]);
+});
+
+test('a connection failure is logged with its curl error code', function () {
+    $request = app(ApiRequestLogger::class)->instrument(Http::baseUrl('https://provider.test'), 'test-api');
+
+    $request->getOptions()['on_stats'](new TransferStats(new Request('POST', 'https://provider.test/api/items'), null, 0.05, 60));
+
+    $this->assertDatabaseHas('api_request_logs', [
+        'endpoint' => '/api/items',
+        'status_code' => null,
+        'outcome' => 'failed',
+        'error_type' => 'connection_error:60',
     ]);
 });
 

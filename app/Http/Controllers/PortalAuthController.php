@@ -8,6 +8,7 @@ use App\Enums\Security\RoleName;
 use App\Models\SocialAccount;
 use App\Models\User;
 use App\Services\AccountLinkingService;
+use App\Services\EmailVerificationCodeService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -18,13 +19,132 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
+use Illuminate\View\View;
 use Spatie\Permission\Models\Role;
 
 class PortalAuthController extends Controller
 {
-    public function showLogin()
+    public function __construct(private readonly EmailVerificationCodeService $verificationCodes) {}
+
+    /** Email yang sudah melewati langkah pertama (cek email) pada sesi ini. */
+    private const AUTH_EMAIL_SESSION_KEY = 'auth_email';
+
+    /**
+     * Langkah email, atau langkah password bila email pada sesi sudah terdaftar.
+     */
+    public function showLogin(Request $request): View
     {
-        return view('auth.login');
+        if ($request->boolean('ganti')) {
+            $this->forgetCheckedEmail($request);
+        }
+
+        $email = $this->checkedEmail($request);
+
+        return view('auth.login', [
+            'email' => $email,
+            'isPasswordStep' => $email !== '' && $this->isRegistered($email),
+        ]);
+    }
+
+    /**
+     * Pengecekan hanya ke database lokal; Metabase tidak dihubungi di sini.
+     */
+    public function checkEmail(Request $request): RedirectResponse
+    {
+        $data = $request->validate(
+            ['email' => ['required', 'email', 'max:255']],
+            [
+                'email.required' => 'Masukkan email Anda.',
+                'email.email' => 'Format email belum benar.',
+            ],
+        );
+
+        $email = Str::lower(trim($data['email']));
+        $request->session()->put(self::AUTH_EMAIL_SESSION_KEY, $email);
+
+        if ($this->isRegistered($email)) {
+            return redirect()->route('portal.login');
+        }
+
+        if ($this->verificationCodes->isVerified($email)) {
+            return redirect()->route('portal.register');
+        }
+
+        if (! $this->verificationCodes->hasPendingCode($email) && $error = $this->verificationCodes->send($email)) {
+            return redirect()->route('portal.login')->withErrors(['email' => $error]);
+        }
+
+        return redirect()->route('portal.email.verify');
+    }
+
+    public function showVerifyEmail(Request $request): View|RedirectResponse
+    {
+        $email = $this->checkedEmail($request);
+
+        if ($email === '' || $this->isRegistered($email)) {
+            return redirect()->route('portal.login');
+        }
+
+        if ($this->verificationCodes->isVerified($email)) {
+            return redirect()->route('portal.register');
+        }
+
+        return view('auth.verify-code', [
+            'email' => $email,
+            'validMinutes' => EmailVerificationCodeService::VALID_MINUTES,
+            'secondsUntilResend' => $this->verificationCodes->secondsUntilResend($email),
+        ]);
+    }
+
+    public function verifyEmail(Request $request): RedirectResponse
+    {
+        $email = $this->checkedEmail($request);
+
+        if ($email === '') {
+            return redirect()->route('portal.login');
+        }
+
+        $data = $request->validate(
+            ['code' => ['required', 'string', 'regex:/^[0-9]{6}$/']],
+            ['code.*' => 'Masukkan 6 angka dari email Anda.'],
+        );
+
+        if ($error = $this->verificationCodes->verify($email, $data['code'])) {
+            return redirect()->route('portal.email.verify')->withErrors(['code' => $error]);
+        }
+
+        return redirect()->route('portal.register');
+    }
+
+    public function resendCode(Request $request): RedirectResponse
+    {
+        $email = $this->checkedEmail($request);
+
+        if ($email === '' || $this->isRegistered($email)) {
+            return redirect()->route('portal.login');
+        }
+
+        if ($error = $this->verificationCodes->send($email)) {
+            return redirect()->route('portal.email.verify')->withErrors(['code' => $error]);
+        }
+
+        return redirect()->route('portal.email.verify')->with('status', 'Kode baru sudah dikirim.');
+    }
+
+    private function forgetCheckedEmail(Request $request): void
+    {
+        $request->session()->forget(self::AUTH_EMAIL_SESSION_KEY);
+        $this->verificationCodes->forget();
+    }
+
+    private function checkedEmail(Request $request): string
+    {
+        return (string) $request->session()->get(self::AUTH_EMAIL_SESSION_KEY, '');
+    }
+
+    private function isRegistered(string $email): bool
+    {
+        return User::query()->where('email', $email)->exists();
     }
 
     public function login(Request $request)
@@ -50,19 +170,43 @@ class PortalAuthController extends Controller
 
         Auth::login($user, $request->boolean('remember'));
         $request->session()->regenerate();
+        $this->forgetCheckedEmail($request);
         $user->forceFill(['last_login_at' => now()])->save();
         AccountLinkingService::linkUserToLegacyData($user);
 
         return $this->redirectForUser($request, $user);
     }
 
-    public function showRegister()
+    public function showRegister(Request $request): View|RedirectResponse
     {
-        return view('auth.register');
+        $email = $this->checkedEmail($request);
+
+        if ($email === '' || $this->isRegistered($email)) {
+            return redirect()->route('portal.login');
+        }
+
+        if (! $this->verificationCodes->isVerified($email)) {
+            return redirect()->route('portal.email.verify');
+        }
+
+        return view('auth.register', ['email' => $email]);
     }
 
     public function register(Request $request)
     {
+        $email = $this->checkedEmail($request);
+
+        if ($email === '') {
+            return redirect()->route('portal.login')->withErrors(['email' => 'Masukkan email Anda terlebih dahulu.']);
+        }
+
+        if (! $this->verificationCodes->isVerified($email)) {
+            return redirect()->route('portal.email.verify')->withErrors(['code' => 'Verifikasi email Anda terlebih dahulu.']);
+        }
+
+        // Email dikunci ke hasil langkah pertama, bukan ke isian form.
+        $request->merge(['email' => $email]);
+
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
@@ -87,12 +231,13 @@ class PortalAuthController extends Controller
             'account_status' => 'approved',
             'approved_at' => now(),
         ]);
-        $user->forceFill(['terms_accepted_at' => now()])->save();
+        $user->forceFill(['terms_accepted_at' => now(), 'email_verified_at' => now()])->save();
         $user->syncRoles([$role]);
         AccountLinkingService::linkUserToLegacyData($user);
 
         Auth::login($user);
         $request->session()->regenerate();
+        $this->forgetCheckedEmail($request);
 
         return $this->redirectForUser($request, $user);
     }
@@ -124,6 +269,12 @@ class PortalAuthController extends Controller
     public function updateProfile(Request $request): RedirectResponse
     {
         $user = $request->user();
+
+        if ($user->isManagedByMetabase()) {
+            return redirect()->route('home', ['tab' => 'profil'])
+                ->with('status', 'Data profil Anda mengikuti database utama dan tidak dapat diubah di sini.');
+        }
+
         $isEmailChanged = mb_strtolower(trim($request->string('email')->toString())) !== mb_strtolower($user->email);
         $data = $request->validateWithBag('profile', [
             'name' => ['required', 'string', 'max:255'],

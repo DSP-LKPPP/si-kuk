@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Hash;
 class UserSeeder extends Seeder
 {
     /**
-     * Password default untuk akun development/staging.
+     * Password default untuk akun development/staging; tidak pernah dibuat di production.
      *
      * Hanya digunakan ketika akun belum ada. Password akun existing
      * tidak akan ditimpa saat seeder dijalankan ulang.
@@ -22,6 +22,12 @@ class UserSeeder extends Seeder
 
     public function run(): void
     {
+        if (app()->isProduction()) {
+            $this->command?->warn('Akun dev tidak dibuat di production.');
+
+            return;
+        }
+
         foreach ($this->users() as $data) {
             $user = User::query()->firstOrNew([
                 'email' => $data['email'],
@@ -35,7 +41,12 @@ class UserSeeder extends Seeder
             ]);
 
             if ($isNew) {
-                $user->password = Hash::make(self::DEFAULT_PASSWORD);
+                $user->forceFill([
+                    'password' => Hash::make(self::DEFAULT_PASSWORD),
+                    'account_status' => 'approved',
+                    'approved_at' => now(),
+                    'email_verified_at' => now(),
+                ]);
             }
 
             $user->save();
@@ -67,6 +78,12 @@ class UserSeeder extends Seeder
                 'email' => 'admin@survey.test',
                 'phone' => null,
                 'role' => RoleName::Admin,
+            ],
+            [
+                'name' => 'Asesor Uji Kompetensi',
+                'email' => 'asesor@survey.test',
+                'phone' => null,
+                'role' => RoleName::Asesor,
             ],
             [
                 'name' => 'Peserta Uji Kompetensi',

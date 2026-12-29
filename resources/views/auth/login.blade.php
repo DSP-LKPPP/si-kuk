@@ -7,6 +7,7 @@
     <title>Masuk · KUK</title>
     <x-auth.card-styles />
     <x-auth.form-assets />
+    <x-auth.recovery-assets />
 </head>
 <body>
 <header class="topbar">
@@ -15,9 +16,6 @@
             <span class="brand-mark">LKPP</span>
             <span class="brand-copy"><strong>Kuesioner LKPP</strong><span>Platform Kuesioner Uji Kompetensi</span></span>
         </a>
-        <div class="header-actions">
-            <a class="btn btn-secondary" href="{{ route('portal.register') }}">Daftar</a>
-        </div>
     </div>
 </header>
 
@@ -27,12 +25,45 @@
             <div class="auth-icon">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="m10 17 5-5-5-5M15 12H3"/></svg>
             </div>
-            <h1>Masuk ke akun</h1>
-            <p>Masuk untuk mengisi kuesioner atau mengakses program yang ditugaskan kepada Anda.</p>
+            @if($isPasswordStep)
+                <h1>Masukkan password</h1>
+                <p>Email Anda sudah terdaftar. Masukkan password untuk melanjutkan.</p>
+            @else
+                <h1>Masuk atau daftar</h1>
+                <p>Masukkan email Anda. Sistem akan memeriksa apakah email sudah terdaftar.</p>
+            @endif
         </div>
+
+        @unless($isPasswordStep)
+            <ul class="auth-tips" style="margin-top:0" aria-label="Perhatian">
+                <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>Gunakan email milik sendiri, dan yang sama dengan akun PPSDM LKPP bila sudah punya.</li>
+                <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16v12H4zM4 7l8 6 8-6"/></svg>Bila belum terdaftar, kami mengirim kode verifikasi ke email tersebut.</li>
+            </ul>
+        @endunless
 
         @if(session('status'))<div class="auth-status" role="status">{{ session('status') }}</div>@endif
         @if($errors->any())<div class="auth-error" role="alert">{{ $errors->first() }}</div>@endif
+
+        <form method="post" action="{{ $isPasswordStep ? route('portal.login.store') : route('portal.email.check') }}" class="auth-form" data-auth-form>
+            @csrf
+            <div class="field">
+                <label class="field-label" for="email">Email</label>
+                <div class="input-wrap">
+                    <svg class="input-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m4 7 8 6 8-6"/></svg>
+                    <input class="field-input" id="email" type="email" name="email" value="{{ $isPasswordStep ? $email : old('email', $email) }}" placeholder="nama@instansi.go.id" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" @error('email') aria-invalid="true" @enderror required @if($isPasswordStep) readonly @else autofocus @endif>
+                </div>
+            </div>
+            @if($isPasswordStep)
+            <x-auth.password-field id="password" name="password" label="Password" placeholder="Masukkan password Anda" autocomplete="current-password" />
+            <div class="auth-row">
+                <label class="remember"><input type="checkbox" name="remember" value="1" @checked(old('remember'))> Ingat saya di perangkat ini</label>
+                <a class="auth-forgot" href="{{ route('password.request') }}">Lupa password?</a>
+            </div>
+            @endif
+            <button type="submit" class="auth-submit" data-idle-label="{{ $isPasswordStep ? 'Masuk' : 'Masuk atau Daftar' }}" data-busy-label="Memproses…"><span class="spinner" aria-hidden="true"></span><span data-submit-label>{{ $isPasswordStep ? 'Masuk' : 'Masuk atau Daftar' }}</span> <span class="submit-arrow" aria-hidden="true">→</span></button>
+        </form>
+
+        <div class="auth-divider">atau</div>
 
         <a href="{{ route('portal.auth.google') }}" class="btn-google">
             <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
@@ -44,26 +75,9 @@
             <span>Masuk dengan Google</span>
         </a>
 
-        <div class="auth-divider">atau gunakan akun email</div>
-
-        <form method="post" action="{{ route('portal.login.store') }}" class="auth-form" data-auth-form>
-            @csrf
-            <div class="field">
-                <label class="field-label" for="email">Email</label>
-                <div class="input-wrap">
-                    <svg class="input-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m4 7 8 6 8-6"/></svg>
-                    <input class="field-input" id="email" type="email" name="email" value="{{ old('email') }}" placeholder="nama@instansi.go.id" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" @error('email') aria-invalid="true" @enderror required autofocus>
-                </div>
-            </div>
-            <x-auth.password-field id="password" name="password" label="Password" placeholder="Masukkan password Anda" autocomplete="current-password" />
-            <div class="auth-row">
-                <label class="remember"><input type="checkbox" name="remember" value="1" @checked(old('remember'))> Ingat saya di perangkat ini</label>
-                <a class="auth-forgot" href="{{ route('password.request') }}">Lupa password?</a>
-            </div>
-            <button type="submit" class="auth-submit" data-idle-label="Masuk" data-busy-label="Memproses…"><span class="spinner" aria-hidden="true"></span><span data-submit-label>Masuk</span> <span class="submit-arrow" aria-hidden="true">→</span></button>
-        </form>
-
-        <div class="auth-footer">Belum punya akun? <a href="{{ route('portal.register') }}">Daftar sekarang</a></div>
+        @if($isPasswordStep)
+            <div class="auth-footer">Bukan email Anda? <a href="{{ route('portal.login', ['ganti' => 1]) }}">Ganti email</a></div>
+        @endif
     </div>
 </main>
 

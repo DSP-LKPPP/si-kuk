@@ -7,109 +7,113 @@ const profile = document.querySelector('[data-profile]');
 if (profile) {
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const form = profile.querySelector('[data-profile-form]');
-    const save = form.querySelector('[data-profile-save]');
     const card = profile.querySelector('[data-profile-card]');
-    const emailConfirmation = form.querySelector('[data-email-confirmation]');
-    const currentPassword = form.elements.current_password;
-    const identityHint = form.querySelector('[data-identity-hint]');
-    const defaultIdentityHint = identityHint.textContent;
-    const checks = [...profile.querySelectorAll('[data-check]')];
-    const fields = checks.map((check) => form.elements[check.dataset.check]);
-    /* Setelah validasi gagal, isian lama bukan nilai tersimpan; anggap sebagai perubahan. */
-    const hasErrors = Boolean(form.querySelector('[aria-invalid="true"]'));
-    let isSubmitting = false;
 
-    const setPreview = (key, text) => {
-        const element = card.querySelector(`[data-preview="${key}"]`);
+    /* Akun yang datanya mengikuti Metabase tidak memiliki formulir profil. */
+    if (form) {
+        const save = form.querySelector('[data-profile-save]');
+        const emailConfirmation = form.querySelector('[data-email-confirmation]');
+        const currentPassword = form.elements.current_password;
+        const identityHint = form.querySelector('[data-identity-hint]');
+        const defaultIdentityHint = identityHint.textContent;
+        const checks = [...profile.querySelectorAll('[data-check]')];
+        const fields = checks.map((check) => form.elements[check.dataset.check]);
+        /* Setelah validasi gagal, isian lama bukan nilai tersimpan; anggap sebagai perubahan. */
+        const hasErrors = Boolean(form.querySelector('[aria-invalid="true"]'));
+        let isSubmitting = false;
 
-        if (!element || element.textContent === text) {
-            return;
-        }
+        const setPreview = (key, text) => {
+            const element = card.querySelector(`[data-preview="${key}"]`);
 
-        element.textContent = text;
+            if (!element || element.textContent === text) {
+                return;
+            }
 
-        if (!reducedMotion.matches) {
-            element.animate([{ opacity: .35, transform: 'translateY(3px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'ease-out' });
-        }
-    };
+            element.textContent = text;
 
-    const maskIdentity = (value) => (value.length > 4 ? '•'.repeat(value.length - 4) + value.slice(-4) : value);
+            if (!reducedMotion.matches) {
+                element.animate([{ opacity: .35, transform: 'translateY(3px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'ease-out' });
+            }
+        };
 
-    const describeIdentity = (value) => {
-        const digits = value.replace(/\D/g, '').length;
+        const maskIdentity = (value) => (value.length > 4 ? '•'.repeat(value.length - 4) + value.slice(-4) : value);
 
-        if (!value || /[a-z]/i.test(value)) {
-            return defaultIdentityHint;
-        }
+        const describeIdentity = (value) => {
+            const digits = value.replace(/\D/g, '').length;
 
-        return { 16: '16 digit, sesuai format NIK.', 18: '18 digit, sesuai format NIP.' }[digits]
-            ?? `${digits} digit. NIK terdiri dari 16 digit dan NIP 18 digit.`;
-    };
+            if (!value || /[a-z]/i.test(value)) {
+                return defaultIdentityHint;
+            }
 
-    const update = () => {
-        const changed = fields.filter((field) => field.value !== field.defaultValue);
-        const isEmailChanged = hasErrors || form.elements.email.value.trim() !== form.elements.email.defaultValue;
-        const isDirty = hasErrors || changed.length > 0;
-        const name = form.elements.name.value.trim();
-        const identity = form.elements.identity_number.value.trim();
+            return { 16: '16 digit, sesuai format NIK.', 18: '18 digit, sesuai format NIP.' }[digits]
+                ?? `${digits} digit. NIK terdiri dari 16 digit dan NIP 18 digit.`;
+        };
 
-        setPreview('name', name || 'Nama Anda');
-        setPreview('initials', name.split(/\s+/).slice(0, 2).map((word) => word.charAt(0).toUpperCase()).join(''));
-        setPreview('identity_number', identity ? maskIdentity(identity) : 'Belum diisi');
-        setPreview('institution', form.elements.institution.value.trim() || 'Belum diisi');
-        identityHint.textContent = describeIdentity(identity);
+        const update = () => {
+            const changed = fields.filter((field) => field.value !== field.defaultValue);
+            const isEmailChanged = hasErrors || form.elements.email.value.trim() !== form.elements.email.defaultValue;
+            const isDirty = hasErrors || changed.length > 0;
+            const name = form.elements.name.value.trim();
+            const identity = form.elements.identity_number.value.trim();
 
-        let filled = 0;
-        checks.forEach((check) => {
-            const isDone = form.elements[check.dataset.check].value.trim() !== '';
-            filled += Number(isDone);
-            check.classList.toggle('is-done', isDone);
-            check.querySelector('[data-check-state]').textContent = isDone ? 'Terisi' : 'Lengkapi';
+            setPreview('name', name || 'Nama Anda');
+            setPreview('initials', name.split(/\s+/).slice(0, 2).map((word) => word.charAt(0).toUpperCase()).join(''));
+            setPreview('identity_number', identity ? maskIdentity(identity) : 'Belum diisi');
+            setPreview('institution', form.elements.institution.value.trim() || 'Belum diisi');
+            identityHint.textContent = describeIdentity(identity);
+
+            let filled = 0;
+            checks.forEach((check) => {
+                const isDone = form.elements[check.dataset.check].value.trim() !== '';
+                filled += Number(isDone);
+                check.classList.toggle('is-done', isDone);
+                check.querySelector('[data-check-state]').textContent = isDone ? 'Terisi' : 'Lengkapi';
+            });
+            profile.querySelector('[data-profile-percent]').textContent = String(Math.round((filled / checks.length) * 100));
+            profile.querySelector('[data-profile-bar]').style.setProperty('--value', String(filled / checks.length));
+
+            emailConfirmation.hidden = !isEmailChanged;
+            currentPassword.required = form.elements.email.value.trim() !== form.elements.email.defaultValue && !hasErrors;
+
+            if (!isEmailChanged) {
+                currentPassword.value = '';
+            }
+
+            save.classList.toggle('is-dirty', isDirty);
+            save.querySelectorAll('button').forEach((button) => {
+                button.disabled = !isDirty;
+            });
+            save.querySelector('[data-profile-status]').textContent = hasErrors
+                ? 'Periksa isian yang ditandai.'
+                : (isDirty ? `${changed.length} perubahan belum disimpan` : 'Semua perubahan tersimpan');
+        };
+
+        form.addEventListener('input', update);
+        form.addEventListener('reset', () => window.setTimeout(update));
+        form.addEventListener('submit', () => {
+            isSubmitting = true;
+            save.querySelector('[type="submit"]').textContent = 'Menyimpan…';
         });
-        profile.querySelector('[data-profile-percent]').textContent = String(Math.round((filled / checks.length) * 100));
-        profile.querySelector('[data-profile-bar]').style.setProperty('--value', String(filled / checks.length));
-
-        emailConfirmation.hidden = !isEmailChanged;
-        currentPassword.required = form.elements.email.value.trim() !== form.elements.email.defaultValue && !hasErrors;
-
-        if (!isEmailChanged) {
-            currentPassword.value = '';
-        }
-
-        save.classList.toggle('is-dirty', isDirty);
-        save.querySelectorAll('button').forEach((button) => {
-            button.disabled = !isDirty;
+        window.addEventListener('beforeunload', (event) => {
+            if (!isSubmitting && save.classList.contains('is-dirty')) {
+                event.preventDefault();
+            }
         });
-        save.querySelector('[data-profile-status]').textContent = hasErrors
-            ? 'Periksa isian yang ditandai.'
-            : (isDirty ? `${changed.length} perubahan belum disimpan` : 'Semua perubahan tersimpan');
-    };
-
-    form.addEventListener('input', update);
-    form.addEventListener('reset', () => window.setTimeout(update));
-    form.addEventListener('submit', () => {
-        isSubmitting = true;
-        save.querySelector('[type="submit"]').textContent = 'Menyimpan…';
-    });
-    window.addEventListener('beforeunload', (event) => {
-        if (!isSubmitting && save.classList.contains('is-dirty')) {
-            event.preventDefault();
-        }
-    });
-    window.addEventListener('pageshow', () => {
-        isSubmitting = false;
-        save.querySelector('[type="submit"]').textContent = 'Simpan profil';
+        window.addEventListener('pageshow', () => {
+            isSubmitting = false;
+            save.querySelector('[type="submit"]').textContent = 'Simpan profil';
+            update();
+        });
         update();
-    });
-    update();
 
-    /* Daftar kelengkapan langsung menuju isiannya. */
-    checks.forEach((check) => check.querySelector('a').addEventListener('click', (event) => {
-        event.preventDefault();
-        const field = form.elements[check.dataset.check];
-        field.scrollIntoView({ block: 'center', behavior: reducedMotion.matches ? 'auto' : 'smooth' });
-        field.focus({ preventScroll: true });
-    }));
+        /* Daftar kelengkapan langsung menuju isiannya. */
+        checks.forEach((check) => check.querySelector('a').addEventListener('click', (event) => {
+            event.preventDefault();
+            const field = form.elements[check.dataset.check];
+            field.scrollIntoView({ block: 'center', behavior: reducedMotion.matches ? 'auto' : 'smooth' });
+            field.focus({ preventScroll: true });
+        }));
+    }
 
     card.addEventListener('pointermove', (event) => {
         if (event.pointerType !== 'mouse' || reducedMotion.matches) {

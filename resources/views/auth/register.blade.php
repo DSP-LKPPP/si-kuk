@@ -24,6 +24,7 @@
         @media(max-width:640px){.field-row{grid-template-columns:1fr}}
     </style>
     <x-auth.form-assets />
+    <x-auth.recovery-assets />
 </head>
 <body>
 <header class="topbar">
@@ -40,6 +41,8 @@
 
 <main class="auth-main">
     <div class="auth-card">
+        <x-auth.register-steps :current="3" />
+
         <div class="auth-header">
             <div class="auth-icon">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
@@ -83,7 +86,7 @@
                     <label class="field-label" for="email">Email</label>
                     <div class="input-wrap">
                         <svg class="input-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m4 7 8 6 8-6"/></svg>
-                        <input class="field-input" id="email" type="email" name="email" value="{{ old('email') }}" placeholder="nama@instansi.go.id" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" maxlength="255" @error('email') aria-invalid="true" aria-describedby="email-error" @enderror required>
+                        <input class="field-input" id="email" type="email" name="email" value="{{ $email }}" placeholder="nama@instansi.go.id" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" maxlength="255" @error('email') aria-invalid="true" aria-describedby="email-error" @enderror required readonly>
                     </div>
                     @error('email')<p class="field-error" id="email-error">{{ $message }}</p>@enderror
                 </div>
@@ -110,7 +113,7 @@
             <button type="submit" class="auth-submit" data-idle-label="Buat akun" data-busy-label="Membuat akun…"><span class="spinner" aria-hidden="true"></span><span data-submit-label>Buat akun</span> <span class="submit-arrow" aria-hidden="true">→</span></button>
         </form>
 
-        <div class="auth-footer">Sudah punya akun? <a href="{{ route('portal.login') }}">Masuk</a></div>
+        <div class="auth-footer">Email salah atau sudah punya akun? <a href="{{ route('portal.login', ['ganti' => 1]) }}">Ganti email</a></div>
     </div>
 </main>
 

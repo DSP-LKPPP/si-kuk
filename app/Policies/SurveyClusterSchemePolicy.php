@@ -41,4 +41,34 @@ class SurveyClusterSchemePolicy
     {
         return $authUser->can('DeleteAny:SurveyClusterScheme');
     }
+
+    public function restore(AuthUser $authUser, SurveyClusterScheme $surveyClusterScheme): bool
+    {
+        return $authUser->can('Restore:SurveyClusterScheme');
+    }
+
+    public function forceDelete(AuthUser $authUser, SurveyClusterScheme $surveyClusterScheme): bool
+    {
+        return $authUser->can('ForceDelete:SurveyClusterScheme');
+    }
+
+    public function forceDeleteAny(AuthUser $authUser): bool
+    {
+        return $authUser->can('ForceDeleteAny:SurveyClusterScheme');
+    }
+
+    public function restoreAny(AuthUser $authUser): bool
+    {
+        return $authUser->can('RestoreAny:SurveyClusterScheme');
+    }
+
+    public function replicate(AuthUser $authUser, SurveyClusterScheme $surveyClusterScheme): bool
+    {
+        return $authUser->can('Replicate:SurveyClusterScheme');
+    }
+
+    public function reorder(AuthUser $authUser): bool
+    {
+        return $authUser->can('Reorder:SurveyClusterScheme');
+    }
 }

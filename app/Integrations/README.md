@@ -124,7 +124,7 @@ Resource Filament **Monitoring API** berada di grup navigasi **Monitoring**.
 - Grafik garis harian 30 hari: total percobaan, berhasil, dan gagal.
 - Tabel log dengan filter provider dan hasil, serta waktu, metode, endpoint, kode HTTP, durasi, dan jenis error.
 - Setiap retry yang mencapai transport HTTP dihitung sebagai percobaan terpisah; grafik bukan hitungan proses sinkronisasi.
-- `status_code` kosong dan `error_type=connection_error` digunakan saat tidak ada respons HTTP; respons non-2xx dicatat sebagai kegagalan HTTP.
+- `status_code` kosong dan `error_type=connection_error` (ditambah kode cURL bila ada, misalnya `connection_error:28` untuk waktu habis atau `connection_error:60` untuk sertifikat HTTPS) digunakan saat tidak ada respons HTTP; respons non-2xx dicatat sebagai kegagalan HTTP.
 - Catatan request dibuat oleh `ApiRequestLogger` melalui opsi Guzzle `on_stats`. Hanya client yang secara eksplisit memakai `instrument()` yang tercatat. Saat ini client demo adalah client yang diinstrumentasi; ini bukan pemantauan otomatis untuk semua HTTP request aplikasi.
 
 ### Privasi dan retensi log
