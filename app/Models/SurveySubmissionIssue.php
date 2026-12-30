@@ -21,6 +21,22 @@ class SurveySubmissionIssue extends Model
         'reported_at',
     ];
 
+    /**
+     * Setiap nama penangan, dari kuesioner maupun import, tercatat di daftar Tim Penanganan Kendala.
+     */
+    protected static function booted(): void
+    {
+        static::saving(function (self $issue): void {
+            if (blank($issue->issue_handler_name)) {
+                $issue->issue_handler_id = null;
+            } elseif ($issue->issue_handler_id === null || $issue->isDirty('issue_handler_name')) {
+                $handler = IssueHandler::resolve($issue->issue_handler_name, $issue->assessmentSession);
+                $issue->issue_handler_id = $handler->id;
+                $issue->issue_handler_name = $handler->name;
+            }
+        });
+    }
+
     protected function casts(): array
     {
         return [
@@ -32,6 +48,11 @@ class SurveySubmissionIssue extends Model
     public function submission()
     {
         return $this->belongsTo(SurveySubmission::class, 'survey_submission_id');
+    }
+
+    public function handler()
+    {
+        return $this->belongsTo(IssueHandler::class, 'issue_handler_id');
     }
 
     public function assessmentSession()

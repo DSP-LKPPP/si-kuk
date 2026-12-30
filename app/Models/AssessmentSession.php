@@ -630,6 +630,42 @@ class AssessmentSession extends Model
      */
     public function availableProctorOptions(): array
     {
+        $assigned = $this->assignedProctorNames();
+        $submitted = $this->exists
+            ? $this->submissions()
+                ->whereNotNull('main_proctor_name')
+                ->where('main_proctor_name', '!=', '')
+                ->distinct()
+                ->pluck('main_proctor_name')
+                ->map(static fn ($name): string => trim((string) $name))
+                ->filter()
+                ->all()
+            : [];
+
+        $combined = array_values(array_unique([...$assigned, ...$submitted]));
+
+        if ($combined !== []) {
+            return $combined;
+        }
+
+        return User::role('pengawas')
+            ->where('account_status', 'approved')
+            ->orderBy('name')
+            ->pluck('name')
+            ->map(static fn ($name): string => trim((string) $name))
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Pengawas yang memang ditugaskan di jadwal ini, tanpa cadangan semua akun pengawas.
+     *
+     * @return list<string>
+     */
+    public function assignedProctorNames(): array
+    {
         $metaProctors = is_array($this->metadata['proctors'] ?? null)
             ? $this->metadata['proctors']
             : [];
@@ -648,37 +684,28 @@ class AssessmentSession extends Model
                 ->all()
             : [];
 
-        $submissionProctors = $this->exists
-            ? $this->submissions()
-                ->whereNotNull('main_proctor_name')
-                ->where('main_proctor_name', '!=', '')
-                ->distinct()
-                ->pluck('main_proctor_name')
-                ->all()
-            : [];
-
-        $combined = array_values(array_unique(array_filter(array_map(
+        return array_values(array_unique(array_filter(array_map(
             static fn ($name): string => trim((string) $name),
-            array_merge($metaProctors, $memberProctors, $sessionMemberProctors, $submissionProctors),
+            array_merge($metaProctors, $memberProctors, $sessionMemberProctors),
         ))));
-
-        if ($combined !== []) {
-            return $combined;
-        }
-
-        return User::role('pengawas')
-            ->where('account_status', 'approved')
-            ->orderBy('name')
-            ->pluck('name')
-            ->map(static fn ($name): string => trim((string) $name))
-            ->filter()
-            ->unique()
-            ->values()
-            ->all();
     }
 
     /**
-     * Daftar pilihan Dropdown Tim / Petugas Penanganan Kendala (KHUSUS Ujian Online, terpisah dari Pengawas).
+     * Akun pengawas jadwal ini yang bernama tersebut; null bila tidak ada atau ada lebih dari satu.
+     */
+    public function proctorAccountId(string $name): ?int
+    {
+        $key = IssueHandler::keyFor($name);
+        $accounts = $this->pengawas()->pluck('users.name', 'users.id')
+            ->union($this->sessionMembers()->where('role', 'pengawas')->whereNotNull('user_id')->pluck('full_name', 'user_id'))
+            ->filter(static fn ($fullName): bool => IssueHandler::keyFor((string) $fullName) === $key);
+
+        return $accounts->count() === 1 ? (int) $accounts->keys()->first() : null;
+    }
+
+    /**
+     * Daftar pilihan Dropdown Tim / Petugas Penanganan Kendala (KHUSUS Ujian Online, terpisah dari Pengawas):
+     * yang diatur di jadwal ini dan yang ditandai admin di menu Tim Penanganan Kendala.
      *
      * @return list<string>
      */
@@ -692,18 +719,11 @@ class AssessmentSession extends Model
             ? $this->metadata['issue_handlers']
             : [];
 
-        $recordedHandlers = $this->exists
-            ? $this->issues()
-                ->whereNotNull('issue_handler_name')
-                ->where('issue_handler_name', '!=', '')
-                ->distinct()
-                ->pluck('issue_handler_name')
-                ->all()
-            : [];
+        $selectableHandlers = IssueHandler::query()->where('is_selectable', true)->orderBy('name')->pluck('name')->all();
 
         return array_values(array_unique(array_filter(array_map(
             static fn ($name): string => trim((string) $name),
-            array_merge($metaHandlers, $recordedHandlers),
+            array_merge($metaHandlers, $selectableHandlers),
         ))));
     }
 }

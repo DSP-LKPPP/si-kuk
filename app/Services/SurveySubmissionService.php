@@ -30,6 +30,12 @@ use Illuminate\Validation\ValidationException;
 
 class SurveySubmissionService
 {
+    /** Penangan kendala yang namanya diketik responden. */
+    public const OTHER_ISSUE_HANDLER = '__other__';
+
+    /** Kendala yang belum ditangani atau penangannya tidak diketahui responden. */
+    public const UNKNOWN_ISSUE_HANDLER = '__unknown__';
+
     public function resolveOrCreateFormVersion(AssessmentSession $session, string $audience): SurveyFormVersion
     {
         $version = $session->resolveActiveFormVersion($audience);
@@ -247,11 +253,14 @@ class SurveySubmissionService
 
         // Tim kendala HANYA ada di ujian daring (TUK Sewaktu Tersebar) dan terpisah dari Pengawas
         $issueHandlerRules = ['nullable', 'string', 'max:191'];
-        if ($session->isOnline() && $issueHandlerOptions !== []) {
-            if (count($issueHandlerOptions) > 1) {
-                $issueHandlerRules[] = 'required_if:has_issue,1';
+        $otherHandlerRules = ['nullable', 'string', 'max:191'];
+        if ($session->isOnline()) {
+            $issueHandlerRules = ['required_if:has_issue,1', ...$issueHandlerRules, Rule::in([
+                ...$issueHandlerOptions, ...$session->assignedProctorNames(), self::OTHER_ISSUE_HANDLER, self::UNKNOWN_ISSUE_HANDLER,
+            ])];
+            if ($request->boolean('has_issue') && $request->input('issue_handler_name') === self::OTHER_ISSUE_HANDLER) {
+                $otherHandlerRules = ['required', 'string', 'max:191', 'regex:/\pL{2}/u'];
             }
-            $issueHandlerRules[] = Rule::in($issueHandlerOptions);
         }
 
         $rules = [
@@ -265,6 +274,7 @@ class SurveySubmissionService
             'education' => ['nullable', 'string', 'max:120'],
             'has_issue' => ['required', 'boolean'],
             'issue_handler_name' => $issueHandlerRules,
+            'issue_handler_other' => $otherHandlerRules,
             'issue_description' => ['nullable', 'required_if:has_issue,1', 'string', 'max:5000'],
             'present_participants' => ['nullable', 'integer', 'min:0', 'max:100000'],
             'is_attendance_matched' => ['nullable', 'boolean'],
@@ -276,6 +286,7 @@ class SurveySubmissionService
             'respondent_name.required' => 'Nama lengkap wajib diisi.',
             'institution.required' => 'Asal instansi wajib diisi.',
             'main_proctor_name.in' => 'Silakan pilih Nama Pengawas dari daftar dropdown yang tersedia.',
+            'issue_handler_other.*' => 'Tuliskan nama petugas atau tim yang menangani kendala.',
             'issue_handler_name.required_if' => 'Silakan pilih Tim / Petugas yang menangani kendala dari daftar dropdown.',
             'issue_handler_name.in' => 'Tim / Petugas yang menangani kendala harus dipilih dari daftar dropdown yang tersedia.',
             'issue_description.required_if' => 'Detail kendala wajib diisi apabila Anda memilih ada kendala.',
@@ -362,7 +373,6 @@ class SurveySubmissionService
             'validated' => $validated,
             'questions' => $activeQuestions,
             'proctor_options' => $proctorOptions,
-            'issue_handler_options' => $issueHandlerOptions,
         ] = $this->validateSubmission($request, $session, $version, $audience);
 
         if ($this->findExistingSubmission($session, $user, $audience)) {
@@ -371,7 +381,7 @@ class SurveySubmissionService
             ]);
         }
 
-        return DB::transaction(function () use ($request, $validated, $session, $version, $user, $audience, $accessLink, $activeQuestions, $proctorOptions, $issueHandlerOptions): SurveySubmission {
+        return DB::transaction(function () use ($request, $validated, $session, $version, $user, $audience, $accessLink, $activeQuestions, $proctorOptions): SurveySubmission {
             $hasIssue = (bool) ($validated['has_issue'] ?? false);
 
             // Atribut melekat dikunci langsung dari akun login & master Data Pelaksana Ujian (tidak bisa dimanipulasi responden)
@@ -418,10 +428,11 @@ class SurveySubmissionService
                 $selectedHandler = null;
                 if ($session->isOnline()) {
                     $rawHandler = trim((string) ($validated['issue_handler_name'] ?? ''));
-                    if ($rawHandler === '' && count($issueHandlerOptions) === 1) {
-                        $rawHandler = $issueHandlerOptions[0];
-                    }
-                    $selectedHandler = $rawHandler !== '' ? $rawHandler : null;
+                    $selectedHandler = match ($rawHandler) {
+                        self::OTHER_ISSUE_HANDLER => trim((string) $validated['issue_handler_other']),
+                        self::UNKNOWN_ISSUE_HANDLER, '' => null,
+                        default => $rawHandler,
+                    };
                 }
 
                 SurveySubmissionIssue::create([

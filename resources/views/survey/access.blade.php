@@ -23,9 +23,15 @@
 
     $proctorOptions = $program->availableProctorOptions();
     $issueHandlerOptions = $program->availableIssueHandlerOptions();
+    $issueHandlerGroups = array_filter([
+        'Tim penanganan kendala' => $issueHandlerOptions,
+        'Pengawas yang bertugas' => array_diff($program->assignedProctorNames(), $issueHandlerOptions),
+    ]);
+    $otherHandler = \App\Services\SurveySubmissionService::OTHER_ISSUE_HANDLER;
+    $unknownHandler = \App\Services\SurveySubmissionService::UNKNOWN_ISSUE_HANDLER;
 
     $defaultProctor = old('main_proctor_name', count($proctorOptions) === 1 ? $proctorOptions[0] : '');
-    $defaultIssueHandler = old('issue_handler_name', count($issueHandlerOptions) === 1 ? $issueHandlerOptions[0] : '');
+    $handlerOld = (string) old('issue_handler_name');
     $hasIssueOld = (string) old('has_issue', '0');
 
     $isDemo = (bool) ($isDemo ?? false);
@@ -306,6 +312,8 @@
         .choice-other > label{cursor:pointer;flex:none}
         .choice-item .other-input{flex:1 1 220px;width:auto;min-width:0;height:auto;padding:8px 12px;font-weight:500;accent-color:initial;cursor:text}
         .select + .other-input{margin-top:10px}
+        .input[hidden]{display:none}
+        .issue-box .input,.issue-box .select,.issue-box .textarea{background:var(--paper)}
         .choice-note{display:grid;gap:6px;margin:-2px 0 4px;padding:2px 0 2px 16px;border-left:3px solid var(--brand);animation:fadeIn .25s ease-out}
         .choice-note[hidden]{display:none}
         .choice-note label{font-size:13px;font-weight:700}
@@ -1204,22 +1212,21 @@
                             @if($program->isOnline())
                                 <div class="field">
                                     <label class="field-label" for="issue_handler_name">
-                                        <span>Siapa Tim / Petugas yang Menangani Kendala? @if($issueHandlerOptions !== [])<span class="req">*</span>@endif</span>
+                                        <span>Siapa Tim / Petugas yang Menangani Kendala? <span class="req">*</span></span>
                                     </label>
-                                    @if($issueHandlerOptions !== [])
-                                        <select class="select" id="issue_handler_name" name="issue_handler_name" @disabled($hasIssueOld !== '1') @required($hasIssueOld === '1')>
-                                            @if(count($issueHandlerOptions) > 1)
-                                                <option value="">— Pilih tim / petugas penanganan kendala —</option>
-                                            @endif
-                                            @foreach($issueHandlerOptions as $handlerName)
-                                                <option value="{{ $handlerName }}" @selected($defaultIssueHandler === $handlerName)>{{ $handlerName }}</option>
-                                            @endforeach
-                                        </select>
-                                    @else
-                                        <select class="select" id="issue_handler_name" disabled>
-                                            <option value="">— Tim Penanganan Kendala diatur oleh Pengelola —</option>
-                                        </select>
-                                    @endif
+                                    <select class="select" id="issue_handler_name" name="issue_handler_name" @disabled($hasIssueOld !== '1') @required($hasIssueOld === '1')>
+                                        <option value="">— Pilih yang menangani —</option>
+                                        @foreach($issueHandlerGroups as $groupLabel => $handlerNames)
+                                            <optgroup label="{{ $groupLabel }}">
+                                                @foreach($handlerNames as $handlerName)
+                                                    <option value="{{ $handlerName }}" @selected($handlerOld === $handlerName)>{{ $handlerName }}</option>
+                                                @endforeach
+                                            </optgroup>
+                                        @endforeach
+                                        <option value="{{ $otherHandler }}" @selected($handlerOld === $otherHandler)>Lainnya, saya tulis namanya</option>
+                                        <option value="{{ $unknownHandler }}" @selected($handlerOld === $unknownHandler)>Belum ditangani / tidak tahu namanya</option>
+                                    </select>
+                                    <input class="input" id="issue_handler_other" name="issue_handler_other" value="{{ old('issue_handler_other') }}" maxlength="191" placeholder="Nama petugas atau tim yang menangani" aria-label="Nama petugas atau tim yang menangani" required @if($hasIssueOld !== '1' || $handlerOld !== $otherHandler) hidden disabled @endif>
                                 </div>
                             @endif
                             <div class="field">
@@ -1359,6 +1366,7 @@
         const issueRadios = document.querySelectorAll('[data-issue-toggle]');
         const issueContainer = document.getElementById('issueDetailsContainer');
         const issueHandlerSelect = document.getElementById('issue_handler_name');
+        const issueHandlerOther = document.getElementById('issue_handler_other');
         const issueDescription = document.getElementById('issue_description');
 
         const syncIssueVisibility = () => {
@@ -1366,9 +1374,12 @@
             if (issueContainer) {
                 issueContainer.style.display = hasIssue ? 'grid' : 'none';
             }
-            if (issueHandlerSelect && issueHandlerSelect.name === 'issue_handler_name') {
+            if (issueHandlerSelect) {
                 issueHandlerSelect.disabled = !hasIssue;
                 issueHandlerSelect.required = hasIssue;
+                const isOther = hasIssue && issueHandlerSelect.value === @json($otherHandler);
+                issueHandlerOther.hidden = !isOther;
+                issueHandlerOther.disabled = !isOther;
             }
             if (issueDescription) {
                 issueDescription.disabled = !hasIssue;
@@ -1378,6 +1389,10 @@
 
         issueRadios.forEach((radio) => radio.addEventListener('change', syncIssueVisibility));
         syncIssueVisibility();
+        issueHandlerSelect?.addEventListener('change', () => {
+            syncIssueVisibility();
+            if (!issueHandlerOther.hidden) issueHandlerOther.focus();
+        });
 
         /* Laci daftar soal dan info */
         const drawerBackdrop = document.getElementById('drawerBackdrop');
