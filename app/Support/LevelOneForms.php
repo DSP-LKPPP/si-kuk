@@ -25,10 +25,6 @@ final class LevelOneForms
 
     private const AGREEMENT_GUIDE = 'Saudara diharapkan untuk mengisi setiap pernyataan dengan jujur sesuai dengan kondisi yang dialami. Kemudian saudara dapat memilih jawaban sesuai dengan skala yang telah diberikan. Perlu diingat bahwa semua jawaban yang saudara berikan bersifat rahasia, tidak ada jawaban benar atau salah untuk pernyataan-pernyataan di bawah ini.<br>1: Sangat Tidak Setuju · 2: Tidak Setuju · 3: Setuju · 4: Sangat Setuju';
 
-    private const NOTE_WHEN_NO = 'Apabila pilihan "tidak" mohon dapat menambahkan catatan';
-
-    private const NOTE_WHEN_YES = 'Apabila pilihan "iya" mohon dapat menambahkan catatan';
-
     /**
      * @return array<string, Form>
      */
@@ -73,13 +69,13 @@ final class LevelOneForms
                     self::choice('Pelaksana Uji Kompetensi menjanjikan kelulusan untuk penyelenggaraan Ujian saat ini'),
                 ]),
                 self::section('Penilaian terhadap Pengawas Ujian', 'Silahkan Bapak atau Ibu melakukan penilaian terhadap Pengawas Ujian', [
-                    self::choiceWithNote('Presentasi dan Demo Aplikasi yang disampaikan Pengawas Ujian mudah dipahami', self::NOTE_WHEN_NO),
-                    self::choiceWithNote('Pengawas Ujian memeriksa Regulasi dan Modul Pelatihan Pengadaan Barang/Jasa yang dibawa Peserta Sertifikasi', self::NOTE_WHEN_NO),
-                    self::choiceWithNote('Pengawas Ujian memeriksa Asli Identitas Diri Peserta Sertifikasi', self::NOTE_WHEN_NO),
-                    self::choiceWithNote('Pengawas Ujian mampu berinteraksi (komunikatif) dengan Peserta Sertifikasi', self::NOTE_WHEN_NO),
-                    self::choiceWithNote('Pengawas ujian sering memainkan gadget pada saat ujian berlangsung (selama 2 jam pelaksanaan ujian).', self::NOTE_WHEN_YES),
-                    self::choiceWithNote('Pengawas Ujian cepat tanggap memberikan solusi ketika terjadi error/hambatan', self::NOTE_WHEN_NO),
-                    self::choiceWithNote('Pengawas Ujian memastikan Peserta Sertifikasi mematuhi Tata Tertib', self::NOTE_WHEN_NO),
+                    self::choiceWithNote('Presentasi dan Demo Aplikasi yang disampaikan Pengawas Ujian mudah dipahami'),
+                    self::choiceWithNote('Pengawas Ujian memeriksa Regulasi dan Modul Pelatihan Pengadaan Barang/Jasa yang dibawa Peserta Sertifikasi'),
+                    self::choiceWithNote('Pengawas Ujian memeriksa Asli Identitas Diri Peserta Sertifikasi'),
+                    self::choiceWithNote('Pengawas Ujian mampu berinteraksi (komunikatif) dengan Peserta Sertifikasi'),
+                    self::choiceWithNote('Pengawas ujian sering memainkan gadget pada saat ujian berlangsung (selama 2 jam pelaksanaan ujian).', 'Iya'),
+                    self::choiceWithNote('Pengawas Ujian cepat tanggap memberikan solusi ketika terjadi error/hambatan'),
+                    self::choiceWithNote('Pengawas Ujian memastikan Peserta Sertifikasi mematuhi Tata Tertib'),
                 ]),
                 self::section('Penilaian terhadap Sarana dan Prasarana Ujian', 'Silahkan Bapak atau Ibu melakukan penilaian terhadap sarana dan prasarana ujian', [
                     self::choice('Sarana utama (ruangan, komputer/laptop, mouse) telah memadai'),
@@ -203,20 +199,14 @@ final class LevelOneForms
     }
 
     /**
-     * Kotak centang Iya/Tidak dengan isian catatan.
+     * Kotak centang Iya/Tidak + catatan pada Google Form; di portal hanya satu jawaban yang bisa dipilih dan
+     * catatannya muncul untuk jawaban yang tidak diharapkan.
      *
      * @return Question
      */
-    private static function choiceWithNote(string $label, string $helpText): array
+    private static function choiceWithNote(string $label, string $noteWhen = 'Tidak'): array
     {
-        return [
-            'label' => $label,
-            'type' => 'checkbox',
-            'is_required' => true,
-            'help_text' => $helpText,
-            'options' => self::options(['Iya', 'Tidak']),
-            'config' => ['allow_other' => true, 'other_label' => 'Catatan', 'other_placeholder' => 'Tuliskan catatan…'],
-        ];
+        return [...self::choice($label), 'config' => [ChoiceNote::CONFIG_ANSWER => $noteWhen]];
     }
 
     /**

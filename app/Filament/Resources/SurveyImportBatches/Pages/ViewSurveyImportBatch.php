@@ -128,7 +128,7 @@ class ViewSurveyImportBatch extends Page
     {
         $batch = $this->getBatchModel();
 
-        return 'Detail Riwayat Import #' . $batch->id;
+        return 'Detail Riwayat Import #'.$batch->id;
     }
 
     public function getSubheading(): ?string
@@ -136,7 +136,7 @@ class ViewSurveyImportBatch extends Page
         $batch = $this->getBatchModel();
         $fileSummary = SurveyResultImportService::formatBatchFileSummary($batch);
 
-        return $fileSummary['display_name'] . ' · Arsip: ' . $fileSummary['archive_directory'] . ' · Diunggah pada ' . ($batch->created_at?->translatedFormat('d M Y, H:i') ?? '—');
+        return $fileSummary['display_name'].' · Arsip: '.$fileSummary['archive_directory'].' · Diunggah pada '.($batch->created_at?->translatedFormat('d M Y, H:i') ?? '—');
     }
 
     protected function getHeaderActions(): array
@@ -149,18 +149,18 @@ class ViewSurveyImportBatch extends Page
                 ->label('Unduh File Excel Arsip')
                 ->icon('heroicon-o-arrow-down-tray')
                 ->color('info')
-                ->visible(fn(): bool => $fileSummary['exists_on_disk'])
-                ->action(fn(): ?StreamedResponse => $this->downloadArchiveFile()),
+                ->visible(fn (): bool => $fileSummary['exists_on_disk'])
+                ->action(fn (): ?StreamedResponse => $this->downloadArchiveFile()),
 
             Action::make('undo_import')
-                ->label(fn(): string => in_array($this->getBatchModel()->status, ['queued', 'processing'], true)
+                ->label(fn (): string => in_array($this->getBatchModel()->status, ['queued', 'processing'], true)
                     ? 'Batalkan & Tarik Import'
                     : 'Undo / Tarik Kembali Data Import')
                 ->icon('heroicon-o-arrow-uturn-left')
                 ->color('danger')
-                ->visible(fn(): bool => $this->getBatchModel()->status !== 'rolled_back' && ((int) $this->getBatchModel()->success_rows > 0 || in_array($this->getBatchModel()->status, ['queued', 'processing'], true)))
+                ->visible(fn (): bool => $this->getBatchModel()->status !== 'rolled_back' && ((int) $this->getBatchModel()->success_rows > 0 || in_array($this->getBatchModel()->status, ['queued', 'processing'], true)))
                 ->requiresConfirmation()
-                ->modalHeading('Undo / Tarik Kembali Seluruh Data Batch #' . $batch->id . '?')
+                ->modalHeading('Undo / Tarik Kembali Seluruh Data Batch #'.$batch->id.'?')
                 ->modalDescription('Tindakan ini akan menarik kembali (menghapus) seluruh data kuesioner, jawaban, kendala, serta memperbarui grafik laporan & kalender dasbor yang berasal dari batch import ini. Riwayat baris Excel tetap disimpan dengan status "Dibatalkan (Undo)".')
                 ->modalSubmitActionLabel('Ya, Tarik Kembali Semua Data')
                 ->action(function (): void {
@@ -289,7 +289,7 @@ class ViewSurveyImportBatch extends Page
                     $ansDisplay = null;
                     if ($ans) {
                         if ($ans->value_text !== null && trim((string) $ans->value_text) !== '') {
-                            $ansDisplay = trim((string) $ans->value_text);
+                            $ansDisplay = trim((string) $ans->value_text).($ans->note() ? ' · Catatan: '.$ans->note() : '');
                         } elseif ($ans->value_number !== null) {
                             $ansDisplay = (string) $ans->value_number;
                         } elseif ($ans->value_date !== null) {

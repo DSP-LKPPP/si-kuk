@@ -306,6 +306,11 @@
         .choice-other > label{cursor:pointer;flex:none}
         .choice-item .other-input{flex:1 1 220px;width:auto;min-width:0;height:auto;padding:8px 12px;font-weight:500;accent-color:initial;cursor:text}
         .select + .other-input{margin-top:10px}
+        .choice-note{display:grid;gap:6px;margin:-2px 0 4px;padding:2px 0 2px 16px;border-left:3px solid var(--brand);animation:fadeIn .25s ease-out}
+        .choice-note[hidden]{display:none}
+        .choice-note label{font-size:13px;font-weight:700}
+        .choice-note label small{font-weight:500;color:var(--muted)}
+        .choice-note .textarea{min-height:84px;background:var(--paper)}
         .ripple{position:absolute;border-radius:50%;background:rgba(21,94,239,.22);transform:scale(0);animation:ripple .5s ease-out;pointer-events:none}
         @keyframes ripple{to{transform:scale(4);opacity:0}}
 
@@ -1002,6 +1007,10 @@
                             $qName = "answers[{$qId}]";
                             $oldVal = old("answers.{$qId}");
                             $config = (array) ($question->config ?? []);
+                            $noteOption = \App\Support\ChoiceNote::triggerOption($question);
+                            if (in_array($question->type, ['radio', 'select'], true) && is_array($oldVal)) {
+                                $oldVal = null; // Formulir lama yang masih terbuka mengirim kotak centang.
+                            }
                             $answerPlaceholder = filled($config['placeholder'] ?? null) ? (string) $config['placeholder'] : null;
                             $allowOther = \App\Support\OtherChoiceAnswer::isEnabled((string) $question->type, $config);
                             $otherLabel = \App\Support\OtherChoiceAnswer::label($config);
@@ -1066,6 +1075,9 @@
                                     @if($allowOther)
                                         <input class="input other-input" type="text" name="answers_other[{{ $qId }}]" value="{{ is_scalar($otherOld) ? $otherOld : '' }}" placeholder="{{ $otherPlaceholder }}" maxlength="{{ \App\Support\OtherChoiceAnswer::MAX_LENGTH }}" aria-label="{{ $otherLabel }}" data-other-input="{{ $qId }}" @required($otherChosen)>
                                     @endif
+                                    @if($noteOption)
+                                        <x-survey.choice-note :$question :option="$noteOption" :answer="$oldVal" />
+                                    @endif
                                 @elseif($question->type === 'radio')
                                     <div class="choice-list">
                                         @foreach($question->options->where('is_active', true)->sortBy('sort_order') as $option)
@@ -1073,6 +1085,9 @@
                                                 <input type="radio" name="{{ $qName }}" value="{{ $option->id }}" @checked((string) $oldVal === (string) $option->id || (string) $oldVal === (string) $option->label) @required($question->is_required && $loop->first)>
                                                 <span>{{ $option->label }}</span>
                                             </label>
+                                            @if($noteOption?->is($option))
+                                                <x-survey.choice-note :$question :$option :answer="$oldVal" />
+                                            @endif
                                         @endforeach
                                         @if($allowOther)
                                             <div class="choice-item choice-other">
@@ -1424,6 +1439,7 @@
                 const hidden = source?.value !== page.dataset.showIfValue;
                 page.dataset.hidden = hidden ? '1' : '0';
                 page.querySelectorAll('input,select,textarea').forEach((el) => { el.disabled = hidden; });
+                if (!hidden) page.querySelectorAll('[data-choice-note]').forEach((box) => syncChoiceNote(box.dataset.choiceNote));
             });
         };
         const visiblePagesOf = (group) => group.pages.filter((pIdx) => !isHidden(pages[pIdx]));
@@ -1791,11 +1807,25 @@
 
         form.querySelectorAll('[data-other-input]').forEach((input) => syncOtherInput(input.dataset.otherInput));
 
+        /* Catatan hanya muncul untuk jawaban tertentu; teksnya tetap tersimpan bila responden berganti pilihan lalu kembali. */
+        const noteFor = (name) => name ? form.querySelector(`[data-choice-note="${CSS.escape(name)}"]`) : null;
+        const syncChoiceNote = (name) => {
+            const box = noteFor(name);
+            if (!box) return null;
+            const source = form.querySelector(`input[name="${CSS.escape(name)}"]:checked,select[name="${CSS.escape(name)}"]`);
+            const open = source?.value === box.dataset.noteValue;
+            box.hidden = !open;
+            box.querySelector('textarea').disabled = !open;
+            return open ? box : null;
+        };
+
         const onFieldChange = (target) => {
             const page = target.closest('[data-page]');
             if (!page) return;
             syncOtherFromTarget(target);
             syncConditions();
+            const openNote = target.matches('input[type=radio],select') ? syncChoiceNote(target.name) : null;
+            openNote?.querySelector('textarea').focus();
             target.classList.remove('is-invalid');
             if (firstInvalid(page) === null && isPageAnswered(page)) {
                 page.classList.remove('has-error');
@@ -1805,7 +1835,7 @@
             refresh();
 
             // Auto-advance ke soal berikutnya setelah memilih opsi pilihan ganda
-            if (target.type === 'radio' && !target.dataset.otherToggle && page.dataset.kind === 'question' && current < pages.length - 1) {
+            if (target.type === 'radio' && !target.dataset.otherToggle && !openNote && page.dataset.kind === 'question' && current < pages.length - 1) {
                 setTimeout(() => {
                     if (Number(page.dataset.index) === current && validateCurrent()) {
                         go(nextVisible(current, 1));

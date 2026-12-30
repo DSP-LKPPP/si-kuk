@@ -69,7 +69,7 @@ class SurveyFormDemoController extends Controller
             'respondent_name' => $validated['respondent_name'] ?? null,
             'has_issue' => (bool) ($validated['has_issue'] ?? false),
             'issue_description' => $validated['issue_description'] ?? null,
-            'answers' => $this->recapAnswers($questions, (array) ($validated['answers'] ?? []), (array) ($validated['answers_other'] ?? [])),
+            'answers' => $this->recapAnswers($questions, (array) ($validated['answers'] ?? []), (array) ($validated['answers_other'] ?? []), (array) ($validated['answers_note'] ?? [])),
         ]);
 
         return redirect()->route('admin.survey-forms.demo.result', $this->demoQuery($request, $surveyForm, $version));
@@ -196,18 +196,20 @@ class SurveyFormDemoController extends Controller
      * @param  Collection<int, SurveyQuestion>  $questions
      * @param  array<int|string, mixed>  $answers
      * @param  array<int|string, mixed>  $otherAnswers
+     * @param  array<int|string, mixed>  $notes
      * @return list<array{label: string, value: string}>
      */
-    private function recapAnswers(Collection $questions, array $answers, array $otherAnswers): array
+    private function recapAnswers(Collection $questions, array $answers, array $otherAnswers, array $notes): array
     {
         return $questions
-            ->map(function (SurveyQuestion $question) use ($answers, $otherAnswers): array {
+            ->map(function (SurveyQuestion $question) use ($answers, $otherAnswers, $notes): array {
                 $raw = $answers[$question->id] ?? null;
                 $otherText = trim((string) ($otherAnswers[$question->id] ?? ''));
+                $note = trim((string) ($notes[$question->id] ?? ''));
 
                 return [
                     'label' => trim(strip_tags((string) $question->label)) ?: 'Pertanyaan',
-                    'value' => $this->answerText($question, $raw, $otherText),
+                    'value' => $this->answerText($question, $raw, $otherText).($note !== '' ? ' · Catatan: '.$note : ''),
                 ];
             })
             ->values()

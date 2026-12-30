@@ -302,11 +302,24 @@
         return `<div class="kb-type-help">Hanya tampil bila “${esc(new DOMParser().parseFromString(source.label||"","text/html").body.textContent.trim())}” dijawab “${esc(q.config.show_if_answer||'')}”. <button class="kb-add" type="button" onclick="kbDelCondition(${si},${qi})">Tampilkan untuk semua</button></div>`;
     }
     window.kbDelCondition=(si,qi)=>{const config=state[si].questions[qi].config;delete config.show_if_question;delete config.show_if_answer;render();};
+    /* Catatan yang hanya muncul untuk jawaban tertentu (App\Support\ChoiceNote). */
+    const isYesNo=q=>{const labels=(q.options||[]).map(o=>String(o.label||'').trim().toLowerCase()).filter(Boolean);return labels.length===2&&labels.includes('tidak')&&(labels.includes('iya')||labels.includes('ya'));};
+    const noteQuestions=()=>state.flatMap(s=>s.questions||[]).filter(q=>['radio','select'].includes(q.type)&&q.config?.note_when);
+    window.kbSetNoteRequired=(si,qi,required)=>{state[si].questions[qi].config.note_required=required;render();};
+    window.kbSetAllNotesRequired=required=>{noteQuestions().forEach(q=>{q.config.note_required=required;});render();};
+    function noteHtml(q,si,qi){
+        if(q.type==='checkbox'&&isYesNo(q)) return `<div class="kb-options"><div class="kb-type-help" style="color:#b45309">Kotak centang membolehkan Iya dan Tidak dipilih bersamaan. <button class="kb-add" type="button" onclick="kbSetQ(${si},${qi},'type','radio')">Ubah ke pilihan ganda</button></div></div>`;
+        if(!['radio','select'].includes(q.type)) return '';
+        const noteWhen=q.config?.note_when||'', required=!!q.config?.note_required;
+        const others=noteQuestions().filter(other=>other!==q&&!!other.config.note_required!==required).length;
+        const requirement=noteWhen?`<div class="kb-field" style="margin-top:10px"><label for="kbr-${si}-${qi}">Catatan ini</label><select class="kb-select" id="kbr-${si}-${qi}" onchange="kbSetNoteRequired(${si},${qi},this.value==='1')"><option value="0" ${required?'':'selected'}>Opsional · boleh dikosongkan</option><option value="1" ${required?'selected':''}>Wajib diisi · tidak bisa lanjut bila kosong</option></select>${others?`<button class="kb-add" type="button" onclick="kbSetAllNotesRequired(${required})">Jadikan ${required?'wajib':'opsional'} juga di ${others} soal bercatatan lainnya</button>`:''}</div>`:'';
+        return `<div class="kb-options"><div class="kb-field"><label for="kbn-${si}-${qi}">Munculkan catatan bila jawabannya</label><select class="kb-select" id="kbn-${si}-${qi}" onchange="kbCfgRender(${si},${qi},'note_when',this.value)"><option value="">Tanpa catatan</option>${(q.options||[]).map(o=>`<option value="${esc(o.label)}" ${o.label&&o.label===noteWhen?'selected':''}>${esc(o.label||'(belum diisi)')}</option>`).join('')}</select><div class="kb-type-help">Isian catatan hanya muncul saat pengisi memilih jawaban ini.</div></div>${requirement}</div>`;
+    }
     function questionHtml(q,si,qi){
         const choice=['radio','checkbox','select'].includes(q.type), grid=['multiple_grid','checkbox_grid'].includes(q.type);
         const qid=`kbq-${si}-${qi}`, iid=`kbi-${si}-${qi}`, pid=`kbp-${si}-${qi}`;
         let settings='';
-        if(choice) settings=`<div class="kb-options"><div class="kb-preview-title">Pilihan jawaban</div>${(q.options||[]).map((o,oi)=>`<div class="kb-option"><input class="kb-input" value="${esc(o.label)}" oninput="kbSetO(${si},${qi},${oi},this.value)" placeholder="Tulis pilihan ${oi+1}"><button class="kb-icon" type="button" onclick="kbDelO(${si},${qi},${oi})" aria-label="Hapus pilihan">×</button></div>`).join('')}<button class="kb-add" type="button" onclick="kbAddO(${si},${qi})">＋ Tambah pilihan</button></div>`;
+        if(choice) settings=`<div class="kb-options"><div class="kb-preview-title">Pilihan jawaban</div>${(q.options||[]).map((o,oi)=>`<div class="kb-option"><input class="kb-input" value="${esc(o.label)}" oninput="kbSetO(${si},${qi},${oi},this.value)" placeholder="Tulis pilihan ${oi+1}"><button class="kb-icon" type="button" onclick="kbDelO(${si},${qi},${oi})" aria-label="Hapus pilihan">×</button></div>`).join('')}<button class="kb-add" type="button" onclick="kbAddO(${si},${qi})">＋ Tambah pilihan</button></div>`+noteHtml(q,si,qi);
         if(q.type==='linear_scale') settings=`<div class="kb-options"><div class="kb-grid"><div class="kb-field"><label>Nilai minimum</label><input class="kb-input" type="number" min="0" max="10" value="${q.config?.scale_min??1}" oninput="kbCfg(${si},${qi},'scale_min',this.value)"></div><div class="kb-field"><label>Nilai maksimum</label><input class="kb-input" type="number" min="1" max="10" value="${q.config?.scale_max??5}" oninput="kbCfg(${si},${qi},'scale_max',this.value)"></div><div class="kb-field"><label>Keterangan nilai minimum</label><input class="kb-input" value="${esc(q.config?.min_label||'')}" oninput="kbCfg(${si},${qi},'min_label',this.value)" placeholder="Contoh: Sangat tidak puas"></div><div class="kb-field"><label>Keterangan nilai maksimum</label><input class="kb-input" value="${esc(q.config?.max_label||'')}" oninput="kbCfg(${si},${qi},'max_label',this.value)" placeholder="Contoh: Sangat puas"></div></div></div>`;
         if(q.type==='rating') settings=`<div class="kb-options"><div class="kb-field"><label>Jumlah bintang maksimum</label><select class="kb-select" onchange="kbCfg(${si},${qi},'rating_max',this.value)">${[3,4,5,6,7,8,9,10].map(n=>`<option value="${n}" ${Number(q.config?.rating_max||5)===n?'selected':''}>${n} bintang</option>`).join('')}</select></div></div>`;
         if(grid) settings=`<div class="kb-options"><div class="kb-grid"><div class="kb-field"><label>Baris grid · satu per baris</label><textarea class="kb-textarea" oninput="kbCfg(${si},${qi},'grid_rows_text',this.value)" placeholder="Contoh:\nPelayanan\nKetepatan waktu">${esc(q.config?.grid_rows_text||'')}</textarea></div><div class="kb-field"><label>Kolom grid · satu per baris</label><textarea class="kb-textarea" oninput="kbCfg(${si},${qi},'grid_columns_text',this.value)" placeholder="Contoh:\nSangat baik\nBaik\nCukup">${esc(q.config?.grid_columns_text||'')}</textarea></div></div></div>`;
@@ -369,7 +382,7 @@
     window.kbSetSectionRich=(si,editor)=>{const value=safeRich(editor.innerHTML);state[si].description=value;const preview=el(`kbs-${si}-preview`);if(preview){preview.innerHTML=value;preview.style.display=value?'':'none';}syncState();};
     window.kbSetQ=(si,qi,k,v)=>{state[si].questions[qi][k]=v;if(k==='type'){state[si].questions[qi].options=state[si].questions[qi].options||[{label:''},{label:''}];state[si].questions[qi].config=state[si].questions[qi].config||{};render();return;}syncState()};
     window.kbCfg=(si,qi,k,v)=>{state[si].questions[qi].config=state[si].questions[qi].config||{};state[si].questions[qi].config[k]=v;kbRefreshAnswer(si,qi);syncState();};
-    window.kbSetO=(si,qi,oi,v)=>{state[si].questions[qi].options[oi].label=v;kbRefreshAnswer(si,qi);syncState()};
+    window.kbSetO=(si,qi,oi,v)=>{const q=state[si].questions[qi],old=q.options[oi].label;q.options[oi].label=v;if(old&&q.config?.note_when===old)q.config.note_when=v;const noteOption=el(`kbn-${si}-${qi}`)?.options[oi+1];if(noteOption){noteOption.value=v;noteOption.text=v||'(belum diisi)';}kbRefreshAnswer(si,qi);syncState()};
     window.kbAddSection=()=>{state.push(defS());render()};
     window.kbDelS=i=>{if(state.length>1)state.splice(i,1);else state=[];render()};
     window.kbDupS=i=>{
@@ -391,7 +404,7 @@
     };
     window.kbMoveQ=(si,qi,d)=>{const a=state[si].questions,j=qi+d;if(j<0||j>=a.length)return;[a[qi],a[j]]=[a[j],a[qi]];render()};
     window.kbAddO=(si,qi)=>{state[si].questions[qi].options.push({label:''});render()};
-    window.kbDelO=(si,qi,oi)=>{state[si].questions[qi].options.splice(oi,1);render()};
+    window.kbDelO=(si,qi,oi)=>{const q=state[si].questions[qi],[removed]=q.options.splice(oi,1);if(removed?.label&&q.config?.note_when===removed.label)delete q.config.note_when;render()};
     el('kbForm').addEventListener('submit',e=>{el('kbSectionsInput').value=JSON.stringify(state);});
     filterSchemeOptions();
     if(el('kbScheme')&&el('kbScheme').dataset.touched!=='1'&&!el('kbScheme').value){const match=[...el('kbScheme').options].find(o=>o.dataset.audience===el('kbAudience')?.value&&o.dataset.default==='1');if(match)el('kbScheme').value=match.value;}

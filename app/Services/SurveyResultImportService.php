@@ -16,6 +16,7 @@ use App\Models\SurveyImportBatch;
 use App\Models\SurveyQuestion;
 use App\Models\SurveySubmission;
 use App\Models\SurveySubmissionIssue;
+use App\Support\ChoiceNote;
 use App\Support\OtherChoiceAnswer;
 use App\Support\RespondentType;
 use Carbon\Carbon;
@@ -409,6 +410,10 @@ class SurveyResultImportService
 
         $allowsOther = OtherChoiceAnswer::isEnabled($type, $config);
 
+        if (ChoiceNote::isEnabled($type, $config) && ChoiceNote::split($value, $options) !== null) {
+            return true;
+        }
+
         if (in_array($type, ['radio', 'select', 'multiple_grid'], true)) {
             return $allowsOther || self::suggestedChoiceIndex($value, $options) !== null;
         }
@@ -465,6 +470,11 @@ class SurveyResultImportService
     public static function normalizeImportedAnswer(string $type, string $value, array $options = [], array $config = []): ?string
     {
         $allowsOther = OtherChoiceAnswer::isEnabled($type, $config);
+        $noted = ChoiceNote::isEnabled($type, $config) ? ChoiceNote::split($value, $options) : null;
+
+        if ($noted !== null) {
+            return implode(', ', array_filter($noted, filled(...)));
+        }
 
         if (in_array($type, ['radio', 'select', 'multiple_grid'], true)) {
             $optionIndex = self::suggestedChoiceIndex($value, $options);
@@ -2815,7 +2825,10 @@ class SurveyResultImportService
         ];
 
         if (in_array($question->type, ['radio', 'select'], true)) {
-            $optionIndex = self::suggestedChoiceIndex($value, $question->options->pluck('label')->all());
+            $optionLabels = $question->options->pluck('label')->all();
+            $noted = ChoiceNote::isEnabled((string) $question->type, (array) ($question->config ?? [])) ? ChoiceNote::split($value, $optionLabels) : null;
+            $answer['value_json'] = filled($noted['note'] ?? null) ? ['note' => $noted['note']] : null;
+            $optionIndex = self::suggestedChoiceIndex($noted['answer'] ?? $value, $optionLabels);
             $singleChoiceOption = $optionIndex === null ? null : $question->options->values()->get($optionIndex);
             $answer['value_text'] = $singleChoiceOption ? $singleChoiceOption->label : $value;
         } elseif (in_array($question->type, ['checkbox', 'checkbox_grid'], true)) {

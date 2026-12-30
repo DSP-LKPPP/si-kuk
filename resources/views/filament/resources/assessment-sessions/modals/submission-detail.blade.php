@@ -642,6 +642,9 @@
                                     };
                                 @endphp
                                 <span class="ksd-choice-pill {{ $pillClass }}">● {{ $choiceText }}</span>
+                                @if($answer->note())
+                                    <div class="ksd-a-text" style="margin-top:8px"><b>Catatan:</b> {{ $answer->note() }}</div>
+                                @endif
                             @elseif($rawDate !== null)
                                 <div class="ksd-a-text">{{ $rawDate->format('d M Y') }}</div>
                             @elseif($rawDateTime !== null)

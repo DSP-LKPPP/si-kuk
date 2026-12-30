@@ -16,6 +16,7 @@ use App\Models\SurveyQuestion;
 use App\Models\SurveySubmission;
 use App\Models\SurveySubmissionIssue;
 use App\Models\User;
+use App\Support\ChoiceNote;
 use App\Support\ConditionalQuestion;
 use App\Support\OtherChoiceAnswer;
 use App\Support\RespondentIdentity;
@@ -328,6 +329,11 @@ class SurveySubmissionService
             if (OtherChoiceAnswer::isEnabled((string) $question->type, (array) ($question->config ?? []))) {
                 $rules["answers_other.{$question->id}"] = ['nullable', 'string', 'max:'.OtherChoiceAnswer::MAX_LENGTH];
             }
+
+            if (ChoiceNote::isTriggered($question, $request->input($key))) {
+                $rules["answers_note.{$question->id}"] = [ChoiceNote::isRequired($question) ? 'required' : 'nullable', 'string', 'max:'.ChoiceNote::MAX_LENGTH];
+                $messages["answers_note.{$question->id}.required"] = "Catatan untuk pertanyaan \"{$label}\" wajib diisi.";
+            }
         }
 
         $validated = $request->validate($rules, $messages);
@@ -450,7 +456,7 @@ class SurveySubmissionService
                     continue;
                 }
 
-                $this->storeQuestionAnswer($submission, $question, $rawValue);
+                $this->storeQuestionAnswer($submission, $question, $rawValue, $validated['answers_note'][$question->id] ?? null);
             }
 
             if ($audience === 'pengawas' && $session->isAttendanceManagedByMetabase()) {
@@ -526,7 +532,7 @@ class SurveySubmissionService
         }
     }
 
-    private function storeQuestionAnswer(SurveySubmission $submission, SurveyQuestion $question, mixed $rawValue): void
+    private function storeQuestionAnswer(SurveySubmission $submission, SurveyQuestion $question, mixed $rawValue, ?string $note = null): void
     {
         $optionsById = $question->options->keyBy('id');
 
@@ -539,6 +545,7 @@ class SurveySubmissionService
                 'survey_submission_id' => $submission->id,
                 'survey_question_id' => $question->id,
                 'value_text' => $selectedOption ? $selectedOption->label : (string) $rawValue,
+                'value_json' => filled($note) ? ['note' => trim($note)] : null,
             ]);
 
             if ($selectedOption instanceof SurveyOption) {

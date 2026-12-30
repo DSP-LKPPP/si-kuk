@@ -28,6 +28,16 @@ class SurveyAnswer extends Model
         ];
     }
 
+    /**
+     * Catatan yang menyertai jawaban pilihan tunggal (lihat ChoiceNote).
+     */
+    public function note(): ?string
+    {
+        $note = is_array($this->value_json) ? ($this->value_json['note'] ?? null) : null;
+
+        return is_string($note) && trim($note) !== '' ? trim($note) : null;
+    }
+
     public function submission()
     {
         return $this->belongsTo(SurveySubmission::class, 'survey_submission_id');
