@@ -7,6 +7,7 @@ use App\Http\Controllers\AdminSurveyFormController;
 use App\Http\Controllers\AssessmentReportDocumentController;
 use App\Http\Controllers\LegalController;
 use App\Http\Controllers\PasswordResetController;
+use App\Http\Controllers\PasswordSetupController;
 use App\Http\Controllers\PortalAuthController;
 use App\Http\Controllers\PortalHomeController;
 use App\Http\Controllers\SupportTicketController;
@@ -48,6 +49,8 @@ Route::middleware('guest')->group(function (): void {
 Route::middleware('auth')->group(function (): void {
     Route::get('/persetujuan', [LegalController::class, 'showConsent'])->name('portal.consent');
     Route::post('/persetujuan', [LegalController::class, 'acceptConsent'])->name('portal.consent.store');
+    Route::get('/buat-password', [PasswordSetupController::class, 'edit'])->name('portal.password.setup');
+    Route::post('/buat-password', [PasswordSetupController::class, 'update'])->middleware('throttle:6,1')->name('portal.password.setup.store');
     Route::post('/keluar', [PortalAuthController::class, 'logout'])->name('portal.logout');
 });
 

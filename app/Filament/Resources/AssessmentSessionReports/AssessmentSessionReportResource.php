@@ -20,6 +20,7 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 
@@ -67,7 +68,11 @@ class AssessmentSessionReportResource extends Resource
      */
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery()->whereHas('assessmentSession')->with(['assessmentSession.questionnaireLevel', 'assessmentSession.report']);
+        return parent::getEloquentQuery()->whereHas('assessmentSession')->with([
+            'assessmentSession' => fn (Relation $sessions): Relation => $sessions->withCount(['participantMembers as absent_from_exam_count' => fn (Builder $members): Builder => $members->absentFromExam()]),
+            'assessmentSession.questionnaireLevel',
+            'assessmentSession.report',
+        ]);
     }
 
     public static function table(Table $table): Table
@@ -91,7 +96,8 @@ class AssessmentSessionReportResource extends Resource
                     ->placeholder('—'),
                 TextColumn::make('attended')
                     ->label('Hadir')
-                    ->state(fn (AssessmentSessionReport $record): ?string => AssessmentSessionReport::withRate($record->attended, $record->attendanceRate()))
+                    ->state(fn (AssessmentSessionReport $record): ?string => AssessmentSessionReport::withRate($record->actualAttended(), $record->attendanceRate()))
+                    ->description(fn (AssessmentSessionReport $record): ?string => $record->actualAttended() !== $record->attended ? "Di PPSDM: {$record->attended}" : null)
                     ->sortable()
                     ->placeholder('—'),
                 TextColumn::make('absent')
@@ -103,9 +109,13 @@ class AssessmentSessionReportResource extends Resource
                     ->state(fn (AssessmentSessionReport $record): ?string => AssessmentSessionReport::withRate($record->passed, $record->passRate()))
                     ->sortable()
                     ->placeholder('—'),
-                TextColumn::make('disqualified')->label('Terdiskualifikasi')->sortable()->placeholder('—')->toggleable(),
+                TextColumn::make('failed')
+                    ->label('Tidak Lulus')
+                    ->state(fn (AssessmentSessionReport $record): ?string => AssessmentSessionReport::withRate($record->failed(), $record->failureRate()))
+                    ->placeholder('—'),
+                TextColumn::make('disqualified')->label('Terdiskualifikasi')->state(fn (AssessmentSessionReport $record): ?string => AssessmentSessionReport::withRate($record->disqualified, $record->disqualifiedRate()))->sortable()->placeholder('—')->toggleable(),
                 TextColumn::make('highest_score')->label('Nilai Tertinggi')->sortable()->placeholder('—')->toggleable(),
-                TextColumn::make('lowest_score')->label('Nilai Terendah')->sortable()->placeholder('—')->toggleable(),
+                TextColumn::make('lowest_score')->label('Nilai Terendah')->state(fn (AssessmentSessionReport $record): ?int => $record->actualLowestScore())->sortable()->placeholder('—')->toggleable(),
                 TextColumn::make('proctor_names')->label('Pengawas')->searchable()->wrap()->placeholder('—')->toggleable(),
                 TextColumn::make('location')->label('Lokasi Ujian')->searchable()->wrap()->placeholder('—')->toggleable(),
                 TextColumn::make('notes')->label('Keterangan')->limit(80)->wrap()->placeholder('—')->toggleable(isToggledHiddenByDefault: true),

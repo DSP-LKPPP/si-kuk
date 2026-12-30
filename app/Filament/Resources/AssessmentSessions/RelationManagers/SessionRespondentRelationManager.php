@@ -166,11 +166,21 @@ abstract class SessionRespondentRelationManager extends RelationManager
                     ->searchable()
                     ->placeholder('—')
                     ->toggleable(isToggledHiddenByDefault: true),
-                TextColumn::make('attendance_status')
+                TextColumn::make('attendance')
                     ->label('Kehadiran')
                     ->badge()
-                    ->color(fn (?string $state): string => filled($state) ? 'info' : 'gray')
+                    ->color(fn (?string $state): string => match (true) {
+                        blank($state) => 'gray',
+                        $state === AssessmentSessionMember::MISSED_EXAM => 'danger',
+                        default => 'info',
+                    })
                     ->formatStateUsing(fn (?string $state): string => filled($state) ? ucfirst($state) : '—')
+                    ->description(fn (array $record): ?string => match (true) {
+                        $record['missed_exam'] && $record['attendance'] !== AssessmentSessionMember::MISSED_EXAM => 'Skor ujian kosong',
+                        blank($record['attendance_status']) && filled($record['attendance']) => 'Dari hasil ujian',
+                        default => null,
+                    })
+                    ->placeholder('—')
                     ->toggleable(),
                 TextColumn::make('account_name')
                     ->label('Akun')
@@ -234,11 +244,12 @@ abstract class SessionRespondentRelationManager extends RelationManager
                     ->options(fn (): array => $this->getOwnerRecord()
                         ->sessionMembers()
                         ->where('role', $role)
-                        ->whereNotNull('attendance_status')
-                        ->where('attendance_status', '!=', '')
-                        ->distinct()
-                        ->orderBy('attendance_status')
-                        ->pluck('attendance_status', 'attendance_status')
+                        ->get()
+                        ->map(fn (AssessmentSessionMember $member): ?string => $member->attendance())
+                        ->filter()
+                        ->unique()
+                        ->sort()
+                        ->mapWithKeys(fn (string $status): array => [$status => ucfirst($status)])
                         ->all()),
             ], layout: FiltersLayout::Dropdown)
             ->filtersTriggerAction(fn (Action $action): Action => $action->button()->label('Filter'))

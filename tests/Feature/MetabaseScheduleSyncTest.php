@@ -36,6 +36,7 @@ beforeEach(function (): void {
         'integrations.metabase.schedule_card_id' => 21,
         'integrations.metabase.schedule_participants_card_id' => 22,
         'integrations.metabase.proctors_card_id' => null,
+        'integrations.metabase.supervisor_card_id' => null,
     ]);
     Http::preventStrayRequests();
     $this->seed(QuestionnaireMasterSeeder::class);
@@ -358,7 +359,7 @@ test('the report is stored beside the schedule and never replaces it', function 
         ->assertDontSee('Menurut Jadwal');
     Livewire::actingAs($admin)->test(ListAssessmentSessionReports::class)
         ->assertCanSeeTableRecords([$session->report])
-        ->assertSee(['Lembaga Contoh', '1 (100%)'])
+        ->assertSee(['Lembaga Contoh', '1 / 100%'])
         ->filterTable('exam_date', ['from' => '2026-12-20'])
         ->assertCanNotSeeTableRecords([$session->report]);
     Livewire::actingAs($admin)->test(ListAssessmentSessions::class)
@@ -670,4 +671,113 @@ test('names in the report are matched to the proctor accounts and get a portal a
         ->and($session->sessionMembers()->where('role', 'pengawas')->whereNull('user_id')->orderBy('full_name')->pluck('full_name')->all())->toBe(['Fajar', 'Orang Luar'])
         ->and(User::query()->where('email', 'zulham@example.test')->sole()->getRoleNames()->all())->toBe(['pengawas']);
     Http::assertSentCount(1);
+});
+
+test('personal data of an assigned proctor is fetched once and stored in the profile', function (): void {
+    $session = syncSchedule(['pengawas_penugasan' => '80|satu@example.test|Pengawas Satu']);
+    $proctor = User::query()->where('email', 'satu@example.test')->sole();
+    expect($proctor->participantProfile->nik)->toBeNull();
+
+    config(['integrations.metabase.supervisor_card_id' => 20]);
+    Http::swap(new Factory);
+    Http::fake(['metabase.test/api/card/20/query' => Http::response(['status' => 'completed', 'data' => [
+        'cols' => array_map(fn (string $name): array => ['name' => $name], ['id', 'name', 'email', 'nik', 'nip', 'exam_number', 'birth_date', 'institution']),
+        'rows' => [[80, 'Pengawas Satu', 'satu@example.test', '3300000000000080', null, '112600080', '1990-05-17', 'Instansi Contoh']],
+    ]], 202)]);
+    $schedule = ['id_jadwal' => 501, 'status' => 'APPROVED', 'pengawas_penugasan' => '80|satu@example.test|Pengawas Satu'];
+    app(MetabaseScheduleSyncService::class)->syncProctors([$schedule]);
+    app(MetabaseScheduleSyncService::class)->syncProctors([$schedule]);
+
+    $proctor->refresh();
+    expect($proctor->participantProfile->only(['nik', 'exam_number']))->toBe(['nik' => '3300000000000080', 'exam_number' => '112600080'])
+        ->and($proctor->identity_number)->toBe('3300000000000080')
+        ->and($proctor->institution)->toBe('Instansi Contoh')
+        ->and($session->sessionMembers()->where('role', 'pengawas')->sole()->identity_number)->toBe('3300000000000080');
+    Http::assertSentCount(1);
+});
+
+test('a proctor is still stored when the personal data request fails', function (): void {
+    syncSchedule();
+    config(['integrations.metabase.supervisor_card_id' => 20]);
+    Http::swap(new Factory);
+    Http::fake(['metabase.test/api/card/20/query' => Http::response([], 500)]);
+
+    $result = app(MetabaseScheduleSyncService::class)->syncProctors([['id_jadwal' => 501, 'status' => 'APPROVED', 'pengawas_penugasan' => '80|satu@example.test|Pengawas Satu']]);
+
+    expect($result['accounts_created'])->toBe(1)
+        ->and($result['without_account'])->toBe(0);
+});
+
+test('exam numbers reach the profile and a duplicate never costs a participant their account', function (): void {
+    $session = syncSchedule(participants: [
+        ['id_pengguna' => 9, 'nama' => 'Budi Satu', 'email' => 'satu@example.test', 'nik' => '3300000000000001', 'nomor_ujian' => '112600001'],
+        ['id_pengguna' => 10, 'nama' => 'Budi Dua', 'email' => 'dua@example.test', 'nik' => '3300000000000002', 'nomor_ujian' => '112600001'],
+    ]);
+    $profiles = User::query()->whereIn('email', ['satu@example.test', 'dua@example.test'])->orderBy('id')->get()->map(fn (User $user): array => $user->participantProfile->only(['nik', 'exam_number']))->all();
+
+    expect($session->participantMembers()->whereNull('user_id')->count())->toBe(0)
+        ->and($profiles)->toBe([
+            ['nik' => '3300000000000001', 'exam_number' => '112600001'],
+            ['nik' => '3300000000000002', 'exam_number' => null],
+        ]);
+});
+
+test('attendance follows the exam result unless it was recorded in the application', function (): void {
+    $answers = fn (string $score): string => json_encode(['jml_soal' => '100', 'totbetul' => $score === '' ? '0' : $score, 'skor' => $score]);
+    $session = syncSchedule(participants: [
+        ['id_pengguna' => 9, 'nama' => 'Ikut', 'email' => 'ikut@example.test', 'nilai_ujian' => $answers('82'), 'hasil_ujian' => 'LULUS'],
+        ['id_pengguna' => 10, 'nama' => 'Nilai Nol', 'email' => 'nol@example.test', 'nilai_ujian' => $answers('0'), 'hasil_ujian' => 'TIDAK LULUS'],
+        ['id_pengguna' => 11, 'nama' => 'Absen', 'email' => 'absen@example.test', 'nilai_ujian' => $answers(''), 'hasil_ujian' => 'TIDAK LULUS'],
+        ['id_pengguna' => 12, 'nama' => 'Belum Dinilai', 'email' => 'belum@example.test', 'nilai_ujian' => null, 'hasil_ujian' => null],
+        ['id_pengguna' => 13, 'nama' => 'Dicatat Admin', 'email' => 'admin-catat@example.test', 'nilai_ujian' => $answers(''), 'hasil_ujian' => 'TIDAK LULUS'],
+    ]);
+    $member = fn (string $name) => $session->participantMembers()->where('full_name', $name)->sole();
+    $member('Dicatat Admin')->update(['attendance_status' => 'sakit']);
+
+    expect(array_map(fn (string $name): ?string => $member($name)->attendance(), ['Ikut', 'Nilai Nol', 'Absen', 'Belum Dinilai', 'Dicatat Admin']))
+        ->toBe(['hadir', 'hadir', 'tidak ikut ujian', null, 'sakit']);
+
+    $absent = $member('Absen');
+    $version = SurveyForm::query()->create(['code' => 'TPL-HADIR', 'name' => 'Template Peserta', 'audience' => 'peserta', 'is_active' => true])
+        ->versions()->create(['version' => 1, 'status' => 'published']);
+    $session->submissions()->create(['survey_form_version_id' => $version->id, 'respondent_type' => 'peserta', 'user_id' => $absent->user_id, 'respondent_name' => 'Absen', 'status' => 'submitted']);
+    expect($absent->refresh()->attendance())->toBe('tidak ikut ujian');
+
+    $admin = UserFactory::new()->create(['account_status' => 'approved']);
+    $admin->assignRole(Role::findOrCreate('super_admin', 'web'));
+    Gate::before(fn (): bool => true);
+    Livewire::actingAs($admin)
+        ->test(PesertaRelationManager::class, ['ownerRecord' => $session, 'pageClass' => ViewAssessmentSession::class])
+        ->assertSee(['Tidak ikut ujian', 'Dari hasil ujian'])
+        ->filterTable('attendance_status', 'tidak ikut ujian')
+        ->assertSee('Absen')
+        ->assertDontSee('Nilai Nol');
+    $this->actingAs($admin)->get(AssessmentSessionResource::getUrl('view', ['record' => $session]))
+        ->assertOk()
+        ->assertSee('2 peserta tidak ikut ujian menurut hasil ujiannya.');
+});
+
+test('stored attendance excludes participants who missed the exam', function (): void {
+    $people = [
+        ['id_pengguna' => 9, 'nama' => 'Ikut', 'email' => 'ikut@example.test', 'nilai_ujian' => '82', 'hasil_ujian' => 'LULUS'],
+        ['id_pengguna' => 10, 'nama' => 'Absen', 'email' => 'absen@example.test', 'nilai_ujian' => '{"skor":""}', 'hasil_ujian' => 'TIDAK LULUS'],
+    ];
+    $session = syncSchedule(['hadir_per_kegiatan' => 2], $people);
+    expect($session->only(['registered_participants', 'present_participants', 'is_attendance_matched']))->toBe(['registered_participants' => 2, 'present_participants' => 1, 'is_attendance_matched' => false])
+        ->and($session->report->attended)->toBe(2);
+
+    // Data yang tersimpan sebelum koreksi ini diperbaiki oleh penarikan BAP, tanpa menarik ulang peserta.
+    $session->update(['present_participants' => 2]);
+    $refresh = fn (): array => app(MetabaseScheduleSyncService::class)->syncProctors([['id_jadwal' => 501, 'status' => 'APPROVED', 'pengawas_bap' => null, 'hadir_per_kegiatan' => 2]]);
+    $refresh();
+    expect($session->refresh()->present_participants)->toBe(1);
+
+    $session->update(['present_participants' => 2, 'attendance_recorded_by' => UserFactory::new()->create()->id]);
+    $refresh();
+    expect($session->refresh()->present_participants)->toBe(2);
+
+    $admin = UserFactory::new()->create(['account_status' => 'approved']);
+    $admin->assignRole(Role::findOrCreate('super_admin', 'web'));
+    Gate::before(fn (): bool => true);
+    Livewire::actingAs($admin)->test(ListAssessmentSessionReports::class)->assertSee(['1 / 50%', 'Di PPSDM: 2']);
 });

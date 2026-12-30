@@ -159,6 +159,14 @@ class AssessmentSession extends Model
         return $this->hasMany(AssessmentSessionMember::class)->where('role', 'peserta');
     }
 
+    /**
+     * Dipakai ulang jika sudah dihitung lewat withCount('participantMembers as absent_from_exam_count').
+     */
+    public function absentFromExamCount(): int
+    {
+        return (int) ($this->absent_from_exam_count ?? $this->participantMembers()->absentFromExam()->count());
+    }
+
     public function sessionMembers(): HasMany
     {
         return $this->hasMany(AssessmentSessionMember::class);

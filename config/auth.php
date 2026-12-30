@@ -103,6 +103,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Temporary Password
+    |--------------------------------------------------------------------------
+    |
+    | Accounts created from Metabase may sign in with their NIK, NIP, NRP, or
+    | exam number until the owner creates a password. Turn this off to require
+    | the "forgot password" email or Google instead.
+    |
+    */
+
+    'temporary_password' => (bool) env('AUTH_TEMPORARY_PASSWORD', true),
+
+    /*
+    |--------------------------------------------------------------------------
     | Password Confirmation Timeout
     |--------------------------------------------------------------------------
     |

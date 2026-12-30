@@ -12,6 +12,7 @@ use App\Integrations\AssessmentSessions\Models\ApiSyncLog;
 use App\Integrations\Metabase\Clients\MetabaseClient;
 use App\Integrations\Metabase\Exceptions\MetabaseRequestException;
 use App\Integrations\Metabase\Exceptions\MetabaseSyncException;
+use App\Integrations\Metabase\Models\ApiUserMapping;
 use App\Integrations\Monitoring\Models\ApiProvider;
 use App\Models\AssessmentSession;
 use App\Models\AssessmentSessionMember;
@@ -21,6 +22,7 @@ use App\Models\QuestionnaireType;
 use App\Models\User;
 use App\Support\ProctorNames;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
@@ -61,6 +63,9 @@ class MetabaseScheduleSyncService
         'bap_selesai' => 'ends_at',
         'bap_dibuat' => 'reported_at',
     ];
+
+    /** Data diri pengawas dari question pengguna yang ikut disimpan ke profilnya. */
+    private const PERSONAL_COLUMNS = ['nip', 'nik', 'nrp', 'exam_number', 'birth_date', 'handphone', 'gender', 'last_education', 'employment'];
 
     private const PROCTOR_DIRECTORY_CACHE_KEY = 'metabase.proctor-directory';
 
@@ -120,7 +125,7 @@ class MetabaseScheduleSyncService
         try {
             $this->validate($schedule);
             $participants = $schedule['status'] === self::CANCELED ? null : $this->fetchParticipants($schedule);
-            $proctors = $participants === null ? collect() : $this->identifyProctors($this->activityProctors($provider, $schedule));
+            $proctors = $participants === null ? collect() : $this->withPersonalData($provider, $this->identifyProctors($this->activityProctors($provider, $schedule)));
             $result = DB::transaction(fn (): array => $this->store($provider, $schedule, $participants, $proctors));
         } catch (Throwable $exception) {
             $this->failLog($syncLog, $exception);
@@ -170,14 +175,16 @@ class MetabaseScheduleSyncService
             }
 
             foreach ($mappings->whereNotNull('assessmentSession')->unique('assessment_session_id') as $mapping) {
+                $previousAttendance = self::reportedAttendance($mapping->assessmentSession);
                 $result['reports'] += (int) $this->storeReport($mapping->assessmentSession, $schedules[$mapping->external_id]);
+                $this->refreshAttendance($mapping->assessmentSession, $previousAttendance);
                 $proctors = self::mergedProctors($this->storedPayloads($provider, $mapping->assessmentSession));
 
                 if ($proctors->isEmpty()) {
                     continue;
                 }
 
-                $proctors = $this->identifyProctors($proctors);
+                $proctors = $this->withPersonalData($provider, $this->identifyProctors($proctors));
 
                 $accounts = DB::transaction(fn (): array => $this->syncMembers($provider, $mapping->assessmentSession, RoleName::Pengawas, $proctors));
                 $result['sessions']++;
@@ -332,6 +339,53 @@ class MetabaseScheduleSyncService
     }
 
     /**
+     * Question jadwal hanya mengirim ID, nama, dan email pengawas. NIK, NIP, dan nomor ujiannya diambil dari
+     * question pengguna, satu request per orang dan paling sering sekali sehari selama profilnya belum lengkap.
+     *
+     * @param  Collection<array-key, array<string, scalar|null>>  $proctors
+     * @return Collection<array-key, array<string, scalar|null>>
+     */
+    private function withPersonalData(ApiProvider $provider, Collection $proctors): Collection
+    {
+        if ($proctors->isEmpty() || ! $this->client->isConfigured()) {
+            return $proctors;
+        }
+
+        $completeIds = ApiUserMapping::query()
+            ->where('provider_id', $provider->id)
+            ->whereIn('external_id', $proctors->keys()->map(strval(...))->all())
+            ->whereHas('user.participantProfile', fn (Builder $profile): Builder => $profile
+                ->whereNotNull('exam_number')
+                ->where(fn (Builder $identity): Builder => $identity->whereNotNull('nik')->orWhereNotNull('nip')))
+            ->pluck('external_id')
+            ->all();
+
+        foreach ($proctors as $id => $proctor) {
+            $cacheKey = 'metabase.proctor-data-checked.'.$id;
+
+            if (! ctype_digit((string) $id) || in_array((string) $id, $completeIds, true) || Cache::has($cacheKey)) {
+                continue;
+            }
+
+            try {
+                $user = $this->client->fetchUser((string) $id);
+            } catch (MetabaseRequestException) {
+                // Pengawas tetap disimpan tanpa data diri; sisanya dicoba lagi pada penarikan berikutnya.
+                break;
+            }
+
+            Cache::put($cacheKey, true, now()->addDay());
+            $proctors->put($id, [
+                ...$proctor,
+                ...Arr::only($user ?? [], self::PERSONAL_COLUMNS),
+                'instansi' => $user['institution'] ?? null,
+            ]);
+        }
+
+        return $proctors;
+    }
+
+    /**
      * @return array<array-key, array{nama: string, email: string|null}> per ID pengguna Metabase
      */
     private function proctorDirectory(): array
@@ -451,8 +505,10 @@ class MetabaseScheduleSyncService
                 'is_cancelled' => false,
             ])->save();
             $this->applySlots($session, $schedule, $previousEnd);
+            $previousAttendance = self::reportedAttendance($session);
             $this->storeReport($session, $schedule);
             $accounts = $this->syncMembers($provider, $session, RoleName::Peserta, $participants, $slot);
+            $this->refreshAttendance($session, $previousAttendance);
             $organizer = $this->organizerAccount($schedule);
 
             if ($organizer !== null) {
@@ -571,19 +627,36 @@ class MetabaseScheduleSyncService
         }
 
         $attributes['source_count'] = max(1, (int) ($attributes['source_count'] ?? 1));
-        $report = $session->report()->firstOrNew();
-        $previouslyAttended = $report->attended;
-        $report->fill($attributes)->save();
-
-        // Kehadiran yang berasal dari BAP ikut diperbarui saat BAP direvisi; hasil verifikasi admin tidak.
-        if ($previouslyAttended !== null
-            && $report->attended !== null
-            && $session->attendance_recorded_by === null
-            && $session->present_participants === $previouslyAttended) {
-            $session->update(['present_participants' => $report->attended]);
-        }
+        $session->report()->firstOrNew()->fill($attributes)->save();
 
         return true;
+    }
+
+    /**
+     * Kehadiran yang berasal dari BAP mengikuti revisi BAP dan hasil ujian; hasil verifikasi admin atau
+     * pengawas, serta angka lain yang bukan dari BAP, tidak disentuh.
+     *
+     * @param  list<int|null>  $previousFigures  hasil reportedAttendance() sebelum penarikan ini
+     */
+    private function refreshAttendance(AssessmentSession $session, array $previousFigures): void
+    {
+        $attended = $session->report()->first()?->actualAttended();
+        $isFromReport = $session->present_participants !== null
+            && in_array($session->present_participants, [...$previousFigures, ...self::reportedAttendance($session)], true);
+
+        if ($attended !== null && $isFromReport && $session->attendance_recorded_by === null) {
+            $session->update(['present_participants' => $attended]);
+        }
+    }
+
+    /**
+     * @return list<int|null> jumlah hadir yang tertulis di BAP dan jumlah setelah dikoreksi hasil ujian
+     */
+    private static function reportedAttendance(AssessmentSession $session): array
+    {
+        $report = $session->report()->first();
+
+        return [$report?->attended, $report?->actualAttended()];
     }
 
     /**
@@ -659,8 +732,8 @@ class MetabaseScheduleSyncService
                     'id' => $externalId,
                     'name' => $person['nama'] ?? null,
                     'email' => $email,
-                    'nip' => $person['nip'] ?? null,
-                    'nik' => $person['nik'] ?? null,
+                    ...Arr::only($person, self::PERSONAL_COLUMNS),
+                    'exam_number' => $person['exam_number'] ?? $person['nomor_ujian'] ?? null,
                     'institution' => $person['instansi'] ?? null,
                 ], $role);
             $userId = $account['user']?->id;

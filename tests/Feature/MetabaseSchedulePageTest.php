@@ -20,6 +20,7 @@ beforeEach(function (): void {
         'integrations.metabase.base_url' => 'https://metabase.test',
         'integrations.metabase.api_key' => 'mb_secret',
         'integrations.metabase.schedule_card_id' => 21,
+        'integrations.metabase.supervisor_card_id' => null,
         'integrations.metabase.schedule_participants_card_id' => 22,
         'integrations.metabase.proctors_card_id' => null,
     ]);

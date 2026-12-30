@@ -21,17 +21,15 @@
         'Lokasi Ujian' => $session->displayLocation() ?: $report->location,
         'Nama Pengawas' => $proctors,
     ];
-    // Tanpa satu pun skor berarti hasil ujian belum ditarik, bukan semua peserta tidak punya skor.
-    $withoutScore = $participants->whereNotNull('exam_score')->isEmpty() ? null : $participants->whereNull('exam_score')->count();
     $results = [
         'Peserta Terdaftar' => $report->registered(),
-        'Peserta Hadir' => AssessmentSessionReport::withRate($report->attended, $report->attendanceRate()),
+        'Peserta Hadir' => AssessmentSessionReport::withRate($report->actualAttended(), $report->attendanceRate()),
         'Peserta Tidak Hadir' => AssessmentSessionReport::withRate($report->absent(), $report->absenceRate()),
-        'Peserta Tanpa Skor' => $withoutScore,
-        'Peserta Lulus' => $report->passed,
-        'Peserta Terdiskualifikasi' => $report->disqualified,
+        'Peserta Lulus' => AssessmentSessionReport::withRate($report->passed, $report->passRate()),
+        'Peserta Tidak Lulus' => AssessmentSessionReport::withRate($report->failed(), $report->failureRate()),
+        'Peserta Terdiskualifikasi' => AssessmentSessionReport::withRate($report->disqualified, $report->disqualifiedRate()),
         'Nilai Tertinggi' => $report->highest_score,
-        'Nilai Terendah' => $report->lowest_score,
+        'Nilai Terendah' => $report->actualLowestScore(),
         'Persentase Lulus' => $report->passRate() === null ? null : str_replace('.', ',', (string) $report->passRate()).'%',
     ];
 @endphp

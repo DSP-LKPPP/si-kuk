@@ -40,7 +40,12 @@
             </ul>
         @endunless
 
-        @if($isFirstLogin)
+        @if($canUseTemporaryPassword)
+            <div class="auth-first-login">
+                <strong>Belum pernah membuat password?</strong>
+                <p>Masuk dengan NIK, NIP, NRP, atau nomor ujian Anda sebagai password sementara. Password PPSDM tidak berlaku di sini.</p>
+            </div>
+        @elseif($isFirstLogin)
             <div class="auth-first-login">
                 <strong>Baru pertama kali masuk?</strong>
                 <p>Akun Anda berasal dari PPSDM LKPP, tetapi password PPSDM tidak berlaku di sini. Buat password baru lewat email.</p>

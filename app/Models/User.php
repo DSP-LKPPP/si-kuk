@@ -19,6 +19,9 @@ class User extends Authenticatable implements FilamentUser
 {
     use HasRoles, Notifiable;
 
+    /** Isian pendek seperti "0" atau "-" di PPSDM tidak boleh menjadi password. */
+    private const int TEMPORARY_PASSWORD_MIN_LENGTH = 6;
+
     protected $fillable = [
         'name',
         'email',
@@ -40,6 +43,16 @@ class User extends Authenticatable implements FilamentUser
         'remember_token',
     ];
 
+    protected static function booted(): void
+    {
+        // Begitu password diganti lewat jalur mana pun, NIK dan nomor ujian tidak lagi bisa dipakai masuk.
+        static::updating(function (User $user): void {
+            if ($user->isDirty('password')) {
+                $user->uses_temporary_password = false;
+            }
+        });
+    }
+
     protected function casts(): array
     {
         return [
@@ -49,6 +62,7 @@ class User extends Authenticatable implements FilamentUser
             'birth_date' => 'date',
             'approved_at' => 'datetime',
             'password' => 'hashed',
+            'uses_temporary_password' => 'boolean',
         ];
     }
 
@@ -161,6 +175,36 @@ class User extends Authenticatable implements FilamentUser
     public function isManagedByMetabase(): bool
     {
         return $this->metabaseMapping !== null;
+    }
+
+    /**
+     * NIK, NIP, NRP, dan nomor ujian yang boleh dipakai masuk selama pemilik akun belum membuat password.
+     *
+     * @return list<string>
+     */
+    public function temporaryPasswords(): array
+    {
+        if (! config('auth.temporary_password') || ! $this->uses_temporary_password || $this->hasAdminRole()) {
+            return [];
+        }
+
+        return collect($this->participantProfile?->only(['nik', 'nip', 'nrp', 'exam_number']))
+            ->map(static fn (?string $number): string => self::withoutSpaces((string) $number))
+            ->filter(static fn (string $number): bool => strlen($number) >= self::TEMPORARY_PASSWORD_MIN_LENGTH)
+            ->values()
+            ->all();
+    }
+
+    public function isTemporaryPassword(string $password): bool
+    {
+        $password = self::withoutSpaces($password);
+
+        return collect($this->temporaryPasswords())->contains(static fn (string $number): bool => hash_equals($number, $password));
+    }
+
+    private static function withoutSpaces(string $value): string
+    {
+        return (string) preg_replace('/\s+/', '', $value);
     }
 
     public function socialAccounts()

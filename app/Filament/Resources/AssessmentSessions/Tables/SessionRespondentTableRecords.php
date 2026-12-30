@@ -28,11 +28,11 @@ class SessionRespondentTableRecords
         $records = self::all($session, $respondentType);
         $canViewFullIdentityNumber = IdentityNumberDisplay::canViewFullValue();
 
-        foreach (['questionnaire_status', 'attendance_status', 'slot_id', 'exam_result'] as $filterName) {
+        foreach (['questionnaire_status' => 'questionnaire_status', 'attendance_status' => 'attendance', 'slot_id' => 'slot_id', 'exam_result' => 'exam_result'] as $filterName => $column) {
             $filterValue = $filters[$filterName]['value'] ?? null;
 
             if (filled($filterValue)) {
-                $records = $records->where($filterName, (string) $filterValue);
+                $records = $records->where($column, (string) $filterValue);
             }
         }
 
@@ -203,6 +203,8 @@ class SessionRespondentTableRecords
             'email' => $member?->email ?: ($latestSubmission?->respondent_email ?: $user?->email),
             'user_id' => $member?->user_id ?: $latestSubmission?->user_id,
             'attendance_status' => $member?->attendance_status,
+            'attendance' => $member?->attendance(),
+            'missed_exam' => $member?->missedExam() ?? false,
             'exam_number' => $member?->exam_number,
             'exam_score' => $member?->exam_score,
             'exam_result' => $member?->exam_result,

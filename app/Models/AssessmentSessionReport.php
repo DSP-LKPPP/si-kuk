@@ -57,18 +57,49 @@ class AssessmentSessionReport extends Model
     }
 
     /**
+     * Kolom jumlah hadir di PPSDM sering berisi jumlah terdaftar, padahal keterangan dan fisik BAP mencatat ada
+     * yang tidak hadir. Peserta yang tidak pernah mengerjakan ujian karena itu dikeluarkan dari jumlahnya.
+     */
+    public function actualAttended(): ?int
+    {
+        $registered = $this->registered();
+        $absent = $this->assessmentSession?->absentFromExamCount() ?? 0;
+
+        if ($registered === null || $this->attended === null || $absent === 0) {
+            return $this->attended;
+        }
+
+        return max(0, min($this->attended, $registered - $absent));
+    }
+
+    /**
+     * Nilai terendah 0 di PPSDM berasal dari peserta yang tidak ikut ujian, bukan nilai seseorang.
+     */
+    public function actualLowestScore(): ?int
+    {
+        if ($this->lowest_score !== 0 || ($this->assessmentSession?->absentFromExamCount() ?? 0) === 0) {
+            return $this->lowest_score;
+        }
+
+        $lowest = $this->assessmentSession->participantMembers()->min('exam_score');
+
+        return $lowest === null ? null : (int) $lowest;
+    }
+
+    /**
      * Null jika BAP mencatat lebih banyak yang hadir daripada yang terdaftar.
      */
     public function absent(): ?int
     {
         $registered = $this->registered();
+        $attended = $this->actualAttended();
 
-        return $registered === null || $this->attended === null || $this->attended > $registered ? null : $registered - $this->attended;
+        return $registered === null || $attended === null || $attended > $registered ? null : $registered - $attended;
     }
 
     public function attendanceRate(): ?float
     {
-        return $this->absent() === null ? null : self::percentage($this->attended, $this->registered());
+        return $this->absent() === null ? null : self::percentage($this->actualAttended(), $this->registered());
     }
 
     public function absenceRate(): ?float
@@ -77,11 +108,32 @@ class AssessmentSessionReport extends Model
     }
 
     /**
-     * Persentase yang tertulis di BAP, atau dihitung dari jumlah lulus dan hadir jika tidak ditulis.
+     * Hadir tetapi tidak lulus, di luar peserta yang didiskualifikasi.
+     */
+    public function failed(): ?int
+    {
+        $attended = $this->actualAttended();
+        $failed = $attended === null || $this->passed === null ? null : $attended - $this->passed - ($this->disqualified ?? 0);
+
+        return $failed === null || $failed < 0 ? null : $failed;
+    }
+
+    /**
+     * Dihitung dari peserta yang hadir agar sejalan dengan persentase tidak lulus; angka BAP sudah dibulatkan.
      */
     public function passRate(): ?float
     {
-        return $this->pass_percentage !== null ? (float) $this->pass_percentage : self::percentage($this->passed, $this->attended);
+        return self::percentage($this->passed, $this->actualAttended()) ?? ($this->pass_percentage !== null ? (float) $this->pass_percentage : null);
+    }
+
+    public function failureRate(): ?float
+    {
+        return self::percentage($this->failed(), $this->actualAttended());
+    }
+
+    public function disqualifiedRate(): ?float
+    {
+        return self::percentage($this->disqualified, $this->actualAttended());
     }
 
     public static function withRate(?int $count, ?float $rate): ?string
@@ -90,7 +142,7 @@ class AssessmentSessionReport extends Model
             return null;
         }
 
-        return number_format($count, 0, ',', '.').($rate !== null ? ' ('.str_replace('.', ',', (string) $rate).'%)' : '');
+        return number_format($count, 0, ',', '.').($rate !== null ? ' / '.str_replace('.', ',', (string) $rate).'%' : '');
     }
 
     private static function percentage(?int $count, ?int $total): ?float

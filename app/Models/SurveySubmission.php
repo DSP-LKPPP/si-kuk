@@ -127,7 +127,7 @@ class SurveySubmission extends Model
             'identity_number' => $member->identity_number ?: ($identityNumber ?: null),
             'email' => $member->email ?: ($email ?: null),
             'full_name' => $member->full_name ?: ($this->respondent_name ?: null),
-            'attendance_status' => in_array($this->status, ['submitted', 'completed'], true)
+            'attendance_status' => in_array($this->status, ['submitted', 'completed'], true) && ! $member->missedExam()
                 ? 'hadir'
                 : $member->attendance_status,
         ])->save();

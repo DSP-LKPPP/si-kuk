@@ -127,6 +127,9 @@
             <div class="portal-accordion">
                 <details class="faq-item" @if($errors->password->any()) open @endif>
                     <summary><span class="faq-question">Ganti password</span><span class="faq-toggle" aria-hidden="true"><i></i><i></i></span></summary>
+                    @if($user->uses_temporary_password)
+                        <p>Anda belum punya password sendiri. <a href="{{ route('portal.password.setup') }}">Buat password</a></p>
+                    @else
                     <form method="post" action="{{ route('portal.profile.password') }}" class="profile-password" data-password-form>
                         @csrf
                         @method('put')
@@ -144,6 +147,7 @@
                         <button type="submit" class="landing-btn landing-btn-primary">Ganti password</button>
                         <p class="portal-field-hint">Perangkat lain yang sedang masuk ke akun ini akan dikeluarkan.</p>
                     </form>
+                    @endif
                 </details>
             </div>
         </section>

@@ -84,7 +84,17 @@ class AssessmentSessionInfolist
                     ->placeholder('Tanpa batas waktu'),
                 TextEntry::make('attendance')
                     ->label('Peserta terdaftar / hadir')
-                    ->state(fn (AssessmentSession $record): string => ($record->registered_participants ?? '—').' / '.($record->present_participants ?? '—')),
+                    ->state(fn (AssessmentSession $record): string => ($record->registered_participants ?? '—').' / '.($record->present_participants ?? '—'))
+                    ->helperText(function (AssessmentSession $record): ?string {
+                        $absent = $record->absentFromExamCount();
+                        $reported = $record->report?->attended;
+
+                        return match (true) {
+                            $absent === 0 => null,
+                            $reported !== null && $reported !== $record->present_participants => "PPSDM menulis {$reported} hadir, padahal {$absent} peserta tidak ikut ujian.",
+                            default => "{$absent} peserta tidak ikut ujian menurut hasil ujiannya.",
+                        };
+                    }),
                 TextEntry::make('source')
                     ->label('Sumber data')
                     ->badge()

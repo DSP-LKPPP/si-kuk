@@ -14,6 +14,7 @@ use App\Integrations\Monitoring\Models\ApiProvider;
 use App\Models\ParticipantProfile;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
@@ -56,16 +57,26 @@ class MetabaseUserSyncService
 
     /**
      * Memastikan responden jadwal punya akun portal dengan peran yang sesuai. Data diri akun admin
-     * dan akun yang bentrok tidak disentuh.
+     * dan akun yang bentrok tidak disentuh. Data pelengkap yang bermasalah tidak boleh menggagalkan akunnya.
      *
      * @param  array<string, scalar|null>  $source
      * @return array{user: User|null, created: bool} user null jika akunnya tidak dapat dibuat atau dihubungkan
      */
     public function ensureRespondent(ApiProvider $provider, array $source, RoleName $role): array
     {
-        try {
-            $result = $this->store($provider, $this->validated($source), $role);
-        } catch (MetabaseSyncException) {
+        $result = null;
+
+        foreach ([$source, Arr::except($source, 'exam_number'), Arr::only($source, ['id', 'name', 'email', 'nip', 'nik', 'institution']), Arr::only($source, ['id', 'name', 'email'])] as $attempt) {
+            try {
+                $result = $this->store($provider, $this->validated($attempt), $role);
+
+                break;
+            } catch (MetabaseSyncException) {
+                continue;
+            }
+        }
+
+        if ($result === null) {
             return ['user' => null, 'created' => false];
         }
 
@@ -192,6 +203,11 @@ class MetabaseUserSyncService
             throw new MetabaseSyncException('Email dari Metabase sudah dipakai akun lokal lain.');
         }
 
+        if ($data['exam_number'] !== null
+            && ParticipantProfile::query()->where('exam_number', $data['exam_number'])->when($user, fn ($query) => $query->where('user_id', '!=', $user->id))->exists()) {
+            throw new MetabaseSyncException('Nomor ujian sudah dipakai profil lain di database lokal.');
+        }
+
         $user ??= $this->createUser($data, $role);
 
         if ($user->email !== $data['email']) {
@@ -208,11 +224,6 @@ class MetabaseUserSyncService
         ]);
 
         $profile = ParticipantProfile::query()->firstOrNew(['user_id' => $user->id]);
-
-        if ($data['exam_number'] !== null
-            && ParticipantProfile::query()->where('exam_number', $data['exam_number'])->where('user_id', '!=', $user->id)->exists()) {
-            throw new MetabaseSyncException('Nomor ujian sudah dipakai profil lain di database lokal.');
-        }
 
         $changedOnProfile = $this->overwrite($profile, [
             'nip' => $data['nip'],
@@ -233,8 +244,8 @@ class MetabaseUserSyncService
     }
 
     /**
-     * Password acak yang tidak diketahui siapa pun: pemilik akun masuk pertama kali lewat
-     * "Lupa password" atau Google. Hash dipakai ulang agar menyimpan banyak peserta tetap cepat.
+     * Password acak yang tidak diketahui siapa pun: pemilik akun masuk pertama kali lewat password
+     * sementara (NIK, NIP, NRP, atau nomor ujian), "Lupa password", atau Google. Hash dipakai ulang agar menyimpan banyak peserta tetap cepat.
      *
      * @param  array<string, scalar|null>  $data
      */
@@ -249,6 +260,7 @@ class MetabaseUserSyncService
             'account_status' => 'approved',
             'approved_at' => now(),
         ]);
+        $user->forceFill(['uses_temporary_password' => true])->save();
         $user->syncRoles([$role->value]);
 
         return $user;

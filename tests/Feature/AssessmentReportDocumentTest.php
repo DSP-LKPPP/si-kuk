@@ -56,23 +56,41 @@ test('the report document shows the letterhead, the results and escaped notes', 
         ->assertOk()
         ->assertSeeInOrder([
             'images/logo-lkpp.png', 'Berita Acara Hasil Uji Kompetensi Level 1', 'Lembaga Kebijakan Pengadaan Barang/Jasa Pemerintah',
-            'Lembaga Contoh', 'Ruang Contoh, Hotel Contoh', 'Pengawas Contoh', '3 (75%)', '1 (25%)', '83', '31', '67%',
+            'Lembaga Contoh', 'Ruang Contoh, Hotel Contoh', 'Pengawas Contoh', '3 / 75%', '1 / 25%', '83', '31', '66,7%',
             '1126', 'Budi &lt;b&gt;Contoh&lt;/b&gt;', '3300000000001234', '82', 'Lulus', '01-1-1226',
             '1. Persiapan', 'Ujian &lt;script&gt;alert(1)&lt;/script&gt; lancar',
         ], false);
 });
 
-test('participants without a score are counted once results are available', function (): void {
+test('participants who missed the exam are not counted as present', function (int $reported, string $attended, string $absent): void {
     createReport($this->session);
-    $this->session->sessionMembers()->create(['role' => 'peserta', 'full_name' => 'Tanpa Skor', 'exam_result' => 'TIDAK LULUS']);
+    $this->session->report->update(['attended' => $reported, 'lowest_score' => 0]);
+    foreach ([['Hadir Dua', 60], ['Hadir Tiga', 46], ['Tidak Datang', null]] as [$name, $score]) {
+        $this->session->sessionMembers()->create(['role' => 'peserta', 'full_name' => $name, 'exam_score' => $score, 'exam_result' => 'TIDAK LULUS']);
+    }
+
+    $this->actingAs(reportViewer('super_admin'))
+        ->get(route('admin.assessment-sessions.report-document', $this->session))
+        ->assertSeeInOrder(['Peserta Terdaftar', '4', 'Peserta Hadir', $attended, 'Peserta Tidak Hadir', $absent, 'Nilai Terendah', '46']);
+})->with([
+    'PPSDM menulis jumlah terdaftar' => [4, '3 / 75%', '1 / 25%'],
+    'PPSDM menulis lebih dari yang terdaftar' => [5, '3 / 75%', '1 / 25%'],
+    'PPSDM sudah benar' => [3, '3 / 75%', '1 / 25%'],
+    'PPSDM mencatat lebih sedikit' => [2, '2 / 50%', '2 / 50%'],
+]);
+
+test('the document shows how many failed and counts a participant an admin marked as present', function (): void {
+    createReport($this->session);
+    $this->session->update(['registered_participants' => 12]);
+    $this->session->report->update(['attended' => 12, 'passed' => 6, 'disqualified' => 0]);
+    $absentee = $this->session->sessionMembers()->create(['role' => 'peserta', 'full_name' => 'Tidak Ujian', 'exam_result' => 'TIDAK LULUS']);
     $this->actingAs(reportViewer('super_admin'));
-    $row = fn (string $value): string => '<th scope="row">Peserta Tanpa Skor</th><td class="colon">:</td><td>'.$value.'</td>';
     $url = route('admin.assessment-sessions.report-document', $this->session);
 
-    $this->get($url)->assertSee($row('1'), false)->assertSee('3 (75%)');
+    $this->get($url)->assertSeeInOrder(['Peserta Hadir', '11 / 91,7%', 'Peserta Tidak Hadir', '1 / 8,3%', 'Peserta Lulus', '6 / 54,5%', 'Peserta Tidak Lulus', '5 / 45,5%', 'Peserta Terdiskualifikasi', '0 / 0%']);
 
-    $this->session->sessionMembers()->update(['exam_score' => null]);
-    $this->get($url)->assertSee($row('—'), false);
+    $absentee->update(['attendance_status' => 'hadir']);
+    $this->get($url)->assertSeeInOrder(['Peserta Hadir', '12 / 100%', 'Peserta Tidak Hadir', '0 / 0%', 'Peserta Tidak Lulus', '6 / 50%']);
 });
 
 test('every note line keeps its own numbering', function (): void {

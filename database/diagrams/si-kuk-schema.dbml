@@ -14,6 +14,7 @@ Table users {
   phone varchar(30)
   email_verified_at timestamp
   password varchar(255) [not null]
+  uses_temporary_password boolean [not null, default: false]
   account_status varchar(30) [not null, default: 'approved']
   approved_at timestamp
   approved_by bigint

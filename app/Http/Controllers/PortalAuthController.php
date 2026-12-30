@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
@@ -28,6 +29,14 @@ class PortalAuthController extends Controller
 
     /** Email yang sudah melewati langkah pertama (cek email) pada sesi ini. */
     public const AUTH_EMAIL_SESSION_KEY = 'auth_email';
+
+    /** Dihitung per email, bukan per alamat IP, karena satu ruang ujian memakai jaringan yang sama. */
+    private const int MAX_LOGIN_ATTEMPTS = 5;
+
+    private const int LOGIN_LOCK_SECONDS = 300;
+
+    /** Nomor ujian berurutan sehingga bisa ditebak; setelah sebanyak ini dalam sehari hanya password asli yang diterima. */
+    private const int MAX_TEMPORARY_PASSWORD_ATTEMPTS = 20;
 
     /**
      * Langkah email, atau langkah password bila email pada sesi sudah terdaftar.
@@ -45,6 +54,7 @@ class PortalAuthController extends Controller
         return view('auth.login', [
             'email' => $email,
             'isPasswordStep' => $user !== null,
+            'canUseTemporaryPassword' => $user !== null && $user->temporaryPasswords() !== [],
             'isFirstLogin' => $isFirstLogin,
             // Akun yang dibuat lewat Google atau Metabase belum punya password yang diketahui pemiliknya.
             'canUseGoogle' => $isFirstLogin || ($user?->socialAccounts()->where('provider', 'google')->exists() ?? false),
@@ -189,7 +199,24 @@ class PortalAuthController extends Controller
         ]);
 
         $user = User::query()->where('email', $credentials['email'])->first();
-        if (! $user || ! Hash::check($credentials['password'], $user->password)) {
+        $attemptKey = 'portal-login:'.sha1(Str::lower(trim($credentials['email'])));
+        $dailyKey = $attemptKey.':daily';
+
+        if (RateLimiter::tooManyAttempts($attemptKey, self::MAX_LOGIN_ATTEMPTS)) {
+            $minutes = (int) ceil(RateLimiter::availableIn($attemptKey) / 60);
+
+            return back()->withErrors(['email' => "Terlalu banyak percobaan. Coba lagi dalam {$minutes} menit."])->onlyInput('email');
+        }
+
+        $hasPassword = $user !== null && Hash::check($credentials['password'], $user->password);
+        $hasTemporaryPassword = ! $hasPassword && $user !== null
+            && ! RateLimiter::tooManyAttempts($dailyKey, self::MAX_TEMPORARY_PASSWORD_ATTEMPTS)
+            && $user->isTemporaryPassword($credentials['password']);
+
+        if (! $hasPassword && ! $hasTemporaryPassword) {
+            RateLimiter::hit($attemptKey, self::LOGIN_LOCK_SECONDS);
+            RateLimiter::hit($dailyKey, 86400);
+
             return back()->withErrors(['email' => 'Email atau password tidak sesuai.'])->onlyInput('email');
         }
 
@@ -202,13 +229,22 @@ class PortalAuthController extends Controller
             }])->onlyInput('email');
         }
 
+        RateLimiter::clear($attemptKey);
+        RateLimiter::clear($dailyKey);
         Auth::login($user, $request->boolean('remember'));
         $request->session()->regenerate();
         $this->forgetCheckedEmail($request);
         $user->forceFill(['last_login_at' => now()])->save();
         AccountLinkingService::linkUserToLegacyData($user);
+        $destination = $this->redirectForUser($request, $user);
 
-        return $this->redirectForUser($request, $user);
+        if (! $hasTemporaryPassword) {
+            return $destination;
+        }
+
+        $request->session()->put('url.intended', $destination->getTargetUrl());
+
+        return redirect()->route('portal.password.setup');
     }
 
     public function showRegister(Request $request): View|RedirectResponse
