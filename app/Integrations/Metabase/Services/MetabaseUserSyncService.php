@@ -13,6 +13,7 @@ use App\Integrations\Metabase\Models\ApiUserMapping;
 use App\Integrations\Monitoring\Models\ApiProvider;
 use App\Models\ParticipantProfile;
 use App\Models\User;
+use Illuminate\Contracts\Validation\Validator as ValidatorContract;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
@@ -65,6 +66,7 @@ class MetabaseUserSyncService
     public function ensureRespondent(ApiProvider $provider, array $source, RoleName $role): array
     {
         $result = null;
+        $source = $this->withoutInvalidDetails($source);
 
         foreach ([$source, Arr::except($source, 'exam_number'), Arr::only($source, ['id', 'name', 'email', 'nip', 'nik', 'institution']), Arr::only($source, ['id', 'name', 'email'])] as $attempt) {
             try {
@@ -133,10 +135,39 @@ class MetabaseUserSyncService
     }
 
     /**
+     * Satu kolom pelengkap yang salah isi, misalnya tanggal lahir, tidak boleh ikut mengosongkan kolom lain.
+     *
+     * @param  array<string, scalar|null>  $source
+     * @return array<string, scalar|null>
+     */
+    private function withoutInvalidDetails(array $source): array
+    {
+        $invalid = $this->validator($this->normalized($source))->errors()->keys();
+
+        return Arr::except($source, array_diff($invalid, ['id', 'name', 'email']));
+    }
+
+    /**
      * @param  array<string, scalar|null>  $source
      * @return array<string, scalar|null>
      */
     private function validated(array $source): array
+    {
+        $data = $this->normalized($source);
+        $validator = $this->validator($data);
+
+        if ($validator->fails()) {
+            throw new MetabaseSyncException('Data Metabase tidak valid pada kolom: '.implode(', ', $validator->errors()->keys()).'.');
+        }
+
+        return $data;
+    }
+
+    /**
+     * @param  array<string, scalar|null>  $source
+     * @return array<string, scalar|null>
+     */
+    private function normalized(array $source): array
     {
         $data = array_map(static function (mixed $value): mixed {
             $value = is_string($value) ? trim($value) : $value;
@@ -152,7 +183,15 @@ class MetabaseUserSyncService
         $data['gender'] = Gender::tryFrom((int) ($data['gender'] ?? 0))?->value;
         $data['birth_date'] ??= null;
 
-        $validator = Validator::make($data, [
+        return $data;
+    }
+
+    /**
+     * @param  array<string, scalar|null>  $data
+     */
+    private function validator(array $data): ValidatorContract
+    {
+        return Validator::make($data, [
             'id' => ['required', 'regex:/^[0-9]+$/', 'max:100'],
             'name' => ['required', 'max:255'],
             'email' => ['required', 'email', 'max:255'],
@@ -164,12 +203,6 @@ class MetabaseUserSyncService
             'nrp' => ['nullable', 'max:20'],
             'exam_number' => ['nullable', 'max:191'],
         ]);
-
-        if ($validator->fails()) {
-            throw new MetabaseSyncException('Data Metabase tidak valid pada kolom: '.implode(', ', $validator->errors()->keys()).'.');
-        }
-
-        return $data;
     }
 
     /**

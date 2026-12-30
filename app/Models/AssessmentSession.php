@@ -159,6 +159,11 @@ class AssessmentSession extends Model
         return $this->hasMany(AssessmentSessionMember::class)->where('role', 'peserta');
     }
 
+    public function hasExamScores(): bool
+    {
+        return $this->participantMembers()->whereNotNull('exam_score')->exists();
+    }
+
     /**
      * Dipakai ulang jika sudah dihitung lewat withCount('participantMembers as absent_from_exam_count').
      */

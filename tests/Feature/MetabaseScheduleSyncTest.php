@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\Participant\Gender;
 use App\Filament\Resources\AssessmentSessionReports\Pages\ListAssessmentSessionReports;
 use App\Filament\Resources\AssessmentSessions\AssessmentSessionResource;
 use App\Filament\Resources\AssessmentSessions\Pages\EditAssessmentSession;
@@ -780,4 +781,42 @@ test('stored attendance excludes participants who missed the exam', function ():
     $admin->assignRole(Role::findOrCreate('super_admin', 'web'));
     Gate::before(fn (): bool => true);
     Livewire::actingAs($admin)->test(ListAssessmentSessionReports::class)->assertSee(['1 / 50%', 'Di PPSDM: 2']);
+});
+
+test('a passed participant without a score counts as present', function (): void {
+    $people = fn (?string $score): array => [
+        ['id_pengguna' => 9, 'nama' => 'Lulus Tanpa Skor', 'email' => 'lulus@example.test', 'nilai_ujian' => '{"skor":""}', 'hasil_ujian' => 'LULUS'],
+        ['id_pengguna' => 10, 'nama' => 'Tidak Lulus', 'email' => 'tidak@example.test', 'nilai_ujian' => '{"skor":""}', 'hasil_ujian' => 'TIDAK LULUS'],
+        ['id_pengguna' => 11, 'nama' => 'Skor Besar', 'email' => 'besar@example.test', 'nilai_ujian' => $score, 'hasil_ujian' => 'LULUS'],
+    ];
+    $attendance = fn (AssessmentSession $session): array => $session->participantMembers()->orderBy('external_id')->get()->sortBy(fn ($member): int => (int) $member->external_id)->map(fn ($member): ?string => $member->attendance())->values()->all();
+
+    // Tanpa satu pun skor di kegiatan ini, TIDAK LULUS tidak membuktikan ketidakhadiran.
+    $session = syncSchedule(['hadir_per_kegiatan' => 3], $people(null));
+    expect($attendance($session))->toBe(['hadir', null, 'hadir'])->and($session->present_participants)->toBe(3);
+
+    $session->update(['present_participants' => 0]);
+    $session = syncSchedule(['hadir_per_kegiatan' => 3], $people(null));
+    expect($session->present_participants)->toBe(3);
+
+    $session = syncSchedule(['hadir_per_kegiatan' => 3], $people('{"skor":"350"}'));
+    expect($attendance($session))->toBe(['hadir', 'tidak ikut ujian', 'hadir'])
+        ->and($session->present_participants)->toBe(2)
+        ->and($session->participantMembers()->max('exam_score'))->toEqual(350);
+});
+
+test('participant personal data is stored and one invalid column does not empty the others', function (): void {
+    $details = ['nik' => '3300000000000001', 'handphone' => '0812000', 'gender' => 2, 'last_education' => 'S-1/Sarjana', 'employment' => 'PNS', 'nomor_ujian' => '112600001'];
+    syncSchedule(participants: [
+        ['id_pengguna' => 9, 'nama' => 'Lengkap', 'email' => 'lengkap@example.test', 'birth_date' => '1990-01-02', ...$details],
+        ['id_pengguna' => 10, 'nama' => 'Tanggal Salah', 'email' => 'salah@example.test', 'birth_date' => '0000-00-00', ...$details, 'nomor_ujian' => '112600002'],
+    ]);
+
+    foreach (['lengkap@example.test' => ['1990-01-02', '112600001'], 'salah@example.test' => [null, '112600002']] as $email => [$birthDate, $examNumber]) {
+        $user = User::query()->where('email', $email)->sole();
+        expect($user->phone)->toBe('0812000')
+            ->and($user->birth_date?->format('Y-m-d'))->toBe($birthDate)
+            ->and($user->participantProfile->gender)->toBe(Gender::Female->value)
+            ->and($user->participantProfile->only(['last_education', 'employment', 'exam_number']))->toBe(['last_education' => 'S-1/Sarjana', 'employment' => 'PNS', 'exam_number' => $examNumber]);
+    }
 });

@@ -152,10 +152,12 @@ class SessionRespondentTableRecords
         }
 
         $records = collect();
+        $hasExamScores = $members->contains(fn (AssessmentSessionMember $member): bool => $member->exam_score !== null);
 
         foreach ($members as $member) {
             $records->put('member-'.$member->getKey(), self::record(
                 member: $member,
+                hasExamScores: $hasExamScores,
                 latestSubmission: $submissionsByMember[$member->getKey()] ?? null,
             ));
         }
@@ -177,6 +179,7 @@ class SessionRespondentTableRecords
     private static function record(
         ?AssessmentSessionMember $member,
         ?SurveySubmission $latestSubmission,
+        bool $hasExamScores = false,
     ): array {
         $user = $member?->user ?: $latestSubmission?->user;
         $responseStatus = match ($latestSubmission?->status) {
@@ -203,8 +206,8 @@ class SessionRespondentTableRecords
             'email' => $member?->email ?: ($latestSubmission?->respondent_email ?: $user?->email),
             'user_id' => $member?->user_id ?: $latestSubmission?->user_id,
             'attendance_status' => $member?->attendance_status,
-            'attendance' => $member?->attendance(),
-            'missed_exam' => $member?->missedExam() ?? false,
+            'attendance' => $member?->attendance($hasExamScores),
+            'missed_exam' => $member?->missedExam($hasExamScores) ?? false,
             'exam_number' => $member?->exam_number,
             'exam_score' => $member?->exam_score,
             'exam_result' => $member?->exam_result,

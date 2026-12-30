@@ -641,8 +641,9 @@ class MetabaseScheduleSyncService
     private function refreshAttendance(AssessmentSession $session, array $previousFigures): void
     {
         $attended = $session->report()->first()?->actualAttended();
+        // Angka 0 tanpa pencatat berasal dari penarikan lama yang menganggap semua peserta tanpa skor absen.
         $isFromReport = $session->present_participants !== null
-            && in_array($session->present_participants, [...$previousFigures, ...self::reportedAttendance($session)], true);
+            && in_array($session->present_participants, [0, ...$previousFigures, ...self::reportedAttendance($session)], true);
 
         if ($attended !== null && $isFromReport && $session->attendance_recorded_by === null) {
             $session->update(['present_participants' => $attended]);

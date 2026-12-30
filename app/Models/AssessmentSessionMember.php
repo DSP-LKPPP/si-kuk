@@ -28,6 +28,8 @@ class AssessmentSessionMember extends Model
         'assigned_by',
     ];
 
+    public const PASSED = 'LULUS';
+
     public const MISSED_EXAM = 'tidak ikut ujian';
 
     protected $attributes = [
@@ -44,11 +46,16 @@ class AssessmentSessionMember extends Model
 
     /**
      * PPSDM tidak mencatat siapa yang hadir. Peserta yang tidak pernah mengerjakan soal tetap diberi hasil
-     * TIDAK LULUS, tetapi skornya kosong; skor 0 berarti tetap mengerjakan.
+     * TIDAK LULUS, tetapi skornya kosong; skor 0 atau evaluasi LULUS berarti tetap ikut. Pada kegiatan yang
+     * sama sekali tidak mencatat skor, skor kosong tidak berarti apa-apa.
      */
-    public function missedExam(): bool
+    public function missedExam(?bool $sessionHasExamScores = null): bool
     {
-        return $this->role === 'peserta' && $this->exam_result !== null && $this->exam_score === null;
+        return $this->role === 'peserta'
+            && $this->exam_score === null
+            && $this->exam_result !== null
+            && $this->exam_result !== self::PASSED
+            && ($sessionHasExamScores ?? (bool) $this->assessmentSession?->hasExamScores());
     }
 
     /**
@@ -59,19 +66,21 @@ class AssessmentSessionMember extends Model
         return $query
             ->where('role', 'peserta')
             ->whereNotNull('exam_result')
+            ->where('exam_result', '!=', self::PASSED)
             ->whereNull('exam_score')
+            ->whereIn('assessment_session_id', self::query()->select('assessment_session_id')->where('role', 'peserta')->whereNotNull('exam_score'))
             ->where(fn (Builder $status): Builder => $status->whereNull('attendance_status')->orWhere('attendance_status', '!=', 'hadir'));
     }
 
     /**
      * Status yang sudah dicatat di aplikasi didahulukan daripada kesimpulan dari hasil ujian.
      */
-    public function attendance(): ?string
+    public function attendance(?bool $sessionHasExamScores = null): ?string
     {
         return match (true) {
             filled($this->attendance_status) => $this->attendance_status,
-            $this->missedExam() => self::MISSED_EXAM,
-            $this->exam_score !== null => 'hadir',
+            $this->missedExam($sessionHasExamScores) => self::MISSED_EXAM,
+            $this->exam_score !== null, $this->role === 'peserta' && $this->exam_result === self::PASSED => 'hadir',
             default => null,
         };
     }

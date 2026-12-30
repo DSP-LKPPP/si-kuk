@@ -83,6 +83,7 @@ test('the document shows how many failed and counts a participant an admin marke
     createReport($this->session);
     $this->session->update(['registered_participants' => 12]);
     $this->session->report->update(['attended' => 12, 'passed' => 6, 'disqualified' => 0]);
+    $this->session->sessionMembers()->create(['role' => 'peserta', 'full_name' => 'Ikut Ujian', 'exam_score' => 82, 'exam_result' => 'LULUS']);
     $absentee = $this->session->sessionMembers()->create(['role' => 'peserta', 'full_name' => 'Tidak Ujian', 'exam_result' => 'TIDAK LULUS']);
     $this->actingAs(reportViewer('super_admin'));
     $url = route('admin.assessment-sessions.report-document', $this->session);
