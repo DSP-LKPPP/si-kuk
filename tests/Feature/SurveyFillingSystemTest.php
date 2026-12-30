@@ -157,6 +157,7 @@ test('only open sessions within starts_at and ends_at window can be accessed or 
         'name' => 'Sesi Sudah Lewat',
         'starts_at' => now()->subDays(8),
         'ends_at' => now()->subDays(7)->subMinute(),
+        'questionnaire_deadline_at' => now()->subMinute(),
     ]);
 
     foreach ([$openSession, $draftSession, $closedSession, $futureSession, $expiredSession] as $rosteredSession) {

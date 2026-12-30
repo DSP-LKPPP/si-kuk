@@ -1,6 +1,6 @@
 @php
     $record = $getRecord();
-    $isView = ($operation ?? '') === 'view';
+    $isView = ($operation ?? '') === 'view' || ($getRecord()?->isManagedByMetabase() ?? false);
 
     $otherSessions = [];
     try {

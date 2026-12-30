@@ -170,7 +170,7 @@
             </div>
 
             {{-- Right: Quick Preset Buttons (on Create/Edit) --}}
-            @if(! $isView)
+            @if(! $isView && ! $record?->isManagedByMetabase())
                 <div class="flex flex-col items-start gap-2 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-800/40 lg:items-end">
                     <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Pintasan Waktu (Google Calendar Style)</span>
                     <div class="flex flex-wrap gap-1.5">

@@ -21,6 +21,7 @@ use App\Models\User;
 use App\Services\AccountLinkingService;
 use Database\Factories\UserFactory;
 use Database\Seeders\QuestionnaireMasterSeeder;
+use Filament\Actions\Testing\TestAction;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Facades\Gate;
@@ -213,7 +214,7 @@ test('storing the same schedule again updates it and keeps local work', function
         ['id_pengguna' => 9, 'nama' => 'Budi', 'email' => 'budi@example.test'],
         ['id_pengguna' => 10, 'nama' => 'Keluar', 'email' => 'keluar@example.test'],
     ]);
-    $session->update(['status' => 'closed', 'ends_at' => '2026-12-31 23:00:00', 'present_participants' => 1]);
+    $session->update(['status' => 'closed', 'questionnaire_deadline_at' => '2026-12-31 23:00:00', 'present_participants' => 1]);
     $session->sessionMembers()->create(['full_name' => 'Tambahan Manual', 'email' => 'manual@example.test', 'role' => 'peserta']);
 
     $updated = syncSchedule(['nama_tuk' => 'Lab Baru', 'hadir_per_kegiatan' => 5], [
@@ -223,7 +224,7 @@ test('storing the same schedule again updates it and keeps local work', function
     expect(AssessmentSession::query()->count())->toBe(1)
         ->and($updated->location)->toBe('Lab Baru, Jl. Contoh 1')
         ->and($updated->status)->toBe('closed')
-        ->and($updated->ends_at->toDateTimeString())->toBe('2026-12-31 23:00:00')
+        ->and($updated->questionnaire_closes_at->toDateTimeString())->toBe('2026-12-31 23:00:00')
         ->and($updated->present_participants)->toBe(1)
         ->and($updated->participantMembers()->orderBy('full_name')->pluck('full_name')->all())->toBe(['Budi Baru', 'Tambahan Manual']);
 });
@@ -295,16 +296,17 @@ test('sessions of one activity are stored as one activity with several slots', f
         ->and($session->sessionMembers()->where('role', 'pelaksana')->sole()->assessment_session_slot_id)->toBeNull();
 });
 
-test('refreshing one slot leaves the other slot and an extended end time alone', function (): void {
+test('refreshing one slot leaves the other slot and the questionnaire deadline alone', function (): void {
     [$morning, $afternoon] = morningAndAfternoon();
     syncSchedule($morning, MORNING_PEOPLE);
     $session = syncSchedule($afternoon, AFTERNOON_PEOPLE);
-    $session->update(['ends_at' => '2026-12-25 13:00:00']);
+    $session->update(['questionnaire_deadline_at' => '2026-12-30 13:00:00']);
 
     $session = syncSchedule($morning, [MORNING_PEOPLE[0]]);
 
     expect($session->participantMembers()->orderBy('id')->pluck('full_name')->all())->toBe(['Budi Pagi', 'Sari Siang'])
-        ->and($session->ends_at->toDateTimeString())->toBe('2026-12-25 13:00:00')
+        ->and($session->ends_at->toDateTimeString())->toBe('2026-12-19 13:00:00')
+        ->and($session->questionnaire_closes_at->toDateTimeString())->toBe('2026-12-30 13:00:00')
         ->and($session->registered_participants)->toBe(2);
 });
 
@@ -525,13 +527,50 @@ test('stored schedules appear in the exam list and their metabase fields are loc
     Livewire::actingAs($admin)->test(EditAssessmentSession::class, ['record' => $session->id])
         ->assertFormFieldDisabled('name')
         ->assertFormFieldDisabled('delivery_mode')
-        ->assertFormFieldEnabled('ends_at')
-        ->fillForm(['ends_at' => '2026-12-20 11:00:00'])
+        ->assertFormFieldDisabled('ends_at')
+        ->assertFormFieldDisabled('registered_participants')
+        ->fillForm(['questionnaire_deadline_at' => '2026-12-31 11:00:00', 'status' => 'closed'])
         ->call('save')
         ->assertHasNoFormErrors();
 
     expect($session->refresh()->only(['name', 'delivery_mode', 'exam_scheme']))->toBe(['name' => 'Lembaga Contoh', 'delivery_mode' => 'tuk_mandiri', 'exam_scheme' => 'SK12'])
-        ->and($session->ends_at->toDateTimeString())->toBe('2026-12-20 11:00:00');
+        ->and($session->status)->toBe('closed')
+        ->and($session->questionnaire_closes_at->toDateTimeString())->toBe('2026-12-31 11:00:00');
+});
+
+test('the questionnaire is managed from the detail page while ppsdm data stays locked', function (): void {
+    foreach (['peserta', 'pengawas', 'pelaksana'] as $roleName) {
+        Role::findOrCreate($roleName, 'web');
+    }
+    Gate::before(fn (): bool => true);
+    $admin = UserFactory::new()->create(['account_status' => 'approved']);
+    $admin->assignRole(Role::findOrCreate('super_admin', 'web'));
+    $session = syncSchedule(['hadir_per_kegiatan' => 1]);
+    $page = fn () => Livewire::actingAs($admin)->test(ViewAssessmentSession::class, ['record' => $session->id]);
+    $action = TestAction::make('manage_questionnaire')->schemaComponent('kuesioner', 'infolist');
+
+    $page()->callAction($action, ['status' => 'open', 'questionnaire_deadline_at' => '2026-12-18 08:00:00'])
+        ->assertHasFormErrors(['questionnaire_deadline_at']);
+    $page()->callAction($action, ['status' => 'open', 'questionnaire_deadline_at' => '2026-12-31 16:30:00'])
+        ->assertHasNoFormErrors()
+        ->assertSee('Diatur admin.');
+    expect($session->refresh()->questionnaire_closes_at->toDateTimeString())->toBe('2026-12-31 16:30:00');
+
+    $page()->callAction($action, ['status' => 'open', 'questionnaire_deadline_at' => null])->assertHasNoFormErrors();
+    expect($session->refresh()->questionnaire_closes_at->toDateTimeString())->toBe($session->ends_at->addDays(7)->toDateTimeString());
+
+    $this->travelTo($session->ends_at->addDays(8));
+    $page()->assertSee('Masa pengisian berakhir');
+
+    $manual = $session->sessionMembers()->create(['full_name' => 'Tambahan Manual', 'role' => 'peserta']);
+    $imported = $session->participantMembers()->whereNotNull('external_id')->sole();
+    Livewire::actingAs($admin)
+        ->test(PesertaRelationManager::class, ['ownerRecord' => $session, 'pageClass' => ViewAssessmentSession::class])
+        ->assertTableActionHidden('delete_member', 'member-'.$imported->id)
+        ->assertTableActionVisible('delete_member', 'member-'.$manual->id)
+        ->callTableAction('edit_member', 'member-'.$imported->id, ['full_name' => 'Diganti', 'attendance_status' => 'hadir']);
+    expect($imported->refresh()->only(['full_name', 'attendance_status']))->toBe(['full_name' => 'Budi Contoh', 'attendance_status' => 'hadir']);
+    Livewire::actingAs($admin)->test(ListAssessmentSessions::class)->assertTableActionHidden('verify_attendance', $session);
 });
 
 test('each level uses its own questionnaire template', function (): void {

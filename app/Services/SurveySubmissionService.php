@@ -18,6 +18,7 @@ use App\Models\SurveySubmissionIssue;
 use App\Models\User;
 use App\Support\ConditionalQuestion;
 use App\Support\OtherChoiceAnswer;
+use App\Support\RespondentIdentity;
 use App\Support\RespondentType;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -348,6 +349,9 @@ class SurveySubmissionService
         string $audience,
         ?SurveyAccessLink $accessLink = null,
     ): SurveySubmission {
+        // Identitas dari database LKPP tidak bisa diganti lewat permintaan yang diubah.
+        $request->merge(RespondentIdentity::lockedFor($user, $audience));
+
         [
             'validated' => $validated,
             'questions' => $activeQuestions,
@@ -449,7 +453,12 @@ class SurveySubmissionService
                 $this->storeQuestionAnswer($submission, $question, $rawValue);
             }
 
-            if ($audience === 'pengawas' && array_key_exists('present_participants', $validated) && $validated['present_participants'] !== null) {
+            if ($audience === 'pengawas' && $session->isAttendanceManagedByMetabase()) {
+                // Jumlah hadir milik BAP di PPSDM, jadi pengawas hanya menambahkan catatan.
+                if (filled($validated['attendance_notes'] ?? null)) {
+                    $session->update(['attendance_notes' => trim((string) $validated['attendance_notes'])]);
+                }
+            } elseif ($audience === 'pengawas' && array_key_exists('present_participants', $validated) && $validated['present_participants'] !== null) {
                 $presentCount = (int) $validated['present_participants'];
                 $isMatched = array_key_exists('is_attendance_matched', $validated) && $validated['is_attendance_matched'] !== null
                     ? (bool) $validated['is_attendance_matched']

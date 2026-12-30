@@ -1,4 +1,4 @@
-@props(['surveys', 'questionCounts', 'availableCount', 'endingSoonCount', 'activeProgramCount'])
+@props(['surveys', 'questionCounts', 'availableCount', 'endingSoonCount', 'activeProgramCount', 'exams'])
 
 @php
     $now = now();
@@ -32,7 +32,12 @@
     ] : []"
 />
 
-@if($surveys->isEmpty())
+@if($surveys->isEmpty() && $exams->contains('state', App\Services\ParticipantExamService::LOCKED))
+    <x-portal.empty icon="form" title="Kuesioner susulan menunggu Anda">
+        <p>Hasil ujian Anda sudah keluar dan terbuka setelah kuesionernya dikirim.</p>
+        <a class="landing-btn landing-btn-primary" href="{{ route('home', ['tab' => 'ujian']) }}">Pilih ujian <span aria-hidden="true">→</span></a>
+    </x-portal.empty>
+@elseif($surveys->isEmpty())
     <x-portal.empty icon="form" :title="$completedCount > 0 ? 'Semua kuesioner sudah Anda isi' : 'Belum ada kuesioner untuk diisi'">
         <p>{{ $completedCount > 0 ? 'Terima kasih atas masukan Anda. Kuesioner baru tampil di sini begitu kegiatannya dibuka.' : 'Kuesioner tampil di sini setelah penyelenggara membuka kegiatan dan akun Anda terdaftar di dalamnya.' }}</p>
         @if($completedCount > 0)

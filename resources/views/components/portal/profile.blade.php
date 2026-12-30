@@ -72,7 +72,7 @@
         @if($isManaged)
         <section class="portal-panel" aria-labelledby="profileIdentityTitle">
             <h2 id="profileIdentityTitle">Data diri</h2>
-            <p>Data ini mengikuti database utama LKPP dan tidak dapat diubah di sini. Jika ada yang keliru, sampaikan lewat menu Bantuan.</p>
+            <p>Data ini mengikuti database utama LKPP dan tidak dapat diubah di sini. Jika ada yang keliru, perbaiki di <a class="text-link" href="{{ config('services.lkpp.profile_url') }}" target="_blank" rel="noopener">Profil Katalog Layanan LKPP</a>. Untuk instansi atau pendidikan, sampaikan lewat menu Bantuan.</p>
             <dl class="profile-facts">
                 @foreach($managedFacts as $label => $value)
                     <div><dt>{{ $label }}</dt><dd>{{ filled($value) ? $value : 'Tidak tercatat' }}</dd></div>

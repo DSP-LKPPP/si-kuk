@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Models\SurveyAccessLink;
+use App\Services\ParticipantExamService;
 use App\Services\SurveySubmissionService;
+use App\Support\RespondentType;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -54,7 +56,7 @@ class SurveyAccessController extends Controller
         $program = $link->assessmentSession;
         abort_if(! $program, 404, 'Data Pelaksana Ujian tidak ditemukan.');
 
-        if (! $program->isCurrentlyOpen()) {
+        if (! $program->isOpenFor($link->respondent_type)) {
             return redirect()
                 ->route('home', ['tab' => 'survei'])
                 ->withErrors(['survey' => $program->closedReasonMessage()]);
@@ -97,7 +99,7 @@ class SurveyAccessController extends Controller
         ]);
     }
 
-    public function submit(Request $request, string $token, SurveySubmissionService $submissionService): RedirectResponse
+    public function submit(Request $request, string $token, SurveySubmissionService $submissionService, ParticipantExamService $participantExams): RedirectResponse
     {
         if (! Auth::check()) {
             $request->session()->put('url.intended', route('survey.access', ['token' => $token]));
@@ -129,7 +131,7 @@ class SurveyAccessController extends Controller
         $program = $link->assessmentSession;
         abort_if(! $program, 404, 'Data Pelaksana Ujian tidak ditemukan.');
 
-        if (! $program->isCurrentlyOpen()) {
+        if (! $program->isOpenFor($link->respondent_type)) {
             return redirect()
                 ->route('home', ['tab' => 'survei'])
                 ->withErrors(['survey' => $program->closedReasonMessage()]);
@@ -158,8 +160,10 @@ class SurveyAccessController extends Controller
             $link,
         );
 
+        $hasResult = $audience === RespondentType::PESERTA && $participantExams->hasAvailableResult($user, $program);
+
         return redirect()
-            ->route('home', ['tab' => 'riwayat'])
-            ->with('status', "Terima kasih! Jawaban kuesioner Anda untuk \"{$program->name}\" berhasil disimpan.");
+            ->route('home', ['tab' => $hasResult ? 'ujian' : 'riwayat'])
+            ->with('status', "Terima kasih! Jawaban kuesioner Anda untuk \"{$program->name}\" berhasil disimpan.".($hasResult ? ' Hasil ujian Anda sudah bisa dilihat.' : ''));
     }
 }

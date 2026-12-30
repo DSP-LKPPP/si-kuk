@@ -1,4 +1,4 @@
-@props(['surveys', 'recentSubmissions', 'greeting', 'firstName', 'availableCount', 'activeProgramCount', 'historyCount', 'endingSoonCount', 'questionCounts'])
+@props(['surveys', 'recentSubmissions', 'greeting', 'firstName', 'availableCount', 'activeProgramCount', 'historyCount', 'endingSoonCount', 'questionCounts', 'exams'])
 
 @php
     /*
@@ -7,6 +7,8 @@
      */
     $now = now();
     $focus = $surveys->first();
+    /* Kuesioner susulan tidak ada di $surveys, jadi tanpa ini Beranda menyatakan semuanya sudah selesai. */
+    $lateExam = $focus ? null : $exams->firstWhere('state', App\Services\ParticipantExamService::LOCKED);
     $completedCount = max(0, $activeProgramCount - $availableCount);
     $progress = $activeProgramCount > 0 ? (int) round($completedCount / $activeProgramCount * 100) : 0;
     $urgency = fn ($program): string => match (true) {
@@ -27,6 +29,7 @@
     ])->filter(fn (array $filter): bool => $filter['count'] > 0 && $filter['count'] < $surveys->count());
     $accent = match (true) {
         $availableCount > 0 => "{$availableCount} kuesioner menunggu Anda.",
+        $lateExam !== null => 'Hasil ujian Anda sudah keluar.',
         $completedCount > 0 => 'Semua sudah beres.',
         default => 'Selamat datang di portal.',
     };
@@ -73,6 +76,23 @@
                     <small class="home-deadline-date">Tidak ada batas waktu pengisian</small>
                 @endif
                 <a class="home-start" href="{{ route('portal.program.open', $focus) }}" data-deadline-link>Isi sekarang <span aria-hidden="true">→</span></a>
+            </div>
+        </section>
+    @elseif($lateExam)
+        <section class="home-focus" aria-labelledby="homeFocusTitle" data-spotlight>
+            <span class="home-focus-art" aria-hidden="true"><i></i><i></i><i></i></span>
+            <div class="home-focus-copy">
+                <span class="home-focus-label">Hasil ujian terkunci</span>
+                <h2 id="homeFocusTitle">Isi kuesioner untuk melihat hasil ujian Anda.</h2>
+                <p>{{ $lateExam['session']->name }}</p>
+                <ul class="home-tags">
+                    <li>{{ $lateExam['session']->examSchemeLabel() ?: 'Ujian' }}</li>
+                    @if($lateExam['starts_at'])<li>{{ $lateExam['starts_at']->translatedFormat('d M Y') }}</li>@endif
+                </ul>
+            </div>
+            <div class="home-focus-action">
+                <small class="home-deadline-date">Masih bisa diisi susulan</small>
+                <a class="home-start" href="{{ route('portal.program.open', ['assessmentSession' => $lateExam['session'], 'role' => 'peserta']) }}">Isi sekarang <span aria-hidden="true">→</span></a>
             </div>
         </section>
     @else
@@ -154,6 +174,13 @@
                 </ol>
             @endif
         </section>
+        @if($exams->isNotEmpty())
+            @php($lockedExams = $exams->where('state', App\Services\ParticipantExamService::LOCKED)->count())
+            <a class="portal-nudge" href="{{ route('home', ['tab' => 'ujian']) }}" data-spotlight data-reveal>
+                <strong>{{ $lockedExams > 0 ? 'Hasil ujian Anda sudah keluar' : 'Informasi ujian Anda' }}</strong>
+                <span>{{ $lockedExams > 0 ? 'Isi kuesionernya, lalu lihat hasilnya' : 'Lihat jadwal, skor, dan hasil' }} <i aria-hidden="true">→</i></span>
+            </a>
+        @endif
         @if(blank(auth()->user()->identity_number) || blank(auth()->user()->institution))
             <a class="portal-nudge" href="{{ route('home', ['tab' => 'profil']) }}" data-spotlight data-reveal><strong>Lengkapi NIK/NIP dan instansi</strong><span>Sekali isi, otomatis di setiap kuesioner <i aria-hidden="true">→</i></span></a>
         @endif

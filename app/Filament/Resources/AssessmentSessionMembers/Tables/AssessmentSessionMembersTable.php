@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\AssessmentSessionMembers\Tables;
 
+use App\Models\AssessmentSessionMember;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -17,6 +18,7 @@ class AssessmentSessionMembersTable
     {
         return $table
             ->defaultSort('created_at', 'desc')
+            ->checkIfRecordIsSelectableUsing(fn (AssessmentSessionMember $record): bool => ! $record->isManagedByMetabase())
             ->columns([
                 TextColumn::make('full_name')
                     ->label('Nama Peserta')

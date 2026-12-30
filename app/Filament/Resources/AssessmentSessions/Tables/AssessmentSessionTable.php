@@ -315,6 +315,7 @@ class AssessmentSessionTable
                     ->label('Verifikasi Kehadiran')
                     ->icon('heroicon-o-user-group')
                     ->color('info')
+                    ->visible(fn (AssessmentSession $record): bool => ! $record->isAttendanceManagedByMetabase())
                     ->modalHeading(fn (AssessmentSession $record): string => 'Verifikasi Kehadiran Peserta · '.$record->name)
                     ->modalDescription('Isi jumlah peserta terdaftar dan jumlah peserta yang hadir menurut Pengawas untuk mengevaluasi rasio partisipasi pengisian kuesioner.')
                     ->modalWidth('lg')
@@ -327,6 +328,7 @@ class AssessmentSessionTable
                     ->schema([
                         TextInput::make('registered_participants')
                             ->label('Jumlah Peserta Terdaftar')
+                            ->disabled(fn (AssessmentSession $record): bool => $record->isManagedByMetabase())
                             ->numeric()
                             ->minValue(0)
                             ->suffix('peserta')
@@ -365,7 +367,7 @@ class AssessmentSessionTable
                     ])
                     ->action(function (AssessmentSession $record, array $data): void {
                         $record->update([
-                            'registered_participants' => isset($data['registered_participants']) && $data['registered_participants'] !== '' ? (int) $data['registered_participants'] : null,
+                            ...(array_key_exists('registered_participants', $data) ? ['registered_participants' => filled($data['registered_participants']) ? (int) $data['registered_participants'] : null] : []),
                             'present_participants' => isset($data['present_participants']) && $data['present_participants'] !== '' ? (int) $data['present_participants'] : null,
                             'is_attendance_matched' => isset($data['is_attendance_matched']) && $data['is_attendance_matched'] !== '' ? (bool) $data['is_attendance_matched'] : null,
                             'attendance_notes' => $data['attendance_notes'] ?? null,

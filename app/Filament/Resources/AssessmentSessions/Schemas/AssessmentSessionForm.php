@@ -9,6 +9,7 @@ use App\Enums\Assessment\TukType;
 use App\Models\AssessmentSession;
 use App\Models\User;
 use App\Support\NonLevelOneClusterCatalog;
+use Carbon\CarbonInterface;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Placeholder;
@@ -41,7 +42,7 @@ class AssessmentSessionForm
                     Section::make('Detail Acara & Jadwal Kalender')
                         ->icon('heroicon-o-calendar-days')
                         ->description(fn (Get $get, ?AssessmentSession $record): string => $record?->isManagedByMetabase()
-                            ? 'Nama, jenis TUK, waktu mulai, lokasi, dan skema mengikuti Metabase. Waktu selesai dan status boleh diubah di sini.'
+                            ? 'Terkunci karena datanya milik PPSDM dan hanya berubah lewat penarikan dari Metabase. Detail lokasi tetap bisa diisi di sini.'
                             : (TukType::isOnline($get('delivery_mode'))
                             ? 'Atur judul pelaksanaan daring, rentang waktu mulai–selesai pada kalender, serta skema ujian.'
                             : 'Atur nama instansi Pelaksana Uji Kompetensi, jadwal mulai–selesai pada kalender, lokasi TUK, dan skema ujian.'))
@@ -78,22 +79,6 @@ class AssessmentSessionForm
                                     ? 'Data lama: hanya diisi Peserta.'
                                     : 'Kuesioner diisi Peserta, Penyelenggara, dan Pengawas.'),
 
-                            Select::make('status')
-                                ->label('Status Warna Kalender')
-                                ->prefixIcon('heroicon-o-swatch')
-                                ->options([
-                                    'open' => '🟢 Dibuka (Berlangsung)',
-                                    'scheduled' => '🟡 Terjadwal (Mendatang)',
-                                    'closed' => '⚪ Ditutup (Selesai)',
-                                    'draft' => '⚪ Draft ( Persiapan)',
-                                    'cancelled' => '🔴 Dibatalkan',
-                                ])
-                                ->native(false)
-                                ->live()
-                                ->default('open')
-                                ->required()
-                                ->helperText('Menentukan warna label acara pada Kalender Dasbor.'),
-
                             DatePicker::make('metadata.assessment_date')
                                 ->label('Tanggal Pelaksanaan')
                                 ->placeholder('Otomatis dari kolom Tanggal Pelaksanaan saat import / pilih tanggal')
@@ -102,6 +87,7 @@ class AssessmentSessionForm
                                 ->displayFormat('d/m/Y')
                                 ->format('Y-m-d')
                                 ->live()
+                                ->hidden(self::isLockedByMetabase(...))
                                 ->helperText('Diambil dari kolom "Tanggal Pelaksanaan" pada hasil import (bukan dari Timestamp).')
                                 ->columnSpanFull(),
 
@@ -121,13 +107,14 @@ class AssessmentSessionForm
                                 ->label('Waktu Selesai Pelaksanaan (Opsional / Nullable)')
                                 ->placeholder('Kosongkan jika hanya memakai Tanggal Pelaksanaan')
                                 ->prefixIcon('heroicon-o-clock')
+                                ->disabled(self::isLockedByMetabase(...))
                                 ->native(false)
                                 ->displayFormat('d/m/Y H:i')
                                 ->seconds(false)
                                 ->nullable()
                                 ->live()
                                 ->after('starts_at')
-                                ->helperText('Jam selesai ujian. Kuesioner tetap bisa diisi sampai '.AssessmentSession::QUESTIONNAIRE_OPEN_DAYS_AFTER_EXAM.' hari setelahnya. Boleh kosong untuk data import.'),
+                                ->helperText('Jam selesai ujian. Batas pengisian kuesioner diatur terpisah di bagian Pengaturan Kuesioner.'),
 
                             TextInput::make('location')
                                 ->label('Lokasi Pelaksanaan / TUK')
@@ -172,12 +159,19 @@ class AssessmentSessionForm
                         ])
                         ->columns(2),
 
+                    Section::make('Pengaturan Kuesioner')
+                        ->icon('heroicon-o-pencil-square')
+                        ->description('Diatur di aplikasi ini dan tidak berubah saat jadwal ditarik ulang dari Metabase.')
+                        ->schema(self::questionnaireFields())
+                        ->columns(2),
+
                     Section::make('Kuota Peserta & Verifikasi Kehadiran')
                         ->icon('heroicon-o-user-group')
                         ->description('Pantau kuota peserta terdaftar, jumlah peserta hadir aktual menurut Pengawas, serta rasio pengisian kuesioner.')
                         ->schema([
                             TextInput::make('registered_participants')
                                 ->label('Jumlah Peserta Terdaftar')
+                                ->disabled(self::isLockedByMetabase(...))
                                 ->placeholder('Contoh: 50')
                                 ->numeric()
                                 ->minValue(0)
@@ -193,6 +187,7 @@ class AssessmentSessionForm
 
                             TextInput::make('present_participants')
                                 ->label('Total Peserta Hadir (Pengawas)')
+                                ->disabled(self::isAttendanceLocked(...))
                                 ->placeholder('Contoh: 48')
                                 ->numeric()
                                 ->minValue(0)
@@ -204,10 +199,11 @@ class AssessmentSessionForm
                                         $set('is_attendance_matched', (int) $registered === (int) $state);
                                     }
                                 })
-                                ->helperText('Jumlah peserta aktual yang hadir.'),
+                                ->helperText(fn (?AssessmentSession $record): string => self::isAttendanceLocked($record) ? 'Mengikuti BAP di PPSDM.' : 'Jumlah peserta aktual yang hadir.'),
 
                             Select::make('is_attendance_matched')
                                 ->label('Kesesuaian Kehadiran')
+                                ->disabled(self::isAttendanceLocked(...))
                                 ->options([
                                     1 => 'Sesuai (Seluruh peserta terdaftar hadir)',
                                     0 => 'Tidak Sesuai (Ada peserta tidak hadir / selisih)',
@@ -276,14 +272,14 @@ class AssessmentSessionForm
                                 ->label('Akun Pengawas yang Bertugas')
                                 ->options(fn (?AssessmentSession $record): array => self::staffOptions('pengawas', $record))
                                 ->multiple()->searchable()->preload()->native(false)
-                                ->helperText('Hanya akun yang ditugaskan yang bisa membuka kuesioner jadwal ini. Namanya otomatis masuk dropdown pengawas.'),
+                                ->helperText('Hanya akun yang ditugaskan yang bisa membuka kuesioner jadwal ini. Namanya otomatis masuk dropdown pengawas. Pengawas dari PPSDM tidak bisa dilepas di sini.'),
 
                             Select::make('pelaksana_ids')
                                 ->label('Akun Penyelenggara yang Bertugas')
                                 ->options(fn (?AssessmentSession $record): array => self::staffOptions('pelaksana', $record))
                                 ->multiple()->searchable()->preload()->native(false)
                                 ->visible(fn (Get $get): bool => $get('delivery_mode') !== 'online')
-                                ->helperText('Hanya akun yang ditugaskan yang bisa membuka kuesioner jadwal ini.'),
+                                ->helperText('Hanya akun yang ditugaskan yang bisa membuka kuesioner jadwal ini. Penyelenggara dari PPSDM tidak bisa dilepas di sini.'),
 
                             Select::make('asesor_ids')
                                 ->label('Akun Asesor yang Bertugas')
@@ -318,6 +314,50 @@ class AssessmentSessionForm
                         'xl' => 4,
                     ]),
             ]);
+    }
+
+    /**
+     * Dipakai formulir Ubah dan tombol Atur Kuesioner di halaman detail.
+     *
+     * @return list<Select|DateTimePicker>
+     */
+    public static function questionnaireFields(): array
+    {
+        return [
+            Select::make('status')
+                ->label('Status Kuesioner')
+                ->prefixIcon('heroicon-o-swatch')
+                ->options([
+                    'open' => '🟢 Dibuka (Berlangsung)',
+                    'scheduled' => '🟡 Terjadwal (Mendatang)',
+                    'closed' => '⚪ Ditutup (Selesai)',
+                    'draft' => '⚪ Draft (Persiapan)',
+                    'cancelled' => '🔴 Dibatalkan',
+                ])
+                ->native(false)
+                ->live()
+                ->default('open')
+                ->required()
+                ->helperText('Hanya status Dibuka yang bisa diisi. Status ini juga menentukan warna acara di Kalender Dasbor.'),
+
+            DateTimePicker::make('questionnaire_deadline_at')
+                ->label('Kuesioner Ditutup')
+                ->placeholder('Otomatis')
+                ->prefixIcon('heroicon-o-clock')
+                ->native(false)
+                ->displayFormat('d/m/Y H:i')
+                ->seconds(false)
+                ->nullable()
+                ->minDate(fn (?AssessmentSession $record): ?CarbonInterface => $record?->starts_at)
+                ->validationMessages(['after_or_equal' => 'Waktu tutup tidak boleh sebelum ujian dimulai.'])
+                ->helperText(fn (?AssessmentSession $record): string => 'Kosongkan untuk memakai batas otomatis, yaitu '.AssessmentSession::QUESTIONNAIRE_OPEN_DAYS_AFTER_EXAM.' hari setelah ujian selesai'
+                    .($record?->automaticQuestionnaireDeadline() !== null ? ' ('.$record->automaticQuestionnaireDeadline()->translatedFormat('d M Y, H:i').')' : '').'; peserta masih bisa mengisi susulan setelahnya. Jika diisi, kuesioner benar-benar ditutup pada waktu itu dan hasil ujian terbuka untuk semua peserta.'),
+        ];
+    }
+
+    private static function isAttendanceLocked(?AssessmentSession $record): bool
+    {
+        return $record?->isAttendanceManagedByMetabase() ?? false;
     }
 
     private static function isLockedByMetabase(?AssessmentSession $record): bool

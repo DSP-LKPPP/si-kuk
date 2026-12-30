@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Integrations\Metabase\Services\MetabaseScheduleSyncService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -42,6 +43,16 @@ class AssessmentSessionMember extends Model
             'exam_score' => 'float',
             'is_exam_result_published' => 'boolean',
         ];
+    }
+
+    /**
+     * Identitas dan hasil ujiannya hanya berubah lewat penarikan dari Metabase. Pengawas yang di BAP hanya
+     * tertulis namanya tetap bisa dikelola di sini, karena akunnya dicocokkan dari nama.
+     */
+    public function isManagedByMetabase(): bool
+    {
+        return $this->external_id !== null
+            && ! str_starts_with($this->external_id, MetabaseScheduleSyncService::UNMATCHED_PROCTOR_PREFIX);
     }
 
     /**

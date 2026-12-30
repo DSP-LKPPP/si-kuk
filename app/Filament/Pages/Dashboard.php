@@ -105,7 +105,7 @@ class Dashboard extends BaseDashboard
         $approvedUsers = User::query()->where('account_status', 'approved')->count();
 
         $calendarSessions = AssessmentSession::query()
-            ->with('questionnaireLevel:id,code,name')
+            ->with(['questionnaireLevel:id,code,name', 'report'])
             ->withCount([
                 'submissions as peserta_submissions_count' => fn (Builder $q) => $q->where('respondent_type', 'peserta'),
                 'submissions as pengawas_submissions_count' => fn (Builder $q) => $q->where('respondent_type', 'pengawas'),

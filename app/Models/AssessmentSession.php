@@ -72,6 +72,7 @@ class AssessmentSession extends Model
         'delivery_mode',
         'starts_at',
         'ends_at',
+        'questionnaire_deadline_at',
         'registered_participants',
         'present_participants',
         'is_attendance_matched',
@@ -105,6 +106,7 @@ class AssessmentSession extends Model
         return [
             'starts_at' => 'datetime',
             'ends_at' => 'datetime',
+            'questionnaire_deadline_at' => 'datetime',
             'registered_participants' => 'integer',
             'present_participants' => 'integer',
             'is_attendance_matched' => 'boolean',
@@ -136,6 +138,14 @@ class AssessmentSession extends Model
     public function isManagedByMetabase(): bool
     {
         return $this->metabaseMapping !== null;
+    }
+
+    /**
+     * Jumlah hadir mengikuti BAP di PPSDM, kecuali sudah pernah diverifikasi di aplikasi ini.
+     */
+    public function isAttendanceManagedByMetabase(): bool
+    {
+        return $this->isManagedByMetabase() && $this->attendance_recorded_by === null && $this->report?->attended !== null;
     }
 
     /**
@@ -316,8 +326,37 @@ class AssessmentSession extends Model
                 $q->whereNull('starts_at')->orWhere('starts_at', '<=', $now);
             })
             ->where(function (Builder $q) use ($now): void {
-                $q->whereNull('ends_at')->orWhere('ends_at', '>=', $now->copy()->subDays(self::QUESTIONNAIRE_OPEN_DAYS_AFTER_EXAM));
+                $q->whereRaw(self::questionnaireClosesAtSql($q).' IS NULL')
+                    ->orWhereRaw(self::questionnaireClosesAtSql($q).' >= ?', [$now->toDateTimeString()]);
             });
+    }
+
+    public function scopeQuestionnaireClosesBefore(Builder $query, CarbonInterface $time): Builder
+    {
+        return $query->whereRaw(self::questionnaireClosesAtSql($query).' <= ?', [$time->toDateTimeString()]);
+    }
+
+    /**
+     * Tenggat terdekat lebih dulu; yang tanpa tenggat di akhir.
+     */
+    public function scopeOrderByQuestionnaireDeadline(Builder $query): Builder
+    {
+        $closesAt = self::questionnaireClosesAtSql($query);
+
+        return $query->orderByRaw("{$closesAt} IS NULL")->orderByRaw($closesAt);
+    }
+
+    /**
+     * Padanan questionnaireClosesAt() untuk query.
+     */
+    private static function questionnaireClosesAtSql(Builder $query): string
+    {
+        $days = self::QUESTIONNAIRE_OPEN_DAYS_AFTER_EXAM;
+        $automatic = $query->getConnection()->getDriverName() === 'sqlite'
+            ? "datetime(assessment_sessions.ends_at, '+{$days} days')"
+            : "DATE_ADD(assessment_sessions.ends_at, INTERVAL {$days} DAY)";
+
+        return "COALESCE(assessment_sessions.questionnaire_deadline_at, {$automatic})";
     }
 
     /**
@@ -375,7 +414,7 @@ class AssessmentSession extends Model
      * @param  Builder<AssessmentSessionMember>  $members
      * @return Builder<AssessmentSessionMember>
      */
-    private static function constrainMembersToUser(Builder $members, User $user): Builder
+    public static function constrainMembersToUser(Builder $members, User $user): Builder
     {
         $email = mb_strtolower(trim((string) $user->email));
         $identityNumber = trim((string) $user->identity_number);
@@ -403,13 +442,18 @@ class AssessmentSession extends Model
     }
 
     /**
-     * Batas pengisian kuesioner; ends_at tetap berarti jam selesai ujian.
+     * Batas pengisian kuesioner: yang diatur admin, atau otomatis dihitung dari jam selesai ujian.
      *
      * @return Attribute<Carbon|null, never>
      */
     protected function questionnaireClosesAt(): Attribute
     {
-        return Attribute::get(fn (): ?Carbon => $this->ends_at?->copy()->addDays(self::QUESTIONNAIRE_OPEN_DAYS_AFTER_EXAM));
+        return Attribute::get(fn (): ?Carbon => $this->questionnaire_deadline_at ?? $this->automaticQuestionnaireDeadline());
+    }
+
+    public function automaticQuestionnaireDeadline(): ?Carbon
+    {
+        return $this->ends_at?->copy()->addDays(self::QUESTIONNAIRE_OPEN_DAYS_AFTER_EXAM);
     }
 
     public function isCurrentlyOpen(?CarbonInterface $now = null): bool
@@ -429,6 +473,21 @@ class AssessmentSession extends Model
         }
 
         return true;
+    }
+
+    /**
+     * Peserta boleh mengisi susulan setelah batas otomatis lewat, karena hasil ujiannya baru terbuka setelah
+     * mengisi dan sering terbit lebih dari seminggu sesudah ujian. Waktu tutup yang diatur admin tetap berlaku.
+     */
+    public function isOpenFor(?string $audience, ?CarbonInterface $now = null): bool
+    {
+        $now ??= now();
+
+        return $this->isCurrentlyOpen($now)
+            || ($audience === RespondentType::PESERTA
+                && $this->status === 'open'
+                && $this->questionnaire_deadline_at === null
+                && ($this->starts_at === null || $now->greaterThanOrEqualTo($this->starts_at)));
     }
 
     public function closedReasonMessage(?CarbonInterface $now = null): string
@@ -456,11 +515,12 @@ class AssessmentSession extends Model
     }
 
     /**
-     * Lokasi rinci yang diisi admin didahulukan karena PPSDM sering hanya mencatat kotanya.
+     * Lokasi rinci yang diisi admin didahulukan karena PPSDM sering hanya mencatat kotanya. Jadwal yang
+     * lokasinya kosong memakai kota ujian dari BAP.
      */
     public function displayLocation(): ?string
     {
-        return $this->location_detail ?: ($this->location ?: null);
+        return $this->location_detail ?: ($this->location ?: ($this->delivery_mode === 'online' ? null : $this->report?->location));
     }
 
     public function tukLabel(): string

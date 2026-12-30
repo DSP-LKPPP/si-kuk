@@ -9,12 +9,16 @@ use App\Models\AssessmentSession;
 use App\Models\AssessmentSessionSlot;
 use App\Models\SurveySubmission;
 use Carbon\CarbonInterface;
+use Filament\Actions\Action;
 use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\RepeatableEntry\TableColumn;
 use Filament\Infolists\Components\TextEntry;
+use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\FontWeight;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Gate;
 
 /**
  * Susunan dan istilahnya mengikuti halaman kegiatan di PPSDM.
@@ -25,6 +29,7 @@ class AssessmentSessionInfolist
     {
         return $schema->columns(1)->components([
             self::activitySection(),
+            self::questionnaireSection(),
             self::slotSection(),
         ]);
     }
@@ -33,6 +38,9 @@ class AssessmentSessionInfolist
     {
         return Section::make('Data Kegiatan')
             ->icon('heroicon-o-clipboard-document-check')
+            ->description(fn (AssessmentSession $record): ?string => $record->isManagedByMetabase()
+                ? 'Data dari PPSDM. Terkunci di sini dan hanya berubah lewat penarikan dari Metabase.'
+                : null)
             ->columns(['default' => 1, 'sm' => 2, 'xl' => 4])
             ->schema([
                 TextEntry::make('name')
@@ -43,22 +51,6 @@ class AssessmentSessionInfolist
                     ->label('Skema Ujian')
                     ->state(fn (AssessmentSession $record): ?string => $record->examSchemeLabel())
                     ->placeholder('—'),
-                TextEntry::make('status')
-                    ->label('Status')
-                    ->badge()
-                    ->formatStateUsing(fn (?string $state): string => match ($state) {
-                        'scheduled' => 'Terjadwal',
-                        'open' => 'Dibuka',
-                        'closed' => 'Ditutup',
-                        'cancelled' => 'Dibatalkan',
-                        default => 'Draft',
-                    })
-                    ->color(fn (?string $state): string => match ($state) {
-                        'open' => 'success',
-                        'scheduled' => 'warning',
-                        'cancelled' => 'danger',
-                        default => 'gray',
-                    }),
                 TextEntry::make('delivery_mode')
                     ->label('Jenis TUK')
                     ->badge()
@@ -78,10 +70,6 @@ class AssessmentSessionInfolist
                     ->label('Waktu Pelaksanaan')
                     ->state(self::scheduleLabel(...))
                     ->placeholder('Belum diatur'),
-                TextEntry::make('questionnaire_closes_at')
-                    ->label('Kuesioner ditutup')
-                    ->dateTime('d M Y, H:i')
-                    ->placeholder('Tanpa batas waktu'),
                 TextEntry::make('attendance')
                     ->label('Peserta terdaftar / hadir')
                     ->state(fn (AssessmentSession $record): string => ($record->registered_participants ?? '—').' / '.($record->present_participants ?? '—'))
@@ -107,6 +95,72 @@ class AssessmentSessionInfolist
                     ->label('Catatan kehadiran')
                     ->visible(fn (AssessmentSession $record): bool => filled($record->attendance_notes))
                     ->columnSpanFull(),
+            ]);
+    }
+
+    /**
+     * Satu-satunya bagian yang datanya milik aplikasi ini, jadi dapat diubah langsung dari halaman detail.
+     */
+    private static function questionnaireSection(): Section
+    {
+        return Section::make('Kuesioner')
+            ->key('kuesioner')
+            ->icon('heroicon-o-pencil-square')
+            ->description('Diatur di aplikasi ini dan tidak berubah saat jadwal ditarik ulang.')
+            ->columns(['default' => 1, 'sm' => 3])
+            ->headerActions([
+                Action::make('manage_questionnaire')
+                    ->label('Atur Kuesioner')
+                    ->icon('heroicon-o-pencil-square')
+                    ->authorize(fn (AssessmentSession $record): bool => Gate::allows('update', $record))
+                    ->modalHeading('Atur Kuesioner')
+                    ->modalDescription('Berlaku untuk peserta, pengawas, dan penyelenggara pada kegiatan ini.')
+                    ->modalSubmitActionLabel('Simpan')
+                    ->modalWidth('lg')
+                    ->fillForm(fn (AssessmentSession $record): array => [
+                        'status' => $record->status,
+                        'questionnaire_deadline_at' => $record->questionnaire_deadline_at,
+                    ])
+                    ->schema(AssessmentSessionForm::questionnaireFields())
+                    ->action(function (AssessmentSession $record, array $data): void {
+                        $record->update(Arr::only($data, ['status', 'questionnaire_deadline_at']));
+
+                        Notification::make()->success()->title('Pengaturan kuesioner disimpan')->send();
+                    }),
+            ])
+            ->schema([
+                TextEntry::make('status')
+                    ->label('Status kuesioner')
+                    ->badge()
+                    ->state(fn (AssessmentSession $record): ?string => $record->status === 'open' && $record->questionnaire_closes_at?->isPast() ? 'expired' : $record->status)
+                    ->formatStateUsing(fn (?string $state): string => match ($state) {
+                        'scheduled' => 'Terjadwal',
+                        'open' => 'Dibuka',
+                        'closed' => 'Ditutup',
+                        'expired' => 'Masa pengisian berakhir',
+                        'cancelled' => 'Dibatalkan',
+                        default => 'Draft',
+                    })
+                    ->color(fn (?string $state): string => match ($state) {
+                        'open' => 'success',
+                        'scheduled' => 'warning',
+                        'cancelled' => 'danger',
+                        default => 'gray',
+                    }),
+                TextEntry::make('starts_at')
+                    ->label('Mulai bisa diisi')
+                    ->dateTime('d M Y, H:i')
+                    ->helperText('Mengikuti waktu mulai ujian.')
+                    ->placeholder('Sejak status Dibuka'),
+                TextEntry::make('questionnaire_closes_at')
+                    ->label('Kuesioner ditutup')
+                    ->dateTime('d M Y, H:i')
+                    ->helperText(fn (AssessmentSession $record): ?string => match (true) {
+                        $record->questionnaire_deadline_at !== null => 'Diatur admin.',
+                        $record->ends_at !== null => 'Otomatis, '.AssessmentSession::QUESTIONNAIRE_OPEN_DAYS_AFTER_EXAM.' hari setelah ujian selesai. Peserta yang belum mengisi tetap bisa mengisi susulan.',
+                        default => null,
+                    })
+                    ->placeholder('Tanpa batas waktu'),
             ]);
     }
 

@@ -34,7 +34,7 @@ use Throwable;
 /**
  * Menyimpan satu jadwal ujian Metabase beserta pesertanya ke Data Pelaksana Ujian. Jadwal dengan
  * id_kegiatan yang sama menjadi sesi-sesi di dalam satu kegiatan. Menyimpan ulang jadwal yang sama memperbarui data lama. Metabase menentukan nama, waktu, lokasi, jenis TUK, dan
- * skema; status, kehadiran, serta perpanjangan waktu selesai tetap dikelola di aplikasi ini.
+ * skema; status, kehadiran, serta tenggat kuesioner tetap dikelola di aplikasi ini.
  */
 class MetabaseScheduleSyncService
 {
@@ -43,7 +43,7 @@ class MetabaseScheduleSyncService
     private const CANCELED = 'CANCELED';
 
     /** Awalan ID bagi pengawas yang namanya tertulis di BAP tetapi akunnya tidak ditemukan. */
-    private const UNMATCHED_PROCTOR_PREFIX = 'bap:';
+    public const UNMATCHED_PROCTOR_PREFIX = 'bap:';
 
     private const PROCTOR_COLUMNS = ['pengawas_penugasan', 'pengawas_bap'];
 
@@ -487,11 +487,10 @@ class MetabaseScheduleSyncService
         $isNew = ! $session->exists;
         $slot = $mapping->slot;
         $accounts = ['created' => 0, 'missing' => 0];
-        $previousEnd = $isNew ? null : ($session->slots()->where('is_cancelled', false)->max('ends_at') ?? $mapping->payload['selesai'] ?? null);
 
         if ($participants === null) {
             $slot?->update(['is_cancelled' => true]);
-            $this->applySlots($session, $schedule, $previousEnd);
+            $this->applySlots($session, $schedule);
         } else {
             $session->fill($this->sessionAttributes($schedule, $mapping, $session))->save();
             $slot ??= new AssessmentSessionSlot;
@@ -504,7 +503,7 @@ class MetabaseScheduleSyncService
                 'capacity' => is_numeric($schedule['kuota'] ?? null) ? max(0, (int) $schedule['kuota']) : null,
                 'is_cancelled' => false,
             ])->save();
-            $this->applySlots($session, $schedule, $previousEnd);
+            $this->applySlots($session, $schedule);
             $previousAttendance = self::reportedAttendance($session);
             $this->storeReport($session, $schedule);
             $accounts = $this->syncMembers($provider, $session, RoleName::Peserta, $participants, $slot);
@@ -542,7 +541,7 @@ class MetabaseScheduleSyncService
      *
      * @param  array<string, scalar|null>  $schedule
      */
-    private function applySlots(AssessmentSession $session, array $schedule, ?string $previousEnd): void
+    private function applySlots(AssessmentSession $session, array $schedule): void
     {
         $slots = $session->slots()->get();
         $activeSlots = $slots->where('is_cancelled', false);
@@ -553,16 +552,11 @@ class MetabaseScheduleSyncService
             return;
         }
 
-        $end = $activeSlots->max('ends_at');
         $attributes = [
             'starts_at' => $activeSlots->min('starts_at'),
+            'ends_at' => $activeSlots->max('ends_at'),
             'registered_participants' => $activeSlots->whereNotNull('registered_participants')->isEmpty() ? null : $activeSlots->sum('registered_participants'),
         ];
-
-        // Waktu selesai yang diperpanjang admin bertahan selama jadwal di Metabase tidak berubah.
-        if ($previousEnd === null || ! $end?->equalTo(Carbon::parse($previousEnd))) {
-            $attributes['ends_at'] = $end;
-        }
 
         // Kehadiran di Metabase tercatat per kegiatan, jadi baru sebanding setelah semua sesinya tersimpan.
         if ($session->present_participants === null && $slots->count() >= (int) ($schedule['jumlah_sesi'] ?? 1) && filled($schedule['hadir_per_kegiatan'] ?? null)) {

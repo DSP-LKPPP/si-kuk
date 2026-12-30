@@ -67,6 +67,18 @@ test('the questionnaire stays open for seven days after the exam', function (str
     'after seven days' => ['2026-12-26 11:00:01', false],
 ]);
 
+test('a deadline set by the admin replaces the automatic one', function (string $deadline, string $time, bool $isOpen): void {
+    $session = windowSession('level_1', ['questionnaire_deadline_at' => $deadline]);
+    $this->travelTo($time);
+
+    expect($session->isCurrentlyOpen())->toBe($isOpen)
+        ->and(AssessmentSession::query()->openAndWithinSchedule()->exists())->toBe($isOpen);
+})->with([
+    'extended' => ['2027-01-10 16:30:00', '2027-01-10 16:30:00', true],
+    'extended but over' => ['2027-01-10 16:30:00', '2027-01-10 16:30:01', false],
+    'shortened' => ['2026-12-20 16:30:00', '2026-12-20 16:30:01', false],
+]);
+
 test('the portal shows the questionnaire deadline instead of the end of the exam', function (): void {
     $pengawas = windowRespondent('pengawas');
     windowSession('level_1')->assignStaff('pengawas', [$pengawas->id]);

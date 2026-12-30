@@ -6,6 +6,7 @@ namespace App\Filament\Resources\AssessmentSessions\Pages;
 
 use App\Filament\Resources\AssessmentSessions\AssessmentSessionResource;
 use App\Models\AssessmentSession;
+use App\Models\AssessmentSessionMember;
 use App\Support\RespondentType;
 use Filament\Actions\ViewAction;
 use Filament\Resources\Pages\EditRecord;
@@ -67,7 +68,7 @@ class EditAssessmentSession extends EditRecord
 
     /**
      * Hanya petugas yang tampil saat formulir dibuka yang dapat dilepas, sehingga petugas yang
-     * ditambahkan dari tab lain selama formulir terbuka tetap aman.
+     * ditambahkan dari tab lain selama formulir terbuka tetap aman. Petugas dari PPSDM tidak dilepas.
      *
      * @param  array<int, int|string>  $selectedIds
      */
@@ -77,7 +78,9 @@ class EditAssessmentSession extends EditRecord
         $removedIds = array_diff($this->loadedStaffIds[$role] ?? [], $selectedIds);
 
         if ($removedIds !== []) {
-            $session->sessionMembers()->where('role', $role)->whereIn('user_id', $removedIds)->delete();
+            $session->sessionMembers()->where('role', $role)->whereIn('user_id', $removedIds)->get()
+                ->reject(fn (AssessmentSessionMember $member): bool => $member->isManagedByMetabase())
+                ->each->delete();
         }
 
         $session->assignStaff($role, $selectedIds, auth()->id());

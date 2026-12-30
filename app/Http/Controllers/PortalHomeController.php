@@ -11,6 +11,7 @@ use App\Models\SurveyQuestion;
 use App\Models\SurveySubmission;
 use App\Models\User;
 use App\Services\AccountLinkingService;
+use App\Services\ParticipantExamService;
 use App\Services\SurveySubmissionService;
 use App\Support\NonLevelOneClusterCatalog;
 use App\Support\RespondentType;
@@ -25,7 +26,7 @@ use Illuminate\View\View;
 
 class PortalHomeController extends Controller
 {
-    public function index(Request $request): View|RedirectResponse
+    public function index(Request $request, ParticipantExamService $participantExams): View|RedirectResponse
     {
         if (! Auth::check()) {
             return view('welcome');
@@ -52,6 +53,14 @@ class PortalHomeController extends Controller
             $allowedTabs[] = 'audit';
         }
 
+        $userRoles = $user->getRoleNames()->all();
+        $respondentTypes = array_values(array_intersect(RespondentType::values(), $userRoles));
+        $respondentTypes = $respondentTypes ?: ['peserta'];
+        $canViewExams = in_array(RespondentType::PESERTA, $respondentTypes, true);
+        if ($canViewExams) {
+            $allowedTabs[] = 'ujian';
+        }
+
         $tab = $request->query('tab', 'beranda');
         if (! in_array($tab, $allowedTabs, true)) {
             $tab = 'beranda';
@@ -60,18 +69,15 @@ class PortalHomeController extends Controller
         // Sinkronkan otomatis riwayat kuesioner lama & penugasan program saat pengguna masuk ke portal
         AccountLinkingService::linkUserToLegacyData($user);
 
-        $userRoles = $user->getRoleNames()->all();
-        $respondentTypes = array_values(array_intersect(RespondentType::values(), $userRoles));
-        $respondentTypes = $respondentTypes ?: ['peserta'];
         $now = now();
 
         $programQuery = AssessmentSession::query()->openAndWithinSchedule($now)
             ->where(fn (Builder $query) => $this->constrainToAllowedAudiences($query, $user, $respondentTypes));
         $activeProgramCount = $programQuery->count();
-        $programs = $programQuery->with(['questionnaireType', 'questionnaireLevel'])->limit(4)->get();
+        $programs = $programQuery->with(['questionnaireType', 'questionnaireLevel', 'report'])->limit(4)->get();
 
         $historyQuery = SurveySubmission::query()
-            ->with(['assessmentSession.questionnaireType', 'assessmentSession.questionnaireLevel', 'formVersion.form'])
+            ->with(['assessmentSession.questionnaireType', 'assessmentSession.questionnaireLevel', 'assessmentSession.report', 'formVersion.form'])
             ->where('user_id', $user->id)
             ->whereIn('status', ['submitted', 'completed'])
             ->latest('submitted_at');
@@ -102,16 +108,15 @@ class PortalHomeController extends Controller
             ->all();
 
         $surveyQuery = AssessmentSession::query()
-            ->with(['questionnaireType', 'questionnaireLevel'])
+            ->with(['questionnaireType', 'questionnaireLevel', 'report'])
             ->openAndWithinSchedule($now)
             ->where(fn (Builder $query) => $this->constrainToAllowedAudiences($query, $user, $respondentTypes))
             ->when($completedProgramIds, fn ($query) => $query->whereNotIn('id', $completedProgramIds))
-            ->orderByRaw('ends_at IS NULL')
-            ->orderBy('ends_at')
+            ->orderByQuestionnaireDeadline()
             ->latest('starts_at')
             ->latest('id');
         $availableCount = $surveyQuery->count();
-        $endingSoonCount = (clone $surveyQuery)->where('ends_at', '<=', $now->copy()->addDays(3 - AssessmentSession::QUESTIONNAIRE_OPEN_DAYS_AFTER_EXAM))->count();
+        $endingSoonCount = (clone $surveyQuery)->questionnaireClosesBefore($now->copy()->addDays(3))->count();
         $surveys = $tab === 'survei'
             ? $surveyQuery->paginate(12)->withQueryString()
             : $surveyQuery->limit(30)->get();
@@ -121,6 +126,8 @@ class PortalHomeController extends Controller
             default => [],
         };
         $monthlyActivity = $tab === 'riwayat' ? $this->monthlyActivity($history, $now) : [];
+
+        $exams = $canViewExams && in_array($tab, ['beranda', 'survei', 'ujian'], true) ? $participantExams->for($user) : collect();
 
         $greeting = match (true) {
             (int) $now->format('G') < 11 => 'Selamat pagi',
@@ -153,6 +160,8 @@ class PortalHomeController extends Controller
             'avatarUrl',
             'googleAccount',
             'respondentTypes',
+            'canViewExams',
+            'exams',
         ));
     }
 
@@ -164,13 +173,13 @@ class PortalHomeController extends Controller
         $user = $request->user();
         abort_unless($user && $user->account_status === 'approved', 403);
 
-        if (! $assessmentSession->isCurrentlyOpen()) {
+        $audience = $this->resolveUserAudienceForSession($user, $assessmentSession, (string) $request->query('role', ''));
+        if (! $assessmentSession->isOpenFor($audience)) {
             return redirect()
                 ->route('home', ['tab' => 'survei'])
                 ->withErrors(['survey' => $assessmentSession->closedReasonMessage()]);
         }
 
-        $audience = $this->resolveUserAudienceForSession($user, $assessmentSession, (string) $request->query('role', ''));
         if (! $audience) {
             return redirect()
                 ->route('home', ['tab' => 'survei'])
@@ -209,17 +218,18 @@ class PortalHomeController extends Controller
         Request $request,
         AssessmentSession $assessmentSession,
         SurveySubmissionService $submissionService,
+        ParticipantExamService $participantExams,
     ): RedirectResponse {
         $user = $request->user();
         abort_unless($user && $user->account_status === 'approved', 403);
 
-        if (! $assessmentSession->isCurrentlyOpen()) {
+        $audience = $this->resolveUserAudienceForSession($user, $assessmentSession, (string) $request->query('role', $request->input('audience', '')));
+        if (! $assessmentSession->isOpenFor($audience)) {
             return redirect()
                 ->route('home', ['tab' => 'survei'])
                 ->withErrors(['survey' => $assessmentSession->closedReasonMessage()]);
         }
 
-        $audience = $this->resolveUserAudienceForSession($user, $assessmentSession, (string) $request->query('role', $request->input('audience', '')));
         if (! $audience) {
             return redirect()
                 ->route('home', ['tab' => 'survei'])
@@ -251,9 +261,11 @@ class PortalHomeController extends Controller
             $link,
         );
 
+        $hasResult = $audience === RespondentType::PESERTA && $participantExams->hasAvailableResult($user, $assessmentSession);
+
         return redirect()
-            ->route('home', ['tab' => 'riwayat'])
-            ->with('status', "Terima kasih! Jawaban kuesioner Anda untuk \"{$assessmentSession->name}\" berhasil disimpan.");
+            ->route('home', ['tab' => $hasResult ? 'ujian' : 'riwayat'])
+            ->with('status', "Terima kasih! Jawaban kuesioner Anda untuk \"{$assessmentSession->name}\" berhasil disimpan.".($hasResult ? ' Hasil ujian Anda sudah bisa dilihat.' : ''));
     }
 
     /**

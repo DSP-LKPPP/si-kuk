@@ -387,7 +387,10 @@ abstract class SessionRespondentRelationManager extends RelationManager
                 Action::make('edit_member')
                     ->label('Ubah data')
                     ->icon('heroicon-o-pencil-square')
-                    ->schema([
+                    ->modalDescription(fn (array $record): ?string => $record['is_managed_by_metabase'] ? 'Identitasnya dari PPSDM, jadi hanya status kehadiran yang bisa diubah di sini.' : null)
+                    ->schema(fn (array $record): array => $record['is_managed_by_metabase'] ? [
+                        TextInput::make('attendance_status')->label('Status Kehadiran')->maxLength(30),
+                    ] : [
                         TextInput::make('full_name')->label('Nama Lengkap')->required()->maxLength(255),
                         TextInput::make('identity_number')
                             ->label('NIK / NIP')
@@ -428,7 +431,7 @@ abstract class SessionRespondentRelationManager extends RelationManager
                     ->icon('heroicon-o-trash')
                     ->color('danger')
                     ->requiresConfirmation()
-                    ->visible(fn (array $record): bool => $this->canManageMember($record, 'delete'))
+                    ->visible(fn (array $record): bool => ! $record['is_managed_by_metabase'] && $this->canManageMember($record, 'delete'))
                     ->action(function (array $record): void {
                         $member = $this->memberForRecord($record);
                         Gate::authorize('delete', $member);

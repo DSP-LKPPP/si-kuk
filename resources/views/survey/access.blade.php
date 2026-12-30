@@ -14,6 +14,8 @@
     $submitAction = $submitUrl ?? (isset($link) && $link ? url()->current() : route('portal.program.submit', $program));
 
     $lockedEmail = $user?->email ?? '';
+    $lockedIdentity = \App\Support\RespondentIdentity::lockedFor($user, $audience);
+    $isAttendanceLocked = $program->isAttendanceManagedByMetabase();
     $lockedDate = $program->starts_at?->toDateString() ?? now()->toDateString();
     $lockedDateFormatted = ($program->starts_at ?? now())->translatedFormat('d F Y');
     $lockedExecutionLabel = $program->name;
@@ -108,26 +110,19 @@
             font-size:11.5px;font-weight:700;text-decoration:none;cursor:pointer;transition:all .15s;
         }
         .btn-topbar:hover{border-color:#b7c8e4;background:var(--canvas)}
-        .btn-menu-mobile{display:none}
+        .btn-menu-progress{color:var(--brand);font-weight:800}
 
         /* Shell 1 Layar Penuh */
         .shell{
-            flex:1;min-height:0;width:100%;max-width:1360px;margin-inline:auto;
+            flex:1;min-height:0;width:100%;max-width:860px;margin-inline:auto;
             display:flex;flex-direction:column;gap:10px;padding:10px 12px;
         }
         .card{background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
 
-        /* Rail Kiri */
-        .rail{
-            display:flex;flex-direction:column;gap:10px;min-height:0;
-        }
-        .program-card,.progress-card,.steps-title{display:none}
-
         /* Hirarki Kartu Info Program */
         .program-card{
             padding:14px;position:relative;overflow:hidden;flex:none;
-            background:linear-gradient(180deg, #ffffff 0%, #f9fbff 100%);
-            border:1px solid #dbeafe;box-shadow:0 12px 28px -8px rgba(21,94,239,.08);
+            background:var(--paper);box-shadow:0 12px 28px -8px rgba(21,94,239,.08);
         }
         .program-card::before{
             content:"";position:absolute;inset:0 0 auto 0;height:4px;
@@ -142,7 +137,7 @@
         .pill.green{background:var(--green-soft);color:var(--green);border-color:#bbf7d0}
         .pill.amber{background:var(--amber-soft);color:var(--amber);border-color:#fde68a}
         .program-card h1{
-            font-size:16px;font-weight:850;letter-spacing:-.02em;line-height:1.25;margin-bottom:4px;color:#0b1d3a;
+            font-size:16px;font-weight:850;letter-spacing:-.02em;line-height:1.25;margin-bottom:4px;color:var(--ink);
         }
         .program-card .hero-desc{
             color:var(--muted);font-size:11.5px;line-height:1.4;margin-bottom:6px;
@@ -150,7 +145,7 @@
 
         /* Modern Metadata Grid with SVG Icons */
         .meta-mini{
-            display:grid;gap:6px;margin-top:8px;padding-top:10px;border-top:1px dashed #cbd5e1;
+            display:grid;gap:6px;margin-top:8px;padding-top:10px;border-top:1px dashed var(--line);
             font-size:11px;color:var(--muted);
         }
         .meta-item{
@@ -160,10 +155,10 @@
             width:14px;height:14px;color:#64748b;flex:none;stroke-width:2;
         }
         .meta-item span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-        .meta-item b{color:#1e293b;font-weight:700}
+        .meta-item b{color:var(--ink);font-weight:700}
 
         /* Progress Card */
-        .progress-card{padding:10px 14px;align-items:center;gap:12px;flex:none}
+        .progress-card{display:flex;padding:10px 14px;align-items:center;gap:12px;flex:none}
         @property --p{syntax:'<number>';inherits:false;initial-value:0}
         .ring{
             --p:0;width:44px;height:44px;border-radius:50%;flex:none;display:grid;place-items:center;
@@ -176,14 +171,10 @@
         .progress-copy strong{display:block;font-size:12.5px;line-height:1.2}
         .progress-copy span{font-size:11px;color:var(--muted)}
 
-        /* Stepper di Rail Kiri */
-        .steps-card{padding:8px;min-height:0;flex:1;display:flex;flex-direction:column;overflow:hidden}
-        .step-list{
-            list-style:none;padding:0;display:flex;flex-direction:column;gap:3px;overflow-x:hidden;overflow-y:auto;
-            scroll-behavior:smooth;scrollbar-width:thin;position:relative;min-height:0;flex:1;
-        }
-        .step-list::-webkit-scrollbar{width:4px}
-        .step-list::-webkit-scrollbar-thumb{background:#d0dbea;border-radius:4px}
+        /* Daftar bagian dan soal di laci */
+        .steps-card{padding:8px;flex:none}
+        .steps-title{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);padding:4px 8px 6px}
+        .step-list{list-style:none;padding:0;display:flex;flex-direction:column;gap:3px}
         .step-group{flex:none;position:relative}
         .step-group[hidden],.step-item[hidden]{display:none}
         .step-head{
@@ -198,7 +189,7 @@
             color:var(--muted);transition:all .3s cubic-bezier(.2,.8,.2,1);
         }
         .step-head-text{display:block;min-width:0;flex:1}
-        .step-head-text strong{display:block;font-size:12px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .step-head-text strong{display:block;font-size:12.5px;line-height:1.3}
         .step-head-text small{display:block;font-size:10.5px;color:var(--muted)}
 
         /* Aturan Warna Stepper: Kalau belum selesai default saja, kalau sudah selesai barulah hijau */
@@ -222,12 +213,11 @@
         }
         .step-item:hover{background:var(--canvas);color:var(--ink)}
         .step-item .dot{width:6px;height:6px;border-radius:50%;background:var(--line);flex:none;transition:all .2s}
-        .step-item span.txt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .step-item span.txt{min-width:0;line-height:1.35}
         .step-item.is-answered .dot{background:var(--green)}
         .step-item.is-current{color:var(--brand);font-weight:750;background:var(--brand-soft);transform:translateX(2px)}
         .step-item.is-current .dot{background:var(--brand);box-shadow:0 0 0 3px rgba(21,94,239,.18)}
 
-        /* Stage Kanan */
         .stage{min-height:0;flex:1;display:flex;flex-direction:column;gap:8px}
         .stage-notes{display:grid;gap:6px;max-height:16vh;overflow-y:auto;flex:none}
         .stage-notes:not(:has(*)){display:none}
@@ -260,12 +250,19 @@
         }
         .section-head h2{font-size:18px;letter-spacing:-.02em;line-height:1.35}
         .section-head p{font-size:12px;color:var(--muted);margin-top:3px}
+        .section-head p a{color:inherit;font-weight:700;text-decoration:underline;text-underline-offset:2px}
+
+        .form-intro{font-size:13px;line-height:1.6;color:var(--ink);margin:6px 0 10px}
+        .section-guide{font-size:12.5px;color:var(--muted)}
+        .section-guide summary{cursor:pointer;font-weight:700;width:fit-content}
+        .section-guide > div{margin-top:4px;line-height:1.6}
 
         .form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
         .field{display:grid;gap:5px;min-width:0}
         .field.full{grid-column:1 / -1}
         .field-label{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12.5px;font-weight:750;color:var(--ink)}
-        .lock-tag{display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:700;color:var(--muted);background:var(--canvas);border:1px solid var(--line);padding:1px 6px;border-radius:999px;white-space:nowrap}
+        .lock-tag{display:inline-flex;font-size:0;color:var(--muted)}
+        .lock-tag svg{width:12px;height:12px}
         .req{color:var(--danger);margin-left:2px}
         .field-help{font-size:12px;color:var(--muted)}
         .input,.select,.textarea{
@@ -281,7 +278,7 @@
 
         /* Single Question Focus Block (1 Pertanyaan 1 Jawaban) */
         .single-question-wrap{
-            display:grid;gap:18px;max-width:720px;
+            display:grid;gap:18px;
         }
         .question-title{display:flex;gap:12px;align-items:flex-start;font-size:16px;font-weight:750;line-height:1.45}
         .q-num{
@@ -341,7 +338,7 @@
         .pager{flex:none;padding:10px 16px;display:grid;gap:8px;background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
         .pager-top{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11.5px;color:var(--muted);font-weight:650;min-width:0}
         .pager-top > span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-        .pager-top b{color:var(--ink)}
+        .pager-top b{color:var(--ink);white-space:nowrap}
         .bar{height:5px;border-radius:99px;background:var(--line);overflow:hidden}
         .bar > i{display:block;height:100%;width:0;border-radius:inherit;background:linear-gradient(90deg,#155eef,#06b6d4);transition:width .45s cubic-bezier(.2,.8,.2,1)}
         .pager-row{display:flex;align-items:center;gap:8px;min-width:0}
@@ -365,17 +362,16 @@
         .nav-btn.primary{background:var(--brand);border-color:var(--brand);color:#fff;box-shadow:0 6px 14px rgba(21,94,239,.24)}
         .nav-btn.primary:hover:not(:disabled){background:var(--brand-dark)}
         .nav-btn.success{background:var(--green);border-color:var(--green);color:#fff;box-shadow:0 6px 14px rgba(8,116,67,.22)}
-        .kbd-hint{display:none}
 
-        /* Mobile Drawer / Sheet untuk Navigasi Bagian & Info Program */
+        /* Laci daftar soal dan info pelaksanaan */
         .drawer-backdrop{
             position:fixed;inset:0;background:rgba(15,23,42,.45);backdrop-filter:blur(4px);
-            z-index:90;opacity:0;pointer-events:none;transition:opacity .25s ease;
+            z-index:90;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .25s ease,visibility .25s;
         }
-        .drawer-backdrop.is-open{opacity:1;pointer-events:auto}
+        .drawer-backdrop.is-open{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .25s ease}
 
         .drawer-panel{
-            position:fixed;top:0;right:0;bottom:0;width:min(340px,86vw);background:var(--paper);
+            position:fixed;top:0;right:0;bottom:0;width:min(400px,88vw);background:var(--paper);
             z-index:95;box-shadow:-12px 0 35px rgba(15,23,42,.15);display:flex;flex-direction:column;
             transform:translateX(100%);transition:transform .3s cubic-bezier(.2,.8,.2,1);padding:16px;gap:12px;
         }
@@ -389,7 +385,7 @@
             display:grid;place-items:center;color:var(--muted);cursor:pointer;
         }
         .drawer-body{
-            flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:12px;
+            flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;display:flex;flex-direction:column;gap:12px;
         }
 
         /* ===== ONBOARDING WELCOME OVERLAY (3 DETIK / INTERAKTIF) ===== */
@@ -543,32 +539,21 @@
             color:#94a3b8;
         }
 
-        /* Desktop Layout (Kiri-Kanan 1 Layar Penuh) */
+        /* Desktop: satu kolom lega di tengah, tanpa kartu di sekeliling soal */
         @media(min-width:1024px){
-            .shell{
-                flex-direction:row;padding:12px 20px;gap:18px;align-items:stretch;
-            }
-            .rail{
-                width:310px;flex:none;height:100%;min-height:0;display:flex;
-            }
-            .program-card{display:block}
-            .progress-card{display:flex}
-            .steps-card{padding:8px}
-            .steps-title{display:block;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);padding:4px 8px 6px}
-            .step-list{
-                flex-direction:column;gap:3px;overflow-x:hidden;overflow-y:auto;min-height:0;
-            }
-            .step-head{width:100%;border:0;border-radius:9px;padding:6px 8px}
-            .step-head:hover{background:var(--canvas)}
-            .step-head-text{display:block}
-            .step-head-text small{display:block}
-            .step-head-text strong{max-width:none}
-            .step-group.is-active .step-head{padding-right:8px}
-            .kbd-hint{display:inline}
+            .shell{padding:12px 20px 20px}
+            .page{background:transparent;border:0;box-shadow:none;border-radius:0;padding:clamp(24px,7vh,72px) 24px 24px;gap:28px}
+            .page[data-kind="identity"]{padding-block:14px 8px;gap:16px}
+            .page[data-kind="question"] .section-head{border-bottom:0;padding-bottom:0;margin-bottom:0}
+            .single-question-wrap{gap:24px}
+            .question-title{font-size:20px;letter-spacing:-.01em;gap:14px}
+            .choice-list{gap:10px}
+            .choice-item{padding:15px 18px;font-size:15px}
+            .pager{padding:14px 24px 0;background:transparent;border:0;border-radius:0;box-shadow:none;gap:12px}
+            .nav-btn{min-height:42px}
         }
         @media(max-width:1023px){
-            .rail{display:none} /* Sembunyikan rail desktop di mobile, pindah ke Drawer / Hamburger */
-            .btn-menu-mobile{display:inline-flex}
+            .btn-menu-label{display:none}
             .shell{padding:8px 10px;gap:8px}
             .stage{flex:1;min-height:0}
             .page{padding:18px 16px;border-radius:14px}
@@ -639,7 +624,7 @@
                 </div>
                 <div class="welcome-meta-cell">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-                    <span>Batas: <b>{{ $program->questionnaire_closes_at?->translatedFormat('d M Y, H:i') ?: '29 Nov 2026, 23:59' }}</b></span>
+                    <span>Batas: <b>{{ $program->questionnaire_closes_at?->isPast() ? 'Pengisian susulan' : ($program->questionnaire_closes_at?->translatedFormat('d M Y, H:i') ?: 'Selama status Open') }}</b></span>
                 </div>
                 <div class="welcome-meta-cell">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
@@ -698,14 +683,14 @@
             <span class="brand-mark">LKPP</span>
             <span class="brand-copy">
                 <strong>Kuesioner Uji Kompetensi</strong>
-                <span>Portal Pengisian Terintegrasi</span>
+                <span>{{ $program->name }}</span>
             </span>
         </a>
         <div class="topbar-actions">
-            {{-- Tombol Hamburger Menu khusus Mobile untuk melihat Info & Progress Program --}}
-            <button type="button" class="btn-topbar btn-menu-mobile" id="btnToggleDrawer" aria-label="Buka menu progress">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/></svg>
-                <span id="mobileProgressLabel" style="font-weight:800;color:var(--brand)">0%</span>
+            <button type="button" class="btn-topbar" id="btnToggleDrawer" aria-label="Daftar soal & info" aria-haspopup="dialog" aria-expanded="false" aria-controls="drawerPanel">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/></svg>
+                <span class="btn-menu-label">Daftar soal & info</span>
+                <b class="btn-menu-progress" id="menuProgressLabel">0%</b>
             </button>
             <a href="{{ $portalUrl }}" class="btn-topbar">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
@@ -716,66 +701,8 @@
 </header>
 
 <main class="shell">
-    {{-- KOLOM KIRI: INFO PROGRAM, PROGRESS, STEP ACCORDION --}}
-    <aside class="rail" aria-label="Navigasi kuesioner">
-        <section class="card program-card">
-            <div class="pill-row">
-                <span class="pill">
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-                    {{ $audienceLabel }}
-                </span>
-                <span class="pill green">
-                    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
-                    OPEN
-                </span>
-                <span class="pill amber">
-                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>
-                    {{ $program->tukLabel() }}
-                </span>
-            </div>
-            <h1>{{ $program->name }}</h1>
-            <p class="hero-desc">
-                {{ $form?->name ?: 'Kuesioner Evaluasi Uji Kompetensi' }}
-                @if($program->examSchemeLabel())
-                    · {{ $program->examSchemeLabel() }}
-                @endif
-            </p>
-            <div class="meta-mini">
-                <div class="meta-item">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></svg>
-                    <span><b>{{ $lockedLocation }}</b></span>
-                </div>
-                <div class="meta-item">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-                    <span>Batas: <b>{{ $program->questionnaire_closes_at?->translatedFormat('d M Y, H:i') ?: 'Selama status Open' }}</b></span>
-                </div>
-                <div class="meta-item">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-                    <span><b>{{ $lockedEmail ?: 'Terautentikasi' }}</b></span>
-                </div>
-            </div>
-        </section>
-
-        <section class="card progress-card">
-            <div class="ring" id="progressRing" data-label="0%"></div>
-            <div class="progress-copy">
-                <strong id="progressTitle">Mulai mengisi</strong>
-                <span id="progressSub">0 dari 0 pertanyaan terjawab</span>
-            </div>
-        </section>
-
-        <nav class="card steps-card">
-            <div class="steps-title">Langkah Bagian</div>
-            <ol class="step-list" id="stepList"></ol>
-        </nav>
-    </aside>
-
-    {{-- KOLOM KANAN: 1 PERTANYAAN 1 JAWABAN PER LAYER & PAGER BAWAH --}}
     <section class="stage">
         <div class="stage-notes">
-            @if(filled($form?->description))
-                <div class="card" style="padding:8px 12px;font-size:11.5px;color:var(--muted)">{!! $form->description !!}</div>
-            @endif
             @if($errors->any())
                 <div class="alert-error" role="alert">
                     <strong>Mohon periksa kembali isian Anda:</strong>
@@ -798,7 +725,15 @@
                     <div class="section-head">
                         <span class="section-step">Bagian 1 · Atribut Melekat</span>
                         <h2>Identitas & Informasi Pelaksanaan</h2>
-                        <p>Data pelaksanaan, tanggal, lokasi, dan email terkunci otomatis sesuai akun Anda.</p>
+                        @if(filled($form?->description))
+                            <div class="form-intro">{!! $form->description !!}</div>
+                        @endif
+                        @if($lockedIdentity !== [])
+                            <p>Data pelaksanaan dan identitas Anda terisi otomatis dari database LKPP. Cukup periksa, lalu lanjutkan.</p>
+                            <p>Ada data diri yang tidak sesuai? Ubah email, NIK, nama lengkap, tipe pegawai, tempat lahir, tanggal lahir, atau nomor handphone di <a href="{{ config('services.lkpp.profile_url') }}" target="_blank" rel="noopener">Profil Katalog Layanan LKPP</a>. Perubahannya tampil di sini setelah data disinkronkan.</p>
+                        @else
+                            <p>Data pelaksanaan, tanggal, lokasi, dan email terkunci otomatis sesuai akun Anda.</p>
+                        @endif
                     </div>
 
                     <div class="form-grid">
@@ -850,33 +785,51 @@
                             <input type="hidden" name="location" value="{{ $lockedLocation }}">
                         </div>
 
-                        <div class="field">
-                            <label class="field-label" for="respondent_name">
-                                <span>Nama Lengkap <span class="req">*</span></span>
-                            </label>
-                            <input class="input" id="respondent_name" name="respondent_name" value="{{ old('respondent_name', $user?->name) }}" required>
-                        </div>
+                        @isset($lockedIdentity['respondent_name'])
+                            <x-survey.locked-field name="respondent_name" label="Nama Lengkap" :value="$lockedIdentity['respondent_name']" />
+                        @else
+                            <div class="field">
+                                <label class="field-label" for="respondent_name">
+                                    <span>Nama Lengkap <span class="req">*</span></span>
+                                </label>
+                                <input class="input" id="respondent_name" name="respondent_name" value="{{ old('respondent_name', $user?->name) }}" required>
+                            </div>
+                        @endisset
 
                         @if($audience === 'peserta')
-                            <div class="field">
-                                <label class="field-label" for="identity_number"><span>NIK / NIP</span></label>
-                                <input class="input" id="identity_number" name="identity_number" value="{{ old('identity_number', $user?->identity_number) }}" placeholder="Masukkan NIK atau NIP Anda">
-                            </div>
+                            @isset($lockedIdentity['identity_number'])
+                                <x-survey.locked-field name="identity_number" label="NIK / NIP" :value="$lockedIdentity['identity_number']" />
+                            @else
+                                <div class="field">
+                                    <label class="field-label" for="identity_number"><span>NIK / NIP</span></label>
+                                    <input class="input" id="identity_number" name="identity_number" value="{{ old('identity_number', $user?->identity_number) }}" placeholder="Masukkan NIK atau NIP Anda">
+                                </div>
+                            @endisset
 
-                            <div class="field">
-                                <label class="field-label" for="institution"><span>Asal Instansi <span class="req">*</span></span></label>
-                                <input class="input" id="institution" name="institution" value="{{ old('institution', $user?->institution) }}" placeholder="Contoh: Kementerian / Pemerintah Daerah / Instansi" required>
-                            </div>
+                            @isset($lockedIdentity['institution'])
+                                <x-survey.locked-field name="institution" label="Asal Instansi" :value="$lockedIdentity['institution']" />
+                            @else
+                                <div class="field">
+                                    <label class="field-label" for="institution"><span>Asal Instansi <span class="req">*</span></span></label>
+                                    <input class="input" id="institution" name="institution" value="{{ old('institution', $user?->institution) }}" placeholder="Contoh: Kementerian / Pemerintah Daerah / Instansi" required>
+                                </div>
+                            @endisset
 
                             <div class="field">
                                 <label class="field-label" for="main_proctor_name">
-                                    <span>{{ $program->isOnline() ? 'Pengawas Ujian / BreakoutRoom' : 'Nama Pengawas Ujian' }} @if($proctorOptions !== [])<span class="req">*</span>@endif</span>
+                                    <span>{{ $program->isOnline() ? 'Pengawas Ujian / BreakoutRoom' : 'Nama Pengawas Ujian' }} @if(count($proctorOptions) > 1)<span class="req">*</span>@endif</span>
+                                    @if(count($proctorOptions) === 1)
+                                        <span class="lock-tag">
+                                            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                                            Terkunci
+                                        </span>
+                                    @endif
                                 </label>
-                                @if($proctorOptions !== [])
+                                @if(count($proctorOptions) === 1)
+                                    <input class="input locked" id="main_proctor_name" name="main_proctor_name" value="{{ $proctorOptions[0] }}" readonly tabindex="-1">
+                                @elseif($proctorOptions !== [])
                                     <select class="select" id="main_proctor_name" name="main_proctor_name" required>
-                                        @if(count($proctorOptions) > 1)
-                                            <option value="">— Pilih pengawas ujian —</option>
-                                        @endif
+                                        <option value="">— Pilih pengawas ujian —</option>
                                         @foreach($proctorOptions as $proctorName)
                                             <option value="{{ $proctorName }}" @selected($defaultProctor === $proctorName)>{{ $proctorName }}</option>
                                         @endforeach
@@ -888,65 +841,93 @@
                                 @endif
                             </div>
 
-                            <div class="field">
-                                <label class="field-label" for="age_group"><span>Kelompok Usia</span></label>
-                                <select class="select" id="age_group" name="age_group">
-                                    <option value="">— Pilih kelompok usia —</option>
-                                    @foreach(['< 20 Tahun', '21 - 30 Tahun', '31 - 40 Tahun', '41 - 50 Tahun', '> 50 Tahun'] as $ageOpt)
-                                        <option value="{{ $ageOpt }}" @selected(old('age_group', $user?->ageGroup()) === $ageOpt)>{{ $ageOpt }}</option>
-                                    @endforeach
-                                </select>
-                            </div>
+                            @isset($lockedIdentity['age_group'])
+                                <x-survey.locked-field name="age_group" label="Kelompok Usia" :value="$lockedIdentity['age_group']" />
+                            @else
+                                <div class="field">
+                                    <label class="field-label" for="age_group"><span>Kelompok Usia</span></label>
+                                    <select class="select" id="age_group" name="age_group">
+                                        <option value="">— Pilih kelompok usia —</option>
+                                        @foreach(['< 20 Tahun', '21 - 30 Tahun', '31 - 40 Tahun', '41 - 50 Tahun', '> 50 Tahun'] as $ageOpt)
+                                            <option value="{{ $ageOpt }}" @selected(old('age_group', $user?->ageGroup()) === $ageOpt)>{{ $ageOpt }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                            @endisset
 
-                            <div class="field">
-                                <label class="field-label" for="occupation"><span>Pekerjaan</span></label>
-                                <select class="select" id="occupation" name="occupation">
-                                    <option value="">— Pilih pekerjaan —</option>
-                                    @foreach(['PNS', 'PPPK', 'TNI / Polri', 'Pegawai BUMN / BUMD', 'Swasta / Lainnya'] as $jobOpt)
-                                        <option value="{{ $jobOpt }}" @selected(old('occupation') === $jobOpt)>{{ $jobOpt }}</option>
-                                    @endforeach
-                                </select>
-                            </div>
+                            @isset($lockedIdentity['occupation'])
+                                <x-survey.locked-field name="occupation" label="Pekerjaan" :value="$lockedIdentity['occupation']" />
+                            @else
+                                <div class="field">
+                                    <label class="field-label" for="occupation"><span>Pekerjaan</span></label>
+                                    <select class="select" id="occupation" name="occupation">
+                                        <option value="">— Pilih pekerjaan —</option>
+                                        @foreach(['PNS', 'PPPK', 'TNI / Polri', 'Pegawai BUMN / BUMD', 'Swasta / Lainnya'] as $jobOpt)
+                                            <option value="{{ $jobOpt }}" @selected(old('occupation') === $jobOpt)>{{ $jobOpt }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                            @endisset
 
-                            <div class="field full">
-                                <label class="field-label" for="education"><span>Pendidikan Terakhir</span></label>
-                                <select class="select" id="education" name="education">
-                                    <option value="">— Pilih pendidikan terakhir —</option>
-                                    @foreach(['SMA / Sederajat', 'D1 / D2 / D3', 'D4 / S1', 'S2', 'S3'] as $eduOpt)
-                                        <option value="{{ $eduOpt }}" @selected(old('education') === $eduOpt)>{{ $eduOpt }}</option>
-                                    @endforeach
-                                </select>
-                            </div>
+                            @isset($lockedIdentity['education'])
+                                <x-survey.locked-field class="full" name="education" label="Pendidikan Terakhir" :value="$lockedIdentity['education']" />
+                            @else
+                                <div class="field full">
+                                    <label class="field-label" for="education"><span>Pendidikan Terakhir</span></label>
+                                    <select class="select" id="education" name="education">
+                                        <option value="">— Pilih pendidikan terakhir —</option>
+                                        @foreach(['SMA / Sederajat', 'D1 / D2 / D3', 'D4 / S1', 'S2', 'S3'] as $eduOpt)
+                                            <option value="{{ $eduOpt }}" @selected(old('education') === $eduOpt)>{{ $eduOpt }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                            @endisset
                         @elseif($audience === 'pengawas')
-                            <div class="field">
-                                <label class="field-label" for="identity_number"><span>NIP / Nomor Identitas</span></label>
-                                <input class="input" id="identity_number" name="identity_number" value="{{ old('identity_number', $user?->identity_number) }}" placeholder="Masukkan NIP Anda">
-                            </div>
+                            @isset($lockedIdentity['identity_number'])
+                                <x-survey.locked-field name="identity_number" label="NIP / Nomor Identitas" :value="$lockedIdentity['identity_number']" />
+                            @else
+                                <div class="field">
+                                    <label class="field-label" for="identity_number"><span>NIP / Nomor Identitas</span></label>
+                                    <input class="input" id="identity_number" name="identity_number" value="{{ old('identity_number', $user?->identity_number) }}" placeholder="Masukkan NIP Anda">
+                                </div>
+                            @endisset
 
-                            <div class="field full">
-                                <label class="field-label" for="institution"><span>Asal Instansi / Unit Kerja</span></label>
-                                <input class="input" id="institution" name="institution" value="{{ old('institution', $user?->institution ?: 'LKPP') }}">
-                            </div>
+                            @isset($lockedIdentity['institution'])
+                                <x-survey.locked-field class="full" name="institution" label="Asal Instansi / Unit Kerja" :value="$lockedIdentity['institution']" />
+                            @else
+                                <div class="field full">
+                                    <label class="field-label" for="institution"><span>Asal Instansi / Unit Kerja</span></label>
+                                    <input class="input" id="institution" name="institution" value="{{ old('institution', $user?->institution ?: 'LKPP') }}">
+                                </div>
+                            @endisset
 
                             <div class="field full">
                                 <div class="attendance-box">
                                     <div>
                                         <strong style="font-size:13px;display:block">Verifikasi Kehadiran Peserta (Cross-Check Evaluasi)</strong>
                                         <span style="font-size:11px;color:var(--muted)">
-                                            Peserta Terdaftar: <strong>{{ $program->registered_participants !== null ? $program->registered_participants.' Peserta' : 'Belum ditentukan' }}</strong>
+                                            Peserta Terdaftar: <strong>{{ $program->registered_participants !== null ? $program->registered_participants.' Peserta' : 'Belum ditentukan' }}</strong>@if($isAttendanceLocked) · jumlah hadir mengikuti BAP di PPSDM @endif
                                         </span>
                                     </div>
                                     <div class="form-grid">
                                         <div class="field">
                                             <label class="field-label" for="present_participants"><span>Jumlah Total Peserta yang Hadir</span></label>
-                                            <input class="input" id="present_participants" type="number" min="0" name="present_participants" value="{{ old('present_participants', $program->present_participants ?? $program->registered_participants) }}" placeholder="Masukkan jumlah hadir aktual">
+                                            @if($isAttendanceLocked)
+                                                <input class="input locked" id="present_participants" value="{{ $program->present_participants }}" readonly tabindex="-1">
+                                            @else
+                                                <input class="input" id="present_participants" type="number" min="0" name="present_participants" value="{{ old('present_participants', $program->present_participants ?? $program->registered_participants) }}" placeholder="Masukkan jumlah hadir aktual">
+                                            @endif
                                         </div>
                                         <div class="field">
                                             <label class="field-label" for="is_attendance_matched"><span>Apakah Hadir Sesuai Daftar Hadir?</span></label>
-                                            <select class="select" id="is_attendance_matched" name="is_attendance_matched">
-                                                <option value="1" @selected((string) old('is_attendance_matched', '1') === '1')>Ya, Sesuai</option>
-                                                <option value="0" @selected((string) old('is_attendance_matched') === '0')>Tidak (Ada Selisih)</option>
-                                            </select>
+                                            @if($isAttendanceLocked)
+                                                <input class="input locked" id="is_attendance_matched" value="{{ $program->is_attendance_matched ? 'Ya, Sesuai' : 'Tidak (Ada Selisih)' }}" readonly tabindex="-1">
+                                            @else
+                                                <select class="select" id="is_attendance_matched" name="is_attendance_matched">
+                                                    <option value="1" @selected((string) old('is_attendance_matched', '1') === '1')>Ya, Sesuai</option>
+                                                    <option value="0" @selected((string) old('is_attendance_matched') === '0')>Tidak (Ada Selisih)</option>
+                                                </select>
+                                            @endif
                                         </div>
                                         <div class="field full">
                                             <label class="field-label" for="attendance_notes"><span>Catatan Kehadiran (Opsional)</span></label>
@@ -963,13 +944,19 @@
 
                             <div class="field">
                                 <label class="field-label" for="main_proctor_name">
-                                    <span>Nama Pengawas Ujian @if($proctorOptions !== [])<span class="req">*</span>@endif</span>
+                                    <span>Nama Pengawas Ujian @if(count($proctorOptions) > 1)<span class="req">*</span>@endif</span>
+                                    @if(count($proctorOptions) === 1)
+                                        <span class="lock-tag">
+                                            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                                            Terkunci
+                                        </span>
+                                    @endif
                                 </label>
-                                @if($proctorOptions !== [])
+                                @if(count($proctorOptions) === 1)
+                                    <input class="input locked" id="main_proctor_name" name="main_proctor_name" value="{{ $proctorOptions[0] }}" readonly tabindex="-1">
+                                @elseif($proctorOptions !== [])
                                     <select class="select" id="main_proctor_name" name="main_proctor_name" required>
-                                        @if(count($proctorOptions) > 1)
-                                            <option value="">— Pilih pengawas ujian —</option>
-                                        @endif
+                                        <option value="">— Pilih pengawas ujian —</option>
                                         @foreach($proctorOptions as $proctorName)
                                             <option value="{{ $proctorName }}" @selected($defaultProctor === $proctorName)>{{ $proctorName }}</option>
                                         @endforeach
@@ -986,10 +973,14 @@
                                 <input class="input" id="facilitator_name" name="facilitator_name" value="{{ old('facilitator_name') }}" placeholder="Isi jika didahului pelatihan (opsional)">
                             </div>
                         @else
-                            <div class="field">
-                                <label class="field-label" for="institution"><span>Asal Instansi / Unit Kerja</span></label>
-                                <input class="input" id="institution" name="institution" value="{{ old('institution', $user?->institution) }}">
-                            </div>
+                            @isset($lockedIdentity['institution'])
+                                <x-survey.locked-field name="institution" label="Asal Instansi / Unit Kerja" :value="$lockedIdentity['institution']" />
+                            @else
+                                <div class="field">
+                                    <label class="field-label" for="institution"><span>Asal Instansi / Unit Kerja</span></label>
+                                    <input class="input" id="institution" name="institution" value="{{ old('institution', $user?->institution) }}">
+                                </div>
+                            @endisset
                         @endif
                     </div>
                 </section>
@@ -1033,9 +1024,12 @@
 
                             <div class="section-head">
                                 <span class="section-step">Bagian {{ $sectionIndex + 2 }} · {{ $sectionTitle }}</span>
-                                <h2>Pertanyaan {{ $currentQNo }}</h2>
                                 @if(filled($section->description))
-                                    <p>{!! $section->description !!}</p>
+                                    {{-- Petunjuk tampil penuh di soal pertama, lalu cukup bisa dibuka agar soal tetap jadi fokus. --}}
+                                    <details class="section-guide" @if($qInSec === 0) open @endif>
+                                        <summary>Petunjuk bagian ini</summary>
+                                        <div>{!! $section->description !!}</div>
+                                    </details>
                                 @endif
                             </div>
 
@@ -1227,18 +1221,18 @@
             {{-- PAGER DI BAWAH (NAVIGASI NEXT, PREV, & INDIKATOR BAGIAN CENTANG) --}}
             <div class="pager" id="pager">
                 <div class="pager-top">
-                    <span>Pertanyaan <b id="pageNow">1</b> dari <b id="pageTotal">1</b> · <span id="pageGroup"></span></span>
-                    <span class="kbd-hint">Gunakan tombol Enter atau ← → untuk berpindah</span>
+                    <b id="pageNow"></b>
+                    <span id="pageTotal"></span>
                 </div>
                 <div class="bar"><i id="pageBar"></i></div>
                 <div class="pager-row">
-                    <button type="button" class="nav-btn" id="prevBtn" aria-label="Sebelumnya">
+                    <button type="button" class="nav-btn" id="prevBtn" aria-label="Sebelumnya" title="Tombol ←">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m15 18-6-6 6-6"/></svg>
                         <span class="lbl">Sebelumnya</span>
                     </button>
                     {{-- Pagination Per Bagian (Jika bagian selesai -> berubah jadi centang ✓) --}}
                     <div class="nums" id="pageNums" role="tablist" aria-label="Navigasi bagian"></div>
-                    <button type="button" class="nav-btn primary" id="nextBtn">
+                    <button type="button" class="nav-btn primary" id="nextBtn" title="Tombol → atau Enter">
                         <span class="lbl">Berikutnya</span>
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m9 18 6-6-6-6"/></svg>
                     </button>
@@ -1248,17 +1242,17 @@
     </section>
 </main>
 
-{{-- DRAWER MODAL KHUSUS MOBILE UNTUK MENAMPILKAN DETAIL PROGRAM & STEP LIST --}}
-<div class="drawer-backdrop" id="drawerBackdrop" aria-hidden="true">
-    <div class="drawer-panel" role="dialog" aria-modal="true" aria-label="Menu Progres dan Info Ujian">
+{{-- LACI: INFO PELAKSANAAN, PROGRES, DAN DAFTAR SOAL; TERTUTUP SECARA BAWAAN DI SEMUA LAYAR --}}
+<div class="drawer-backdrop" id="drawerBackdrop" inert>
+    <div class="drawer-panel" id="drawerPanel" role="dialog" aria-modal="true" aria-labelledby="drawerTitle">
         <div class="drawer-header">
-            <h3>Navigasi & Progres Kuesioner</h3>
+            <h3 id="drawerTitle">Daftar soal & info</h3>
             <button type="button" class="btn-drawer-close" id="btnDrawerClose" aria-label="Tutup menu">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
             </button>
         </div>
         <div class="drawer-body">
-            <section class="card program-card" style="display:block">
+            <section class="card program-card">
                 <div class="pill-row">
                     <span class="pill">
                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
@@ -1268,7 +1262,12 @@
                     <span class="pill amber">{{ $program->tukLabel() }}</span>
                 </div>
                 <h1>{{ $program->name }}</h1>
-                <p class="hero-desc">{{ $form?->name ?: 'Kuesioner Evaluasi Uji Kompetensi' }}</p>
+                <p class="hero-desc">
+                    {{ $form?->name ?: 'Kuesioner Evaluasi Uji Kompetensi' }}
+                    @if($program->examSchemeLabel())
+                        · {{ $program->examSchemeLabel() }}
+                    @endif
+                </p>
                 <div class="meta-mini">
                     <div class="meta-item">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></svg>
@@ -1276,7 +1275,7 @@
                     </div>
                     <div class="meta-item">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-                        <span>Batas: <b>{{ $program->questionnaire_closes_at?->translatedFormat('d M Y, H:i') ?: 'Selama status Open' }}</b></span>
+                        <span>Batas: <b>{{ $program->questionnaire_closes_at?->isPast() ? 'Pengisian susulan' : ($program->questionnaire_closes_at?->translatedFormat('d M Y, H:i') ?: 'Selama status Open') }}</b></span>
                     </div>
                     <div class="meta-item">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
@@ -1285,7 +1284,7 @@
                 </div>
             </section>
 
-            <section class="card progress-card" style="display:flex">
+            <section class="card progress-card">
                 <div class="ring" id="drawerProgressRing" data-label="0%"></div>
                 <div class="progress-copy">
                     <strong id="drawerProgressTitle">Mulai mengisi</strong>
@@ -1293,8 +1292,8 @@
                 </div>
             </section>
 
-            <nav class="card steps-card" style="display:flex">
-                <div class="steps-title" style="display:block">Langkah Bagian</div>
+            <nav class="card steps-card" aria-label="Daftar bagian dan soal">
+                <div class="steps-title">Langkah Bagian</div>
                 <ol class="step-list" id="drawerStepList"></ol>
             </nav>
         </div>
@@ -1365,32 +1364,49 @@
         issueRadios.forEach((radio) => radio.addEventListener('change', syncIssueVisibility));
         syncIssueVisibility();
 
-        /* Drawer Mobile Toggle */
+        /* Laci daftar soal dan info */
         const drawerBackdrop = document.getElementById('drawerBackdrop');
         const btnToggleDrawer = document.getElementById('btnToggleDrawer');
         const btnDrawerClose = document.getElementById('btnDrawerClose');
         const drawerStepList = document.getElementById('drawerStepList');
-        const mobileProgressLabel = document.getElementById('mobileProgressLabel');
+        const menuProgressLabel = document.getElementById('menuProgressLabel');
 
+        const isDrawerOpen = () => drawerBackdrop.classList.contains('is-open');
+        const setDrawerOpen = (open) => {
+            drawerBackdrop.classList.toggle('is-open', open);
+            drawerBackdrop.inert = !open;
+            btnToggleDrawer.setAttribute('aria-expanded', String(open));
+        };
         const openDrawer = () => {
-            drawerBackdrop.classList.add('is-open');
-            drawerBackdrop.setAttribute('aria-hidden', 'false');
+            setDrawerOpen(true);
+            btnDrawerClose.focus({ preventScroll: true });
+            const activeGroup = drawerStepList.querySelector('.step-group.is-active');
+            if (activeGroup) smoothCenter(drawerBackdrop.querySelector('.drawer-body'), activeGroup, false);
         };
         const closeDrawer = () => {
-            drawerBackdrop.classList.remove('is-open');
-            drawerBackdrop.setAttribute('aria-hidden', 'true');
+            setDrawerOpen(false);
+            btnToggleDrawer.focus({ preventScroll: true });
         };
 
-        btnToggleDrawer?.addEventListener('click', openDrawer);
-        btnDrawerClose?.addEventListener('click', closeDrawer);
-        drawerBackdrop?.addEventListener('click', (e) => {
+        btnToggleDrawer.addEventListener('click', openDrawer);
+        btnDrawerClose.addEventListener('click', closeDrawer);
+        drawerBackdrop.addEventListener('click', (e) => {
             if (e.target === drawerBackdrop) closeDrawer();
+        });
+        /* Fokus keyboard tetap di dalam laci selama terbuka. */
+        drawerBackdrop.addEventListener('keydown', (e) => {
+            if (e.key !== 'Tab') return;
+            const buttons = [...drawerBackdrop.querySelectorAll('button')].filter((el) => el.offsetParent !== null);
+            const edge = e.shiftKey ? buttons[0] : buttons.at(-1);
+            if (document.activeElement === edge) {
+                e.preventDefault();
+                (e.shiftKey ? buttons.at(-1) : buttons[0]).focus();
+            }
         });
 
         /* ===== WIZARD CONTROLLER: 1 PERTANYAAN 1 HALAMAN ===== */
         const form = document.getElementById('surveyForm');
         const pages = [...document.querySelectorAll('[data-page]')];
-        const stepList = document.getElementById('stepList');
         const numsWrap = document.getElementById('pageNums');
         const prevBtn = document.getElementById('prevBtn');
         const nextBtn = document.getElementById('nextBtn');
@@ -1462,7 +1478,7 @@
         });
 
         /* Render Step Groups di Kolom Kiri & Drawer Mobile */
-        const buildStepGroups = (container, isMobileDrawer = false) => {
+        const buildStepGroups = (container) => {
             if (!container) return;
             container.innerHTML = '';
             groups.forEach((group, gIndex) => {
@@ -1486,11 +1502,11 @@
                     const targetFirstPage = visiblePagesOf(group)[0];
                     if (targetFirstPage <= current) {
                         go(targetFirstPage);
-                        if (isMobileDrawer) closeDrawer();
+                        closeDrawer();
                     } else {
                         if (validateCurrent()) {
                             go(targetFirstPage);
-                            if (isMobileDrawer) closeDrawer();
+                            closeDrawer();
                         }
                     }
                 });
@@ -1508,7 +1524,7 @@
                         btn.addEventListener('click', () => {
                             if (pIdx <= current || validateCurrent()) {
                                 go(pIdx);
-                                if (isMobileDrawer) closeDrawer();
+                                closeDrawer();
                             }
                         });
                         itemsWrap.appendChild(btn);
@@ -1520,8 +1536,7 @@
             });
         };
 
-        buildStepGroups(stepList, false);
-        buildStepGroups(drawerStepList, true);
+        buildStepGroups(drawerStepList);
 
         let activeRenderedGroupKey = null;
 
@@ -1574,28 +1589,12 @@
 
             const percent = totalQuestions > 0 ? Math.round((answeredQuestions / totalQuestions) * 100) : (isPageAnswered(pages[0]) ? 100 : 0);
 
-            // Progress Desktop & Mobile Drawer
-            const rings = [document.getElementById('progressRing'), document.getElementById('drawerProgressRing')];
-            rings.forEach(ring => {
-                if (!ring) return;
-                ring.style.setProperty('--p', percent);
-                ring.dataset.label = percent + '%';
-            });
-
-            const subTexts = [document.getElementById('progressSub'), document.getElementById('drawerProgressSub')];
-            subTexts.forEach(el => {
-                if (el) el.textContent = `${answeredQuestions} dari ${totalQuestions} pertanyaan terjawab`;
-            });
-
-            const titles = [document.getElementById('progressTitle'), document.getElementById('drawerProgressTitle')];
-            const titleMsg = percent === 100 ? 'Siap dikirim 🎉' : (percent === 0 ? 'Mulai mengisi' : 'Sedang mengisi…');
-            titles.forEach(el => {
-                if (el) el.textContent = titleMsg;
-            });
-
-            if (mobileProgressLabel) {
-                mobileProgressLabel.textContent = `${percent}%`;
-            }
+            const ring = document.getElementById('drawerProgressRing');
+            ring.style.setProperty('--p', percent);
+            ring.dataset.label = percent + '%';
+            document.getElementById('drawerProgressSub').textContent = `${answeredQuestions} dari ${totalQuestions} pertanyaan terjawab`;
+            document.getElementById('drawerProgressTitle').textContent = percent === 100 ? 'Siap dikirim 🎉' : (percent === 0 ? 'Mulai mengisi' : 'Sedang mengisi…');
+            menuProgressLabel.textContent = `${percent}%`;
 
             const activePage = pages[current];
             const activeGroupKey = activePage.dataset.groupKey;
@@ -1605,10 +1604,9 @@
             const questionIdxInGroup = currentGroupPages.indexOf(current) + 1;
 
             document.getElementById('pageNow').textContent = activePage.dataset.kind === 'question'
-                ? `${questionIdxInGroup} dari ${currentGroupPages.length} (${activePage.dataset.number ? 'No. ' + activePage.dataset.number : ''})`
-                : `${questionIdxInGroup} dari ${currentGroupPages.length}`;
-            document.getElementById('pageTotal').textContent = `Bagian ${currentGroupIndex + 1} / ${visibleGroups().length}`;
-            document.getElementById('pageGroup').textContent = activePage.dataset.groupTitle;
+                ? `Soal ${questionIdxInGroup} dari ${currentGroupPages.length}`
+                : activePage.dataset.groupTitle;
+            document.getElementById('pageTotal').textContent = `Bagian ${currentGroupIndex + 1} dari ${visibleGroups().length}`;
             document.getElementById('pageBar').style.width = (((current + 1) / pages.length) * 100) + '%';
 
             // Pastikan tombol pager menampilkan HANYA soal-soal di bagian aktif saat ini
@@ -1637,34 +1635,31 @@
                 }
             });
 
-            // Update status Stepper (Desktop & Drawer)
-            [stepList, drawerStepList].forEach(container => {
-                if (!container) return;
-                container.querySelectorAll('.step-group').forEach((li) => {
-                    const gKey = li.dataset.groupKey;
-                    const group = groups.find(g => g.key === gKey);
-                    li.hidden = visiblePagesOf(group).length === 0;
-                    const isActive = group.pages.includes(current);
-                    const isGroupFullyAnswered = group.pages.every(pIdx => isPageAnswered(pages[pIdx]));
+            // Update status daftar soal di laci
+            drawerStepList.querySelectorAll('.step-group').forEach((li) => {
+                const gKey = li.dataset.groupKey;
+                const group = groups.find(g => g.key === gKey);
+                li.hidden = visiblePagesOf(group).length === 0;
+                const isActive = group.pages.includes(current);
+                const isGroupFullyAnswered = group.pages.every(pIdx => isPageAnswered(pages[pIdx]));
 
-                    li.classList.toggle('is-active', isActive);
-                    li.classList.toggle('is-done', isGroupFullyAnswered);
+                li.classList.toggle('is-active', isActive);
+                li.classList.toggle('is-done', isGroupFullyAnswered);
 
-                    const badge = li.querySelector('.step-badge');
-                    if (isGroupFullyAnswered) {
-                        badge.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>`;
-                    } else {
-                        const gIdx = visibleGroups().indexOf(group);
-                        badge.textContent = gIdx + 1;
-                    }
+                const badge = li.querySelector('.step-badge');
+                if (isGroupFullyAnswered) {
+                    badge.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>`;
+                } else {
+                    const gIdx = visibleGroups().indexOf(group);
+                    badge.textContent = gIdx + 1;
+                }
 
-                    const items = li.querySelectorAll('.step-item');
-                    items.forEach((item) => {
-                        const pIdx = Number(item.dataset.pageIndex);
-                        item.hidden = isHidden(pages[pIdx]);
-                        item.classList.toggle('is-current', pIdx === current);
-                        item.classList.toggle('is-answered', isPageAnswered(pages[pIdx]));
-                    });
+                const items = li.querySelectorAll('.step-item');
+                items.forEach((item) => {
+                    const pIdx = Number(item.dataset.pageIndex);
+                    item.hidden = isHidden(pages[pIdx]);
+                    item.classList.toggle('is-current', pIdx === current);
+                    item.classList.toggle('is-answered', isPageAnswered(pages[pIdx]));
                 });
             });
 
@@ -1677,10 +1672,8 @@
                 : '<span class="lbl">Berikutnya</span> <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m9 18 6-6-6-6"/></svg>';
         };
 
-        const scrollRail = () => {
+        const centerActiveNumber = () => {
             setTimeout(() => {
-                const activeGroup = stepList?.querySelector('.step-group.is-active');
-                if (activeGroup) smoothCenter(stepList, activeGroup, false);
                 const activeNum = numsWrap.querySelector('.num.is-current');
                 if (activeNum) smoothCenter(numsWrap, activeNum, true);
             }, 180);
@@ -1698,7 +1691,7 @@
             page.classList.add('is-active', direction);
             page.addEventListener('animationend', () => page.classList.remove(direction), { once: true });
             refresh();
-            scrollRail();
+            centerActiveNumber();
         }
 
         /* Validasi & Error Responsif */
@@ -1831,6 +1824,10 @@
             }
         });
         document.addEventListener('keydown', (event) => {
+            if (isDrawerOpen()) {
+                if (event.key === 'Escape') closeDrawer();
+                return;
+            }
             if (event.target.matches('input[type=text],input[type=number],input[type=email],input[type=date],input[type=time],textarea,select')) {
                 return;
             }
@@ -1861,7 +1858,7 @@
             const badIndex = pages.findIndex((p) => firstInvalid(p) !== null);
             if (badIndex > 0) go(badIndex);
         }
-        scrollRail();
+        centerActiveNumber();
     })();
 </script>
 </body>

@@ -1,0 +1,126 @@
+/* Halaman Ujian: satu kartu per ujian dengan jadwal dan hasilnya. */
+
+.exam-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 430px), 1fr));
+    gap: 18px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.exam-item {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: 24px;
+    border: 1px solid var(--line);
+    border-radius: 24px;
+    background: var(--paper);
+}
+
+.exam-item-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+}
+
+.exam-chip {
+    padding: 4px 11px;
+    border-radius: 999px;
+    background: var(--brand-soft);
+    color: var(--brand);
+    font-size: 12px;
+}
+
+.exam-chip.is-ready {
+    background: var(--green-soft);
+    color: var(--green);
+}
+
+.exam-chip.is-waiting-result {
+    background: var(--amber-soft);
+    color: var(--amber);
+}
+
+.exam-chip.is-failed {
+    background: var(--urgent-soft);
+    color: var(--urgent);
+}
+
+.exam-chip.is-muted {
+    background: var(--canvas);
+    color: var(--muted);
+}
+
+.exam-item h2 {
+    margin: 18px 0 16px;
+    font-size: 20px;
+    line-height: 1.32;
+    letter-spacing: -.035em;
+    overflow-wrap: anywhere;
+}
+
+.exam-facts,
+.exam-result {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 22px;
+    margin: 0 0 20px;
+}
+
+.exam-item dt {
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.exam-item dd {
+    margin: 2px 0 0;
+    font-weight: 650;
+    overflow-wrap: anywhere;
+}
+
+.exam-result,
+.exam-locked {
+    margin: auto 0 0;
+    padding: 18px;
+    border-radius: 16px;
+    background: var(--canvas);
+}
+
+.exam-result > div:first-child dd,
+.exam-result > div:nth-child(2) dd {
+    font-size: 20px;
+    letter-spacing: -.02em;
+}
+
+.exam-result > div:nth-child(3) {
+    grid-column: 1 / -1;
+}
+
+.exam-locked p {
+    margin: 0;
+}
+
+.exam-locked .landing-btn {
+    gap: 12px;
+    margin-top: 14px;
+}
+
+@media (max-width: 640px) {
+    .exam-list {
+        gap: 14px;
+    }
+
+    .exam-item {
+        padding: 19px;
+        border-radius: 21px;
+    }
+
+    .exam-facts {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 11px;
+    }
+}

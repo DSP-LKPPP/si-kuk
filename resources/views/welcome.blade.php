@@ -120,6 +120,9 @@
         ['key' => 'riwayat', 'label' => 'Riwayat', 'path' => 'M3 12a9 9 0 1 0 2.64-6.36L3 8m0-5v5h5m4-1v5l3 2'],
         ['key' => 'bantuan', 'label' => 'Bantuan', 'path' => 'M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3m.1 4h.01M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0z'],
     ];
+    if ($isLoggedIn && ($canViewExams ?? false)) {
+        array_splice($navItems, 2, 0, [['key' => 'ujian', 'label' => 'Ujian', 'path' => 'M12 14a5 5 0 1 0 0-10 5 5 0 0 0 0 10Zm-3-.9L8 21l4-2 4 2-1-7.9']]);
+    }
     if ($isLoggedIn && ($canViewTemplateActivityLogs ?? false)) {
         $navItems[] = ['key' => 'audit', 'label' => 'Perubahan', 'path' => 'M12 8v4l3 2m6-2a9 9 0 1 1-18 0 9 9 0 0 1 18 0z'];
     }
@@ -354,9 +357,11 @@
         @if(session('status'))<x-portal.flash>{{ session('status') }}</x-portal.flash>@endif
         @if($errors->any())<x-portal.flash tone="error">{{ $errors->first() }}</x-portal.flash>@endif
         @if($activeTab === 'beranda')
-            <x-portal.home :surveys="$surveys" :recent-submissions="$recentSubmissions" :greeting="$greeting" :first-name="explode(' ', trim($displayName))[0]" :available-count="$availableCount" :active-program-count="$activeProgramCount" :history-count="$historyCount" :ending-soon-count="$endingSoonCount" :question-counts="$questionCounts" />
+            <x-portal.home :surveys="$surveys" :recent-submissions="$recentSubmissions" :greeting="$greeting" :first-name="explode(' ', trim($displayName))[0]" :available-count="$availableCount" :active-program-count="$activeProgramCount" :history-count="$historyCount" :ending-soon-count="$endingSoonCount" :question-counts="$questionCounts" :exams="$exams" />
+        @elseif($activeTab === 'ujian')
+            <x-portal.exams :exams="$exams" />
         @elseif($activeTab === 'survei')
-            <x-portal.survey :surveys="$surveys" :question-counts="$questionCounts" :available-count="$availableCount" :ending-soon-count="$endingSoonCount" :active-program-count="$activeProgramCount" />
+            <x-portal.survey :surveys="$surveys" :question-counts="$questionCounts" :available-count="$availableCount" :ending-soon-count="$endingSoonCount" :active-program-count="$activeProgramCount" :exams="$exams" />
         @elseif($activeTab === 'riwayat')
             <x-portal.history :history="$history" :monthly-activity="$monthlyActivity" :available-count="$availableCount" />
         @elseif($activeTab === 'profil')

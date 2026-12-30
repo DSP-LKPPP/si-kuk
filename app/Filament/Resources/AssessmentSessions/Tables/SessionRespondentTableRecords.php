@@ -196,6 +196,7 @@ class SessionRespondentTableRecords
         return [
             'id' => $id,
             'member_id' => $member?->getKey(),
+            'is_managed_by_metabase' => $member?->isManagedByMetabase() ?? false,
             'slot_id' => $member?->assessment_session_slot_id,
             'slot_name' => $member?->slot ? ($member->slot->name ?: 'Sesi ujian') : null,
             'slot_time' => $member?->slot?->timeLabel(),
