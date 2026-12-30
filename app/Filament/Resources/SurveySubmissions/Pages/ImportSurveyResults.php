@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Resources\SurveySubmissions\Pages;
 
 use App\Enums\Assessment\ExamScheme;
+use App\Enums\Assessment\TukType;
 use App\Filament\Resources\SurveySubmissions\SurveySubmissionResource;
 use App\Models\AssessmentSession;
 use App\Models\QuestionnaireLevel;
@@ -13,6 +14,7 @@ use App\Models\SurveyImportBatch;
 use App\Services\SurveyFormImportService;
 use App\Services\SurveyResultImportService;
 use App\Support\RespondentType;
+use Closure;
 use Filament\Actions\Action;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
@@ -129,7 +131,6 @@ class ImportSurveyResults extends Page implements HasForms
             'session_mode' => $sessionId ? 'existing' : 'split_by_execution',
             'audience' => $audience,
             'assessment_session_id' => $sessionId,
-            'delivery_mode' => 'online',
             'exam_scheme' => self::defaultScheme($audience),
         ]);
 
@@ -185,11 +186,45 @@ class ImportSurveyResults extends Page implements HasForms
         ];
     }
 
+    /** Selain mode online lama, semua jenis TUK juga diisi pengawas dan penyelenggara. */
+    private static function acceptsCompanionFiles(?string $deliveryMode): bool
+    {
+        return filled($deliveryMode) && $deliveryMode !== 'online';
+    }
+
+    /**
+     * Template umum harus cocok dengan level dan jenis TUK tujuan; template khusus satu kegiatan tetap ditampilkan.
+     *
+     * @return Closure(SurveyForm): bool
+     */
+    private static function fitsImport(Get $get): Closure
+    {
+        $session = $get('session_mode') === 'existing' && $get('assessment_session_id')
+            ? AssessmentSession::query()->with('questionnaireLevel')->find($get('assessment_session_id'))
+            : null;
+        $isExisting = $get('session_mode') === 'existing';
+        $scheme = (string) $get('exam_scheme');
+        $levelCode = $isExisting ? $session?->questionnaireLevel?->code : (ExamScheme::tryFrom($scheme)?->levelCode() ?? ($scheme ?: null));
+        $deliveryMode = $isExisting ? $session?->delivery_mode : $get('delivery_mode');
+
+        return static fn (SurveyForm $form): bool => $form->assessment_session_id !== null
+            || (($levelCode === null || $form->levelCode() === $levelCode) && (blank($deliveryMode) || $form->servesTuk($deliveryMode)));
+    }
+
+    /** Pilihan template yang sudah tidak cocok dikosongkan agar tidak tertinggal sebagai nilai yang tidak terlihat. */
+    private static function clearUnfitTargetForm(Get $get, Set $set): void
+    {
+        $form = SurveyForm::query()->with(['questionnaireLevel', 'clusterScheme.level'])->find($get('target_form_id'));
+        if ($form !== null && ! self::fitsImport($get)($form)) {
+            $set('target_form_id', null);
+        }
+    }
+
     public function form(Schema $schema): Schema
     {
         return $schema->statePath('data')->components([
             Section::make('1. Pengaturan import')
-                ->description('Pilih template responden, mode pelaksanaan, dan cara penempatan sesi ujian. Pilihan ini menentukan file apa saja yang perlu diunggah.')
+                ->description('Pilih template responden, jenis TUK, dan cara penempatan sesi ujian. Pilihan ini menentukan file apa saja yang perlu diunggah.')
                 ->icon('heroicon-o-adjustments-horizontal')
                 ->schema([
                     Select::make('audience')->label('Template responden')->live()->afterStateUpdated(fn (Set $set, ?string $state): mixed => $set('exam_scheme', self::defaultScheme((string) $state)))->options(['peserta' => 'Peserta', 'pengawas' => 'Pengawas', 'pelaksana' => 'Penyelenggara / Pelaksana (PUK)', 'asesor' => 'Asesor (Non Level 1)', 'tim_layanan' => 'Tim Layanan (Non Level 1)'])->native(false)->required(),
@@ -222,12 +257,10 @@ class ImportSurveyResults extends Page implements HasForms
                         ->required(fn (Get $get): bool => $get('session_mode') === 'create')
                         ->columnSpanFull(),
                     Select::make('delivery_mode')
-                        ->label('Mode Pelaksanaan')
-                        ->options([
-                            'online' => 'Online · Daring (Hanya Peserta)',
-                            'ujian_daerah' => 'Ujian Daerah · Onsite (Peserta, Pengawas & Penyelenggara)',
-                        ])
-                        ->default('online')
+                        ->label('Jenis TUK')
+                        ->options(TukType::options())
+                        ->helperText('Sama dengan jenis TUK di PPSDM. Kalau ujiannya sudah ada di sistem, jenis TUK dari PPSDM yang dipakai.')
+                        ->afterStateUpdated(self::clearUnfitTargetForm(...))
                         ->native(false)
                         ->live()
                         ->visible(fn (Get $get): bool => in_array($get('session_mode'), ['create', 'split_by_execution', 'split_by_exam_event'], true))
@@ -238,6 +271,8 @@ class ImportSurveyResults extends Page implements HasForms
                             ? ExamScheme::importOptions()
                             : Arr::except(ExamScheme::importOptions(), ExamScheme::LevelOne->value))
                         ->helperText('Pilih "Non Level 1 (campuran)" bila satu file memuat beberapa skema.')
+                        ->live()
+                        ->afterStateUpdated(self::clearUnfitTargetForm(...))
                         ->native(false)
                         ->required(fn (Get $get): bool => in_array($get('session_mode'), ['create', 'split_by_execution', 'split_by_exam_event'], true))
                         ->visible(fn (Get $get): bool => in_array($get('session_mode'), ['create', 'split_by_execution', 'split_by_exam_event'], true)),
@@ -248,7 +283,7 @@ class ImportSurveyResults extends Page implements HasForms
                 ->icon('heroicon-o-arrow-up-tray')
                 ->schema([
                     FileUpload::make('file')
-                        ->columnSpan(fn (Get $get): int|string => ($get('delivery_mode') ?? 'online') === 'ujian_daerah' ? 1 : 'full')
+                        ->columnSpan(fn (Get $get): int|string => self::acceptsCompanionFiles($get('delivery_mode')) ? 1 : 'full')
                         ->label(fn (Get $get): string => 'File '.RespondentType::label($get('audience') ?: 'peserta').' (Wajib)')
                         ->disk('local')
                         ->directory(fn (Get $get): string => 'riwayat-import-excel/'.now()->format('Y-m').'/'.now()->format('Y-m-d').'/peserta')
@@ -311,7 +346,7 @@ class ImportSurveyResults extends Page implements HasForms
                             'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'text/csv', 'application/csv',
                         ])
                         ->maxSize(20480)
-                        ->visible(fn (Get $get): bool => ($get('delivery_mode') ?? 'online') === 'ujian_daerah')
+                        ->visible(fn (Get $get): bool => self::acceptsCompanionFiles($get('delivery_mode')))
                         ->helperText('Opsional. Digabung otomatis ke sesi ujian yang sama.'),
 
                     FileUpload::make('file_penyelenggara')
@@ -344,7 +379,7 @@ class ImportSurveyResults extends Page implements HasForms
                             'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'text/csv', 'application/csv',
                         ])
                         ->maxSize(20480)
-                        ->visible(fn (Get $get): bool => ($get('delivery_mode') ?? 'online') === 'ujian_daerah')
+                        ->visible(fn (Get $get): bool => self::acceptsCompanionFiles($get('delivery_mode')))
                         ->helperText('Opsional. Digabung otomatis ke sesi ujian yang sama.'),
                 ])->columns(['default' => 1, 'lg' => 3]),
 
@@ -360,17 +395,14 @@ class ImportSurveyResults extends Page implements HasForms
                         $selectedSessionId = $get('assessment_session_id');
 
                         return SurveyForm::query()
-                            ->with('assessmentSession')
+                            ->with(['assessmentSession', 'questionnaireLevel', 'clusterScheme.level'])
                             ->where('audience', $get('audience') ?: 'peserta')
                             ->orderByRaw('CASE WHEN assessment_session_id = ? THEN 0 WHEN assessment_session_id IS NULL THEN 1 ELSE 2 END', [(int) $selectedSessionId])
                             ->orderBy('name')
                             ->get()
-                            ->mapWithKeys(function (SurveyForm $form): array {
-                                $program = $form->assessmentSession?->name;
-
-                                return [$form->id => ($program ? $program.' · ' : 'Template Umum · ').$form->name];
-                            })->all();
-                    })->searchable()->native(false)->required(fn (Get $get): bool => $get('mode') === 'existing')->visible(fn (Get $get): bool => $get('mode') === 'existing'),
+                            ->filter(self::fitsImport($get))
+                            ->mapWithKeys(fn (SurveyForm $form): array => [$form->id => $form->name.' · '.$form->usageLabel()])->all();
+                    })->helperText('Hanya menampilkan template yang cocok dengan responden, level, dan jenis TUK yang dipilih.')->searchable()->native(false)->required(fn (Get $get): bool => $get('mode') === 'existing')->visible(fn (Get $get): bool => $get('mode') === 'existing'),
                     TextInput::make('name')->label('Nama form baru')->placeholder('Contoh: Instrumen Evaluasi Peserta Ujian Online PBJP Level-1')->required(fn (Get $get): bool => $get('mode') === 'new')->visible(fn (Get $get): bool => $get('mode') === 'new'),
                     Textarea::make('description')->label('Deskripsi form baru')->rows(3)->autosize()->visible(fn (Get $get): bool => $get('mode') === 'new')->columnSpanFull(),
                 ])->columns(['default' => 1, 'md' => 2]),
@@ -402,7 +434,7 @@ class ImportSurveyResults extends Page implements HasForms
     {
         try {
             $state = array_merge($this->data ?? [], $this->form->getState());
-            $deliveryMode = $state['delivery_mode'] ?? 'online';
+            $deliveryMode = $state['delivery_mode'] ?? null;
 
             // Validate required files based on delivery mode
             if (! ($state['file'] ?? null)) {
@@ -415,8 +447,8 @@ class ImportSurveyResults extends Page implements HasForms
             $this->preview = $inspected;
             unset($this->preview['rows']);
             $this->preview['path'] = self::pathFromState($state['file']);
-            $this->preview['path_pengawas'] = $deliveryMode === 'ujian_daerah' ? self::pathFromState($state['file_pengawas'] ?? null) : null;
-            $this->preview['path_penyelenggara'] = $deliveryMode === 'ujian_daerah' ? self::pathFromState($state['file_penyelenggara'] ?? null) : null;
+            $this->preview['path_pengawas'] = self::acceptsCompanionFiles($deliveryMode) ? self::pathFromState($state['file_pengawas'] ?? null) : null;
+            $this->preview['path_penyelenggara'] = self::acceptsCompanionFiles($deliveryMode) ? self::pathFromState($state['file_penyelenggara'] ?? null) : null;
             $this->hasPreview = true;
             $this->previewDialogOpen = true;
             $this->previewDialogMinimized = false;
@@ -430,21 +462,16 @@ class ImportSurveyResults extends Page implements HasForms
             ) ?? ($inspected['analysis']['audience_hint'] ?? null);
 
             $userSelectedAudience = (string) ($state['audience'] ?? 'peserta');
-            $isNonLevelOneFile = SurveyResultImportService::isNonLevelOneHeaders($this->preview['headers']);
             if (in_array($detectedAudience, SurveyResultImportService::NON_PESERTA_AUDIENCES, true)) {
                 $state['audience'] = $detectedAudience;
-                if (! $isNonLevelOneFile) {
-                    $state['delivery_mode'] = 'ujian_daerah';
-                }
             } elseif ($detectedAudience === 'peserta' && $userSelectedAudience === 'peserta') {
                 $state['audience'] = 'peserta';
             }
 
-            $detectedDeliveryMode = $inspected['analysis']['delivery_mode_hint'] ?? null;
-            if (! $isNonLevelOneFile && in_array($state['audience'] ?? 'peserta', ['pengawas', 'pelaksana'], true)) {
-                $state['delivery_mode'] = 'ujian_daerah';
-            } elseif (in_array($detectedDeliveryMode, ['online', 'ujian_daerah'], true)) {
-                $state['delivery_mode'] = $detectedDeliveryMode;
+            if (($inspected['analysis']['delivery_mode_hint'] ?? null) === 'online' && $deliveryMode !== null && ! TukType::isOnline($deliveryMode)) {
+                Notification::make()->title('Periksa lagi jenis TUK')
+                    ->body('Kolom file ini biasanya berasal dari ujian '.TukType::SewaktuTersebar->getLabel().', sedangkan yang dipilih '.TukType::labelFor($deliveryMode).'.')
+                    ->warning()->persistent()->send();
             }
             $suggestedProgramName = trim((string) ($inspected['analysis']['suggested_program_name'] ?? ''));
             if (empty($state['new_session_name']) && $suggestedProgramName !== '') {
@@ -452,7 +479,7 @@ class ImportSurveyResults extends Page implements HasForms
             }
             if (empty($state['name'])) {
                 $audienceLabel = RespondentType::label($state['audience'] ?? 'peserta');
-                $modeSuffix = ($state['delivery_mode'] ?? 'online') === 'online' ? ' Ujian Online' : ' Ujian Daerah';
+                $modeSuffix = $deliveryMode !== null ? ' '.TukType::labelFor($deliveryMode) : '';
                 $state['name'] = "Instrumen Evaluasi {$audienceLabel}{$modeSuffix}";
             }
 
@@ -514,7 +541,7 @@ class ImportSurveyResults extends Page implements HasForms
             }
 
             $state = array_merge($this->data ?? [], $this->form->getState());
-            $deliveryMode = $state['delivery_mode'] ?? 'online';
+            $deliveryMode = $state['delivery_mode'] ?? null;
 
             // Livewire may rehydrate the page after closing/minimizing the preview
             // dialog and lose the boolean flag even though the uploaded file remains.
@@ -529,8 +556,8 @@ class ImportSurveyResults extends Page implements HasForms
                 $this->preview = $inspected;
                 unset($this->preview['rows']);
                 $this->preview['path'] = $filePath;
-                $this->preview['path_pengawas'] = $deliveryMode === 'ujian_daerah' ? self::pathFromState($state['file_pengawas'] ?? null) : null;
-                $this->preview['path_penyelenggara'] = $deliveryMode === 'ujian_daerah' ? self::pathFromState($state['file_penyelenggara'] ?? null) : null;
+                $this->preview['path_pengawas'] = self::acceptsCompanionFiles($deliveryMode) ? self::pathFromState($state['file_pengawas'] ?? null) : null;
+                $this->preview['path_penyelenggara'] = self::acceptsCompanionFiles($deliveryMode) ? self::pathFromState($state['file_penyelenggara'] ?? null) : null;
                 $this->hasPreview = true;
 
                 $version = null;
@@ -578,8 +605,8 @@ class ImportSurveyResults extends Page implements HasForms
             // Prepare files array for service; only include files that were actually uploaded
             $files = array_filter([
                 'peserta' => $filePath,
-                'pengawas' => $deliveryMode === 'ujian_daerah' ? self::pathFromState($state['file_pengawas'] ?? null) : '',
-                'penyelenggara' => $deliveryMode === 'ujian_daerah' ? self::pathFromState($state['file_penyelenggara'] ?? null) : '',
+                'pengawas' => self::acceptsCompanionFiles($deliveryMode) ? self::pathFromState($state['file_pengawas'] ?? null) : '',
+                'penyelenggara' => self::acceptsCompanionFiles($deliveryMode) ? self::pathFromState($state['file_penyelenggara'] ?? null) : '',
             ], fn (string $path): bool => $path !== '');
 
             $verifiedInspection = SurveyResultImportService::inspect($filePath, 'local');
@@ -624,9 +651,6 @@ class ImportSurveyResults extends Page implements HasForms
             );
             if (in_array($detectedImportAudience, SurveyResultImportService::NON_PESERTA_AUDIENCES, true) && ($state['audience'] ?? 'peserta') === 'peserta') {
                 $state['audience'] = $detectedImportAudience;
-                if (! SurveyResultImportService::isNonLevelOneHeaders($this->preview['headers'])) {
-                    $state['delivery_mode'] = 'ujian_daerah';
-                }
             }
 
             $sessionMode = (string) ($state['session_mode'] ?? 'existing');
@@ -636,7 +660,7 @@ class ImportSurveyResults extends Page implements HasForms
                 $dateRange = $verifiedInspection['analysis']['date_range'] ?? [];
                 $createdSession = SurveyResultImportService::createAssessmentSessionForImport([
                     'name' => $state['new_session_name'] ?? ($verifiedInspection['analysis']['suggested_program_name'] ?? 'Program Uji Kompetensi'),
-                    'delivery_mode' => $state['delivery_mode'] ?? ($verifiedInspection['analysis']['delivery_mode_hint'] ?? 'online'),
+                    'delivery_mode' => $deliveryMode,
                     ...self::schemeOptions($state['exam_scheme'] ?? null),
                     'starts_at' => null,
                     'ends_at' => null,
@@ -680,6 +704,8 @@ class ImportSurveyResults extends Page implements HasForms
                     'assessment_session_id' => $resolvedSessionId,
                     'description' => $state['description'] ?? null,
                     'audience' => $state['audience'] ?? 'peserta',
+                    'questionnaire_level_id' => self::schemeOptions($state['exam_scheme'] ?? null)['questionnaire_level_id'],
+                    'tuk_types' => $deliveryMode !== null ? [$deliveryMode] : null,
                     'questions' => $questions,
                     'filename' => self::fileNameFromState($state['file'] ?? null, $state['original_client_filename'] ?? null),
                 ], auth()->id());
@@ -703,7 +729,7 @@ class ImportSurveyResults extends Page implements HasForms
                 'assessment_session_id' => $resolvedSessionId ?? (in_array($sessionMode, ['split_by_execution', 'split_by_exam_event'], true) ? null : $form->assessment_session_id),
                 'session_mode' => $sessionMode,
                 'session_prefix' => $state['session_prefix'] ?? null,
-                'delivery_mode' => $deliveryMode,
+                'delivery_mode' => $targetSession?->delivery_mode ?? $deliveryMode,
                 ...self::schemeOptions($targetSession ? ($targetSession->exam_scheme ?? $targetSession->questionnaireLevel?->code) : ($state['exam_scheme'] ?? null)),
                 'audience' => $state['audience'] ?? $form->audience,
                 'total_rows' => (int) ($this->preview['total_rows'] ?? 0),

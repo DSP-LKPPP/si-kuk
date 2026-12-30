@@ -10,6 +10,9 @@
     $clusterSchemes = $clusterSchemes ?? [];
     $selectedSchemeId = (string) old('survey_cluster_scheme_id', $form?->survey_cluster_scheme_id ?? '');
     $audienceLabels = \App\Models\SurveyClusterScheme::AUDIENCES;
+    $tukOptions = \App\Enums\Assessment\TukType::options();
+    $selectedLevelId = (string) old('questionnaire_level_id', collect($usage['levels'])->firstWhere('code', $form?->levelCode() ?? \App\Support\LevelOneClusterCatalog::LEVEL_CODE)['id'] ?? '');
+    $selectedTukTypes = array_filter((array) old('tuk_types', $form?->tuk_types ?? array_keys($tukOptions)));
 @endphp
 
 <style>
@@ -22,6 +25,7 @@
     .kb-field label{display:block;font-size:12px;font-weight:700;color:var(--kb-text);margin-bottom:7px}.kb-input,.kb-select,.kb-textarea{width:100%;border:1px solid var(--kb-line);border-radius:10px;background:var(--kb-card);color:var(--kb-text);padding:10px 12px;font-size:13px;outline:none}.kb-input:focus,.kb-select:focus,.kb-textarea:focus{border-color:var(--kb-primary);box-shadow:0 0 0 3px color-mix(in srgb,var(--kb-primary) 13%,transparent)}.kb-textarea{min-height:82px;resize:vertical}.kb-help{font-size:11px;color:var(--kb-muted);margin-top:6px}
     .kb-builder-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}.kb-title{font-size:18px;font-weight:800;color:var(--kb-text)}.kb-sub{font-size:12px;color:var(--kb-muted);margin-top:3px}
     .kb-section{border:1px solid var(--kb-line);border-radius:14px;margin-bottom:14px;background:color-mix(in srgb,var(--kb-card) 98%,var(--kb-primary));overflow:hidden}.kb-section-head{padding:18px 18px 16px;background:var(--kb-soft);border-bottom:1px solid var(--kb-line);display:flex;align-items:flex-start;gap:14px}.kb-section-fields{flex:1;min-width:0}.kb-section-kicker{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.08em;color:var(--kb-primary);margin-bottom:7px}.kb-section-title-input{display:block;width:100%;font-weight:800;font-size:17px;line-height:1.4;background:var(--kb-card);border:1px solid var(--kb-line);border-radius:9px;color:var(--kb-text);outline:0;padding:10px 12px;margin-bottom:12px}.kb-section-title-input:focus{border-color:var(--kb-primary);box-shadow:0 0 0 3px color-mix(in srgb,var(--kb-primary) 12%,transparent)}.kb-section-description-label{display:flex;justify-content:space-between;gap:8px;align-items:center;color:var(--kb-text);font-size:11px;font-weight:750;margin-bottom:6px}.kb-section-description-label span{font-weight:500;color:var(--kb-muted)}.kb-section-rich .kb-rich-editor{min-height:76px}.kb-section-rich .kb-rich-toolbar{padding:5px}.kb-section-tools{display:flex;gap:5px;flex:0 0 auto}.kb-section-description-help{font-size:11px;color:var(--kb-muted);line-height:1.5;margin-top:6px}.kb-section-preview{margin:12px 0 0;padding:10px 12px;border-left:3px solid var(--kb-primary);background:color-mix(in srgb,var(--kb-card) 82%,var(--kb-primary));border-radius:0 8px 8px 0;color:var(--kb-muted);font-size:12px;line-height:1.65}.kb-section-preview:empty{display:none}.kb-section-preview p{margin:0 0 5px}.kb-section-preview ul,.kb-section-preview ol{padding-left:20px}.kb-icon{width:31px;height:31px;border:1px solid var(--kb-line);background:var(--kb-card);color:var(--kb-muted);border-radius:8px;cursor:pointer}.kb-icon:hover{color:var(--kb-text);border-color:color-mix(in srgb,var(--kb-primary) 45%,var(--kb-line))}.kb-question{margin:14px;border:1px solid var(--kb-line);border-radius:13px;background:var(--kb-card);padding:16px;box-shadow:0 4px 16px rgba(15,23,42,.025)}.kb-qrow{display:grid;grid-template-columns:minmax(0,1fr) 180px;gap:12px}.kb-qtools{display:flex;align-items:center;justify-content:space-between;margin-top:12px;padding-top:11px;border-top:1px solid var(--kb-line)}.kb-switch{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--kb-muted)}.kb-switch input{accent-color:var(--kb-primary)}
+    .kb-usage{display:grid;grid-template-columns:minmax(0,.7fr) minmax(0,1.5fr);gap:15px}.kb-usage fieldset{border:0;margin:0;padding:0;min-width:0}.kb-usage legend{font-size:12px;font-weight:700;color:var(--kb-text);margin-bottom:7px;padding:0}.kb-tuk{display:flex;flex-wrap:wrap;gap:8px}.kb-field .kb-tuk label{display:flex;align-items:center;gap:8px;margin:0;min-height:40px;padding:8px 12px;border:1px solid var(--kb-line);border-radius:10px;font-weight:600;cursor:pointer}.kb-tuk input{accent-color:var(--kb-primary)}.kb-tuk label:has(:checked){border-color:var(--kb-primary)}.kb-usage-hint{font-size:12px;line-height:1.6;color:var(--kb-text)}.kb-usage-hint p{margin:0}.kb-usage-hint p+p{margin-top:4px;color:var(--kb-muted)}@media(max-width:700px){.kb-usage{grid-template-columns:minmax(0,1fr)}}
     .kb-options{margin-top:12px;padding:12px;border-radius:10px;background:color-mix(in srgb,var(--kb-primary) 4%,var(--kb-card));border:1px dashed var(--kb-line)}.kb-option{display:flex;gap:7px;margin-bottom:7px}.kb-option input{flex:1}.kb-add{border:0;background:transparent;color:var(--kb-primary);font-size:11px;font-weight:750;cursor:pointer}.kb-empty{padding:24px;text-align:center;color:var(--kb-muted);font-size:12px}.kb-addrow{display:flex;gap:8px;padding:0 14px 14px}.kb-btn{border:1px solid var(--kb-line);background:var(--kb-card);color:var(--kb-text);padding:9px 12px;border-radius:9px;font-size:11px;font-weight:750;cursor:pointer}.kb-btn-primary{background:var(--kb-primary);color:#111827;border-color:transparent}.kb-btn-soft{background:var(--kb-soft);color:var(--kb-primary);border-color:color-mix(in srgb,var(--kb-primary) 20%,var(--kb-line))}.kb-sticky{position:fixed;z-index:40;bottom:0;left:var(--fi-sidebar-width,0px);right:0;background:color-mix(in srgb,var(--kb-card) 92%,transparent);backdrop-filter:blur(14px);border-top:1px solid var(--kb-line);padding:10px 24px;display:flex;justify-content:space-between;align-items:center;gap:12px}.kb-sticky .meta{font-size:11px;color:var(--kb-muted)}.kb-actions{display:flex;gap:8px}
     .kb-side{position:sticky;top:20px;align-self:start}.kb-outline{padding:14px}.kb-outline-item{display:flex;gap:8px;padding:9px;border-radius:9px;color:var(--kb-muted);font-size:11px}.kb-outline-item:hover{background:var(--kb-soft);color:var(--kb-text)}.kb-num{width:21px;height:21px;border-radius:6px;background:var(--kb-soft);display:grid;place-items:center;font-size:10px;flex:0 0 auto}.kb-tip{margin:14px;padding:12px;border-radius:10px;background:var(--kb-soft);font-size:11px;line-height:1.55;color:var(--kb-muted)}.kb-error{margin-bottom:14px;border:1px solid #ef444455;background:#ef44440d;color:#dc2626;padding:12px 14px;border-radius:12px;font-size:12px}.kb-chip{display:inline-flex;padding:5px 8px;border-radius:999px;background:var(--kb-soft);color:var(--kb-primary);font-size:10px;font-weight:750}.kb-preview{margin-top:10px;padding:12px;border:1px solid var(--kb-line);border-radius:10px;background:var(--kb-card)}.kb-preview-title{font-size:10px;font-weight:800;color:var(--kb-muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px}.kb-preview input,.kb-preview textarea,.kb-preview select{pointer-events:none;opacity:.9}.kb-preview textarea{min-height:64px}.kb-preview-short{height:44px!important;min-height:44px!important}.kb-preview-long{height:126px!important;min-height:126px!important;resize:vertical}.kb-rich-wrap{border:1px solid var(--kb-line);border-radius:10px;overflow:hidden;background:var(--kb-card)}.kb-rich-toolbar{display:flex;flex-wrap:wrap;gap:4px;padding:6px;border-bottom:1px solid var(--kb-line);background:var(--kb-soft)}.kb-rich-tool{min-width:29px;height:28px;padding:0 8px;border:1px solid var(--kb-line);border-radius:6px;background:var(--kb-card);color:var(--kb-text);font-size:12px;font-weight:700;cursor:pointer}.kb-rich-tool:hover{border-color:var(--kb-primary);color:var(--kb-primary)}.kb-rich-editor{min-height:48px;padding:10px 12px;outline:none;color:var(--kb-text);font-size:13px;line-height:1.6;overflow-wrap:anywhere}.kb-rich-editor:empty:before{content:attr(data-placeholder);color:var(--kb-muted);pointer-events:none}.kb-rich-editor:focus{box-shadow:inset 0 0 0 1px var(--kb-primary)}.kb-rich-editor p{margin:0 0 5px}.kb-rich-editor ul,.kb-rich-editor ol{padding-left:22px}.kb-rich-editor-instruction{min-height:42px}.kb-preview-rich{font-size:13px;line-height:1.65;overflow-wrap:anywhere}.kb-preview-rich p{margin:0 0 6px}.kb-preview-rich ul,.kb-preview-rich ol{padding-left:22px}.kb-preview-instruction{color:var(--kb-muted);font-size:12px;margin-top:6px}.kb-preview-answer{margin-top:13px;max-width:680px}.kb-answer-choice{display:flex;align-items:center;gap:9px;margin:9px 0;font-size:12px;color:var(--kb-text)}.kb-scale-preview{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:10px;color:var(--kb-muted)}.kb-scale-preview>div{display:flex;gap:6px;flex-wrap:wrap}.kb-rating-preview{font-size:27px;letter-spacing:4px;color:var(--kb-primary)}.kb-grid-preview{width:100%;border-collapse:collapse;font-size:11px;color:var(--kb-text)}.kb-grid-preview th,.kb-grid-preview td{border:1px solid var(--kb-line);padding:8px 9px;text-align:center}.kb-grid-preview th:first-child,.kb-grid-preview td:first-child{text-align:left;min-width:110px}.kb-grid-preview thead th{background:var(--kb-soft);font-weight:750}.kb-grid-preview input{accent-color:var(--kb-primary)}.kb-preview-answer .kb-type-help{margin:0}.kb-file-preview{display:flex;align-items:center;gap:14px;border:1px dashed var(--kb-line);border-radius:9px;padding:12px;color:var(--kb-primary);font-size:12px}.kb-file-preview small{color:var(--kb-muted)}.kb-type-help{font-size:11px;color:var(--kb-muted);line-height:1.5;margin-top:6px}
     @media(max-width:1050px){.kuk-builder{grid-template-columns:1fr}.kb-side{position:static}.kb-grid{grid-template-columns:1fr}.kb-grid .full{grid-column:auto}.kb-sticky{left:0}}
@@ -120,15 +124,37 @@
             </div>
             <div class="kb-body">
                 <div class="kb-grid">
-                    <div class="kb-field"><label>Nama template <b style="color:#ef4444">*</b></label><input class="kb-input" id="kbName" name="name" form="kbForm" value="{{ old('name', $form?->name) }}" placeholder="Contoh: Kuesioner Pelaksana Ujian Daerah" required></div>
+                    <div class="kb-field"><label>Nama template <b style="color:#ef4444">*</b></label><input class="kb-input" id="kbName" name="name" form="kbForm" value="{{ old('name', $form?->name) }}" placeholder="Contoh: Kuesioner Peserta Level 1" required></div>
                     <div class="kb-field"><label>Diisi oleh <b style="color:#ef4444">*</b></label><select class="kb-select" id="kbAudience" name="audience" form="kbForm" required>@foreach(\App\Support\RespondentType::LABELS as $audienceValue => $audienceLabel)<option value="{{ $audienceValue }}" @selected(old('audience', $form?->audience ?? 'peserta') === $audienceValue)>{{ $audienceLabel }}</option>@endforeach</select></div>
-                    <div class="kb-field full"><label>Program Ujian <span class="kb-help" style="display:inline">opsional · kosongkan jika template master</span></label><select class="kb-select" name="assessment_session_id" form="kbForm"><option value="">Template master — tidak terikat program</option>@foreach($programs as $program)<option value="{{ $program['id'] }}" @selected((string)old('assessment_session_id',$form?->assessment_session_id)===(string)$program['id'])>{{ $program['name'] }} · {{ $program['code'] }}{{ $program['scheme'] ? ' · '.$program['scheme'] : '' }}</option>@endforeach</select></div>
+                    <div class="kb-field full" id="kbUsage">
+                        <div class="kb-usage">
+                            <div class="kb-field">
+                                <label for="kbLevel">Level ujian <b style="color:#ef4444">*</b></label>
+                                <select class="kb-select" id="kbLevel" name="questionnaire_level_id" form="kbForm">
+                                    @foreach($usage['levels'] as $level)
+                                        <option value="{{ $level['id'] }}" @selected($selectedLevelId === (string) $level['id'])>{{ $level['name'] }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <fieldset class="kb-field" id="kbTuk">
+                                <legend>Jenis TUK <b style="color:#ef4444">*</b></legend>
+                                <input type="hidden" name="tuk_types[]" value="" form="kbForm">
+                                <div class="kb-tuk">
+                                    @foreach($tukOptions as $tukValue => $tukLabel)
+                                        <label><input type="checkbox" name="tuk_types[]" value="{{ $tukValue }}" form="kbForm" @checked(in_array($tukValue, $selectedTukTypes, true))> {{ $tukLabel }}</label>
+                                    @endforeach
+                                </div>
+                            </fieldset>
+                        </div>
+                    </div>
+                    <div class="kb-field full"><label for="kbProgram">Khusus satu kegiatan <span class="kb-help" style="display:inline">opsional</span></label><select class="kb-select" id="kbProgram" name="assessment_session_id" form="kbForm"><option value="">Tidak, pakai level dan jenis TUK di atas</option>@foreach($programs as $program)<option value="{{ $program['id'] }}" @selected((string)old('assessment_session_id',$form?->assessment_session_id)===(string)$program['id'])>{{ $program['name'] }} · {{ $program['code'] }}{{ $program['scheme'] ? ' · '.$program['scheme'] : '' }}</option>@endforeach</select></div>
+                    <div class="kb-field full kb-usage-hint" id="kbUsageHint" role="status"></div>
                     <div class="kb-field full">
                         <label>Kluster pertanyaan <span class="kb-help" style="display:inline">opsional · menentukan kluster yang dapat dipilih tiap pertanyaan</span></label>
                         <select class="kb-select" id="kbScheme" name="survey_cluster_scheme_id" form="kbForm" data-touched="{{ $isEdit ? '1' : '0' }}">
                             <option value="">Tanpa kluster — laporan dikelompokkan per bagian pertanyaan</option>
                             @foreach($clusterSchemes as $scheme)
-                                <option value="{{ $scheme['id'] }}" data-audience="{{ $scheme['audience'] }}" data-default="{{ $scheme['is_default_level'] ? '1' : '0' }}" @selected($selectedSchemeId === (string) $scheme['id'])>{{ $scheme['name'] }} · {{ $audienceLabels[$scheme['audience']] ?? $scheme['audience'] }}{{ $scheme['level'] ? ' · '.$scheme['level'] : ' · semua level' }}</option>
+                                <option value="{{ $scheme['id'] }}" data-audience="{{ $scheme['audience'] }}" data-level="{{ $scheme['level_id'] }}" @selected($selectedSchemeId === (string) $scheme['id'])>{{ $scheme['name'] }} · {{ $audienceLabels[$scheme['audience']] ?? $scheme['audience'] }}{{ $scheme['level'] ? ' · '.$scheme['level'] : ' · semua level' }}</option>
                             @endforeach
                         </select>
                         <div class="kb-help">Kelola daftar kluster di menu <b>Kuesioner → Kluster Pertanyaan</b>. Mengganti pilihan ini membuat kluster pertanyaan yang lama dikosongkan saat disimpan.</div>
@@ -278,8 +304,38 @@
     window.kbUseSuggestion=(si,qi)=>{applySuggestion(state[si].questions[qi]);render();};
     window.kbUseAllSuggestions=()=>{state.forEach(s=>(s.questions||[]).forEach(applySuggestion));render();};
     el('kbScheme')?.addEventListener('change',e=>{e.target.dataset.touched='1';render();});
-    el('kbAudience')?.addEventListener('change',()=>{const select=el('kbScheme');if(!select)return;filterSchemeOptions();if(select.dataset.touched!=='1'){const match=[...select.options].find(o=>o.dataset.audience===el('kbAudience').value&&o.dataset.default==='1');select.value=match?match.value:'';}render();});
-    function filterSchemeOptions(){const select=el('kbScheme'),audience=el('kbAudience')?.value;if(!select)return;[...select.options].forEach(o=>{if(o.dataset.audience){o.hidden=o.dataset.audience!==audience&&o.value!==select.value;}});}
+    const usage = @json($usage);
+    const schemeFits=o=>o.dataset.audience===el('kbAudience').value&&(!o.dataset.level||!el('kbLevel').value||el('kbProgram').value||o.dataset.level===el('kbLevel').value);
+    function filterSchemeOptions(){[...el('kbScheme').options].forEach(o=>{if(o.value)o.hidden=!schemeFits(o)&&o.value!==el('kbScheme').value;});}
+    function syncScheme(){
+        const select=el('kbScheme'),current=select.selectedOptions[0];
+        if(current?.value?!schemeFits(current):select.dataset.touched!=='1'){
+            const fits=[...select.options].filter(o=>o.value&&schemeFits(o));
+            select.value=(fits.find(o=>o.dataset.level===el('kbLevel').value)||fits[0])?.value||'';
+        }
+        filterSchemeOptions();
+    }
+    function syncUsage(){
+        const program=el('kbProgram'),boxes=[...document.querySelectorAll('#kbTuk input[type=checkbox]')],hint=el('kbUsageHint');
+        el('kbUsage').hidden=program.value!=='';
+        boxes.forEach(b=>b.disabled=program.value!=='');el('kbLevel').disabled=program.value!=='';
+        const tuk=boxes.filter(b=>b.checked).map(b=>b.value),level=usage.levels.find(l=>String(l.id)===el('kbLevel').value),audience=el('kbAudience');
+        boxes[0].setCustomValidity(program.value===''&&!tuk.length?'Pilih minimal satu jenis TUK.':'');
+        const overlaps=list=>list.some(t=>tuk.includes(t)),lines=[];
+        if(program.value!==''){lines.push('Template ini hanya dipakai oleh kegiatan yang dipilih.');}
+        else if(!tuk.length){lines.push('Pilih minimal satu jenis TUK.');}
+        else if(level?.code!=='non_level_1'&&['asesor','tim_layanan'].includes(audience.value)){lines.push(audience.selectedOptions[0].text+' hanya mengisi kuesioner ujian Non Level 1.');}
+        else{
+            const total=usage.sessions.filter(s=>String(s.level_id)===el('kbLevel').value&&overlaps(s.tuk)).reduce((sum,s)=>sum+s.total,0);
+            lines.push(total?'Cocok dengan '+total+' kegiatan yang ada sekarang. Jadwal baru dari PPSDM ikut dipasangkan otomatis.':'Belum ada kegiatan dengan level dan jenis TUK ini.');
+            const others=usage.templates.filter(t=>t.audience===audience.value&&String(t.level_id)===el('kbLevel').value&&overlaps(t.tuk_types));
+            if(others.length)lines.push('Juga berlaku untuk pilihan ini: '+others.map(t=>'“'+t.name+'”').join(', ')+'. Setelah dipublikasikan, yang khusus jenis TUK tertentu didahulukan; kalau sama-sama khusus atau sama-sama umum, yang dibuat terakhir dipakai.');
+        }
+        if(@json($publishedVersion !== null))lines.push('Perubahan level, jenis TUK, dan kegiatan langsung berlaku setelah disimpan, tanpa menunggu draf dipublikasikan.');
+        hint.replaceChildren(...lines.map(text=>{const p=document.createElement('p');p.textContent=text;return p;}));
+    }
+    ['kbAudience','kbLevel','kbProgram'].forEach(id=>el(id).addEventListener('change',()=>{syncScheme();syncUsage();render();}));
+    el('kbTuk').addEventListener('change',syncUsage);
     function safeRich(value){
         const root=document.createElement('div'); root.innerHTML=String(value??'');
         root.querySelectorAll('div').forEach(node=>{const paragraph=document.createElement('p');while(node.firstChild)paragraph.appendChild(node.firstChild);node.replaceWith(paragraph);});
@@ -406,8 +462,8 @@
     window.kbAddO=(si,qi)=>{state[si].questions[qi].options.push({label:''});render()};
     window.kbDelO=(si,qi,oi)=>{const q=state[si].questions[qi],[removed]=q.options.splice(oi,1);if(removed?.label&&q.config?.note_when===removed.label)delete q.config.note_when;render()};
     el('kbForm').addEventListener('submit',e=>{el('kbSectionsInput').value=JSON.stringify(state);});
-    filterSchemeOptions();
-    if(el('kbScheme')&&el('kbScheme').dataset.touched!=='1'&&!el('kbScheme').value){const match=[...el('kbScheme').options].find(o=>o.dataset.audience===el('kbAudience')?.value&&o.dataset.default==='1');if(match)el('kbScheme').value=match.value;}
+    if(el('kbScheme').dataset.touched!=='1'&&!el('kbScheme').value)syncScheme();else filterSchemeOptions();
+    syncUsage();
     render();
 })();
 </script>

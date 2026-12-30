@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace Database\Seeders;
 
+use App\Models\QuestionnaireLevel;
 use App\Models\SurveyClusterScheme;
 use App\Models\SurveyForm;
 use App\Services\SurveyClusterAssigner;
 use App\Services\SurveyFormBuilder;
+use App\Support\LevelOneClusterCatalog;
 use App\Support\LevelOneForms;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
@@ -36,6 +38,7 @@ class LevelOneTemplateSeeder extends Seeder
                     'description' => $definition['description'],
                     'audience' => $audience,
                     'survey_cluster_scheme_id' => SurveyClusterScheme::query()->where('code', 'level_1_'.$audience)->value('id'),
+                    'questionnaire_level_id' => QuestionnaireLevel::query()->where('code', LevelOneClusterCatalog::LEVEL_CODE)->value('id'),
                     'allow_guest' => true,
                     'is_active' => true,
                 ])->save();

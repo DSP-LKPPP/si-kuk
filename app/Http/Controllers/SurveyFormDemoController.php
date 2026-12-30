@@ -27,7 +27,7 @@ class SurveyFormDemoController extends Controller
 {
     public const RECAP_SESSION_KEY = 'survey_demo_recap';
 
-    /** Dua jenis TUK yang mewakili template luring dan daring. */
+    /** Dua jenis TUK yang mewakili ujian di lokasi dan dari tempat masing-masing. */
     private const DELIVERY_MODES = [TukType::SewaktuTerpusat->value, TukType::SewaktuTersebar->value];
 
     public function show(Request $request, SurveyForm $surveyForm): View
@@ -145,13 +145,20 @@ class SurveyFormDemoController extends Controller
 
     private function deliveryMode(Request $request, SurveyForm $surveyForm): string
     {
-        if ($surveyForm->audience !== 'peserta') {
-            return TukType::SewaktuTerpusat->value;
-        }
+        $modes = self::demoModes($surveyForm);
+        $mode = (string) $request->query('mode');
 
-        $mode = (string) $request->query('mode', TukType::SewaktuTerpusat->value);
+        return in_array($mode, $modes, true) ? $mode : $modes[0];
+    }
 
-        return in_array($mode, self::DELIVERY_MODES, true) ? $mode : TukType::SewaktuTerpusat->value;
+    /**
+     * @return non-empty-list<string>
+     */
+    private static function demoModes(SurveyForm $surveyForm): array
+    {
+        $modes = $surveyForm->tuk_types ?? self::DELIVERY_MODES;
+
+        return $surveyForm->audience === 'peserta' ? $modes : [$modes[0]];
     }
 
     /**
@@ -169,19 +176,22 @@ class SurveyFormDemoController extends Controller
     }
 
     /**
-     * @return array{version_label: string, is_draft: bool, uses_sample_program: bool, delivery_mode: string|null, alternate_mode_url: string|null}
+     * @return array{version_label: string, is_draft: bool, uses_sample_program: bool, delivery_mode: string|null, alternate_mode_label: string|null, alternate_mode_url: string|null}
      */
     private function demoInfo(SurveyForm $surveyForm, SurveyFormVersion $version, AssessmentSession $program): array
     {
         $usesSampleProgram = ! $program->exists;
-        $alternateMode = $program->isOnline() ? TukType::SewaktuTerpusat->value : TukType::SewaktuTersebar->value;
+        $alternateMode = $usesSampleProgram
+            ? collect(self::demoModes($surveyForm))->first(fn (string $mode): bool => TukType::isOnline($mode) !== $program->isOnline())
+            : null;
 
         return [
             'version_label' => 'Versi #'.$version->version.($version->status === 'draft' ? ' (draf)' : ''),
             'is_draft' => $version->status === 'draft',
             'uses_sample_program' => $usesSampleProgram,
             'delivery_mode' => $program->delivery_mode,
-            'alternate_mode_url' => $usesSampleProgram && $surveyForm->audience === 'peserta'
+            'alternate_mode_label' => $alternateMode !== null ? TukType::labelFor($alternateMode) : null,
+            'alternate_mode_url' => $alternateMode !== null
                 ? route('admin.survey-forms.demo', ['surveyForm' => $surveyForm->id, 'version' => $version->id, 'mode' => $alternateMode])
                 : null,
         ];

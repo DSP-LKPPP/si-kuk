@@ -429,6 +429,8 @@ class SurveyFormImportService
             'name' => $name,
             'description' => self::toNullableString($data['description'] ?? null),
             'assessment_session_id' => $data['assessment_session_id'] ?? null,
+            'questionnaire_level_id' => $data['questionnaire_level_id'] ?? null,
+            'tuk_types' => $data['tuk_types'] ?? null,
             'audience' => $audience,
             'allow_guest' => true,
             'is_active' => true,

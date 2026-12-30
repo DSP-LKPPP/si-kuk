@@ -842,6 +842,8 @@ class SurveyResultImportService
             'assessment_session_id' => $data['assessment_session_id'] ?? null,
             'description' => $data['description'] ?? 'Form dibuat otomatis saat import hasil lama.',
             'audience' => $data['audience'] ?? 'pengawas',
+            'questionnaire_level_id' => $data['questionnaire_level_id'] ?? null,
+            'tuk_types' => $data['tuk_types'] ?? null,
             'section_title' => $data['section_title'] ?? 'Pertanyaan',
             'questions' => $questions,
             'filename' => $data['filename'] ?? null,
@@ -1164,7 +1166,7 @@ class SurveyResultImportService
         $deliveryMode = (string) ($batchOptions['delivery_mode'] ?? 'online');
 
         // Gabung multi-file hanya bila file utama adalah daftar Peserta (basis merge) dan ada file pendamping
-        if ($deliveryMode === 'ujian_daerah' && $audience === 'peserta' && count($files) > 1) {
+        if ($deliveryMode !== 'online' && $audience === 'peserta' && count($files) > 1) {
             self::processMultiFileBatch(
                 $batch,
                 $form,
@@ -1301,9 +1303,9 @@ class SurveyResultImportService
                     if (in_array($sessionMode, ['split_by_execution', 'split_by_exam_event'], true) && ! empty($primaryGroupKey)) {
                         $rowOptions = $batchOptions;
                         if (! empty($legacyMetadata['pelaksana'])) {
-                            $rowOptions['delivery_mode'] = 'ujian_daerah';
+                            $rowOptions['delivery_mode'] = self::rowDeliveryMode($rowOptions['delivery_mode'] ?? null, 'ujian_daerah');
                         } elseif (! empty($legacyMetadata['execution_type'])) {
-                            $rowOptions['delivery_mode'] = 'online';
+                            $rowOptions['delivery_mode'] = self::rowDeliveryMode($rowOptions['delivery_mode'] ?? null, 'online');
                         }
                         if (! empty($legacyMetadata['location'])) {
                             $rowOptions['location'] = (string) $legacyMetadata['location'];
@@ -1573,9 +1575,9 @@ class SurveyResultImportService
                     if (in_array($sessionMode, ['split_by_execution', 'split_by_exam_event'], true) && ! empty($primaryGroupKey)) {
                         $rowOptions = $batchOptions;
                         if (! empty($mergedMetadata['pelaksana'])) {
-                            $rowOptions['delivery_mode'] = 'ujian_daerah';
+                            $rowOptions['delivery_mode'] = self::rowDeliveryMode($rowOptions['delivery_mode'] ?? null, 'ujian_daerah');
                         } elseif (! empty($mergedMetadata['execution_type'])) {
-                            $rowOptions['delivery_mode'] = 'online';
+                            $rowOptions['delivery_mode'] = self::rowDeliveryMode($rowOptions['delivery_mode'] ?? null, 'online');
                         }
                         if (! empty($mergedMetadata['location'])) {
                             $rowOptions['location'] = (string) $mergedMetadata['location'];
@@ -1857,9 +1859,9 @@ class SurveyResultImportService
                     if (in_array($sessionMode, ['split_by_execution', 'split_by_exam_event'], true) && ! empty($primaryGroupKey)) {
                         $rowOptions = $data;
                         if (! empty($legacyMetadata['pelaksana'])) {
-                            $rowOptions['delivery_mode'] = 'ujian_daerah';
+                            $rowOptions['delivery_mode'] = self::rowDeliveryMode($rowOptions['delivery_mode'] ?? null, 'ujian_daerah');
                         } elseif (! empty($legacyMetadata['execution_type'])) {
-                            $rowOptions['delivery_mode'] = 'online';
+                            $rowOptions['delivery_mode'] = self::rowDeliveryMode($rowOptions['delivery_mode'] ?? null, 'online');
                         }
                         if (! empty($legacyMetadata['location'])) {
                             $rowOptions['location'] = (string) $legacyMetadata['location'];
@@ -1941,6 +1943,15 @@ class SurveyResultImportService
         ]);
 
         return $batch;
+    }
+
+    /**
+     * Jenis TUK yang dipilih saat import berlaku untuk semua baris. Hanya import lama (online/ujian daerah)
+     * yang menebaknya dari kolom file.
+     */
+    private static function rowDeliveryMode(?string $chosen, string $detected): string
+    {
+        return TukType::tryFrom((string) $chosen)?->value ?? $detected;
     }
 
     /**
@@ -2528,9 +2539,10 @@ class SurveyResultImportService
                 continue;
             }
 
-            $deliveryMode = ! empty($meta['pelaksana']) || in_array($sub->respondent_type, ['pengawas', 'pelaksana'], true)
-                ? 'ujian_daerah'
-                : ($sub->assessmentSession?->delivery_mode ?: 'online');
+            $deliveryMode = self::rowDeliveryMode(
+                $sub->assessmentSession?->delivery_mode,
+                ! empty($meta['pelaksana']) || in_array($sub->respondent_type, ['pengawas', 'pelaksana'], true) ? 'ujian_daerah' : ($sub->assessmentSession?->delivery_mode ?: 'online'),
+            );
 
             $rowMeta = [
                 'pelaksana' => $deliveryMode !== 'online' ? $execLabel : null,
@@ -4432,7 +4444,7 @@ class SurveyResultImportService
         $audience = in_array($audience, ['peserta', 'pengawas', 'pelaksana'], true) ? $audience : 'peserta';
         $deliveryMode = in_array($audience, ['pengawas', 'pelaksana'], true)
             ? 'ujian_daerah'
-            : (in_array($deliveryMode, ['online', 'ujian_daerah'], true) ? $deliveryMode : 'online');
+            : (TukType::isOnline($deliveryMode) ? 'online' : 'ujian_daerah');
 
         $title = match ($audience) {
             'pengawas' => 'Standar Google Form · Pengawas Ujian Daerah (Onsite)',

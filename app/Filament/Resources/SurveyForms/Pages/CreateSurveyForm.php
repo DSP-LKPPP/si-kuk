@@ -22,6 +22,7 @@ class CreateSurveyForm extends Page
         return [
             'programs' => $this->programs(),
             'clusterSchemes' => SurveyFormBuilder::clusterSchemeOptions(),
+            'usage' => SurveyFormBuilder::usageOptions(),
             'initialSections' => [[
                 'title' => 'Bagian pertanyaan',
                 'description' => '',

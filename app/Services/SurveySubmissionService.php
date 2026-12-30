@@ -6,6 +6,7 @@ namespace App\Services;
 
 use App\Enums\Assessment\TukType;
 use App\Models\AssessmentSession;
+use App\Models\QuestionnaireLevel;
 use App\Models\SurveyAccessLink;
 use App\Models\SurveyAnswer;
 use App\Models\SurveyForm;
@@ -18,6 +19,7 @@ use App\Models\SurveySubmissionIssue;
 use App\Models\User;
 use App\Support\ChoiceNote;
 use App\Support\ConditionalQuestion;
+use App\Support\LevelOneClusterCatalog;
 use App\Support\OtherChoiceAnswer;
 use App\Support\RespondentIdentity;
 use App\Support\RespondentType;
@@ -85,6 +87,8 @@ class SurveySubmissionService
                         'assessment_session_id' => null,
                         'audience' => $audience,
                         'code' => $templateCode,
+                        'questionnaire_level_id' => QuestionnaireLevel::query()->where('code', LevelOneClusterCatalog::LEVEL_CODE)->value('id'),
+                        'tuk_types' => $audience === 'peserta' ? TukType::equivalentsOf($isOnline ? 'online' : 'ujian_daerah') : null,
                         'name' => $templateName,
                         'description' => "Formulir evaluasi pelaksanaan Uji Kompetensi untuk {$audienceLabel}.",
                         'allow_guest' => false,

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Enums\Assessment\TukType;
 use App\Filament\Resources\SurveyForms\SurveyFormResource;
 use App\Models\SurveyClusterScheme;
 use App\Models\SurveyForm;
@@ -14,6 +15,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class AdminSurveyFormController extends Controller
@@ -29,6 +31,8 @@ class AdminSurveyFormController extends Controller
             $form = SurveyForm::create([
                 'assessment_session_id' => filled($payload['assessment_session_id'] ?? null) ? (int) $payload['assessment_session_id'] : null,
                 'survey_cluster_scheme_id' => $payload['survey_cluster_scheme_id'],
+                'questionnaire_level_id' => $payload['questionnaire_level_id'],
+                'tuk_types' => $payload['tuk_types'],
                 'code' => 'FORM-'.Str::upper(Str::random(10)),
                 'name' => trim($payload['name']),
                 'description' => filled($payload['description'] ?? null) ? trim($payload['description']) : null,
@@ -72,6 +76,8 @@ class AdminSurveyFormController extends Controller
                 'description' => $newDescription,
                 'audience' => $newAudience,
                 'survey_cluster_scheme_id' => $newSchemeId,
+                'questionnaire_level_id' => $payload['questionnaire_level_id'],
+                'tuk_types' => $payload['tuk_types'],
             ]);
 
             return SurveyFormBuilder::saveSections($surveyForm->fresh(), $sections, $metadataChanged);
@@ -87,7 +93,7 @@ class AdminSurveyFormController extends Controller
     }
 
     /**
-     * @return array{name: string, description: ?string, assessment_session_id: ?int, audience: string, survey_cluster_scheme_id: ?int, sections: string}
+     * @return array{name: string, description: ?string, assessment_session_id: ?int, audience: string, survey_cluster_scheme_id: ?int, questionnaire_level_id: ?int, tuk_types: list<string>|null, sections: string}
      */
     private function validated(Request $request): array
     {
@@ -97,6 +103,9 @@ class AdminSurveyFormController extends Controller
             'assessment_session_id' => ['nullable', 'integer', 'exists:assessment_sessions,id'],
             'audience' => ['required', RespondentType::rule()],
             'survey_cluster_scheme_id' => ['nullable', 'integer', 'exists:survey_cluster_schemes,id'],
+            'questionnaire_level_id' => ['nullable', 'integer', 'exists:questionnaire_levels,id'],
+            'tuk_types' => ['nullable', 'array'],
+            'tuk_types.*' => ['nullable', Rule::enum(TukType::class)],
             'sections' => ['required', 'string'],
         ], [
             'name.required' => 'Nama template wajib diisi.',
@@ -107,12 +116,32 @@ class AdminSurveyFormController extends Controller
 
         $payload['survey_cluster_scheme_id'] = filled($payload['survey_cluster_scheme_id'] ?? null) ? (int) $payload['survey_cluster_scheme_id'] : null;
 
-        if ($payload['survey_cluster_scheme_id'] !== null
-            && SurveyClusterScheme::query()->whereKey($payload['survey_cluster_scheme_id'])->value('audience') !== $payload['audience']) {
+        $payload['questionnaire_level_id'] = filled($payload['questionnaire_level_id'] ?? null) ? (int) $payload['questionnaire_level_id'] : null;
+
+        $scheme = SurveyClusterScheme::query()->find($payload['survey_cluster_scheme_id']);
+        if ($scheme !== null && $scheme->audience !== $payload['audience']) {
             throw ValidationException::withMessages([
                 'survey_cluster_scheme_id' => 'Kluster pertanyaan harus untuk jenis responden yang sama dengan template.',
             ]);
         }
+
+        // Template khusus satu program mengikuti level dan jenis TUK program tersebut.
+        if (filled($payload['assessment_session_id'] ?? null)) {
+            return [...$payload, 'questionnaire_level_id' => null, 'tuk_types' => null];
+        }
+
+        if ($payload['questionnaire_level_id'] !== null && $scheme?->questionnaire_level_id !== null
+            && $scheme->questionnaire_level_id !== $payload['questionnaire_level_id']) {
+            throw ValidationException::withMessages([
+                'survey_cluster_scheme_id' => 'Kluster pertanyaan harus untuk level yang sama dengan template.',
+            ]);
+        }
+
+        $tukTypes = isset($payload['tuk_types']) ? array_values(array_filter($payload['tuk_types'])) : null;
+        if ($tukTypes === []) {
+            throw ValidationException::withMessages(['tuk_types' => 'Pilih minimal satu jenis TUK.']);
+        }
+        $payload['tuk_types'] = $tukTypes;
 
         return $payload;
     }

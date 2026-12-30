@@ -575,26 +575,25 @@ class AssessmentSession extends Model
             ->where('audience', $audience)
             ->where('is_active', true)
             ->whereHas('versions.sections.questions', fn (Builder $q) => $q->where('is_active', true))
-            ->with('clusterScheme.level')
-            ->latest('id')
+            ->with(['questionnaireLevel', 'clusterScheme.level'])
+            ->withExists(['versions as has_published_version' => fn (Builder $versions) => $versions
+                ->where('status', 'published')
+                ->whereHas('sections.questions', fn (Builder $q) => $q->where('is_active', true))])
             ->get();
         $templateForms = $this->templatesForLevel($templateForms);
 
         if ($templateForms->isNotEmpty()) {
-            $preferredForm = $templateForms->first(function (SurveyForm $form) use ($audience): bool {
-                if ($audience !== 'peserta') {
-                    return true;
-                }
-                $haystack = Str::lower($form->code.' '.$form->name);
-                $isOnlineTemplate = str_contains($haystack, 'online') || str_contains($haystack, 'daring');
-                $isDaerahTemplate = str_contains($haystack, 'daerah') || str_contains($haystack, 'onsite');
+            $servingForms = $templateForms->filter(fn (SurveyForm $form): bool => $form->servesTuk($this->delivery_mode));
 
-                if ($this->isOnline()) {
-                    return $isOnlineTemplate || ! $isDaerahTemplate;
-                }
+            // Tanpa template untuk jenis TUK ini, pertanyaan bawaan hanya cocok bagi Level 1.
+            if ($servingForms->isEmpty() && ($this->questionnaireLevel?->code ?? LevelOneClusterCatalog::LEVEL_CODE) !== LevelOneClusterCatalog::LEVEL_CODE) {
+                $servingForms = $templateForms;
+            }
 
-                return $isDaerahTemplate || ! $isOnlineTemplate;
-            });
+            // Draf tidak menggantikan template yang sudah tayang; yang khusus jenis TUK-nya didahulukan.
+            $preferredForm = $servingForms->sortByDesc(static fn (SurveyForm $form): array => [
+                (int) $form->has_published_version, (int) ($form->tuk_types !== null), $form->id,
+            ])->first();
 
             return $preferredForm?->versions()
                 ->whereHas('sections.questions', fn (Builder $q) => $q->where('is_active', true))
@@ -607,7 +606,7 @@ class AssessmentSession extends Model
     }
 
     /**
-     * Template tanpa skema kluster dianggap milik Level 1. Sesi Level 1 tidak pernah memakai template
+     * Sesi Level 1 tidak pernah memakai template
      * level lain; level lain memakai template apa pun yang tersedia jika miliknya sendiri belum ada.
      *
      * @param  Collection<int, SurveyForm>  $templates
@@ -617,7 +616,7 @@ class AssessmentSession extends Model
     {
         $levelCode = $this->questionnaireLevel?->code ?? LevelOneClusterCatalog::LEVEL_CODE;
         $matching = $templates->filter(
-            static fn (SurveyForm $form): bool => ($form->clusterScheme?->level?->code ?? LevelOneClusterCatalog::LEVEL_CODE) === $levelCode,
+            static fn (SurveyForm $form): bool => $form->levelCode() === $levelCode,
         );
 
         return $matching->isEmpty() && $levelCode !== LevelOneClusterCatalog::LEVEL_CODE ? $templates : $matching;

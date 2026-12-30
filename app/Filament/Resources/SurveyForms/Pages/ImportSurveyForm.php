@@ -4,17 +4,22 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\SurveyForms\Pages;
 
+use App\Enums\Assessment\TukType;
 use App\Filament\Resources\SurveyForms\SurveyFormResource;
 use App\Models\AssessmentSession;
+use App\Models\QuestionnaireLevel;
 use App\Models\SurveyCluster;
 use App\Models\SurveyClusterScheme;
 use App\Services\NonLevelOneTemplateWriter;
 use App\Services\SurveyFormImportService;
 use App\Services\SurveyResultImportService;
+use App\Support\LevelOneClusterCatalog;
+use App\Support\NonLevelOneClusterCatalog;
 use App\Support\NonLevelOneForms;
 use App\Support\OtherChoiceAnswer;
 use App\Support\RespondentType;
 use Filament\Actions\Action;
+use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Repeater;
@@ -29,6 +34,7 @@ use Filament\Resources\Pages\Page;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -68,7 +74,7 @@ class ImportSurveyForm extends Page implements HasForms
 
     public function mount(): void
     {
-        $this->form->fill(['section_title' => 'Pertanyaan hasil import']);
+        $this->form->fill(['section_title' => 'Pertanyaan hasil import', 'tuk_types' => array_keys(TukType::options())]);
     }
 
     public function form(Schema $schema): Schema
@@ -82,12 +88,19 @@ class ImportSurveyForm extends Page implements HasForms
             Section::make('2. Informasi template')->description('Terisi otomatis dari file setelah preview; ubah bila perlu.')->schema([
                 TextInput::make('name')->label('Nama template form')->placeholder('Contoh: Kuesioner Peserta Level-1')->required(fn (): bool => $this->hasPreview)->maxLength(255),
                 Select::make('audience')->label('Diisi oleh')->options(RespondentType::FORM_LABELS)->native(false)->required(fn (): bool => $this->hasPreview),
-                Select::make('assessment_session_id')->label('Data Pelaksana Ujian terkait (Opsional)')->options(fn (): array => AssessmentSession::query()->orderByDesc('starts_at')->orderByDesc('id')->pluck('name', 'id')->all())->searchable()->native(false)->helperText('Kosongkan jika form ini dipakai sebagai Template Umum lintas Pelaksana Uji Kompetensi.'),
+                Select::make('questionnaire_level_id')->label('Level ujian')->options(fn (): array => self::levelOptions())->native(false)->live()
+                    ->afterStateUpdated(fn (Set $set): mixed => $set('survey_cluster_scheme_id', null))
+                    ->visible(fn (Get $get): bool => blank($get('assessment_session_id')))->required(fn (): bool => $this->hasPreview),
+                CheckboxList::make('tuk_types')->label('Jenis TUK')->options(TukType::options())->columns(3)
+                    ->visible(fn (Get $get): bool => blank($get('assessment_session_id')))->required(fn (): bool => $this->hasPreview)
+                    ->helperText('Biarkan semua tercentang kalau pertanyaannya sama. Level dan jenis TUK tiap kegiatan sudah terisi dari PPSDM, jadi template dipasangkan otomatis.'),
+                Select::make('assessment_session_id')->live()->label('Khusus satu kegiatan (opsional)')->options(fn (): array => AssessmentSession::query()->orderByDesc('starts_at')->orderByDesc('id')->pluck('name', 'id')->all())->searchable()->native(false)->helperText('Kosongkan supaya template berlaku untuk semua kegiatan dengan level dan jenis TUK di atas.'),
                 Select::make('survey_cluster_scheme_id')
                     ->label('Kluster pertanyaan')
                     ->placeholder('Otomatis sesuai jenis responden')
                     ->options(fn (Get $get): array => SurveyClusterScheme::query()->active()
                         ->when(filled($get('audience')), fn ($query) => $query->forAudience((string) $get('audience')))
+                        ->when($get('questionnaire_level_id'), fn ($query, $levelId) => $query->where(fn ($levels) => $levels->whereNull('questionnaire_level_id')->orWhere('questionnaire_level_id', $levelId)))
                         ->orderBy('name')->pluck('name', 'id')->all())
                     ->native(false)
                     ->helperText('Kolom "Kluster" pada sheet Struktur Form diisi nama atau kode kluster di kelompok ini. Pertanyaan tanpa isian kluster diberi saran otomatis.'),
@@ -138,11 +151,13 @@ class ImportSurveyForm extends Page implements HasForms
             $this->hasPreview = true;
             $questions = collect($this->preview['questions'])->map(fn (array $question): array => self::questionToFormState($question))->all();
             $originalName = self::originalFileName($state);
+            $isNonLevelOne = SurveyResultImportService::isNonLevelOneHeaders($this->preview['headers'] ?? []) || preg_match('/non[\s_-]*level/i', $originalName) === 1;
             $this->form->fill(array_merge($state, [
                 'name' => filled($state['name'] ?? null) ? $state['name'] : self::suggestedFormName($originalName),
                 'audience' => filled($state['audience'] ?? null)
                     ? $state['audience']
                     : (SurveyResultImportService::detectAudienceFromHeaders($this->preview['headers'] ?? [], $originalName) ?? 'peserta'),
+                'questionnaire_level_id' => $state['questionnaire_level_id'] ?? QuestionnaireLevel::query()->where('code', $isNonLevelOne ? NonLevelOneClusterCatalog::LEVEL_CODE : LevelOneClusterCatalog::LEVEL_CODE)->value('id'),
                 'questions' => $questions,
             ]));
             Notification::make()
@@ -265,6 +280,15 @@ class ImportSurveyForm extends Page implements HasForms
         return basename($name !== '' ? $name : 'file.xlsx');
     }
 
+    /**
+     * @return array<int, string>
+     */
+    private static function levelOptions(): array
+    {
+        return QuestionnaireLevel::query()->where('is_active', true)->orderBy('sort_order')->get()
+            ->mapWithKeys(fn (QuestionnaireLevel $level): array => [$level->id => $level->shortName()])->all();
+    }
+
     private static function suggestedFormName(string $fileName): string
     {
         $name = trim((string) preg_replace('/^(import|template)\s+/i', '', pathinfo($fileName, PATHINFO_FILENAME)));
@@ -293,6 +317,8 @@ class ImportSurveyForm extends Page implements HasForms
                 'filename' => self::originalFileName($state),
                 'assessment_session_id' => filled($state['assessment_session_id'] ?? null) ? (int) $state['assessment_session_id'] : null,
                 'survey_cluster_scheme_id' => filled($state['survey_cluster_scheme_id'] ?? null) ? (int) $state['survey_cluster_scheme_id'] : null,
+                'questionnaire_level_id' => filled($state['questionnaire_level_id'] ?? null) ? (int) $state['questionnaire_level_id'] : null,
+                'tuk_types' => $state['tuk_types'] ?? null,
             ], auth()->id());
 
             Notification::make()->title('Template form berhasil diimport')->body('Pertanyaan sudah dibuat sebagai draf. Periksa lalu publikasikan template.')->success()->send();

@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\SurveyForms\Tables;
 
+use App\Enums\Assessment\TukType;
 use App\Filament\Resources\SurveyForms\Pages\ListSurveyForms;
 use App\Filament\Resources\SurveyForms\SurveyFormResource;
+use App\Models\QuestionnaireLevel;
 use App\Models\SurveyForm;
 use App\Support\RespondentType;
 use Carbon\Carbon;
@@ -56,6 +58,11 @@ class SurveyFormTable
                     ->badge()
                     ->description(fn (SurveyForm $record): string => $record->is_active ? 'Akses aktif' : 'Akses nonaktif')
                     ->toggleable(),
+                TextColumn::make('usage')
+                    ->label('Dipakai untuk')
+                    ->width('13rem')
+                    ->state(fn (SurveyForm $record): string => $record->usageLabel())
+                    ->wrap(),
                 TextColumn::make('latest_version_status')
                     ->label('Versi / Publikasi')
                     ->width('12rem')
@@ -112,7 +119,22 @@ class SurveyFormTable
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->deferColumnManager(false)
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['questionnaireLevel', 'clusterScheme.level', 'assessmentSession']))
             ->filters([
+                SelectFilter::make('questionnaire_level_id')
+                    ->label('Level')
+                    ->options(fn (): array => QuestionnaireLevel::query()->orderBy('sort_order')->get()
+                        ->mapWithKeys(fn (QuestionnaireLevel $level): array => [$level->id => $level->shortName()])->all()),
+                SelectFilter::make('tuk_types')
+                    ->label('Jenis TUK')
+                    ->options(TukType::options())
+                    ->query(fn (Builder $query, array $data): Builder => $query->when(
+                        $data['value'] ?? null,
+                        fn (Builder $forms, string $tuk): Builder => $forms->where(fn (Builder $match): Builder => $match
+                            ->where(fn (Builder $general): Builder => $general->whereNull('assessment_session_id')->whereNull('tuk_types'))
+                            ->orWhereJsonContains('tuk_types', $tuk)
+                            ->orWhereRelation('assessmentSession', 'delivery_mode', $tuk)),
+                    )),
                 SelectFilter::make('audience')
                     ->label('Pengisi')
                     ->options(RespondentType::LABELS),

@@ -681,7 +681,7 @@
             </span>
             <span class="demo-bar-actions">
                 @if(filled($demoInfo['alternate_mode_url'] ?? null))
-                    <a href="{{ $demoInfo['alternate_mode_url'] }}">Coba {{ $program->isOnline() ? 'TUK Sewaktu Terpusat' : 'TUK Sewaktu Tersebar' }}</a>
+                    <a href="{{ $demoInfo['alternate_mode_url'] }}">Coba {{ $demoInfo['alternate_mode_label'] }}</a>
                 @endif
                 <a href="{{ request()->fullUrl() }}">Ulangi dari awal</a>
                 <a href="{{ $portalUrl }}">Keluar demo</a>

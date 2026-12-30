@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Enums\Assessment\TukType;
+use App\Models\AssessmentSession;
+use App\Models\QuestionnaireLevel;
 use App\Models\SurveyAccessLink;
 use App\Models\SurveyCluster;
 use App\Models\SurveyClusterScheme;
@@ -13,6 +16,7 @@ use App\Models\SurveyFormVersion;
 use App\Models\SurveyQuestion;
 use App\Models\SurveySection;
 use App\Support\LevelOneClusterCatalog;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -81,9 +85,50 @@ class SurveyFormBuilder
     }
 
     /**
+     * Data untuk memilih level dan jenis TUK: jumlah kegiatan tiap kombinasi dan template umum lain yang aktif.
+     *
+     * @return array{levels: list<array{id: int, name: string, code: string}>, sessions: list<array{level_id: int, tuk: list<string>, total: int}>, templates: list<array{name: string, audience: string, level_id: int|null, tuk_types: list<string>}>}
+     */
+    public static function usageOptions(?SurveyForm $form = null): array
+    {
+        $levels = QuestionnaireLevel::query()
+            ->where(fn (Builder $query): Builder => $query->where('is_active', true)
+                ->when($form?->questionnaire_level_id, fn (Builder $current): Builder => $current->orWhere('id', $form->questionnaire_level_id)))
+            ->orderBy('sort_order')->orderBy('id')->get();
+        $levelIds = $levels->pluck('id', 'code');
+        $levelOneId = $levelIds[LevelOneClusterCatalog::LEVEL_CODE] ?? null;
+        $allTukTypes = array_column(TukType::cases(), 'value');
+
+        return [
+            'levels' => $levels->map(fn (QuestionnaireLevel $level): array => [
+                'id' => (int) $level->id, 'name' => $level->shortName(), 'code' => $level->code,
+            ])->values()->all(),
+            'sessions' => AssessmentSession::query()
+                ->selectRaw('questionnaire_level_id, delivery_mode, COUNT(*) as total')
+                ->groupBy('questionnaire_level_id', 'delivery_mode')
+                ->toBase()->get()
+                ->map(fn (object $row): array => [
+                    'level_id' => (int) ($row->questionnaire_level_id ?? $levelOneId),
+                    'tuk' => TukType::equivalentsOf($row->delivery_mode),
+                    'total' => (int) $row->total,
+                ])->all(),
+            'templates' => SurveyForm::query()->with(['questionnaireLevel', 'clusterScheme.level'])
+                ->whereNull('assessment_session_id')->where('is_active', true)
+                ->when($form, fn (Builder $others): Builder => $others->whereKeyNot($form->getKey()))
+                ->whereHas('versions', fn (Builder $versions): Builder => $versions->where('status', 'published'))
+                ->orderBy('name')->get()
+                ->map(fn (SurveyForm $other): array => [
+                    'name' => $other->name, 'audience' => $other->audience,
+                    'level_id' => $levelIds[$other->levelCode()] ?? null,
+                    'tuk_types' => $other->tuk_types ?? $allTukTypes,
+                ])->all(),
+        ];
+    }
+
+    /**
      * Skema kluster yang dapat dipilih di editor template (aktif, ditambah skema template saat ini).
      *
-     * @return list<array{id: int, name: string, audience: string, level: string|null, is_default_level: bool, clusters: list<array{id: int, name: string}>}>
+     * @return list<array{id: int, name: string, audience: string, level: string|null, level_id: int|null, clusters: list<array{id: int, name: string}>}>
      */
     public static function clusterSchemeOptions(?SurveyForm $form = null): array
     {
@@ -99,8 +144,8 @@ class SurveyFormBuilder
                 'id' => (int) $scheme->id,
                 'name' => $scheme->name,
                 'audience' => $scheme->audience,
-                'level' => $scheme->level?->name,
-                'is_default_level' => $scheme->level?->code === LevelOneClusterCatalog::LEVEL_CODE,
+                'level' => $scheme->level?->shortName(),
+                'level_id' => $scheme->questionnaire_level_id,
                 'clusters' => $scheme->clusters->map(fn (SurveyCluster $cluster): array => [
                     'id' => (int) $cluster->id,
                     'name' => $cluster->name,

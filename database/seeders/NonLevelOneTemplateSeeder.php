@@ -54,6 +54,7 @@ class NonLevelOneTemplateSeeder extends Seeder
                 'questions' => $questions,
                 'filename' => NonLevelOneTemplateWriter::fileName($audience),
                 'survey_cluster_scheme_id' => SurveyClusterScheme::query()->where('code', 'non_level_1_'.$audience)->value('id'),
+                'questionnaire_level_id' => QuestionnaireLevel::query()->where('code', NonLevelOneClusterCatalog::LEVEL_CODE)->value('id'),
             ]);
             $form->forceFill(['code' => $code])->saveQuietly();
 

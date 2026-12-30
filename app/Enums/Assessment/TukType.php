@@ -82,6 +82,20 @@ enum TukType: string implements HasColor, HasLabel
     }
 
     /**
+     * Jenis TUK yang setara, agar jadwal lama ("online"/"ujian_daerah") tetap menemukan template yang sesuai.
+     *
+     * @return list<string>
+     */
+    public static function equivalentsOf(?string $value): array
+    {
+        return match (true) {
+            self::tryFrom((string) $value) !== null => [(string) $value],
+            self::isOnline($value) => [self::SewaktuTersebar->value],
+            default => [self::Mandiri->value, self::SewaktuTerpusat->value],
+        };
+    }
+
+    /**
      * @return list<string>
      */
     public static function onlineValues(): array

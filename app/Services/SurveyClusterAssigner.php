@@ -83,6 +83,7 @@ class SurveyClusterAssigner
     public function defaultSchemeFor(SurveyForm $form): ?SurveyClusterScheme
     {
         $levelId = $form->assessmentSession?->questionnaire_level_id
+            ?? $form->questionnaire_level_id
             ?? QuestionnaireLevel::query()->where('code', LevelOneClusterCatalog::LEVEL_CODE)->value('id');
 
         $schemes = SurveyClusterScheme::query()->active()->forAudience((string) $form->audience)->orderBy('id')->get();

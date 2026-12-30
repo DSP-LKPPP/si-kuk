@@ -37,8 +37,7 @@
                                 @endif
                             </b>
                         </div>
-                        <div><small>Skema Ujian</small><b>{{ $form->assessmentSession?->examSchemeLabel() ?? 'Template master' }}</b></div>
-                        <div><small>Program</small><b>{{ $form->assessmentSession?->name ?: 'Belum ditautkan' }}</b></div>
+                        <div><small>Dipakai untuk</small><b>{{ $form->usageLabel() }}</b></div>
                     </div>
                     @if(!empty($latestVersion))
                         <div class="kv-notice" role="status">

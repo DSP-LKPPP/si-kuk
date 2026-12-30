@@ -143,6 +143,7 @@ class EditSurveyForm extends Page
                 ])->all(),
             'initialSections' => SurveyFormBuilder::withClusterSuggestions($this->record, SurveyFormBuilder::loadSections($this->record, $latestVersion)),
             'clusterSchemes' => SurveyFormBuilder::clusterSchemeOptions($this->record),
+            'usage' => SurveyFormBuilder::usageOptions($this->record),
             'form' => $this->record,
             'mode' => 'edit',
             'latestVersion' => $latestVersion,
