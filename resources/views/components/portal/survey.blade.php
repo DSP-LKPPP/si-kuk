@@ -61,7 +61,7 @@
                     <p>{{ $program->description ?: 'Masukan Anda membantu memperbaiki pelaksanaan kegiatan berikutnya.' }}</p>
                     <ul class="survey-item-facts">
                         <li><x-portal.icon name="monitor" size="16" />{{ $program->tukLabel() }}</li>
-                        @if($program->location)<li><x-portal.icon name="pin" size="16" />{{ $program->location }}</li>@endif
+                        @if($program->displayLocation())<li><x-portal.icon name="pin" size="16" />{{ $program->displayLocation() }}</li>@endif
                         @isset($questionCounts[$program->id])<li><x-portal.icon name="form" size="16" />{{ $questionCounts[$program->id] }} pertanyaan</li>@endisset
                     </ul>
                     <div class="survey-item-foot">

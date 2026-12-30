@@ -41,7 +41,7 @@ class AssessmentSessionTable
         return $table
             ->heading(fn (ListAssessmentSessions $livewire): string => $livewire->getContextualTableHeading())
             ->description(fn (ListAssessmentSessions $livewire): string => $livewire->getContextualTableDescription())
-            ->modifyQueryUsing(fn (Builder $query) => $query->with('metabaseMapping')->withCount([
+            ->modifyQueryUsing(fn (Builder $query) => $query->with(['metabaseMapping', 'report'])->withCount([
                 'slots',
                 'submissions as peserta_submissions_count' => fn (Builder $q) => $q->where('respondent_type', 'peserta'),
                 'submissions as pengawas_submissions_count' => fn (Builder $q) => $q->where('respondent_type', 'pengawas'),
@@ -113,6 +113,12 @@ class AssessmentSessionTable
                     })
                     ->tooltip('Jumlah peserta terdaftar / jumlah hadir menurut Pengawas')
                     ->toggleable(),
+                TextColumn::make('report_status')
+                    ->label('BAP')
+                    ->badge()
+                    ->state(fn (AssessmentSession $record): string => $record->report !== null ? 'Sudah ada' : 'Belum ada')
+                    ->color(fn (string $state): string => $state === 'Sudah ada' ? 'success' : 'gray')
+                    ->toggleable(),
                 TextColumn::make('peserta_submissions_count')
                     ->label('Mengisi Kuesioner')
                     ->badge()
@@ -146,7 +152,8 @@ class AssessmentSessionTable
                     ->sortable(),
                 TextColumn::make('location')
                     ->label('Lokasi TUK')
-                    ->placeholder('Daring (Online)')
+                    ->state(fn (AssessmentSession $record): ?string => $record->displayLocation() ?? $record->report?->location)
+                    ->placeholder(fn (AssessmentSession $record): string => $record->isOnline() ? 'Daring (Online)' : 'Belum diisi')
                     ->limit(36)
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('status')->label('Status')->badge()->formatStateUsing(fn (?string $state): string => match ($state) {
@@ -263,6 +270,14 @@ class AssessmentSessionTable
                             ->when($data['value'] === RespondentType::ASESOR, fn (Builder $query): Builder => $query
                                 ->whereRelation('questionnaireLevel', 'code', NonLevelOneClusterCatalog::LEVEL_CODE)),
                     )),
+                SelectFilter::make('report')
+                    ->label('BAP')
+                    ->options(['available' => 'Sudah ada', 'missing' => 'Belum ada'])
+                    ->query(fn (Builder $query, array $data): Builder => match ($data['value'] ?? null) {
+                        'available' => $query->has('report'),
+                        'missing' => $query->doesntHave('report'),
+                        default => $query,
+                    }),
                 SelectFilter::make('status')
                     ->label('Status Agenda')
                     ->options([

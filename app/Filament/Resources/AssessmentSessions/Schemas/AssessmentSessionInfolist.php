@@ -8,6 +8,7 @@ use App\Enums\Assessment\TukType;
 use App\Models\AssessmentSession;
 use App\Models\AssessmentSessionSlot;
 use App\Models\SurveySubmission;
+use Carbon\CarbonInterface;
 use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\RepeatableEntry\TableColumn;
 use Filament\Infolists\Components\TextEntry;
@@ -65,7 +66,13 @@ class AssessmentSessionInfolist
                     ->formatStateUsing(fn (?string $state): string => TukType::labelFor($state)),
                 TextEntry::make('location')
                     ->label('Tempat Uji Kompetensi')
-                    ->placeholder('—')
+                    ->state(fn (AssessmentSession $record): ?string => $record->displayLocation() ?? $record->report?->location)
+                    ->helperText(fn (AssessmentSession $record): ?string => match (true) {
+                        filled($record->location_detail) => 'Diisi admin.',
+                        blank($record->location) && filled($record->report?->location) => 'Dari BAP, karena kosong di data jadwal.',
+                        default => null,
+                    })
+                    ->placeholder('Belum diisi di data jadwal')
                     ->columnSpan(['default' => 1, 'sm' => 2, 'xl' => 3]),
                 TextEntry::make('schedule')
                     ->label('Waktu Pelaksanaan')
@@ -143,10 +150,19 @@ class AssessmentSessionInfolist
             return $record->metadata['assessment_date'] ?? null;
         }
 
-        if ($record->ends_at === null || $record->starts_at->isSameDay($record->ends_at)) {
-            return $record->starts_at->translatedFormat('d M Y, H:i').($record->ends_at !== null ? ' – '.$record->ends_at->format('H:i') : '');
+        return self::timeRange($record->starts_at, $record->ends_at);
+    }
+
+    private static function timeRange(?CarbonInterface $start, ?CarbonInterface $end): ?string
+    {
+        if ($start === null) {
+            return null;
         }
 
-        return $record->starts_at->translatedFormat('d M Y, H:i').' – '.$record->ends_at->translatedFormat('d M Y, H:i');
+        return $start->translatedFormat('d M Y, H:i').match (true) {
+            $end === null => '',
+            $start->isSameDay($end) => ' – '.$end->format('H:i'),
+            default => ' – '.$end->translatedFormat('d M Y, H:i'),
+        };
     }
 }

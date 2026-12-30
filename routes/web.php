@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Filament\Pages\QuestionnaireReport;
 use App\Http\Controllers\AdminSurveyFormController;
+use App\Http\Controllers\AssessmentReportDocumentController;
 use App\Http\Controllers\LegalController;
 use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\PortalAuthController;
@@ -76,6 +77,8 @@ Route::middleware(['auth', EnsureAdminPanelAccess::class])->prefix('admin')->gro
             panel: 'admin',
         )));
     }
+
+    Route::get('/assessment-sessions/{assessmentSession}/berita-acara', AssessmentReportDocumentController::class)->name('admin.assessment-sessions.report-document');
 
     Route::post('/survey-forms/custom-store', [AdminSurveyFormController::class, 'store'])->name('admin.survey-forms.store');
     Route::put('/survey-forms/{surveyForm}/custom-update', [AdminSurveyFormController::class, 'update'])->name('admin.survey-forms.update');

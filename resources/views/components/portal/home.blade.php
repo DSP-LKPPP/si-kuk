@@ -57,7 +57,7 @@
                 <ul class="home-tags">
                     <li>{{ $focus->examSchemeLabel() ?: 'Kegiatan' }}</li>
                     <li>{{ $modeLabel($focus) }}</li>
-                    @if($focus->location)<li>{{ $focus->location }}</li>@endif
+                    @if($focus->displayLocation())<li>{{ $focus->displayLocation() }}</li>@endif
                     @isset($questionCounts[$focus->id])<li>{{ $questionCounts[$focus->id] }} pertanyaan</li>@endisset
                 </ul>
             </div>
@@ -123,7 +123,7 @@
                 @foreach($surveys as $program)
                     <li class="home-row is-{{ $urgency($program) }}" data-deadline-scope data-list-row data-tags="{{ $program->delivery_mode }}{{ in_array($urgency($program), ['critical', 'soon'], true) ? ' soon' : '' }}" data-day="{{ $program->questionnaire_closes_at?->toDateString() }}" data-name="{{ mb_strtolower($program->name) }}">
                         <a href="{{ route('portal.program.open', $program) }}" data-deadline-link>
-                            <span class="home-row-copy"><strong>{{ $program->name }}</strong><small>{{ $program->examSchemeLabel() ?: 'Kegiatan' }} · {{ $modeLabel($program) }}@if($program->location) · {{ $program->location }}@endif</small></span>
+                            <span class="home-row-copy"><strong>{{ $program->name }}</strong><small>{{ $program->examSchemeLabel() ?: 'Kegiatan' }} · {{ $modeLabel($program) }}@if($program->displayLocation()) · {{ $program->displayLocation() }}@endif</small></span>
                             <span class="home-row-time">
                                 @if($program->questionnaire_closes_at)
                                     <b data-deadline="{{ $program->questionnaire_closes_at->toIso8601String() }}" data-deadline-format="text">{{ $program->questionnaire_closes_at->diffForHumans($now, ['parts' => 2, 'syntax' => Carbon\CarbonInterface::DIFF_ABSOLUTE]) }}</b>

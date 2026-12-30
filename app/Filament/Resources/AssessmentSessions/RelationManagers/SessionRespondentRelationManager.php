@@ -131,6 +131,36 @@ abstract class SessionRespondentRelationManager extends RelationManager
                     ->placeholder('Belum ditentukan')
                     ->sortable()
                     ->visible(fn (): bool => $this->hasSlots()),
+                TextColumn::make('exam_score')
+                    ->label('Skor Ujian')
+                    ->numeric(maxDecimalPlaces: 2)
+                    ->sortable()
+                    ->placeholder('—')
+                    ->visible($role === RespondentType::PESERTA)
+                    ->toggleable(),
+                TextColumn::make('exam_result')
+                    ->label('Hasil Ujian')
+                    ->badge()
+                    ->color(fn (?string $state): string => match ($state) {
+                        'LULUS' => 'success',
+                        'TIDAK LULUS' => 'danger',
+                        default => 'gray',
+                    })
+                    ->formatStateUsing(fn (?string $state): string => ucwords(strtolower((string) $state)))
+                    ->description(fn (array $record): ?string => $record['is_exam_result_published'] === false ? 'Belum dipublikasikan' : null)
+                    ->placeholder('—')
+                    ->visible($role === RespondentType::PESERTA)
+                    ->toggleable(),
+                TextColumn::make('exam_number')
+                    ->label('No. Ujian')
+                    ->placeholder('—')
+                    ->visible($role === RespondentType::PESERTA)
+                    ->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('certificate_number')
+                    ->label('No. Sertifikat')
+                    ->placeholder('—')
+                    ->visible($role === RespondentType::PESERTA)
+                    ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('email')
                     ->label('Email')
                     ->searchable()
@@ -183,6 +213,10 @@ abstract class SessionRespondentRelationManager extends RelationManager
             ])
             ->deferColumnManager(false)
             ->filters([
+                SelectFilter::make('exam_result')
+                    ->label('Hasil Ujian')
+                    ->options(['LULUS' => 'Lulus', 'TIDAK LULUS' => 'Tidak lulus'])
+                    ->visible($role === RespondentType::PESERTA),
                 SelectFilter::make('slot_id')
                     ->label('Sesi Ujian')
                     ->options(fn (): array => $this->slotOptions())

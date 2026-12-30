@@ -140,6 +140,15 @@ class AssessmentSessionForm
                                 ->helperText('Otomatis terisi dari lokasi TUK pada file import jika dikosongkan.')
                                 ->columnSpanFull(),
 
+                            TextInput::make('location_detail')
+                                ->label('Detail Lokasi Ujian')
+                                ->placeholder('Contoh: Ruang Cakrawala, Hotel Contoh, Kabupaten Banyumas')
+                                ->prefixIcon('heroicon-o-map')
+                                ->maxLength(255)
+                                ->visible(fn (Get $get): bool => $get('delivery_mode') !== 'online')
+                                ->helperText('Diisi manual dari dokumen ujian. Dipakai menggantikan lokasi di atas dan tidak berubah saat jadwal ditarik ulang.')
+                                ->columnSpanFull(),
+
                             Select::make('exam_scheme')
                                 ->label('Skema Ujian')
                                 ->prefixIcon('heroicon-o-academic-cap')

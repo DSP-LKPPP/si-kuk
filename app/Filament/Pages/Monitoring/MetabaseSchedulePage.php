@@ -395,14 +395,14 @@ class MetabaseSchedulePage extends Page implements HasTable
     public function syncProctorsAction(): Action
     {
         return Action::make('syncProctors')
-            ->label('Perbarui pengawas')
+            ->label('Perbarui pengawas & BAP')
             ->icon('heroicon-o-identification')
             ->color('gray')
             ->authorize(fn (): bool => self::canAccess())
             ->requiresConfirmation()
-            ->modalHeading('Perbarui pengawas?')
-            ->modalDescription('Pengawas di jadwal yang sudah tersimpan disamakan dengan penugasan di PPSDM pada data yang baru ditarik. Jika penugasannya kosong, dipakai nama dari BAP. Jadwal tanpa keduanya tidak berubah.')
-            ->modalSubmitActionLabel('Ya, perbarui pengawas')
+            ->modalHeading('Perbarui pengawas dan BAP?')
+            ->modalDescription('Pengawas di jadwal yang sudah tersimpan disamakan dengan penugasan di PPSDM pada data yang baru ditarik. Jika penugasannya kosong, dipakai nama dari BAP. Isi BAP disimpan terpisah dan tidak mengubah data jadwal.')
+            ->modalSubmitActionLabel('Ya, perbarui')
             ->action(function (): void {
                 try {
                     $result = resolve(MetabaseScheduleSyncService::class)->syncProctors($this->schedules ?? [], Auth::id());
@@ -415,7 +415,7 @@ class MetabaseSchedulePage extends Page implements HasTable
                 Notification::make()
                     ->success()
                     ->title("Pengawas terisi di {$result['sessions']} kegiatan")
-                    ->body("{$result['accounts_created']} akun baru dibuat.".($result['without_account'] > 0 ? " {$result['without_account']} pengawas baru tercatat namanya karena akunnya tidak ditemukan." : ''))
+                    ->body("BAP terisi di {$result['reports']} kegiatan. {$result['accounts_created']} akun baru dibuat.".($result['without_account'] > 0 ? " {$result['without_account']} pengawas baru tercatat namanya karena akunnya tidak ditemukan." : ''))
                     ->send();
             });
     }
@@ -646,6 +646,7 @@ class MetabaseSchedulePage extends Page implements HasTable
             'isSchemeMissing' => filled($this->schedules) && ! array_key_exists('kode_skema', $this->schedules[0]),
             'isOrganizerMissing' => filled($this->schedules) && ! array_key_exists('id_akun_penyelenggara', $this->schedules[0]),
             'isProctorMissing' => filled($this->schedules) && ! array_key_exists('pengawas_penugasan', $this->schedules[0]),
+            'isReportMissing' => filled($this->schedules) && ! array_key_exists('bap_id', $this->schedules[0]),
             'isProctorDirectoryMissing' => ! resolve(MetabaseClient::class)->isProctorDirectoryConfigured(),
             'updatableCount' => $this->updatableRows()->count(),
             'cards' => [

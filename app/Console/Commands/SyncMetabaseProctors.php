@@ -8,22 +8,24 @@ use App\Integrations\Metabase\Clients\MetabaseClient;
 use App\Integrations\Metabase\Exceptions\MetabaseRequestException;
 use App\Integrations\Metabase\Exceptions\MetabaseSyncException;
 use App\Integrations\Metabase\Services\MetabaseScheduleSyncService;
-use App\Models\AssessmentSession;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 
 #[Signature('metabase:sync-proctors')]
-#[Description('Memperbarui pengawas jadwal tersimpan dari penugasan atau BAP di Metabase, dari ujian mendatang sampai kuesionernya ditutup')]
+#[Description('Memperbarui pengawas dan BAP jadwal tersimpan dari Metabase, untuk ujian 30 hari terakhir dan 14 hari ke depan')]
 class SyncMetabaseProctors extends Command
 {
     private const UPCOMING_DAYS = 14;
+
+    /** BAP bisa baru diisi lama setelah ujian selesai. */
+    private const PAST_DAYS = 30;
 
     public function handle(MetabaseClient $client, MetabaseScheduleSyncService $service): int
     {
         try {
             $schedules = $client->fetchSchedules(
-                today()->subDays(AssessmentSession::QUESTIONNAIRE_OPEN_DAYS_AFTER_EXAM)->toDateString(),
+                today()->subDays(self::PAST_DAYS)->toDateString(),
                 today()->addDays(self::UPCOMING_DAYS)->toDateString(),
             );
             $result = $service->syncProctors($schedules);
@@ -33,7 +35,7 @@ class SyncMetabaseProctors extends Command
             return self::FAILURE;
         }
 
-        $this->info("Pengawas terisi di {$result['sessions']} kegiatan, {$result['accounts_created']} akun baru, {$result['without_account']} tanpa akun.");
+        $this->info("Pengawas terisi di {$result['sessions']} kegiatan, {$result['accounts_created']} akun baru, {$result['without_account']} tanpa akun. BAP terisi di {$result['reports']} kegiatan.");
 
         return self::SUCCESS;
     }

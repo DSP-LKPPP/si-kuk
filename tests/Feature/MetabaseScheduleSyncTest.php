@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Filament\Resources\AssessmentSessionReports\Pages\ListAssessmentSessionReports;
 use App\Filament\Resources\AssessmentSessions\AssessmentSessionResource;
 use App\Filament\Resources\AssessmentSessions\Pages\EditAssessmentSession;
 use App\Filament\Resources\AssessmentSessions\Pages\ListAssessmentSessions;
@@ -325,6 +326,108 @@ test('proctors of every slot are kept and assignments come before the report', f
         ->and($names(syncSchedule($morning, MORNING_PEOPLE)))->toBe(['Pengawas Satu', 'Pengawas Dua']);
 });
 
+test('the report is stored beside the schedule and never replaces it', function (): void {
+    $report = [
+        'id_kegiatan' => 9001, 'peserta_terdaftar' => 1, 'nama_tuk' => null, 'alamat_tuk' => null, 'pengawas_penugasan' => '80|satu@example.test|Pengawas Satu',
+        'pengawas_bap' => '||Pengawas Pengganti', 'hadir_per_kegiatan' => 1, 'bap_id' => 7, 'bap_jumlah' => 1, 'bap_lulus' => 1, 'bap_diskualifikasi' => 0,
+        'bap_nilai_tertinggi' => 90, 'bap_nilai_terendah' => 40, 'bap_persen_lulus' => 100, 'bap_keterangan' => "<!--Template-->\r\n<b>1. Persiapan</b>\r\n<br>\r\n- Ujian lancar &amp; tertib\r\n<br>\r\n<script>x</script>",
+        'bap_lokasi' => 'Aula Contoh', 'bap_mulai' => '2026-12-19 09:00:00', 'bap_selesai' => '2026-12-19 12:00:00',
+    ];
+    expect(syncSchedule(['nama_tuk' => null, 'alamat_tuk' => null])->report)->toBeNull();
+    $session = syncSchedule($report);
+
+    expect($session->location)->toBeNull()
+        ->and($session->starts_at->toDateTimeString())->toBe('2026-12-19 08:00:00')
+        ->and($session->report->only(['proctor_names', 'location', 'attended', 'passed', 'highest_score', 'pass_percentage', 'notes']))->toBe([
+            'proctor_names' => 'Pengawas Pengganti', 'location' => 'Aula Contoh', 'attended' => 1, 'passed' => 1, 'highest_score' => 90, 'pass_percentage' => 100, 'notes' => "1. Persiapan\n- Ujian lancar & tertib\nx",
+        ])
+        ->and($session->sessionMembers()->where('role', 'pengawas')->sole()->full_name)->toBe('Pengawas Satu');
+
+    // Tarikan berikutnya tanpa kolom BAP tidak menghapus isinya.
+    $session = syncSchedule(['pengawas_bap' => null]);
+    expect($session->report->location)->toBe('Aula Contoh');
+
+    $admin = UserFactory::new()->create(['account_status' => 'approved']);
+    $admin->assignRole(Role::findOrCreate('super_admin', 'web'));
+    Gate::before(fn (): bool => true);
+    $session->update(['location' => null]);
+
+    $this->actingAs($admin)->get(AssessmentSessionResource::getUrl('view', ['record' => $session]))
+        ->assertOk()
+        ->assertSee(['Lihat BAP', 'Aula Contoh', 'Dari BAP'])
+        ->assertDontSee('Menurut Jadwal');
+    Livewire::actingAs($admin)->test(ListAssessmentSessionReports::class)
+        ->assertCanSeeTableRecords([$session->report])
+        ->assertSee(['Lembaga Contoh', '1 (100%)'])
+        ->filterTable('exam_date', ['from' => '2026-12-20'])
+        ->assertCanNotSeeTableRecords([$session->report]);
+    Livewire::actingAs($admin)->test(ListAssessmentSessions::class)
+        ->filterTable('report', 'missing')
+        ->assertCanNotSeeTableRecords([$session])
+        ->filterTable('report', 'available')
+        ->assertCanSeeTableRecords([$session]);
+});
+
+test('exam results are stored per participant and shown in the participant table', function (): void {
+    $people = [
+        ['id_pengguna' => 9, 'nama' => 'Budi Lulus', 'email' => 'lulus@example.test', 'nomor_ujian' => '1126', 'nilai_ujian' => '82', 'hasil_ujian' => 'LULUS', 'hasil_dipublikasi' => 1, 'nomor_sertifikat' => '01-1-1226'],
+        ['id_pengguna' => 10, 'nama' => 'Beni Gagal', 'email' => 'gagal@example.test', 'nomor_ujian' => '1127', 'nilai_ujian' => '{"score":"42"}', 'hasil_ujian' => 'TIDAK LULUS', 'hasil_dipublikasi' => 0, 'nomor_sertifikat' => null],
+    ];
+    syncSchedule(participants: $people);
+    // Question yang belum mengirim hasil ujian tidak menghapus yang sudah tersimpan.
+    $session = syncSchedule(participants: array_map(fn (array $person): array => array_slice($person, 0, 3), $people));
+
+    expect($session->participantMembers()->orderBy('id')->get()->map->only(['exam_number', 'exam_score', 'exam_result', 'is_exam_result_published', 'certificate_number'])->all())->toBe([
+        ['exam_number' => '1126', 'exam_score' => 82.0, 'exam_result' => 'LULUS', 'is_exam_result_published' => true, 'certificate_number' => '01-1-1226'],
+        ['exam_number' => '1127', 'exam_score' => 42.0, 'exam_result' => 'TIDAK LULUS', 'is_exam_result_published' => false, 'certificate_number' => null],
+    ]);
+
+    $admin = UserFactory::new()->create(['account_status' => 'approved']);
+    $admin->assignRole(Role::findOrCreate('super_admin', 'web'));
+    Gate::before(fn (): bool => true);
+    Livewire::actingAs($admin)
+        ->test(PesertaRelationManager::class, ['ownerRecord' => $session, 'pageClass' => ViewAssessmentSession::class])
+        ->assertSee(['Skor Ujian', 'Hasil Ujian', '82', 'Belum dipublikasikan'])
+        ->filterTable('exam_result', 'LULUS')
+        ->assertSee('Budi Lulus')
+        ->assertDontSee('Beni Gagal');
+});
+
+test('a location detail entered by an admin survives the next sync', function (): void {
+    foreach (['peserta', 'pengawas', 'pelaksana'] as $roleName) {
+        Role::findOrCreate($roleName, 'web');
+    }
+    Gate::before(fn (): bool => true);
+    $admin = UserFactory::new()->create(['account_status' => 'approved']);
+    $admin->assignRole(Role::findOrCreate('super_admin', 'web'));
+    $session = syncSchedule();
+
+    Livewire::actingAs($admin)->test(EditAssessmentSession::class, ['record' => $session->id])
+        ->assertFormFieldDisabled('location')
+        ->fillForm(['location_detail' => 'Ruang Contoh, Hotel Contoh'])
+        ->call('save')
+        ->assertHasNoFormErrors();
+    $session = syncSchedule(['nama_tuk' => 'Lab Baru']);
+
+    expect($session->only(['location', 'location_detail']))->toBe(['location' => 'Lab Baru, Jl. Contoh 1', 'location_detail' => 'Ruang Contoh, Hotel Contoh'])
+        ->and($session->displayLocation())->toBe('Ruang Contoh, Hotel Contoh');
+});
+
+test('a revised report updates attendance unless an admin verified it', function (): void {
+    $service = app(MetabaseScheduleSyncService::class);
+    $revise = fn (int $attended): array => $service->syncProctors([['id_jadwal' => 501, 'status' => 'APPROVED', 'pengawas_bap' => null, 'hadir_per_kegiatan' => $attended]]);
+    $session = syncSchedule(['hadir_per_kegiatan' => 5]);
+
+    expect($revise(4)['reports'])->toBe(1)
+        ->and($session->refresh()->present_participants)->toBe(4);
+
+    $session->update(['attendance_recorded_by' => UserFactory::new()->create()->id]);
+    $revise(3);
+
+    expect($session->refresh()->present_participants)->toBe(4)
+        ->and($session->report->refresh()->attended)->toBe(3);
+});
+
 test('an activity is canceled only when all of its slots are canceled', function (): void {
     [$morning, $afternoon] = morningAndAfternoon();
     syncSchedule($morning, MORNING_PEOPLE);
@@ -545,7 +648,7 @@ test('the proctor command also covers upcoming exams', function (): void {
 
     $this->artisan('metabase:sync-proctors')->assertSuccessful();
 
-    Http::assertSent(fn ($request): bool => collect($request['parameters'])->pluck('value')->all() === ['2026-12-11', '2027-01-01']);
+    Http::assertSent(fn ($request): bool => collect($request['parameters'])->pluck('value')->all() === ['2026-11-18', '2027-01-01']);
 });
 
 test('names in the report are matched to the proctor accounts and get a portal account', function (): void {
@@ -562,7 +665,7 @@ test('names in the report are matched to the proctor accounts and get a portal a
     $result = app(MetabaseScheduleSyncService::class)->syncProctors([$schedule]);
     app(MetabaseScheduleSyncService::class)->syncProctors([$schedule]);
 
-    expect($result)->toBe(['sessions' => 1, 'accounts_created' => 3, 'without_account' => 2])
+    expect($result)->toBe(['sessions' => 1, 'reports' => 1, 'accounts_created' => 3, 'without_account' => 2])
         ->and($session->staff('pengawas')->pluck('users.email')->sort()->values()->all())->toBe(['abu@example.test', 'osi@example.test', 'zulham@example.test'])
         ->and($session->sessionMembers()->where('role', 'pengawas')->whereNull('user_id')->orderBy('full_name')->pluck('full_name')->all())->toBe(['Fajar', 'Orang Luar'])
         ->and(User::query()->where('email', 'zulham@example.test')->sole()->getRoleNames()->all())->toBe(['pengawas']);

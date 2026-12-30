@@ -67,6 +67,7 @@ class AssessmentSession extends Model
         'name',
         'description',
         'location',
+        'location_detail',
         'status',
         'delivery_mode',
         'starts_at',
@@ -143,6 +144,14 @@ class AssessmentSession extends Model
     public function slots(): HasMany
     {
         return $this->hasMany(AssessmentSessionSlot::class)->orderBy('starts_at')->orderBy('id');
+    }
+
+    /**
+     * BAP mendampingi data jadwal dan tidak pernah menimpanya.
+     */
+    public function report(): HasOne
+    {
+        return $this->hasOne(AssessmentSessionReport::class);
     }
 
     public function participantMembers(): HasMany
@@ -431,6 +440,14 @@ class AssessmentSession extends Model
     public function isOnline(): bool
     {
         return TukType::isOnline($this->delivery_mode);
+    }
+
+    /**
+     * Lokasi rinci yang diisi admin didahulukan karena PPSDM sering hanya mencatat kotanya.
+     */
+    public function displayLocation(): ?string
+    {
+        return $this->location_detail ?: ($this->location ?: null);
     }
 
     public function tukLabel(): string

@@ -29,6 +29,7 @@ class ListAssessmentSessions extends ListRecords
     private const array TABLE_FILTER_LABELS = [
         'delivery_mode' => 'Jenis TUK',
         'missing_staff' => 'Petugas Belum Lengkap',
+        'report' => 'BAP',
         'status' => 'Status Agenda',
         'is_attendance_matched' => 'Verifikasi Kehadiran',
     ];

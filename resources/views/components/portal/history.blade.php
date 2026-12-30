@@ -52,7 +52,7 @@
                                 <div class="history-receipt">
                                     <dl>
                                         <div><dt>Diisi sebagai</dt><dd>{{ RespondentType::label($submission->respondent_type) }}</dd></div>
-                                        @if($session)<div><dt>Pelaksanaan</dt><dd>{{ $session->tukLabel() }}{{ $session->location ? ', '.$session->location : '' }}</dd></div>@endif
+                                        @if($session)<div><dt>Pelaksanaan</dt><dd>{{ $session->tukLabel() }}{{ $session->displayLocation() ? ', '.$session->displayLocation() : '' }}</dd></div>@endif
                                         <div><dt>Waktu kirim</dt><dd>{{ $sentAt }}</dd></div>
                                         @if($session?->code)<div><dt>Kode kegiatan</dt><dd>{{ $session->code }}</dd></div>@endif
                                     </dl>

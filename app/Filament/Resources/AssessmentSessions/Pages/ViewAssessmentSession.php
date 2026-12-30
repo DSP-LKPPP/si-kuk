@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\AssessmentSessions\Pages;
 
+use App\Filament\Resources\AssessmentSessionReports\AssessmentSessionReportResource;
 use App\Filament\Resources\AssessmentSessions\AssessmentSessionResource;
+use App\Models\AssessmentSession;
 use Filament\Actions\EditAction;
 use Filament\Resources\Pages\ViewRecord;
 use Filament\Schemas\Components\Livewire;
@@ -17,6 +19,7 @@ class ViewAssessmentSession extends ViewRecord
     protected function getHeaderActions(): array
     {
         return [
+            AssessmentSessionReportResource::documentAction(fn (AssessmentSession $record): AssessmentSession => $record),
             EditAction::make()
                 ->label('Ubah Kegiatan')
                 ->icon('heroicon-o-pencil-square'),

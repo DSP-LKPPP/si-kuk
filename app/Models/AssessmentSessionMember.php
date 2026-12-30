@@ -19,12 +19,25 @@ class AssessmentSessionMember extends Model
         'full_name',
         'role',
         'attendance_status',
+        'exam_number',
+        'exam_score',
+        'exam_result',
+        'is_exam_result_published',
+        'certificate_number',
         'assigned_by',
     ];
 
     protected $attributes = [
         'role' => 'peserta',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'exam_score' => 'float',
+            'is_exam_result_published' => 'boolean',
+        ];
+    }
 
     public function assessmentSession(): BelongsTo
     {

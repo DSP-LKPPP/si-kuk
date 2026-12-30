@@ -45,6 +45,23 @@ class MetabaseScheduleSyncService
 
     private const PROCTOR_COLUMNS = ['pengawas_penugasan', 'pengawas_bap'];
 
+    /** Kolom question jadwal yang berisi BAP => kolom assessment_session_reports. */
+    private const REPORT_COLUMNS = [
+        'bap_id' => 'external_id',
+        'bap_jumlah' => 'source_count',
+        'hadir_per_kegiatan' => 'attended',
+        'bap_lulus' => 'passed',
+        'bap_diskualifikasi' => 'disqualified',
+        'bap_nilai_tertinggi' => 'highest_score',
+        'bap_nilai_terendah' => 'lowest_score',
+        'bap_persen_lulus' => 'pass_percentage',
+        'bap_keterangan' => 'notes',
+        'bap_lokasi' => 'location',
+        'bap_mulai' => 'starts_at',
+        'bap_selesai' => 'ends_at',
+        'bap_dibuat' => 'reported_at',
+    ];
+
     private const PROCTOR_DIRECTORY_CACHE_KEY = 'metabase.proctor-directory';
 
     public function __construct(
@@ -123,17 +140,17 @@ class MetabaseScheduleSyncService
     }
 
     /**
-     * Mengisi pengawas jadwal yang sudah tersimpan dari baris jadwal yang sudah ditarik, tanpa request
+     * Mengisi pengawas dan BAP jadwal yang sudah tersimpan dari baris jadwal yang sudah ditarik, tanpa request
      * tambahan. Penugasan bisa berubah menjelang ujian dan BAP baru terisi sesudahnya.
      *
      * @param  list<array<string, scalar|null>>  $schedules
-     * @return array{sessions: int, accounts_created: int, without_account: int}
+     * @return array{sessions: int, reports: int, accounts_created: int, without_account: int}
      */
     public function syncProctors(array $schedules, ?int $triggeredBy = null): array
     {
         $provider = $this->provider();
         $syncLog = $this->startLog($provider, $triggeredBy);
-        $result = ['sessions' => 0, 'accounts_created' => 0, 'without_account' => 0];
+        $result = ['sessions' => 0, 'reports' => 0, 'accounts_created' => 0, 'without_account' => 0];
 
         try {
             if ($schedules !== [] && ! self::sendsProctors($schedules[0])) {
@@ -153,6 +170,7 @@ class MetabaseScheduleSyncService
             }
 
             foreach ($mappings->whereNotNull('assessmentSession')->unique('assessment_session_id') as $mapping) {
+                $result['reports'] += (int) $this->storeReport($mapping->assessmentSession, $schedules[$mapping->external_id]);
                 $proctors = self::mergedProctors($this->storedPayloads($provider, $mapping->assessmentSession));
 
                 if ($proctors->isEmpty()) {
@@ -175,7 +193,7 @@ class MetabaseScheduleSyncService
         $syncLog->update([
             'status' => 'success',
             'sessions_synced' => $result['sessions'],
-            'message' => "Pengawas diperbarui di {$result['sessions']} kegiatan.",
+            'message' => "Pengawas diperbarui di {$result['sessions']} kegiatan, BAP di {$result['reports']} kegiatan.",
             'finished_at' => now(),
         ]);
 
@@ -433,6 +451,7 @@ class MetabaseScheduleSyncService
                 'is_cancelled' => false,
             ])->save();
             $this->applySlots($session, $schedule, $previousEnd);
+            $this->storeReport($session, $schedule);
             $accounts = $this->syncMembers($provider, $session, RoleName::Peserta, $participants, $slot);
             $organizer = $this->organizerAccount($schedule);
 
@@ -528,6 +547,71 @@ class MetabaseScheduleSyncService
     }
 
     /**
+     * Menyimpan BAP di samping data jadwal. BAP yang belum diisi atau kolom yang tidak dikirim tidak
+     * menghapus isi yang sudah tersimpan.
+     *
+     * @param  array<string, scalar|null>  $schedule
+     */
+    private function storeReport(AssessmentSession $session, array $schedule): bool
+    {
+        if (blank($schedule['bap_id'] ?? null) && blank($schedule['hadir_per_kegiatan'] ?? null) && blank($schedule['pengawas_bap'] ?? null)) {
+            return false;
+        }
+
+        $attributes = [];
+
+        foreach (self::REPORT_COLUMNS as $source => $column) {
+            if (array_key_exists($source, $schedule)) {
+                $attributes[$column] = self::reportValue($column, $schedule[$source]);
+            }
+        }
+
+        if (array_key_exists('pengawas_bap', $schedule)) {
+            $attributes['proctor_names'] = self::reportedProctors(['pengawas_bap' => $schedule['pengawas_bap']])->pluck('nama')->implode(', ') ?: null;
+        }
+
+        $attributes['source_count'] = max(1, (int) ($attributes['source_count'] ?? 1));
+        $report = $session->report()->firstOrNew();
+        $previouslyAttended = $report->attended;
+        $report->fill($attributes)->save();
+
+        // Kehadiran yang berasal dari BAP ikut diperbarui saat BAP direvisi; hasil verifikasi admin tidak.
+        if ($previouslyAttended !== null
+            && $report->attended !== null
+            && $session->attendance_recorded_by === null
+            && $session->present_participants === $previouslyAttended) {
+            $session->update(['present_participants' => $report->attended]);
+        }
+
+        return true;
+    }
+
+    /**
+     * Keterangan BAP ditulis sebagai HTML; pergantian barisnya dipertahankan tanpa tag.
+     */
+    private static function plainText(string $html): string
+    {
+        $text = html_entity_decode(strip_tags((string) preg_replace('/\s*<(?:br|hr)\s*\/?>\s*|\s*<\/(?:p|div|li)>\s*/i', "\n", $html)));
+
+        return trim((string) preg_replace(['/[ \t]+/', '/\s*\n\s*\n\s*/'], [' ', "\n\n"], str_replace("\r", '', $text)));
+    }
+
+    private static function reportValue(string $column, mixed $value): string|int|null
+    {
+        if (blank($value)) {
+            return null;
+        }
+
+        return match ($column) {
+            'external_id' => (string) $value,
+            'notes', 'location' => self::plainText((string) $value) ?: null,
+            'starts_at', 'ends_at', 'reported_at' => strtotime((string) $value) !== false ? Carbon::parse((string) $value)->toDateTimeString() : null,
+            'highest_score', 'lowest_score' => is_numeric($value) ? (int) $value : null,
+            default => is_numeric($value) && $value >= 0 ? (int) round((float) $value) : null,
+        };
+    }
+
+    /**
      * Akun lembaga pembuat jadwal di PPSDM, dalam bentuk baris peserta.
      *
      * @param  array<string, scalar|null>  $schedule
@@ -600,6 +684,7 @@ class MetabaseScheduleSyncService
                 'full_name' => Str::limit(trim((string) ($person['nama'] ?? '')), 252) ?: $member->full_name,
                 'email' => $email ?? $member->email,
                 'identity_number' => $identityNumber ?? $member->identity_number,
+                ...self::examResult($person),
             ])->save();
             $accounts['missing'] += (int) ($member->user_id === null);
             $keptIds[] = $member->id;
@@ -619,6 +704,55 @@ class MetabaseScheduleSyncService
             ->delete();
 
         return $accounts;
+    }
+
+    /**
+     * Hasil ujian peserta. Kolom yang tidak dikirim question tidak mengubah isi yang tersimpan.
+     *
+     * @param  array<string, scalar|null>  $person
+     * @return array<string, scalar|null>
+     */
+    private static function examResult(array $person): array
+    {
+        $text = static fn (string $column, int $length): ?string => Str::limit(trim((string) $person[$column]), $length, '') ?: null;
+        $result = [];
+
+        foreach (['nomor_ujian' => ['exam_number', 60], 'nomor_sertifikat' => ['certificate_number', 100]] as $source => [$column, $length]) {
+            if (array_key_exists($source, $person)) {
+                $result[$column] = $text($source, $length);
+            }
+        }
+
+        if (array_key_exists('nilai_ujian', $person)) {
+            $result['exam_score'] = self::examScore($person['nilai_ujian']);
+        }
+
+        if (array_key_exists('hasil_ujian', $person)) {
+            $outcome = $text('hasil_ujian', 30);
+            $result['exam_result'] = $outcome === null ? null : Str::upper($outcome);
+        }
+
+        if (array_key_exists('hasil_dipublikasi', $person)) {
+            $result['is_exam_result_published'] = blank($person['hasil_dipublikasi']) ? null : (bool) (int) $person['hasil_dipublikasi'];
+        }
+
+        return $result;
+    }
+
+    /**
+     * PPSDM menyimpan nilai sebagai teks: angka biasa atau JSON.
+     */
+    private static function examScore(mixed $value): ?float
+    {
+        $decoded = is_string($value) ? json_decode($value, true) ?? $value : $value;
+
+        if (is_array($decoded)) {
+            $decoded = collect(['score', 'nilai', 'skor'])->map(static fn (string $key): mixed => $decoded[$key] ?? null)->first(static fn (mixed $score): bool => is_numeric($score));
+        }
+
+        $score = is_string($decoded) ? str_replace(',', '.', trim($decoded)) : $decoded;
+
+        return is_numeric($score) && $score >= 0 && $score < 10000 ? (float) $score : null;
     }
 
     /**

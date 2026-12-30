@@ -368,7 +368,7 @@ class SurveySubmissionService
             $lockedEmail = mb_strtolower(trim((string) $user->email));
             $lockedDate = $session->starts_at?->toDateString() ?? now()->toDateString();
             $lockedExecutionLabel = $session->name;
-            $lockedLocation = $session->location ?: ($session->isOnline() ? 'Online' : null);
+            $lockedLocation = $session->displayLocation() ?? ($session->isOnline() ? 'Online' : null);
 
             $selectedProctor = trim((string) ($validated['main_proctor_name'] ?? ''));
             if ($selectedProctor === '' && count($proctorOptions) === 1) {

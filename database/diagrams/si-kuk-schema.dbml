@@ -188,6 +188,27 @@ Table assessment_session_slots {
   }
 }
 
+Table assessment_session_reports {
+  id bigint [pk, not null, increment]
+  assessment_session_id bigint [unique, not null]
+  external_id varchar(100)
+  proctor_names text
+  location text
+  starts_at datetime
+  ends_at datetime
+  attended int
+  passed int
+  disqualified int
+  highest_score int
+  lowest_score int
+  pass_percentage int
+  notes text
+  source_count int [not null, default: 1]
+  reported_at datetime
+  created_at timestamp
+  updated_at timestamp
+}
+
 Table assessment_session_members {
   id bigint [pk, not null, increment]
   assessment_session_id bigint [not null]
@@ -571,6 +592,7 @@ Ref: api_sync_logs.triggered_by > users.id [delete: set null]
 Ref: api_assessment_session_mappings.provider_id > api_providers.id [delete: restrict]
 Ref: api_assessment_session_mappings.assessment_session_id > assessment_sessions.id [delete: cascade]
 Ref: api_assessment_session_mappings.assessment_session_slot_id > assessment_session_slots.id [delete: set null]
+Ref: assessment_session_reports.assessment_session_id > assessment_sessions.id [delete: cascade]
 Ref: assessment_session_slots.assessment_session_id > assessment_sessions.id [delete: cascade]
 Ref: assessment_session_members.assessment_session_slot_id > assessment_session_slots.id [delete: set null]
 Ref: api_user_mappings.provider_id > api_providers.id [delete: restrict]

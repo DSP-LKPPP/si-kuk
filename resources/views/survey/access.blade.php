@@ -17,7 +17,7 @@
     $lockedDate = $program->starts_at?->toDateString() ?? now()->toDateString();
     $lockedDateFormatted = ($program->starts_at ?? now())->translatedFormat('d F Y');
     $lockedExecutionLabel = $program->name;
-    $lockedLocation = $program->location ?: ($program->isOnline() ? 'Online (Daring)' : 'Sesuai Lokasi TUK');
+    $lockedLocation = $program->displayLocation() ?? ($program->isOnline() ? 'Online (Daring)' : 'Sesuai Lokasi TUK');
 
     $proctorOptions = $program->availableProctorOptions();
     $issueHandlerOptions = $program->availableIssueHandlerOptions();

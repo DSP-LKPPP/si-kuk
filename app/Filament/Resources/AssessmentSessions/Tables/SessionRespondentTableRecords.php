@@ -28,7 +28,7 @@ class SessionRespondentTableRecords
         $records = self::all($session, $respondentType);
         $canViewFullIdentityNumber = IdentityNumberDisplay::canViewFullValue();
 
-        foreach (['questionnaire_status', 'attendance_status', 'slot_id'] as $filterName) {
+        foreach (['questionnaire_status', 'attendance_status', 'slot_id', 'exam_result'] as $filterName) {
             $filterValue = $filters[$filterName]['value'] ?? null;
 
             if (filled($filterValue)) {
@@ -49,6 +49,8 @@ class SessionRespondentTableRecords
                     $record['main_proctor_name'],
                     $record['location'],
                     $record['slot_name'],
+                    $record['exam_number'],
+                    $record['certificate_number'],
                 ];
 
                 if ($canViewFullIdentityNumber) {
@@ -66,6 +68,7 @@ class SessionRespondentTableRecords
             'questionnaire_status',
             'submitted_at',
             'slot_name',
+            'exam_score',
         ];
         $sortColumn = in_array($sortColumn, $sortableColumns, true) ? $sortColumn : 'full_name';
         $records = $records
@@ -200,6 +203,11 @@ class SessionRespondentTableRecords
             'email' => $member?->email ?: ($latestSubmission?->respondent_email ?: $user?->email),
             'user_id' => $member?->user_id ?: $latestSubmission?->user_id,
             'attendance_status' => $member?->attendance_status,
+            'exam_number' => $member?->exam_number,
+            'exam_score' => $member?->exam_score,
+            'exam_result' => $member?->exam_result,
+            'is_exam_result_published' => $member?->is_exam_result_published,
+            'certificate_number' => $member?->certificate_number,
             'account_name' => $user?->name,
             'questionnaire_status' => $responseStatus,
             'submitted_at' => $latestSubmission?->submitted_at,

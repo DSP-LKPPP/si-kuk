@@ -58,6 +58,18 @@ class MetabaseClient
         'peserta_terdaftar',
         'jumlah_sesi',
         'hadir_per_kegiatan',
+        'bap_id',
+        'bap_jumlah',
+        'bap_lulus',
+        'bap_diskualifikasi',
+        'bap_nilai_tertinggi',
+        'bap_nilai_terendah',
+        'bap_persen_lulus',
+        'bap_keterangan',
+        'bap_lokasi',
+        'bap_mulai',
+        'bap_selesai',
+        'bap_dibuat',
     ];
 
     private const SCHEDULE_PARTICIPANT_COLUMNS = [
@@ -68,6 +80,11 @@ class MetabaseClient
         'nip',
         'nik',
         'instansi',
+        'nomor_ujian',
+        'nilai_ujian',
+        'hasil_ujian',
+        'hasil_dipublikasi',
+        'nomor_sertifikat',
     ];
 
     private const PROCTOR_COLUMNS = ['id_pengawas', 'nama', 'email'];

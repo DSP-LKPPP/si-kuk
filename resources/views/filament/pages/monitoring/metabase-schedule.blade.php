@@ -47,6 +47,13 @@
         </x-filament::section>
     @endif
 
+    @if ($isReportMissing)
+        <x-filament::section icon="heroicon-o-information-circle" icon-color="info">
+            <x-slot name="heading">Isi BAP belum lengkap</x-slot>
+            <x-slot name="description">Dari BAP baru terkirim jumlah hadir dan nama pengawas. Tambahkan kolom yang berawalan bap_ di question jadwal supaya jumlah lulus, nilai, dan keterangannya ikut tersimpan.</x-slot>
+        </x-filament::section>
+    @endif
+
     @if ($isConfigured && $isProctorDirectoryMissing)
         <x-filament::section icon="heroicon-o-information-circle" icon-color="info">
             <x-slot name="heading">Daftar akun pengawas belum dihubungkan</x-slot>

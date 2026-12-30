@@ -193,7 +193,7 @@ class Dashboard extends BaseDashboard
                 'deliveryMode' => $deliveryMode,
                 'deliveryModeLabel' => TukType::labelFor($deliveryMode),
                 'isOnline' => TukType::isOnline($deliveryMode),
-                'location' => $session->location ?: 'Lokasi belum diisi',
+                'location' => $session->displayLocation() ?? 'Lokasi belum diisi',
                 'scheme' => (string) $session->exam_scheme,
                 'schemeLabel' => $session->examSchemeLabel() ?? ExamScheme::labelFor(null),
                 'registered' => $session->registered_participants,
