@@ -42,7 +42,7 @@ class ImportSurveyResults extends Page implements HasForms
 
     protected string $view = 'filament.resources.survey-submissions.pages.import-survey-results';
 
-    protected static ?string $title = 'Import Hasil Kuesioner';
+    protected static ?string $title = 'Import Data Lama';
 
     public ?array $data = [];
 
@@ -138,6 +138,7 @@ class ImportSurveyResults extends Page implements HasForms
         $dismissedBatchId = (int) session('dismissed_import_batch_id', 0);
         $recentBatch = SurveyImportBatch::query()
             ->when(auth()->id(), fn ($q, $uid) => $q->where('uploaded_by', $uid))
+            ->whereNull('options->source')
             ->where(function ($q): void {
                 $q->whereIn('status', ['queued', 'processing'])
                     ->orWhere('finished_at', '>=', now()->subMinutes(5));

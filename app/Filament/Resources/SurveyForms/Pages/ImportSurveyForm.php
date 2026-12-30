@@ -94,6 +94,9 @@ class ImportSurveyForm extends Page implements HasForms
                 CheckboxList::make('tuk_types')->label('Jenis TUK')->options(TukType::options())->columns(3)
                     ->visible(fn (Get $get): bool => blank($get('assessment_session_id')))->required(fn (): bool => $this->hasPreview)
                     ->helperText('Biarkan semua tercentang kalau pertanyaannya sama. Level dan jenis TUK tiap kegiatan sudah terisi dari PPSDM, jadi template dipasangkan otomatis.'),
+                Textarea::make('description')->label('Petunjuk untuk pengisi')->rows(3)->autosize()->maxLength(5000),
+            ])->columns(1),
+            Section::make('Pengaturan lanjutan')->description('Biasanya tidak perlu diubah.')->schema([
                 Select::make('assessment_session_id')->live()->label('Khusus satu kegiatan (opsional)')->options(fn (): array => AssessmentSession::query()->orderByDesc('starts_at')->orderByDesc('id')->pluck('name', 'id')->all())->searchable()->native(false)->helperText('Kosongkan supaya template berlaku untuk semua kegiatan dengan level dan jenis TUK di atas.'),
                 Select::make('survey_cluster_scheme_id')
                     ->label('Kluster pertanyaan')
@@ -104,9 +107,8 @@ class ImportSurveyForm extends Page implements HasForms
                         ->orderBy('name')->pluck('name', 'id')->all())
                     ->native(false)
                     ->helperText('Kolom "Kluster" pada sheet Struktur Form diisi nama atau kode kluster di kelompok ini. Pertanyaan tanpa isian kluster diberi saran otomatis.'),
-                Textarea::make('description')->label('Petunjuk untuk pengisi')->rows(3)->autosize()->maxLength(5000),
                 TextInput::make('section_title')->label('Nama bagian bawaan')->helperText('Dipakai untuk pertanyaan yang tidak memiliki nama bagian.')->maxLength(255)->required(fn (): bool => $this->hasPreview),
-            ])->columns(1),
+            ])->columns(1)->collapsed(),
             Section::make('3. Penyesuaian pertanyaan')->description('Koreksi tipe jawaban, judul, pilihan, atau matikan kolom yang tidak ingin dijadikan pertanyaan.')->schema([
                 Repeater::make('questions')->label('Pertanyaan')->schema([
                     Toggle::make('include')->label('Import kolom ini')->default(true)->helperText('Kolom identitas (nama, NIK/NIP, instansi, tanggal, lokasi, pengawas) sudah tersedia sebagai isian bawaan sistem, jadi tidak dicentang secara default.'),

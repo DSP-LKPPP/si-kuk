@@ -1118,6 +1118,10 @@ class SurveyResultImportService
         }
 
         $options = is_array($batch->options) ? $batch->options : [];
+        if (($options['source'] ?? null) === GoogleFormResponseImporter::SOURCE) {
+            return $batch;
+        }
+
         $formId = (int) ($options['form_id'] ?? 0);
         $form = $formId > 0 ? SurveyForm::find($formId) : null;
         if (! $form) {

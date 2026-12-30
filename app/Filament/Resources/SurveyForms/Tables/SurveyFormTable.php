@@ -12,6 +12,7 @@ use App\Models\SurveyForm;
 use App\Support\RespondentType;
 use Carbon\Carbon;
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Tables\Columns\TextColumn;
@@ -91,11 +92,11 @@ class SurveyFormTable
                             $published = $record->versions()->where('status', 'published')->orderByDesc('version')->first();
 
                             return $published
-                                ? str("Versi #{$published->version} masih tayang aktif · Draf #{$latest->version} menunggu publikasi")->limit(45)->toString()
+                                ? str("Versi #{$published->version} masih tayang aktif · Draf #{$latest->version} menunggu publikasi")->limit(32)->toString()
                                 : 'Draf belum pernah dipublikasikan';
                         }
 
-                        return filled($latest->change_summary) ? str($latest->change_summary)->limit(45)->toString() : null;
+                        return filled($latest->change_summary) ? str($latest->change_summary)->limit(32)->toString() : null;
                     })
                     ->limit(26)
                     ->tooltip(fn (TextColumn $column): ?string => mb_strlen((string) $column->getState()) > 26 ? (string) $column->getState() : null)
@@ -210,14 +211,17 @@ class SurveyFormTable
                     ->action(fn () => null),
             ])
             ->recordActions([
-                Action::make('demo')
-                    ->label('Demo')
-                    ->icon('heroicon-o-play')
-                    ->color('gray')
-                    ->tooltip('Coba isi kuesioner seperti responden. Jawaban tidak disimpan.')
-                    ->url(fn (SurveyForm $record): string => route('admin.survey-forms.demo', ['surveyForm' => $record]))
-                    ->openUrlInNewTab(),
                 EditAction::make()->label('Ubah'),
+                ActionGroup::make([
+                    Action::make('demo')
+                        ->label('Demo')
+                        ->icon('heroicon-o-play')
+                        ->color('gray')
+                        ->tooltip('Coba isi kuesioner seperti responden. Jawaban tidak disimpan.')
+                        ->url(fn (SurveyForm $record): string => route('admin.survey-forms.demo', ['surveyForm' => $record]))
+                        ->openUrlInNewTab(),
+                    SurveyFormResource::googleFormAction(),
+                ])->tooltip('Demo dan Google Form'),
             ]);
     }
 }

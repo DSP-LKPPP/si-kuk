@@ -6,6 +6,7 @@ namespace App\Filament\Resources\SurveySubmissions;
 
 use App\Filament\Resources\SurveySubmissions\Pages\CreateSurveySubmission;
 use App\Filament\Resources\SurveySubmissions\Pages\EditSurveySubmission;
+use App\Filament\Resources\SurveySubmissions\Pages\ImportGoogleForm;
 use App\Filament\Resources\SurveySubmissions\Pages\ImportSurveyResults;
 use App\Filament\Resources\SurveySubmissions\Pages\ListSurveySubmissions;
 use App\Filament\Resources\SurveySubmissions\Schemas\SurveySubmissionForm;
@@ -48,6 +49,7 @@ class SurveySubmissionResource extends Resource
         return [
             'index' => ListSurveySubmissions::route('/'),
             'import' => ImportSurveyResults::route('/import'),
+            'import-google-form' => ImportGoogleForm::route('/import-google-form'),
             'create' => CreateSurveySubmission::route('/create'),
             'edit' => EditSurveySubmission::route('/{record}/edit'),
         ];

@@ -7,6 +7,7 @@ namespace App\Filament\Resources\AssessmentSessions\Pages;
 use App\Enums\Assessment\ExamScheme;
 use App\Filament\Pages\Monitoring\MetabaseSchedulePage;
 use App\Filament\Resources\AssessmentSessions\AssessmentSessionResource;
+use App\Filament\Resources\SurveySubmissions\Pages\ImportGoogleForm;
 use App\Filament\Resources\SurveySubmissions\SurveySubmissionResource;
 use Carbon\Carbon;
 use Filament\Actions\Action;
@@ -135,10 +136,11 @@ class ListAssessmentSessions extends ListRecords
                 ->visible(fn (): bool => MetabaseSchedulePage::canAccess())
                 ->url(fn (): string => MetabaseSchedulePage::getUrl()),
             Action::make('import_results')
-                ->label('Import Hasil Kuesioner')
+                ->label('Import Google Form')
+                ->visible(fn (): bool => ImportGoogleForm::canAccess())
                 ->icon('heroicon-o-arrow-up-tray')
                 ->color('gray')
-                ->url(fn (): string => SurveySubmissionResource::getUrl('import')),
+                ->url(fn (): string => SurveySubmissionResource::getUrl('import-google-form')),
             CreateAction::make()
                 ->label('Buat Data Pelaksana Ujian'),
         ];

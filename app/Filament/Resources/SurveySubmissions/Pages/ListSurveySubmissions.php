@@ -16,7 +16,8 @@ class ListSurveySubmissions extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
-            Action::make('import')->label('Import hasil lama')->icon('heroicon-o-arrow-up-tray')->url(SurveySubmissionResource::getUrl('import'))->color('gray'),
+            Action::make('import')->label('Import Google Form')->icon('heroicon-o-arrow-up-tray')->url(SurveySubmissionResource::getUrl('import-google-form'))->color('gray')
+                ->visible(fn (): bool => ImportGoogleForm::canAccess()),
             CreateAction::make()->label('Input hasil manual'),
         ];
     }
