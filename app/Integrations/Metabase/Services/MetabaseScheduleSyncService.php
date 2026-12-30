@@ -15,10 +15,13 @@ use App\Integrations\Metabase\Exceptions\MetabaseSyncException;
 use App\Integrations\Monitoring\Models\ApiProvider;
 use App\Models\AssessmentSession;
 use App\Models\AssessmentSessionMember;
+use App\Models\AssessmentSessionSlot;
 use App\Models\QuestionnaireLevel;
 use App\Models\QuestionnaireType;
 use App\Models\User;
 use App\Support\ProctorNames;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -27,8 +30,8 @@ use Illuminate\Support\Str;
 use Throwable;
 
 /**
- * Menyimpan satu jadwal ujian Metabase beserta pesertanya ke Data Pelaksana Ujian. Menyimpan ulang
- * jadwal yang sama memperbarui data lama. Metabase menentukan nama, waktu, lokasi, jenis TUK, dan
+ * Menyimpan satu jadwal ujian Metabase beserta pesertanya ke Data Pelaksana Ujian. Jadwal dengan
+ * id_kegiatan yang sama menjadi sesi-sesi di dalam satu kegiatan. Menyimpan ulang jadwal yang sama memperbarui data lama. Metabase menentukan nama, waktu, lokasi, jenis TUK, dan
  * skema; status, kehadiran, serta perpanjangan waktu selesai tetap dikelola di aplikasi ini.
  */
 class MetabaseScheduleSyncService
@@ -39,6 +42,8 @@ class MetabaseScheduleSyncService
 
     /** Awalan ID bagi pengawas yang namanya tertulis di BAP tetapi akunnya tidak ditemukan. */
     private const UNMATCHED_PROCTOR_PREFIX = 'bap:';
+
+    private const PROCTOR_COLUMNS = ['pengawas_penugasan', 'pengawas_bap'];
 
     private const PROCTOR_DIRECTORY_CACHE_KEY = 'metabase.proctor-directory';
 
@@ -98,7 +103,7 @@ class MetabaseScheduleSyncService
         try {
             $this->validate($schedule);
             $participants = $schedule['status'] === self::CANCELED ? null : $this->fetchParticipants($schedule);
-            $proctors = $participants === null ? collect() : $this->identifyProctors(self::reportedProctors($schedule));
+            $proctors = $participants === null ? collect() : $this->identifyProctors($this->activityProctors($provider, $schedule));
             $result = DB::transaction(fn (): array => $this->store($provider, $schedule, $participants, $proctors));
         } catch (Throwable $exception) {
             $this->failLog($syncLog, $exception);
@@ -143,9 +148,14 @@ class MetabaseScheduleSyncService
                 ->get();
 
             foreach ($mappings as $mapping) {
-                $proctors = self::reportedProctors($schedules[$mapping->external_id]);
+                $proctorColumns = array_intersect_key($schedules[$mapping->external_id], array_flip(self::PROCTOR_COLUMNS));
+                $mapping->update(['payload' => [...($mapping->payload ?? []), ...$proctorColumns]]);
+            }
 
-                if ($mapping->assessmentSession === null || $proctors->isEmpty()) {
+            foreach ($mappings->whereNotNull('assessmentSession')->unique('assessment_session_id') as $mapping) {
+                $proctors = self::mergedProctors($this->storedPayloads($provider, $mapping->assessmentSession));
+
+                if ($proctors->isEmpty()) {
                     continue;
                 }
 
@@ -165,7 +175,7 @@ class MetabaseScheduleSyncService
         $syncLog->update([
             'status' => 'success',
             'sessions_synced' => $result['sessions'],
-            'message' => "Pengawas diperbarui di {$result['sessions']} jadwal.",
+            'message' => "Pengawas diperbarui di {$result['sessions']} kegiatan.",
             'finished_at' => now(),
         ]);
 
@@ -205,6 +215,70 @@ class MetabaseScheduleSyncService
     public static function sendsProctors(array $schedule): bool
     {
         return array_key_exists('pengawas_penugasan', $schedule) || array_key_exists('pengawas_bap', $schedule);
+    }
+
+    /**
+     * Pengawas seluruh sesi dalam kegiatan jadwal ini, termasuk sesi yang sudah tersimpan sebelumnya.
+     *
+     * @param  array<string, scalar|null>  $schedule
+     * @return Collection<array-key, array<string, scalar|null>>
+     */
+    private function activityProctors(ApiProvider $provider, array $schedule): Collection
+    {
+        $session = $this->sessionFor($provider, $schedule);
+        $payloads = $session === null ? collect() : $this->storedPayloads($provider, $session);
+
+        return self::mergedProctors($payloads->put((string) $schedule['id_jadwal'], $schedule));
+    }
+
+    /**
+     * Nama dari BAP hanya dipakai jika tidak ada satu sesi pun yang punya penugasan.
+     *
+     * @param  Collection<array-key, array<string, scalar|null>>  $schedules
+     * @return Collection<array-key, array<string, scalar|null>>
+     */
+    private static function mergedProctors(Collection $schedules): Collection
+    {
+        return self::reportedProctors(collect(self::PROCTOR_COLUMNS)
+            ->mapWithKeys(static fn (string $column): array => [$column => $schedules->pluck($column)->filter()->unique()->implode(';;')])
+            ->all());
+    }
+
+    /**
+     * @return Collection<array-key, array<string, scalar|null>> baris jadwal terakhir per ID jadwal, tanpa yang batal
+     */
+    private function storedPayloads(ApiProvider $provider, AssessmentSession $session): Collection
+    {
+        return ApiAssessmentSessionMapping::query()
+            ->where('provider_id', $provider->id)
+            ->where('assessment_session_id', $session->id)
+            ->where('external_status', '!=', self::CANCELED)
+            ->orderBy('id')
+            ->get()
+            ->mapWithKeys(static fn (ApiAssessmentSessionMapping $mapping): array => [$mapping->external_id => $mapping->payload ?? []]);
+    }
+
+    /**
+     * Kegiatan tempat jadwal ini tersimpan, atau kegiatan sesi lain dengan id_kegiatan yang sama. Skemanya
+     * harus sama karena skema menentukan kuesioner yang dipakai.
+     *
+     * @param  array<string, scalar|null>  $schedule
+     */
+    private function sessionFor(ApiProvider $provider, array $schedule): ?AssessmentSession
+    {
+        $mappings = ApiAssessmentSessionMapping::query()->with('assessmentSession')->where('provider_id', $provider->id);
+        $session = (clone $mappings)->where('external_id', (string) $schedule['id_jadwal'])->first()?->assessmentSession;
+
+        if ($session !== null || blank($schedule['id_kegiatan'] ?? null)) {
+            return $session;
+        }
+
+        return $mappings
+            ->where('external_group_id', (string) $schedule['id_kegiatan'])
+            ->whereRelation('assessmentSession', 'exam_scheme', $schedule['kode_skema'] ?? null)
+            ->orderBy('id')
+            ->first()
+            ?->assessmentSession;
     }
 
     /**
@@ -337,15 +411,29 @@ class MetabaseScheduleSyncService
             'provider_id' => $provider->id,
             'external_id' => (string) $schedule['id_jadwal'],
         ]);
-        $session = $mapping->assessmentSession ?? new AssessmentSession;
+        $session = $this->sessionFor($provider, $schedule) ?? new AssessmentSession;
         $isNew = ! $session->exists;
+        $slot = $mapping->slot;
         $accounts = ['created' => 0, 'missing' => 0];
+        $previousEnd = $isNew ? null : ($session->slots()->where('is_cancelled', false)->max('ends_at') ?? $mapping->payload['selesai'] ?? null);
 
         if ($participants === null) {
-            $session->update(['status' => 'cancelled']);
+            $slot?->update(['is_cancelled' => true]);
+            $this->applySlots($session, $schedule, $previousEnd);
         } else {
             $session->fill($this->sessionAttributes($schedule, $mapping, $session))->save();
-            $accounts = $this->syncMembers($provider, $session, RoleName::Peserta, $participants);
+            $slot ??= new AssessmentSessionSlot;
+            $slot->fill([
+                'assessment_session_id' => $session->id,
+                'name' => Str::limit((string) ($schedule['nama_sesi'] ?? ''), 252) ?: null,
+                'starts_at' => $schedule['mulai'],
+                'ends_at' => $schedule['selesai'],
+                'registered_participants' => $schedule['peserta_terdaftar'] ?? null,
+                'capacity' => is_numeric($schedule['kuota'] ?? null) ? max(0, (int) $schedule['kuota']) : null,
+                'is_cancelled' => false,
+            ])->save();
+            $this->applySlots($session, $schedule, $previousEnd);
+            $accounts = $this->syncMembers($provider, $session, RoleName::Peserta, $participants, $slot);
             $organizer = $this->organizerAccount($schedule);
 
             if ($organizer !== null) {
@@ -364,12 +452,49 @@ class MetabaseScheduleSyncService
 
         $mapping->fill([
             'assessment_session_id' => $session->id,
+            'assessment_session_slot_id' => $slot?->id,
+            'external_group_id' => ($schedule['id_kegiatan'] ?? null) ?: null,
             'external_status' => $schedule['status'],
             'payload' => $schedule,
             'last_synced_at' => now(),
         ])->save();
 
         return ['session' => $session, 'created' => $isNew, 'participants' => $participants?->count() ?? 0, 'accounts_created' => $accounts['created'], 'without_account' => $accounts['missing']];
+    }
+
+    /**
+     * Menghitung waktu dan jumlah peserta kegiatan dari sesi-sesinya. Kegiatan batal hanya jika semua sesinya batal.
+     *
+     * @param  array<string, scalar|null>  $schedule
+     */
+    private function applySlots(AssessmentSession $session, array $schedule, ?string $previousEnd): void
+    {
+        $slots = $session->slots()->get();
+        $activeSlots = $slots->where('is_cancelled', false);
+
+        if ($activeSlots->isEmpty()) {
+            $session->update(['status' => 'cancelled']);
+
+            return;
+        }
+
+        $end = $activeSlots->max('ends_at');
+        $attributes = [
+            'starts_at' => $activeSlots->min('starts_at'),
+            'registered_participants' => $activeSlots->whereNotNull('registered_participants')->isEmpty() ? null : $activeSlots->sum('registered_participants'),
+        ];
+
+        // Waktu selesai yang diperpanjang admin bertahan selama jadwal di Metabase tidak berubah.
+        if ($previousEnd === null || ! $end?->equalTo(Carbon::parse($previousEnd))) {
+            $attributes['ends_at'] = $end;
+        }
+
+        // Kehadiran di Metabase tercatat per kegiatan, jadi baru sebanding setelah semua sesinya tersimpan.
+        if ($session->present_participants === null && $slots->count() >= (int) ($schedule['jumlah_sesi'] ?? 1) && filled($schedule['hadir_per_kegiatan'] ?? null)) {
+            $attributes['present_participants'] = (int) $schedule['hadir_per_kegiatan'];
+        }
+
+        $session->update($attributes);
     }
 
     /**
@@ -386,34 +511,17 @@ class MetabaseScheduleSyncService
             throw new MetabaseSyncException('Level atau jenis kuesioner untuk skema ini belum ada di master data.');
         }
 
-        $sessionCount = (int) ($schedule['jumlah_sesi'] ?? 1);
-        $name = collect([$schedule['penyelenggara'] ?? null, $sessionCount > 1 || blank($schedule['penyelenggara'] ?? null) ? $schedule['nama_sesi'] ?? null : null])
-            ->filter()
-            ->implode(' · ');
-
         $attributes = [
             'questionnaire_type_id' => $typeId,
             'questionnaire_level_id' => $levelId,
             'exam_scheme' => $scheme->value,
-            'name' => Str::limit($name, 252),
+            'name' => Str::limit((string) (($schedule['penyelenggara'] ?? null) ?: $schedule['nama_sesi']), 252),
             'delivery_mode' => $schedule['jenis_tuk'],
             'location' => Str::limit(collect([$schedule['nama_tuk'] ?? null, $schedule['alamat_tuk'] ?? null])->filter()->unique()->implode(', '), 252) ?: null,
-            'starts_at' => $schedule['mulai'],
-            'registered_participants' => $schedule['peserta_terdaftar'] ?? null,
         ];
 
-        // Waktu selesai yang diperpanjang admin bertahan selama jadwal di Metabase tidak berubah.
-        if (($mapping->payload['selesai'] ?? null) !== $schedule['selesai']) {
-            $attributes['ends_at'] = $schedule['selesai'];
-        }
-
-        if (! $session->exists || $mapping->external_status === self::CANCELED) {
+        if (! $session->exists || ($mapping->external_status === self::CANCELED && $session->status === 'cancelled')) {
             $attributes['status'] = 'open';
-        }
-
-        // Kehadiran di Metabase tercatat per kegiatan, jadi hanya akurat jika kegiatannya satu sesi.
-        if ($session->present_participants === null && $sessionCount === 1 && filled($schedule['hadir_per_kegiatan'] ?? null)) {
-            $attributes['present_participants'] = (int) $schedule['hadir_per_kegiatan'];
         }
 
         return $attributes;
@@ -448,9 +556,10 @@ class MetabaseScheduleSyncService
      * tercatat di daftar. Orang yang ditambahkan manual tidak pernah dihapus.
      *
      * @param  Collection<string, array<string, scalar|null>>  $people  per ID pengguna Metabase
+     * @param  AssessmentSessionSlot|null  $slot  sesi yang diikuti; null untuk petugas yang bertugas di seluruh kegiatan
      * @return array{created: int, missing: int}
      */
-    private function syncMembers(ApiProvider $provider, AssessmentSession $session, RoleName $role, Collection $people): array
+    private function syncMembers(ApiProvider $provider, AssessmentSession $session, RoleName $role, Collection $people, ?AssessmentSessionSlot $slot = null): array
     {
         $members = $session->sessionMembers()->where('role', $role->value)->get();
         $keptIds = [];
@@ -485,6 +594,7 @@ class MetabaseScheduleSyncService
             $isUserListed = $members->contains(static fn (AssessmentSessionMember $other): bool => $other->isNot($member) && (int) $other->user_id === $userId);
 
             $member->fill([
+                'assessment_session_slot_id' => $slot?->id,
                 'external_id' => $externalId,
                 'user_id' => $member->user_id ?? ($isUserListed ? null : $userId),
                 'full_name' => Str::limit(trim((string) ($person['nama'] ?? '')), 252) ?: $member->full_name,
@@ -504,6 +614,8 @@ class MetabaseScheduleSyncService
             ->whereNotNull('external_id')
             ->whereNull('attendance_status')
             ->whereNotIn('id', $keptIds)
+            ->when($slot !== null, fn (Builder $members): Builder => $members
+                ->where(fn (Builder $query): Builder => $query->whereNull('assessment_session_slot_id')->orWhere('assessment_session_slot_id', $slot->id)))
             ->delete();
 
         return $accounts;

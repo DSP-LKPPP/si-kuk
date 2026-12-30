@@ -14,6 +14,7 @@ use App\Filament\Resources\AssessmentSessions\RelationManagers\PelaksanaRelation
 use App\Filament\Resources\AssessmentSessions\RelationManagers\PengawasRelationManager;
 use App\Filament\Resources\AssessmentSessions\RelationManagers\PesertaRelationManager;
 use App\Filament\Resources\AssessmentSessions\Schemas\AssessmentSessionForm;
+use App\Filament\Resources\AssessmentSessions\Schemas\AssessmentSessionInfolist;
 use App\Filament\Resources\AssessmentSessions\Tables\AssessmentSessionTable;
 use App\Models\AssessmentSession;
 use Filament\Resources\Resource;
@@ -39,6 +40,11 @@ class AssessmentSessionResource extends Resource
     public static function form(Schema $schema): Schema
     {
         return AssessmentSessionForm::configure($schema);
+    }
+
+    public static function infolist(Schema $schema): Schema
+    {
+        return AssessmentSessionInfolist::configure($schema);
     }
 
     public static function table(Table $table): Table

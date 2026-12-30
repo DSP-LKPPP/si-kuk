@@ -125,7 +125,8 @@ class AssessmentSession extends Model
     public function metabaseMapping(): HasOne
     {
         return $this->hasOne(ApiAssessmentSessionMapping::class)
-            ->whereRelation('provider', 'code', MetabaseClient::PROVIDER_CODE);
+            ->whereRelation('provider', 'code', MetabaseClient::PROVIDER_CODE)
+            ->orderByDesc('last_synced_at');
     }
 
     /**
@@ -134,6 +135,14 @@ class AssessmentSession extends Model
     public function isManagedByMetabase(): bool
     {
         return $this->metabaseMapping !== null;
+    }
+
+    /**
+     * Sesi ujian di dalam kegiatan ini. Jadwal manual dan hasil import tidak memilikinya.
+     */
+    public function slots(): HasMany
+    {
+        return $this->hasMany(AssessmentSessionSlot::class)->orderBy('starts_at')->orderBy('id');
     }
 
     public function participantMembers(): HasMany
@@ -290,14 +299,44 @@ class AssessmentSession extends Model
     }
 
     /**
-     * Sessions whose roster lists the user under the given role.
+     * Kegiatan yang mendaftarkan pengguna dan sesi ujiannya sendiri sudah dimulai. Petugas tidak
+     * terikat pada satu sesi, jadi mengikuti waktu kegiatan.
      */
-    public function scopeWhereRostered(Builder $query, User $user, string $role): Builder
+    public function scopeWhereRosteredInStartedSlot(Builder $query, User $user, string $role, CarbonInterface $now): Builder
     {
         return $query->whereHas(
             'sessionMembers',
-            fn (Builder $members): Builder => self::constrainMembersToUser($members, $user)->where('role', $role),
+            fn (Builder $members): Builder => self::constrainMembersToUser($members, $user)
+                ->where('role', $role)
+                ->where(fn (Builder $slot): Builder => $slot
+                    ->whereNull('assessment_session_slot_id')
+                    ->orWhereHas('slot', fn (Builder $slots): Builder => $slots->started($now))),
         );
+    }
+
+    /**
+     * Alasan pengguna belum bisa mengisi karena sesi ujiannya sendiri, atau null jika sudah bisa.
+     */
+    public function slotClosedReason(User $user, string $role, ?CarbonInterface $now = null): ?string
+    {
+        $now ??= now();
+        $members = self::constrainMembersToUser($this->sessionMembers()->getQuery(), $user)->where('role', $role)->with('slot')->get();
+
+        if ($members->isEmpty() || $members->contains(static fn (AssessmentSessionMember $member): bool => $member->slot === null)) {
+            return null;
+        }
+
+        $slots = $members->pluck('slot')->where('is_cancelled', false)->sortBy('starts_at');
+
+        if ($slots->isEmpty()) {
+            return 'Sesi ujian Anda pada pelaksanaan ini dibatalkan.';
+        }
+
+        $slot = $slots->first();
+
+        return $slot->starts_at !== null && $now->lessThan($slot->starts_at)
+            ? 'Kuesioner Anda dibuka saat sesi '.($slot->name ?: 'ujian Anda').' dimulai: '.$slot->starts_at->translatedFormat('d M Y, H:i').'.'
+            : null;
     }
 
     public function hasRosteredMember(User $user, string $role): bool

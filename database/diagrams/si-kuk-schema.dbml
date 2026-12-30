@@ -171,9 +171,27 @@ Table assessment_sessions {
   }
 }
 
+Table assessment_session_slots {
+  id bigint [pk, not null, increment]
+  assessment_session_id bigint [not null]
+  name varchar(255)
+  starts_at datetime
+  ends_at datetime
+  registered_participants int
+  capacity int
+  is_cancelled tinyint(1) [not null, default: 0]
+  created_at timestamp
+  updated_at timestamp
+
+  Indexes {
+    (assessment_session_id, starts_at)
+  }
+}
+
 Table assessment_session_members {
   id bigint [pk, not null, increment]
   assessment_session_id bigint [not null]
+  assessment_session_slot_id bigint
   user_id bigint
   identity_number varchar(60)
   email varchar(255)
@@ -220,7 +238,9 @@ Table api_assessment_session_mappings {
   id bigint [pk, not null, increment]
   provider_id bigint [not null]
   assessment_session_id bigint [not null]
+  assessment_session_slot_id bigint
   external_id varchar(100) [not null]
+  external_group_id varchar(100)
   external_status varchar(30)
   last_synced_at timestamp
   created_at timestamp
@@ -228,7 +248,7 @@ Table api_assessment_session_mappings {
 
   Indexes {
     (provider_id, external_id) [unique]
-    (provider_id, assessment_session_id) [unique]
+    (provider_id, external_group_id)
   }
 }
 
@@ -550,6 +570,9 @@ Ref: api_sync_logs.provider_id > api_providers.id [delete: set null]
 Ref: api_sync_logs.triggered_by > users.id [delete: set null]
 Ref: api_assessment_session_mappings.provider_id > api_providers.id [delete: restrict]
 Ref: api_assessment_session_mappings.assessment_session_id > assessment_sessions.id [delete: cascade]
+Ref: api_assessment_session_mappings.assessment_session_slot_id > assessment_session_slots.id [delete: set null]
+Ref: assessment_session_slots.assessment_session_id > assessment_sessions.id [delete: cascade]
+Ref: assessment_session_members.assessment_session_slot_id > assessment_session_slots.id [delete: set null]
 Ref: api_user_mappings.provider_id > api_providers.id [delete: restrict]
 Ref: api_user_mappings.user_id > users.id [delete: cascade]
 Ref: api_request_logs.provider_id > api_providers.id [delete: restrict]

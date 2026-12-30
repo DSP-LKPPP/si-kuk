@@ -28,7 +28,7 @@ class SessionRespondentTableRecords
         $records = self::all($session, $respondentType);
         $canViewFullIdentityNumber = IdentityNumberDisplay::canViewFullValue();
 
-        foreach (['questionnaire_status', 'attendance_status'] as $filterName) {
+        foreach (['questionnaire_status', 'attendance_status', 'slot_id'] as $filterName) {
             $filterValue = $filters[$filterName]['value'] ?? null;
 
             if (filled($filterValue)) {
@@ -48,6 +48,7 @@ class SessionRespondentTableRecords
                     $record['execution_label'],
                     $record['main_proctor_name'],
                     $record['location'],
+                    $record['slot_name'],
                 ];
 
                 if ($canViewFullIdentityNumber) {
@@ -64,11 +65,12 @@ class SessionRespondentTableRecords
             'full_name',
             'questionnaire_status',
             'submitted_at',
+            'slot_name',
         ];
         $sortColumn = in_array($sortColumn, $sortableColumns, true) ? $sortColumn : 'full_name';
         $records = $records
             ->sortBy(
-                static fn (array $record): mixed => $record[$sortColumn] ?? '',
+                static fn (array $record): mixed => $record[$sortColumn === 'slot_name' ? 'slot_sort' : $sortColumn] ?? '',
                 SORT_NATURAL | SORT_FLAG_CASE,
                 $sortDirection === 'desc',
             );
@@ -109,7 +111,7 @@ class SessionRespondentTableRecords
     {
         $members = $session->sessionMembers()
             ->where('role', $respondentType)
-            ->with('user')
+            ->with(['user', 'slot'])
             ->orderBy('id')
             ->get();
         $submissions = $session->submissions()
@@ -188,6 +190,10 @@ class SessionRespondentTableRecords
         return [
             'id' => $id,
             'member_id' => $member?->getKey(),
+            'slot_id' => $member?->assessment_session_slot_id,
+            'slot_name' => $member?->slot ? ($member->slot->name ?: 'Sesi ujian') : null,
+            'slot_time' => $member?->slot?->timeLabel(),
+            'slot_sort' => $member?->slot ? $member->slot->starts_at?->format('YmdHi').'-'.$member->slot->getKey() : null,
             'latest_submission_id' => $latestSubmission?->getKey(),
             'full_name' => $member?->full_name ?: ($latestSubmission?->respondent_name ?: $user?->name),
             'identity_number' => $member?->identity_number ?: ($latestSubmission?->identity_number ?: $user?->identity_number),

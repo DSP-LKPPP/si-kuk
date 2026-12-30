@@ -42,6 +42,7 @@ class AssessmentSessionTable
             ->heading(fn (ListAssessmentSessions $livewire): string => $livewire->getContextualTableHeading())
             ->description(fn (ListAssessmentSessions $livewire): string => $livewire->getContextualTableDescription())
             ->modifyQueryUsing(fn (Builder $query) => $query->with('metabaseMapping')->withCount([
+                'slots',
                 'submissions as peserta_submissions_count' => fn (Builder $q) => $q->where('respondent_type', 'peserta'),
                 'submissions as pengawas_submissions_count' => fn (Builder $q) => $q->where('respondent_type', 'pengawas'),
                 'submissions as pelaksana_submissions_count' => fn (Builder $q) => $q->where('respondent_type', 'pelaksana'),
@@ -174,7 +175,7 @@ class AssessmentSessionTable
                     })
                     ->description(function (AssessmentSession $record): ?string {
                         if ($record->starts_at && $record->ends_at) {
-                            return $record->starts_at->format('H:i').' – '.$record->ends_at->format('H:i').' WIB';
+                            return $record->starts_at->format('H:i').' – '.$record->ends_at->format('H:i').' WIB'.($record->slots_count > 1 ? ' · '.$record->slots_count.' sesi' : '');
                         }
                         if (! $record->starts_at && ! empty($record->metadata['assessment_date'])) {
                             $endDate = $record->metadata['assessment_date_end'] ?? null;

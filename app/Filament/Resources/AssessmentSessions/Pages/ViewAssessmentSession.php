@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace App\Filament\Resources\AssessmentSessions\Pages;
 
 use App\Filament\Resources\AssessmentSessions\AssessmentSessionResource;
-use App\Models\AssessmentSession;
-use App\Support\RespondentType;
 use Filament\Actions\EditAction;
 use Filament\Resources\Pages\ViewRecord;
+use Filament\Schemas\Components\Livewire;
+use Filament\Schemas\Schema;
 
 class ViewAssessmentSession extends ViewRecord
 {
@@ -18,38 +18,30 @@ class ViewAssessmentSession extends ViewRecord
     {
         return [
             EditAction::make()
-                ->label('Ubah Jadwal & Ringkasan')
+                ->label('Ubah Kegiatan')
                 ->icon('heroicon-o-pencil-square'),
         ];
     }
 
-    protected function mutateFormDataBeforeFill(array $data): array
+    /**
+     * Seluruh data kegiatan tampil berurutan di satu halaman seperti di PPSDM, tanpa tab.
+     */
+    public function content(Schema $schema): Schema
     {
-        $data['code'] = AssessmentSession::uniqueCodeFromName($this->record->name, $this->record->getKey());
-        foreach (RespondentType::ASSIGNED_STAFF as $role) {
-            $data[$role.'_ids'] = $this->record->staff($role)->pluck('users.id')->all();
-        }
+        $relationManagers = collect($this->getRelationManagers())->map(fn (string $manager): Livewire => Livewire::make($manager, [
+            'ownerRecord' => $this->getRecord(),
+            'pageClass' => static::class,
+            ...$manager::getDefaultProperties(),
+        ])->key($manager));
 
-        return $data;
-    }
-
-    public function hasCombinedRelationManagerTabsWithContent(): bool
-    {
-        return true;
-    }
-
-    public function getContentTabLabel(): ?string
-    {
-        return 'Ringkasan';
-    }
-
-    public function getContentTabIcon(): ?string
-    {
-        return 'heroicon-o-calendar-days';
+        return $schema->components([
+            $this->getInfolistContentComponent(),
+            ...$relationManagers->values()->all(),
+        ]);
     }
 
     public function getTitle(): string
     {
-        return 'Detail Kalender · '.$this->record->name;
+        return 'Detail Kegiatan · '.$this->record->name;
     }
 }

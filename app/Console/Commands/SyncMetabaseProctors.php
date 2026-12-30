@@ -33,7 +33,7 @@ class SyncMetabaseProctors extends Command
             return self::FAILURE;
         }
 
-        $this->info("Pengawas terisi di {$result['sessions']} jadwal, {$result['accounts_created']} akun baru, {$result['without_account']} tanpa akun.");
+        $this->info("Pengawas terisi di {$result['sessions']} kegiatan, {$result['accounts_created']} akun baru, {$result['without_account']} tanpa akun.");
 
         return self::SUCCESS;
     }

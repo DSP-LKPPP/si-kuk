@@ -177,6 +177,10 @@ class PortalHomeController extends Controller
                 ->withErrors(['survey' => 'Anda tidak terdaftar pada pelaksanaan ujian ini, atau peran akun Anda tidak dapat mengisi kuesioner pada mode pelaksanaan ini.']);
         }
 
+        if (($slotClosedReason = $assessmentSession->slotClosedReason($user, $audience)) !== null) {
+            return redirect()->route('home', ['tab' => 'survei'])->withErrors(['survey' => $slotClosedReason]);
+        }
+
         if ($submissionService->findExistingSubmission($assessmentSession, $user, $audience)) {
             return redirect()
                 ->route('home', ['tab' => 'riwayat'])
@@ -220,6 +224,10 @@ class PortalHomeController extends Controller
             return redirect()
                 ->route('home', ['tab' => 'survei'])
                 ->withErrors(['survey' => 'Anda tidak terdaftar pada pelaksanaan ujian ini, atau peran akun Anda tidak dapat mengisi kuesioner pada mode pelaksanaan ini.']);
+        }
+
+        if (($slotClosedReason = $assessmentSession->slotClosedReason($user, $audience)) !== null) {
+            return redirect()->route('home', ['tab' => 'survei'])->withErrors(['survey' => $slotClosedReason]);
         }
 
         $link = $assessmentSession->accessLinks()
@@ -334,7 +342,7 @@ class PortalHomeController extends Controller
             foreach ($respondentTypes as $role) {
                 $visible->orWhere(function (Builder $session) use ($user, $role): void {
                     if ($role !== RespondentType::TIM_LAYANAN) {
-                        $session->whereRostered($user, $role);
+                        $session->whereRosteredInStartedSlot($user, $role, now());
                     }
 
                     match ($role) {

@@ -95,7 +95,7 @@ Migrasi integrasi API dipisahkan dan diberi nama khusus. Perubahan berikutnya te
 | Tabel | Fungsi dan relasi utama |
 | --- | --- |
 | `api_providers` | Referensi provider dengan `code` unik dan nama yang dapat dibaca. Dipakai bersama oleh mapping, log sinkronisasi, dan log request. |
-| `api_assessment_session_mappings` | Relasi provider ke `assessment_sessions`, menyimpan `external_id`, `external_status`, serta waktu sinkronisasi terakhir. Kombinasi provider dan ID eksternal unik. |
+| `api_assessment_session_mappings` | Relasi provider ke `assessment_sessions`. Satu kegiatan bisa punya beberapa baris, satu per sesi (`assessment_session_slot_id`), yang dikelompokkan lewat `external_group_id` (`id_kegiatan` di Metabase). Menyimpan `external_id`, `external_status`, serta waktu sinkronisasi terakhir. Kombinasi provider dan ID eksternal unik. |
 | `api_sync_logs` | Satu catatan per proses sinkronisasi: status, jumlah sesi/aktor, pesan, pemicu, waktu mulai dan selesai. `provider_id` nullable agar riwayat tetap ada jika provider dihapus. |
 | `api_request_logs` | Satu catatan per percobaan request terinstrumentasi: provider, metode, path endpoint, status HTTP, durasi, hasil, jenis error, dan waktu request. |
 | `assessment_session_members` | Tetap menjadi relasi lokal antara sesi dan pengguna. Saat ini menyimpan snapshot `identity_number`, `email`, `full_name`, dan `attendance_status` dari proses import/sinkronisasi. |

@@ -67,6 +67,10 @@ class SurveyAccessController extends Controller
                 ->withErrors(['survey' => 'Tautan ini tidak berlaku untuk mode pelaksanaan ujian ini.']);
         }
 
+        if (($slotClosedReason = $program->slotClosedReason($user, $audience)) !== null) {
+            return redirect()->route('home', ['tab' => 'survei'])->withErrors(['survey' => $slotClosedReason]);
+        }
+
         if ($submissionService->findExistingSubmission($program, $user, $audience)) {
             return redirect()
                 ->route('home', ['tab' => 'riwayat'])
@@ -132,6 +136,10 @@ class SurveyAccessController extends Controller
         }
 
         $audience = $link->respondent_type;
+        if (($slotClosedReason = $program->slotClosedReason($user, $audience)) !== null) {
+            return redirect()->route('home', ['tab' => 'survei'])->withErrors(['survey' => $slotClosedReason]);
+        }
+
         $linkVersion = $link->formVersion?->loadMissing(['form', 'sections.questions.options']);
         $hasValidLinkVersion = $linkVersion
             && $linkVersion->form?->audience === $audience

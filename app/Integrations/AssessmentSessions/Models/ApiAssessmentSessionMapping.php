@@ -6,6 +6,7 @@ namespace App\Integrations\AssessmentSessions\Models;
 
 use App\Integrations\Monitoring\Models\ApiProvider;
 use App\Models\AssessmentSession;
+use App\Models\AssessmentSessionSlot;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -14,7 +15,9 @@ class ApiAssessmentSessionMapping extends Model
     protected $fillable = [
         'provider_id',
         'assessment_session_id',
+        'assessment_session_slot_id',
         'external_id',
+        'external_group_id',
         'external_status',
         'payload',
         'last_synced_at',
@@ -36,5 +39,10 @@ class ApiAssessmentSessionMapping extends Model
     public function assessmentSession(): BelongsTo
     {
         return $this->belongsTo(AssessmentSession::class);
+    }
+
+    public function slot(): BelongsTo
+    {
+        return $this->belongsTo(AssessmentSessionSlot::class, 'assessment_session_slot_id');
     }
 }

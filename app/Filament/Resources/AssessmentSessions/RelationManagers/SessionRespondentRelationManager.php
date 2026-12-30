@@ -9,6 +9,7 @@ use App\Filament\Resources\AssessmentSessions\Schemas\AssessmentSessionForm;
 use App\Filament\Resources\AssessmentSessions\Tables\SessionRespondentTableRecords;
 use App\Models\AssessmentSession;
 use App\Models\AssessmentSessionMember;
+use App\Models\AssessmentSessionSlot;
 use App\Models\SurveySubmission;
 use App\Models\User;
 use App\Services\AccountLinkingService;
@@ -69,6 +70,7 @@ abstract class SessionRespondentRelationManager extends RelationManager
                 ->label('Status Kehadiran')
                 ->maxLength(30)
                 ->placeholder('Contoh: terdaftar, hadir, tidak hadir'),
+            $this->slotSelect(),
         ]);
     }
 
@@ -123,6 +125,12 @@ abstract class SessionRespondentRelationManager extends RelationManager
                             : null;
                     })
                     ->placeholder('Tanpa nama'),
+                TextColumn::make('slot_name')
+                    ->label('Sesi Ujian')
+                    ->description(fn (array $record): ?string => $record['slot_time'])
+                    ->placeholder('Belum ditentukan')
+                    ->sortable()
+                    ->visible(fn (): bool => $this->hasSlots()),
                 TextColumn::make('email')
                     ->label('Email')
                     ->searchable()
@@ -175,6 +183,10 @@ abstract class SessionRespondentRelationManager extends RelationManager
             ])
             ->deferColumnManager(false)
             ->filters([
+                SelectFilter::make('slot_id')
+                    ->label('Sesi Ujian')
+                    ->options(fn (): array => $this->slotOptions())
+                    ->visible(fn (): bool => $this->hasSlots()),
                 SelectFilter::make('questionnaire_status')
                     ->label('Status Kuesioner')
                     ->options([
@@ -338,12 +350,14 @@ abstract class SessionRespondentRelationManager extends RelationManager
                             ->visible(fn (): bool => IdentityNumberDisplay::canViewFullValue()),
                         TextInput::make('email')->label('Email')->email()->maxLength(255),
                         TextInput::make('attendance_status')->label('Status Kehadiran')->maxLength(30),
+                        $this->slotSelect(),
                     ])
                     ->fillForm(function (array $record): array {
                         $data = [
                             'full_name' => $record['full_name'],
                             'email' => $record['email'],
                             'attendance_status' => $record['attendance_status'] ?? null,
+                            'assessment_session_slot_id' => $record['slot_id'],
                         ];
 
                         if (IdentityNumberDisplay::canViewFullValue()) {
@@ -381,6 +395,36 @@ abstract class SessionRespondentRelationManager extends RelationManager
             ->paginationPageOptions([10, 25, 50, 100])
             ->recordAction(null)
             ->recordUrl(null);
+    }
+
+    /**
+     * Hanya peserta yang terikat pada satu sesi; petugas bertugas untuk seluruh kegiatan.
+     */
+    private function hasSlots(): bool
+    {
+        return static::$respondentType === RespondentType::PESERTA && $this->slotOptions() !== [];
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function slotOptions(): array
+    {
+        return $this->getOwnerRecord()->slots
+            ->mapWithKeys(static fn (AssessmentSessionSlot $slot): array => [$slot->id => $slot->label()])
+            ->all();
+    }
+
+    private function slotSelect(): Select
+    {
+        return Select::make('assessment_session_slot_id')
+            ->label('Sesi Ujian')
+            ->options(fn (): array => $this->slotOptions())
+            ->default(fn (): ?int => count($this->slotOptions()) === 1 ? array_key_first($this->slotOptions()) : null)
+            ->native(false)
+            ->required()
+            ->helperText('Kuesioner peserta dibuka saat sesi ini dimulai.')
+            ->visible(fn (): bool => $this->hasSlots());
     }
 
     /**

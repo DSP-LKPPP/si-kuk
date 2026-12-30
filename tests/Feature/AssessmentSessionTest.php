@@ -157,7 +157,7 @@ test('renders submission detail modal with question labels and formatted answers
         ->toContain('4 <small>/ 4</small>');
 });
 
-test('places relation manager tabs at the top with Ringkasan as the content tab', function () {
+test('the edit page keeps its tabs while the detail page shows everything at once', function () {
     $page = new EditAssessmentSession;
     $editPage = new EditAssessmentSession;
     $viewPage = new ViewAssessmentSession;
@@ -166,8 +166,7 @@ test('places relation manager tabs at the top with Ringkasan as the content tab'
     expect($page->getContentTabLabel())->toBe('Ringkasan');
     expect($editPage->hasCombinedRelationManagerTabsWithContent())->toBeTrue();
     expect($editPage->getContentTabLabel())->toBe('Ringkasan');
-    expect($viewPage->hasCombinedRelationManagerTabsWithContent())->toBeTrue();
-    expect($viewPage->getContentTabLabel())->toBe('Ringkasan');
+    expect($viewPage->hasCombinedRelationManagerTabsWithContent())->toBeFalse();
     expect(array_keys(AssessmentSessionResource::getPages()))->toBe(['index', 'create', 'view', 'edit']);
     expect(AssessmentSessionResource::getRelations())->toBe([
         PesertaRelationManager::class,

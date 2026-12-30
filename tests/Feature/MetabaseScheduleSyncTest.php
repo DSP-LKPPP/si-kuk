@@ -2,9 +2,12 @@
 
 declare(strict_types=1);
 
+use App\Filament\Resources\AssessmentSessions\AssessmentSessionResource;
 use App\Filament\Resources\AssessmentSessions\Pages\EditAssessmentSession;
 use App\Filament\Resources\AssessmentSessions\Pages\ListAssessmentSessions;
+use App\Filament\Resources\AssessmentSessions\Pages\ViewAssessmentSession;
 use App\Filament\Resources\AssessmentSessions\RelationManagers\PengawasRelationManager;
+use App\Filament\Resources\AssessmentSessions\RelationManagers\PesertaRelationManager;
 use App\Integrations\Metabase\Exceptions\MetabaseSyncException;
 use App\Integrations\Metabase\Models\ApiUserMapping;
 use App\Integrations\Metabase\Services\MetabaseScheduleSyncService;
@@ -31,6 +34,7 @@ beforeEach(function (): void {
         'integrations.metabase.api_key' => 'mb_secret',
         'integrations.metabase.schedule_card_id' => 21,
         'integrations.metabase.schedule_participants_card_id' => 22,
+        'integrations.metabase.proctors_card_id' => null,
     ]);
     Http::preventStrayRequests();
     $this->seed(QuestionnaireMasterSeeder::class);
@@ -256,11 +260,146 @@ test('an unexpectedly empty participant list keeps the stored participants', fun
         ->and($session->participantMembers()->count())->toBe(1);
 });
 
-test('activities with several sessions show the session name and leave attendance empty', function (): void {
-    $session = syncSchedule(['jumlah_sesi' => 2, 'hadir_per_kegiatan' => 40]);
+/**
+ * @return array{array<string, mixed>, array<string, mixed>} sesi pagi dan siang dari satu kegiatan
+ */
+function morningAndAfternoon(): array
+{
+    $activity = ['id_kegiatan' => 9001, 'jumlah_sesi' => 2, 'hadir_per_kegiatan' => 3, 'kuota' => 20];
 
-    expect($session->name)->toBe('Lembaga Contoh · Sesi 1')
-        ->and($session->present_participants)->toBeNull();
+    return [
+        [...$activity, 'id_jadwal' => 501, 'nama_sesi' => 'Pagi', 'mulai' => '2026-12-19 08:30:00', 'selesai' => '2026-12-19 10:30:00'],
+        [...$activity, 'id_jadwal' => 502, 'nama_sesi' => 'Siang', 'mulai' => '2026-12-19 11:00:00', 'selesai' => '2026-12-19 13:00:00'],
+    ];
+}
+
+const MORNING_PEOPLE = [['id_pengguna' => 9, 'nama' => 'Budi Pagi', 'email' => 'pagi@example.test'], ['id_pengguna' => 10, 'nama' => 'Beni Pagi', 'email' => 'beni@example.test']];
+const AFTERNOON_PEOPLE = [['id_pengguna' => 11, 'nama' => 'Sari Siang', 'email' => 'siang@example.test']];
+
+test('sessions of one activity are stored as one activity with several slots', function (): void {
+    [$morning, $afternoon] = morningAndAfternoon();
+    $organizer = ['id_akun_penyelenggara' => 70, 'nama_akun_penyelenggara' => 'Admin', 'email_akun_penyelenggara' => 'lembaga@example.test'];
+
+    expect(syncSchedule([...$morning, ...$organizer], MORNING_PEOPLE)->present_participants)->toBeNull();
+    $session = syncSchedule([...$afternoon, ...$organizer], AFTERNOON_PEOPLE);
+
+    expect(AssessmentSession::query()->count())->toBe(1)
+        ->and($session->only(['name', 'registered_participants', 'present_participants']))->toBe(['name' => 'Lembaga Contoh', 'registered_participants' => 3, 'present_participants' => 3])
+        ->and($session->starts_at->toDateTimeString())->toBe('2026-12-19 08:30:00')
+        ->and($session->ends_at->toDateTimeString())->toBe('2026-12-19 13:00:00')
+        ->and($session->slots->mapWithKeys(fn ($slot): array => [$slot->name => $slot->members()->orderBy('id')->pluck('full_name')->all()])->all())
+        ->toBe(['Pagi' => ['Budi Pagi', 'Beni Pagi'], 'Siang' => ['Sari Siang']])
+        ->and($session->sessionMembers()->where('role', 'pelaksana')->sole()->assessment_session_slot_id)->toBeNull();
+});
+
+test('refreshing one slot leaves the other slot and an extended end time alone', function (): void {
+    [$morning, $afternoon] = morningAndAfternoon();
+    syncSchedule($morning, MORNING_PEOPLE);
+    $session = syncSchedule($afternoon, AFTERNOON_PEOPLE);
+    $session->update(['ends_at' => '2026-12-25 13:00:00']);
+
+    $session = syncSchedule($morning, [MORNING_PEOPLE[0]]);
+
+    expect($session->participantMembers()->orderBy('id')->pluck('full_name')->all())->toBe(['Budi Pagi', 'Sari Siang'])
+        ->and($session->ends_at->toDateTimeString())->toBe('2026-12-25 13:00:00')
+        ->and($session->registered_participants)->toBe(2);
+});
+
+test('proctors of every slot are kept and assignments come before the report', function (): void {
+    [$morning, $afternoon] = morningAndAfternoon();
+    $names = fn (AssessmentSession $session): array => $session->sessionMembers()->where('role', 'pengawas')->orderBy('id')->pluck('full_name')->all();
+    $morning = [...$morning, 'pengawas_penugasan' => '80|satu@example.test|Pengawas Satu', 'pengawas_bap' => '||Nama BAP'];
+    $afternoon = [...$afternoon, 'pengawas_penugasan' => '', 'pengawas_bap' => '||Nama BAP'];
+    syncSchedule($morning, MORNING_PEOPLE);
+
+    expect($names(syncSchedule($afternoon, AFTERNOON_PEOPLE)))->toBe(['Pengawas Satu']);
+
+    $service = app(MetabaseScheduleSyncService::class);
+    $result = $service->syncProctors([
+        ['id_jadwal' => 501, 'status' => 'APPROVED', 'pengawas_penugasan' => '80|satu@example.test|Pengawas Satu'],
+        ['id_jadwal' => 502, 'status' => 'APPROVED', 'pengawas_penugasan' => '81|dua@example.test|Pengawas Dua'],
+    ]);
+
+    expect($result['sessions'])->toBe(1)
+        ->and($names(AssessmentSession::query()->sole()))->toBe(['Pengawas Satu', 'Pengawas Dua'])
+        ->and($names(syncSchedule($morning, MORNING_PEOPLE)))->toBe(['Pengawas Satu', 'Pengawas Dua']);
+});
+
+test('an activity is canceled only when all of its slots are canceled', function (): void {
+    [$morning, $afternoon] = morningAndAfternoon();
+    syncSchedule($morning, MORNING_PEOPLE);
+    syncSchedule($afternoon, AFTERNOON_PEOPLE);
+
+    $session = syncSchedule([...$morning, 'status' => 'CANCELED']);
+    expect($session->status)->toBe('open')
+        ->and($session->starts_at->toDateTimeString())->toBe('2026-12-19 11:00:00')
+        ->and($session->registered_participants)->toBe(1);
+
+    expect(syncSchedule([...$afternoon, 'status' => 'CANCELED'])->status)->toBe('cancelled')
+        ->and(syncSchedule($afternoon, AFTERNOON_PEOPLE)->status)->toBe('open');
+});
+
+test('sessions with another scheme or without an activity id stay separate', function (): void {
+    [$morning, $afternoon] = morningAndAfternoon();
+    syncSchedule($morning);
+    syncSchedule([...$afternoon, 'kode_skema' => 'SK12']);
+    syncSchedule([...$afternoon, 'id_jadwal' => 503, 'id_kegiatan' => null]);
+    syncSchedule([...$afternoon, 'id_jadwal' => 504, 'id_kegiatan' => null]);
+
+    expect(AssessmentSession::query()->count())->toBe(4);
+});
+
+test('participants fill the questionnaire from the start of their own slot', function (): void {
+    $this->travelTo('2026-12-19 09:00:00');
+    [$morning, $afternoon] = morningAndAfternoon();
+    syncSchedule($morning, MORNING_PEOPLE);
+    $session = syncSchedule([...$afternoon, 'pengawas_penugasan' => '80|awas@example.test|Pengawas Satu'], AFTERNOON_PEOPLE);
+    $form = SurveyForm::query()->create(['code' => 'TPL-P', 'name' => 'Template Peserta', 'audience' => 'peserta', 'is_active' => true]);
+    $form->versions()->create(['version' => 1, 'status' => 'published'])
+        ->sections()->create(['code' => 'bagian', 'title' => 'Bagian', 'sort_order' => 1])
+        ->questions()->create(['code' => 'q-1', 'label' => 'Pertanyaan', 'type' => 'short_text', 'sort_order' => 1, 'is_active' => true]);
+    User::query()->update(['terms_accepted_at' => now()]);
+    $account = fn (string $email): User => User::query()->where('email', $email)->sole();
+    $open = route('portal.program.open', $session);
+    $list = route('home', ['tab' => 'survei']);
+
+    $this->actingAs($account('pagi@example.test'))->get($list)->assertSee('Lembaga Contoh');
+    $this->get($open)->assertOk();
+    $this->actingAs($account('awas@example.test'))->get($list)->assertSee('Lembaga Contoh');
+    $this->actingAs($account('siang@example.test'))->get($list)->assertDontSee('Lembaga Contoh');
+    $this->get($open)->assertRedirect($list)->assertSessionHasErrors('survey');
+    $this->post(route('portal.program.submit', $session))->assertRedirect($list)->assertSessionHasErrors('survey');
+    $this->assertDatabaseCount('survey_submissions', 0);
+
+    $this->travelTo('2026-12-19 11:30:00');
+    $this->get($open)->assertOk();
+});
+
+test('the detail page shows the activity, its slots, and the slot of each participant', function (): void {
+    $admin = UserFactory::new()->create(['account_status' => 'approved']);
+    $admin->assignRole(Role::findOrCreate('super_admin', 'web'));
+    Gate::before(fn (): bool => true);
+    [$morning, $afternoon] = morningAndAfternoon();
+    syncSchedule($morning, MORNING_PEOPLE);
+    $session = syncSchedule($afternoon, AFTERNOON_PEOPLE);
+    $slots = $session->slots;
+
+    $this->actingAs($admin)->get(AssessmentSessionResource::getUrl('view', ['record' => $session]))
+        ->assertOk()
+        ->assertSeeInOrder(['Data Kegiatan', 'Lembaga Contoh', 'Data Sesi Ujian', 'Pagi', '08:30 – 10:30', '2 / 20', 'Siang', '11:00 – 13:00', '1 / 20']);
+
+    Livewire::actingAs($admin)
+        ->test(PesertaRelationManager::class, ['ownerRecord' => $session, 'pageClass' => ViewAssessmentSession::class])
+        ->assertSee(['Sesi Ujian', 'Budi Pagi', 'Sari Siang', '11:00 – 13:00'])
+        ->filterTable('slot_id', $slots[1]->id)
+        ->assertSee('Sari Siang')
+        ->assertDontSee('Budi Pagi');
+    Livewire::actingAs($admin)
+        ->test(PengawasRelationManager::class, ['ownerRecord' => $session, 'pageClass' => ViewAssessmentSession::class])
+        ->assertDontSee('Sesi Ujian');
+    Livewire::actingAs($admin)->test(ListAssessmentSessions::class)
+        ->assertCountTableRecords(1)
+        ->assertSee('08:30 – 13:00 WIB · 2 sesi');
 });
 
 test('stored schedules appear in the exam list and their metabase fields are locked', function (): void {

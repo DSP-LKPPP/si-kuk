@@ -11,6 +11,7 @@ class AssessmentSessionMember extends Model
 {
     protected $fillable = [
         'assessment_session_id',
+        'assessment_session_slot_id',
         'user_id',
         'external_id',
         'identity_number',
@@ -28,6 +29,11 @@ class AssessmentSessionMember extends Model
     public function assessmentSession(): BelongsTo
     {
         return $this->belongsTo(AssessmentSession::class);
+    }
+
+    public function slot(): BelongsTo
+    {
+        return $this->belongsTo(AssessmentSessionSlot::class, 'assessment_session_slot_id');
     }
 
     public function user(): BelongsTo

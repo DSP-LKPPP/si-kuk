@@ -255,7 +255,11 @@ class MetabaseSchedulePage extends Page implements HasTable
                     ->wrap()
                     ->sortable()
                     ->placeholder('Tidak ditemukan')
-                    ->description(fn (array $record): string => trim(($record['nama_sesi'] ?? '').' · ID '.$record['id_jadwal'], ' ·')),
+                    ->description(fn (array $record): string => collect([
+                        $record['nama_sesi'] ?? null,
+                        (int) ($record['jumlah_sesi'] ?? 1) > 1 ? 'kegiatan '.$record['jumlah_sesi'].' sesi' : null,
+                        'ID '.$record['id_jadwal'],
+                    ])->filter()->implode(' · ')),
                 TextColumn::make('mulai')
                     ->label('Waktu')
                     ->date('d M Y')
@@ -410,7 +414,7 @@ class MetabaseSchedulePage extends Page implements HasTable
 
                 Notification::make()
                     ->success()
-                    ->title("Pengawas terisi di {$result['sessions']} jadwal")
+                    ->title("Pengawas terisi di {$result['sessions']} kegiatan")
                     ->body("{$result['accounts_created']} akun baru dibuat.".($result['without_account'] > 0 ? " {$result['without_account']} pengawas baru tercatat namanya karena akunnya tidak ditemukan." : ''))
                     ->send();
             });
@@ -469,6 +473,8 @@ class MetabaseSchedulePage extends Page implements HasTable
     }
 
     /**
+     * Sesi lain dari kegiatan yang sama ikut disimpan jika belum tersimpan, agar kegiatannya lengkap.
+     *
      * @param  list<string>  $scheduleIds
      */
     private function startSaving(array $scheduleIds): void
@@ -477,7 +483,12 @@ class MetabaseSchedulePage extends Page implements HasTable
             return;
         }
 
-        $scheduleIds = $this->rows->only($scheduleIds)->where('can_save', true)->keys()->map(strval(...))->values()->all();
+        $selected = $this->rows->only($scheduleIds)->where('can_save', true);
+        $activityIds = $selected->pluck('id_kegiatan')->filter()->unique();
+        $siblings = $this->rows
+            ->where('state', self::STATE_READY)
+            ->filter(static fn (array $row): bool => filled($row['id_kegiatan'] ?? null) && $activityIds->contains($row['id_kegiatan']));
+        $scheduleIds = $selected->union($siblings)->keys()->map(strval(...))->values()->all();
 
         if ($scheduleIds === []) {
             Notification::make()->warning()->title('Tidak ada jadwal yang bisa disimpan')->send();

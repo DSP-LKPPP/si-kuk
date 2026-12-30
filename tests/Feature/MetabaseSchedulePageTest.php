@@ -21,6 +21,7 @@ beforeEach(function (): void {
         'integrations.metabase.api_key' => 'mb_secret',
         'integrations.metabase.schedule_card_id' => 21,
         'integrations.metabase.schedule_participants_card_id' => 22,
+        'integrations.metabase.proctors_card_id' => null,
     ]);
     Http::preventStrayRequests();
 });
@@ -247,6 +248,22 @@ test('only selected schedules that are ready are queued', function (): void {
         ->assertSet('saveQueue', ['501']);
 });
 
+test('saving one session also queues the other sessions of the same activity', function (): void {
+    Http::fake(['metabase.test/api/card/21/query' => Http::response(metabaseRows([
+        [...scheduleRow(), 'id_kegiatan' => 9001],
+        [...scheduleRow(['id_jadwal' => 502]), 'id_kegiatan' => 9001],
+        [...scheduleRow(['id_jadwal' => 503]), 'id_kegiatan' => 9002],
+        [...scheduleRow(['id_jadwal' => 504]), 'id_kegiatan' => null],
+    ]), 202)]);
+
+    Livewire::actingAs(scheduleTester())
+        ->test(MetabaseSchedulePage::class)
+        ->fillForm(DECEMBER_RANGE, 'rangeForm')
+        ->call('fetchSchedules')
+        ->callTableAction('save', '501')
+        ->assertSet('saveQueue', ['501', '502']);
+});
+
 test('saving stops after three failures in a row', function (): void {
     Http::fake([
         'metabase.test/api/card/21/query' => Http::response(metabaseRows(array_map(fn (int $id): array => scheduleRow(['id_jadwal' => $id]), range(1, 5))), 202),
@@ -309,7 +326,7 @@ test('proctors of stored schedules are filled from the fetched assignment', func
         ->call('saveNext');
     AssessmentSession::query()->sole()->sessionMembers()->where('role', 'pengawas')->delete();
 
-    $page->callAction('syncProctors')->assertNotified('Pengawas terisi di 1 jadwal');
+    $page->callAction('syncProctors')->assertNotified('Pengawas terisi di 1 kegiatan');
 
     expect(AssessmentSession::query()->sole()->staff('pengawas')->sole()->email)->toBe('awas@example.test');
     Http::assertSentCount(2);
