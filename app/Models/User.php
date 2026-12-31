@@ -217,6 +217,11 @@ class User extends Authenticatable implements FilamentUser
         return $this->hasMany(SurveyFormVersion::class, 'published_by');
     }
 
+    public function sessionMemberships(): HasMany
+    {
+        return $this->hasMany(AssessmentSessionMember::class);
+    }
+
     public function submissions()
     {
         return $this->hasMany(SurveySubmission::class);

@@ -8,6 +8,7 @@ use App\Filament\Resources\Users\Pages\CreateUser;
 use App\Filament\Resources\Users\Pages\EditUser;
 use App\Filament\Resources\Users\Pages\ListUsers;
 use App\Filament\Resources\Users\Pages\ViewUser;
+use App\Filament\Resources\Users\RelationManagers\ExamHistoryRelationManager;
 use App\Filament\Resources\Users\Schemas\UserForm;
 use App\Filament\Resources\Users\Schemas\UserInfolist;
 use App\Filament\Resources\Users\Tables\UserTable;
@@ -45,6 +46,11 @@ class UserResource extends Resource
     public static function table(Table $table): Table
     {
         return UserTable::configure($table);
+    }
+
+    public static function getRelations(): array
+    {
+        return [ExamHistoryRelationManager::class];
     }
 
     public static function getPages(): array

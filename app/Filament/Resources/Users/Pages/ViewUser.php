@@ -26,6 +26,21 @@ class ViewUser extends ViewRecord
             : 'Akun lokal, belum terhubung ke Metabase.';
     }
 
+    public function hasCombinedRelationManagerTabsWithContent(): bool
+    {
+        return true;
+    }
+
+    public function getContentTabLabel(): ?string
+    {
+        return 'Data diri';
+    }
+
+    public function getContentTabIcon(): string
+    {
+        return 'heroicon-o-user';
+    }
+
     protected function getHeaderActions(): array
     {
         return [
