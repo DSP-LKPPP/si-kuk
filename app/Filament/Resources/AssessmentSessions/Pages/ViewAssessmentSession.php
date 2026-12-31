@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Resources\AssessmentSessions\Pages;
 
 use App\Filament\Resources\AssessmentSessionReports\AssessmentSessionReportResource;
+use App\Filament\Resources\AssessmentSessions\Actions\SyncFromMetabaseAction;
 use App\Filament\Resources\AssessmentSessions\AssessmentSessionResource;
 use App\Models\AssessmentSession;
 use Filament\Actions\EditAction;
@@ -19,6 +20,7 @@ class ViewAssessmentSession extends ViewRecord
     protected function getHeaderActions(): array
     {
         return [
+            SyncFromMetabaseAction::make(),
             AssessmentSessionReportResource::documentAction(fn (AssessmentSession $record): AssessmentSession => $record),
             EditAction::make()
                 ->label('Ubah Kegiatan')
