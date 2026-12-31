@@ -7,6 +7,7 @@ namespace App\Filament\Resources\AssessmentSessions\RelationManagers;
 use App\Filament\Resources\AssessmentSessions\Forms\QuestionnaireRespondentSelect;
 use App\Filament\Resources\AssessmentSessions\Schemas\AssessmentSessionForm;
 use App\Filament\Resources\AssessmentSessions\Tables\SessionRespondentTableRecords;
+use App\Filament\Resources\Users\UserResource;
 use App\Models\AssessmentSession;
 use App\Models\AssessmentSessionMember;
 use App\Models\AssessmentSessionSlot;
@@ -40,6 +41,21 @@ abstract class SessionRespondentRelationManager extends RelationManager
     protected static string $respondentLabel;
 
     protected static ?string $recordTitleAttribute = 'full_name';
+
+    /**
+     * Halaman detail pengguna, bila orang ini punya akun dan yang membuka boleh melihatnya.
+     *
+     * @param  array<string, mixed>  $record
+     */
+    private function accountUrl(array $record): ?string
+    {
+        if ($record['user_id'] === null || $record['account_name'] === null
+            || ! Gate::allows('viewAny', User::class) || ! Gate::allows('view', User::class)) {
+            return null;
+        }
+
+        return UserResource::getUrl('view', ['record' => $record['user_id']]);
+    }
 
     public static function getBadge(Model $ownerRecord, string $pageClass): ?string
     {
@@ -124,6 +140,8 @@ abstract class SessionRespondentRelationManager extends RelationManager
                             ? 'NIK/NIP: '.str($identityNumber)->limit(22)->toString()
                             : null;
                     })
+                    ->url(fn (array $record): ?string => $this->accountUrl($record))
+                    ->color(fn (array $record): ?string => $this->accountUrl($record) !== null ? 'primary' : null)
                     ->placeholder('Tanpa nama'),
                 TextColumn::make('slot_name')
                     ->label('Sesi Ujian')
