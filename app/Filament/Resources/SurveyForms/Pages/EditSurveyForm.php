@@ -21,9 +21,14 @@ class EditSurveyForm extends Page
 
     protected string $view = 'filament.resources.survey-forms.pages.edit-survey-form';
 
-    protected static ?string $title = 'Ubah Template Form';
+    protected static ?string $breadcrumb = 'Ubah';
 
     public SurveyForm|int|string $record;
+
+    public function getTitle(): string
+    {
+        return $this->record->name;
+    }
 
     public function mount(SurveyForm|int|string $record): void
     {
@@ -35,15 +40,15 @@ class EditSurveyForm extends Page
     {
         return [
             Action::make('demoForm')
-                ->label('Coba isi (Demo)')
+                ->label('Coba isi')
                 ->icon('heroicon-o-play')
                 ->color('gray')
-                ->tooltip('Isi kuesioner seperti responden sampai selesai. Jawaban tidak disimpan. Simpan draf terlebih dahulu agar perubahan ikut tampil.')
-                ->url(fn (): string => route('admin.survey-forms.demo', ['surveyForm' => $this->record]))
+                ->tooltip('Coba di tampilan HP, tablet, atau laptop. Jawaban tidak disimpan. Simpan draf dulu agar perubahan ikut tampil.')
+                ->url(fn (): string => route('admin.survey-forms.preview', ['surveyForm' => $this->record]))
                 ->openUrlInNewTab()
                 ->visible(fn (): bool => $this->record->versions()->exists()),
             Action::make('publishForm')
-                ->label(fn (): string => 'Publikasikan Versi #'.($this->record->versions()->orderByDesc('version')->value('version') ?? 1))
+                ->label(fn (): string => 'Publikasikan versi '.($this->record->versions()->orderByDesc('version')->value('version') ?? 1))
                 ->icon('heroicon-o-paper-airplane')
                 ->color('success')
                 ->modalHeading(fn (): string => 'Review & Publikasikan Versi #'.($this->record->versions()->orderByDesc('version')->value('version') ?? 1))

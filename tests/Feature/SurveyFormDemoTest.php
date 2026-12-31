@@ -136,10 +136,22 @@ test('the demo result page sends managers back to the demo when there is no fini
         ->assertRedirect(route('admin.survey-forms.demo', ['surveyForm' => $form->id, 'version' => $version->id, 'mode' => 'tuk_sewaktu_terpusat']));
 });
 
-test('users without permission to view templates cannot open the demo', function (): void {
+test('users without permission to view templates cannot open the demo', function (string $routeName): void {
     ['form' => $form] = createDemoTemplate();
 
     $this->actingAs(createTemplateManager(canViewTemplates: false))
-        ->get(route('admin.survey-forms.demo', ['surveyForm' => $form]))
+        ->get(route($routeName, ['surveyForm' => $form]))
         ->assertForbidden();
+})->with(['admin.survey-forms.demo', 'admin.survey-forms.preview']);
+
+test('the demo can be tried inside phone, tablet, and laptop frames', function (): void {
+    ['form' => $form, 'version' => $version] = createDemoTemplate();
+    $query = ['surveyForm' => $form->id, 'version' => $version->id];
+
+    $this->actingAs(createTemplateManager())
+        ->get(route('admin.survey-forms.preview', ['surveyForm' => $form]))
+        ->assertOk()
+        ->assertSeeInOrder(['Versi #1 (draf)', 'HP', 'Tablet', 'Laptop'])
+        ->assertSee('src="'.e(route('admin.survey-forms.demo', [...$query, 'mode' => 'tuk_sewaktu_terpusat'])).'"', false)
+        ->assertSee(route('admin.survey-forms.preview', [...$query, 'mode' => 'tuk_sewaktu_tersebar']));
 });

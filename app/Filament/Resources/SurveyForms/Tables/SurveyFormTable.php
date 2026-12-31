@@ -139,8 +139,8 @@ class SurveyFormTable
                     ->label('Coba isi')
                     ->icon('heroicon-o-play')
                     ->color('gray')
-                    ->tooltip('Coba isi kuesioner seperti responden. Jawaban tidak disimpan.')
-                    ->url(fn (SurveyForm $record): string => route('admin.survey-forms.demo', ['surveyForm' => $record]))
+                    ->tooltip('Coba di tampilan HP, tablet, atau laptop. Jawaban tidak disimpan.')
+                    ->url(fn (SurveyForm $record): string => route('admin.survey-forms.preview', ['surveyForm' => $record]))
                     ->openUrlInNewTab(),
                 SurveyFormResource::googleFormAction(),
             ]);

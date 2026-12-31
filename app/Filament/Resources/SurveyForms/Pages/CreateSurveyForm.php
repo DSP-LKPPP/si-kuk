@@ -15,7 +15,7 @@ class CreateSurveyForm extends Page
 
     protected string $view = 'filament.resources.survey-forms.pages.create-survey-form';
 
-    protected static ?string $title = 'Buat Template Form';
+    protected static ?string $title = 'Buat template';
 
     public function getViewData(): array
     {

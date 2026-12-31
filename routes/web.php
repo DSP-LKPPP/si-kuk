@@ -91,6 +91,7 @@ Route::middleware(['auth', EnsureAdminPanelAccess::class])->prefix('admin')->gro
     Route::post('/survey-forms/custom-store', [AdminSurveyFormController::class, 'store'])->name('admin.survey-forms.store');
     Route::put('/survey-forms/{surveyForm}/custom-update', [AdminSurveyFormController::class, 'update'])->name('admin.survey-forms.update');
 
+    Route::get('/survey-forms/{surveyForm}/coba', [SurveyFormDemoController::class, 'preview'])->name('admin.survey-forms.preview');
     Route::get('/survey-forms/{surveyForm}/demo', [SurveyFormDemoController::class, 'show'])->name('admin.survey-forms.demo');
     Route::post('/survey-forms/{surveyForm}/demo', [SurveyFormDemoController::class, 'submit'])->name('admin.survey-forms.demo.submit');
     Route::get('/survey-forms/{surveyForm}/demo/selesai', [SurveyFormDemoController::class, 'result'])->name('admin.survey-forms.demo.result');

@@ -45,6 +45,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#f6f8fc">
     <title>{{ $program->name }} · Kuesioner {{ $audienceLabel }} · KUK</title>
+    @if($isDemo)
+    {{-- Di dalam bingkai perangkat, bilah demo dan tautan keluar sudah ada di luar bingkai. --}}
+    <script>if (window.self !== window.top) document.documentElement.classList.add('is-framed');</script>
+    <style>
+        .framed-label,.is-framed .demo-bar,.is-framed .demo-label{display:none}
+        .is-framed .framed-label{display:inline}
+        .is-framed .topbar a{pointer-events:none}
+        .is-framed:not([data-frame="laptop"]) *{scrollbar-width:none}
+    </style>
+    @endif
     <style>
         :root{
             --ink:#0f172a;--muted:#64748b;--line:#e2e8f0;--paper:#ffffff;--canvas:#f8fafc;
@@ -707,7 +717,7 @@
             </button>
             <a href="{{ $portalUrl }}" class="btn-topbar">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
-                <span>{{ $isDemo ? 'Template' : 'Portal' }}</span>
+                <span>@if($isDemo)<span class="demo-label">Template</span><span class="framed-label">Portal</span>@else Portal @endif</span>
             </a>
         </div>
     </div>

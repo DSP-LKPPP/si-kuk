@@ -4,7 +4,10 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Hasil Demo · {{ $form->name }} · KUK</title>
+    <script>if (window.self !== window.top) document.documentElement.classList.add('is-framed');</script>
     <style>
+        .is-framed .demo-exit{display:none!important}
+        .is-framed:not([data-frame="laptop"]) *{scrollbar-width:none}
         *{box-sizing:border-box;margin:0;padding:0}
         body{font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#f4f7fb;color:#0f172a;font-size:14px;line-height:1.5}
         .wrap{width:min(860px,100% - 24px);margin:28px auto}
@@ -64,7 +67,7 @@
 
         <div class="actions">
             <a class="btn primary" href="{{ $retryUrl }}">Ulangi demo</a>
-            <a class="btn" href="{{ $exitUrl }}">Kembali ke template</a>
+            <a class="btn demo-exit" href="{{ $exitUrl }}">Kembali ke template</a>
         </div>
     </section>
 </main>

@@ -30,6 +30,27 @@ class SurveyFormDemoController extends Controller
     /** Dua jenis TUK yang mewakili ujian di lokasi dan dari tempat masing-masing. */
     private const DELIVERY_MODES = [TukType::SewaktuTerpusat->value, TukType::SewaktuTersebar->value];
 
+    /**
+     * Bingkai HP, tablet, dan laptop yang memuat halaman demo di dalamnya.
+     */
+    public function preview(Request $request, SurveyForm $surveyForm): View
+    {
+        Gate::authorize('view', $surveyForm);
+
+        $version = $this->resolveVersion($request, $surveyForm);
+        $demoInfo = $this->demoInfo($surveyForm, $version, $this->demoProgram($request, $surveyForm));
+
+        return view('survey.demo-preview', [
+            'form' => $surveyForm,
+            'demoInfo' => $demoInfo,
+            'demoUrl' => route('admin.survey-forms.demo', $this->demoQuery($request, $surveyForm, $version)),
+            'alternateUrl' => $demoInfo['alternate_mode'] !== null
+                ? route('admin.survey-forms.preview', ['surveyForm' => $surveyForm->id, 'version' => $version->id, 'mode' => $demoInfo['alternate_mode']])
+                : null,
+            'exitUrl' => $this->templateUrl($surveyForm),
+        ]);
+    }
+
     public function show(Request $request, SurveyForm $surveyForm): View
     {
         Gate::authorize('view', $surveyForm);
@@ -176,7 +197,7 @@ class SurveyFormDemoController extends Controller
     }
 
     /**
-     * @return array{version_label: string, is_draft: bool, uses_sample_program: bool, delivery_mode: string|null, alternate_mode_label: string|null, alternate_mode_url: string|null}
+     * @return array{version_label: string, is_draft: bool, uses_sample_program: bool, delivery_mode: string|null, alternate_mode: string|null, alternate_mode_label: string|null, alternate_mode_url: string|null}
      */
     private function demoInfo(SurveyForm $surveyForm, SurveyFormVersion $version, AssessmentSession $program): array
     {
@@ -190,6 +211,7 @@ class SurveyFormDemoController extends Controller
             'is_draft' => $version->status === 'draft',
             'uses_sample_program' => $usesSampleProgram,
             'delivery_mode' => $program->delivery_mode,
+            'alternate_mode' => $alternateMode,
             'alternate_mode_label' => $alternateMode !== null ? TukType::labelFor($alternateMode) : null,
             'alternate_mode_url' => $alternateMode !== null
                 ? route('admin.survey-forms.demo', ['surveyForm' => $surveyForm->id, 'version' => $version->id, 'mode' => $alternateMode])

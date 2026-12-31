@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Filament\Resources\SurveyForms\Pages\CreateSurveyForm;
+use App\Filament\Resources\SurveyForms\Pages\EditSurveyForm;
 use App\Filament\Resources\SurveyForms\Pages\ImportSurveyForm;
 use App\Filament\Resources\SurveyForms\Pages\ListSurveyForms;
 use App\Filament\Resources\SurveySubmissions\Pages\ImportSurveyResults;
@@ -163,4 +164,18 @@ test('imported results keep the chosen tuk type for new sessions and respect exi
     expect(AssessmentSession::query()->find($newId)->delivery_mode)->toBe('tuk_sewaktu_terpusat')
         ->and($matchedId)->toBe($existing->id)
         ->and($existing->refresh()->delivery_mode)->toBe('tuk_mandiri');
+});
+
+test('the template editor names the template and explains where changes are saved', function (): void {
+    Gate::before(fn (): bool => true);
+    $this->actingAs(UserFactory::new()->create(['account_status' => 'approved']));
+    $form = SurveyForm::query()->create(['code' => 'EDITOR', 'name' => 'Kuesioner Editor', 'audience' => 'peserta', 'is_active' => true]);
+    $version = $form->versions()->create(['version' => 1, 'status' => 'draft']);
+
+    Livewire::test(EditSurveyForm::class, ['record' => $form])->assertOk()
+        ->assertSee(['Kuesioner Editor', 'Template ini belum tayang.', 'Ubah pengaturan', 'Simpan draf']);
+
+    $version->update(['status' => 'published']);
+    Livewire::test(EditSurveyForm::class, ['record' => $form])->assertOk()
+        ->assertSee(['Versi 1 sedang tayang.', 'Disimpan sebagai draf versi 2.']);
 });
