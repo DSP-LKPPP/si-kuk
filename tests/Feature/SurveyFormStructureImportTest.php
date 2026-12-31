@@ -266,7 +266,7 @@ test('template managers can import a template form from an excel file through th
     $this->actingAs($manager)
         ->get(SurveyFormResource::getUrl('index'))
         ->assertOk()
-        ->assertSee('Import Template dari Excel');
+        ->assertSee('Import dari Excel');
 
     Livewire::actingAs($manager)
         ->test(ImportSurveyForm::class)

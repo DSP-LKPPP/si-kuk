@@ -5302,3 +5302,190 @@ html.dark .fi-ta-filters-dropdown .fi-ta-filters-actions-ctn {
     border-color: var(--enc-border-dark);
     background: var(--enc-surface-dark);
 }
+
+/* =========================================================================
+   Template Form: kartu per kuesioner, dikelompokkan per level.
+   ========================================================================= */
+.fi-resource-list-records-page.fi-resource-survey-forms .fi-ta-ctn.fi-ta-ctn,
+.fi-resource-list-records-page.fi-resource-survey-forms .fi-ta-main,
+.fi-resource-list-records-page.fi-resource-survey-forms .fi-ta-content,
+.fi-resource-list-records-page.fi-resource-survey-forms .fi-ta-content-ctn,
+.fi-resource-list-records-page.fi-resource-survey-forms .fi-ta-header-toolbar {
+    border: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    overflow: visible !important;
+}
+
+.fi-resource-list-records-page.fi-resource-survey-forms .fi-ta-header-toolbar {
+    padding: 0;
+}
+
+.fi-resource-list-records-page.fi-resource-survey-forms .fi-ta-content-grid {
+    gap: 1rem;
+    padding: 0 0 1rem;
+}
+
+.fi-resource-list-records-page.fi-resource-survey-forms .fi-ta-group-header {
+    margin: 1rem 0 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+}
+
+.fi-resource-list-records-page.fi-resource-survey-forms .fi-ta-group-header .fi-ta-group-heading {
+    font-size: 1rem;
+    font-weight: 700;
+}
+
+.fi-resource-list-records-page.fi-resource-survey-forms .fi-ta-record {
+    display: flex;
+    border-radius: 1rem;
+}
+
+.fi-resource-list-records-page.fi-resource-survey-forms .fi-ta-record-content-ctn {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 0;
+    min-width: 0;
+    padding: 0;
+}
+
+.fi-resource-list-records-page.fi-resource-survey-forms .fi-ta-record-content {
+    flex: 1;
+    padding: 1.25rem;
+}
+
+.fi-resource-list-records-page.fi-resource-survey-forms .fi-ta-record .fi-ta-actions {
+    gap: .25rem 1.25rem;
+    padding: .75rem 1.25rem;
+    border-top: 1px solid color-mix(in srgb, var(--gray-500) 20%, transparent);
+}
+
+.kuk-template {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+}
+
+.kuk-template-head {
+    display: flex;
+    align-items: center;
+    gap: .625rem;
+    font-size: .8125rem;
+}
+
+.kuk-template-icon {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: .625rem;
+    background: color-mix(in srgb, var(--primary-500) 14%, transparent);
+    color: var(--primary-600);
+}
+
+.kuk-template-icon svg {
+    width: 1.25rem;
+    height: 1.25rem;
+}
+
+.kuk-template-role {
+    font-weight: 600;
+}
+
+.kuk-template-status {
+    display: inline-flex;
+    align-items: center;
+    gap: .375rem;
+    margin-inline-start: auto;
+    color: var(--gray-600);
+    font-weight: 600;
+}
+
+.kuk-template-status::before {
+    width: .5rem;
+    height: .5rem;
+    border-radius: 999px;
+    background: currentColor;
+    content: "";
+}
+
+.kuk-template.is-live .kuk-template-status {
+    color: var(--success-700);
+}
+
+.kuk-template.is-draft .kuk-template-status,
+.kuk-template-note strong {
+    color: var(--warning-700);
+}
+
+.kuk-template h3 {
+    margin: 1rem 0 .25rem;
+    color: var(--gray-950);
+    font-size: 1.0625rem;
+    font-weight: 700;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+.kuk-template-usage,
+.kuk-template-note,
+.kuk-template dt {
+    color: var(--gray-600);
+    font-size: .8125rem;
+}
+
+.kuk-template dl {
+    display: grid;
+    grid-template-columns: repeat(3, auto);
+    justify-content: start;
+    gap: 1.75rem;
+    margin: 1.25rem 0;
+}
+
+.kuk-template dl > div {
+    display: flex;
+    flex-direction: column-reverse;
+}
+
+.kuk-template dd {
+    margin: 0;
+    color: var(--gray-950);
+    font-size: 1.25rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.4;
+}
+
+.kuk-template-note {
+    margin-top: auto;
+}
+
+.dark .kuk-template h3,
+.dark .kuk-template dd {
+    color: #fff;
+}
+
+.dark .kuk-template-icon {
+    color: var(--primary-400);
+}
+
+.dark .kuk-template-usage,
+.dark .kuk-template-note,
+.dark .kuk-template dt,
+.dark .kuk-template-status {
+    color: var(--gray-400);
+}
+
+.dark .kuk-template.is-live .kuk-template-status {
+    color: var(--success-400);
+}
+
+.dark .kuk-template.is-draft .kuk-template-status,
+.dark .kuk-template-note strong {
+    color: var(--warning-400);
+}

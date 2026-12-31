@@ -9,118 +9,54 @@ use App\Filament\Resources\SurveyForms\Pages\ListSurveyForms;
 use App\Filament\Resources\SurveyForms\SurveyFormResource;
 use App\Models\QuestionnaireLevel;
 use App\Models\SurveyForm;
+use App\Support\LevelOneClusterCatalog;
 use App\Support\RespondentType;
 use Carbon\Carbon;
 use Filament\Actions\Action;
-use Filament\Actions\ActionGroup;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\DatePicker;
+use Filament\Tables\Columns\Layout\View;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\Indicator;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
+use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\Relation;
 
 class SurveyFormTable
 {
     public static function configure(Table $table): Table
     {
         return $table
-            ->heading(fn (ListSurveyForms $livewire): string => $livewire->getContextualTableHeading())
-            ->description(fn (ListSurveyForms $livewire): string => $livewire->getContextualTableDescription())
+            ->heading(fn (ListSurveyForms $livewire): ?string => $livewire->getContextualTableHeading())
+            ->description(fn (ListSurveyForms $livewire): ?string => $livewire->getContextualTableDescription())
             ->recordUrl(fn (SurveyForm $record): string => SurveyFormResource::getUrl('view', ['record' => $record]))
             ->columns([
-                TextColumn::make('name')
-                    ->label('Nama form')
-                    ->searchable()
-                    ->sortable()
-                    ->width('14rem')
-                    ->limit(30)
-                    ->tooltip(fn (SurveyForm $record): ?string => mb_strlen($record->name) > 30 || mb_strlen((string) $record->description) > 42
-                        ? trim($record->name."\n".(string) $record->description)
-                        : null)
-                    ->description(fn (SurveyForm $record): ?string => filled($record->description) ? str($record->description)->limit(42)->toString() : null),
-                TextColumn::make('assessmentSession.name')
-                    ->label('Program')
-                    ->placeholder('Template master')
-                    ->searchable()
-                    ->sortable()
-                    ->width('14rem')
-                    ->limit(24)
-                    ->tooltip(fn (TextColumn $column): ?string => mb_strlen((string) $column->getState()) > 24 ? (string) $column->getState() : null)
-                    ->toggleable(isToggledHiddenByDefault: true),
-                TextColumn::make('audience')
-                    ->label('Pengisi / Akses')
-                    ->width('8rem')
-                    ->formatStateUsing(fn (?string $state): string => RespondentType::isValid($state) ? RespondentType::label($state) : ucfirst((string) $state))
-                    ->badge()
-                    ->description(fn (SurveyForm $record): string => $record->is_active ? 'Akses aktif' : 'Akses nonaktif')
-                    ->toggleable(),
-                TextColumn::make('usage')
-                    ->label('Dipakai untuk')
-                    ->width('13rem')
-                    ->state(fn (SurveyForm $record): string => $record->usageLabel())
-                    ->wrap(),
-                TextColumn::make('latest_version_status')
-                    ->label('Versi / Publikasi')
-                    ->width('12rem')
-                    ->state(function (SurveyForm $record): string {
-                        $latest = $record->versions()->orderByDesc('version')->first();
-                        if (! $latest) {
-                            return 'Belum dibuat';
-                        }
-
-                        $statusText = match ($latest->status) {
-                            'published' => 'Dipublikasikan',
-                            'draft' => 'Draf (Belum Dipublikasikan)',
-                            'archived' => 'Diarsipkan',
-                            default => ucfirst((string) $latest->status),
-                        };
-
-                        return "Versi #{$latest->version} · {$statusText}";
-                    })
-                    ->description(function (SurveyForm $record): ?string {
-                        $latest = $record->versions()->orderByDesc('version')->first();
-                        if (! $latest) {
-                            return null;
-                        }
-
-                        if ($latest->status === 'draft') {
-                            $published = $record->versions()->where('status', 'published')->orderByDesc('version')->first();
-
-                            return $published
-                                ? str("Versi #{$published->version} masih tayang aktif · Draf #{$latest->version} menunggu publikasi")->limit(32)->toString()
-                                : 'Draf belum pernah dipublikasikan';
-                        }
-
-                        return filled($latest->change_summary) ? str($latest->change_summary)->limit(32)->toString() : null;
-                    })
-                    ->limit(26)
-                    ->tooltip(fn (TextColumn $column): ?string => mb_strlen((string) $column->getState()) > 26 ? (string) $column->getState() : null)
-                    ->badge()
-                    ->color(fn (string $state): string => match (true) {
-                        str_contains($state, 'Dipublikasikan') && ! str_contains($state, 'Belum') => 'success',
-                        str_contains($state, 'Draf') => 'warning',
-                        default => 'gray',
-                    }),
-                TextColumn::make('created_at')
-                    ->label('Dibuat')
-                    ->dateTime('d M Y, H:i')
-                    ->sortable()
-                    ->width('10rem')
-                    ->toggleable(isToggledHiddenByDefault: true),
-                TextColumn::make('updated_at')
-                    ->label('Terakhir diubah')
-                    ->dateTime('d M Y, H:i')
-                    ->sortable()
-                    ->width('10rem')
-                    ->toggleable(isToggledHiddenByDefault: true),
+                View::make('filament.resources.survey-forms.tables.template-card')
+                    ->components([
+                        TextColumn::make('name')->searchable(),
+                        TextColumn::make('assessmentSession.name')->searchable(),
+                    ]),
             ])
-            ->deferColumnManager(false)
-            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['questionnaireLevel', 'clusterScheme.level', 'assessmentSession']))
+            ->contentGrid(['md' => 2, 'xl' => 3])
+            ->searchPlaceholder('Cari nama template')
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query
+                ->with(['questionnaireLevel', 'clusterScheme.level', 'assessmentSession', 'latestVersion' => self::withQuestionCount(...), 'publishedVersion' => self::withQuestionCount(...)])
+                ->withCount(['submissions' => fn (Builder $submissions): Builder => $submissions->whereIn('survey_submissions.status', ['submitted', 'completed'])]))
+            ->groups([
+                Group::make('questionnaire_level_id')
+                    ->label('Level')
+                    ->titlePrefixedWithLabel(false)
+                    ->getKeyFromRecordUsing(fn (SurveyForm $record): string => $record->assessment_session_id === null ? $record->levelCode() : 'program')
+                    ->getTitleFromRecordUsing(fn (SurveyForm $record): string => $record->assessment_session_id === null ? $record->levelLabel() : 'Khusus satu kegiatan')
+                    ->orderQueryUsing(fn (Builder $query): Builder => self::orderByLevel($query)),
+            ])
+            ->defaultGroup('questionnaire_level_id')
+            ->groupingSettingsHidden()
             ->filters([
                 SelectFilter::make('questionnaire_level_id')
                     ->label('Level')
@@ -196,32 +132,41 @@ class SurveyFormTable
             ->filtersFormWidth('md')
             ->filtersFormMaxHeight('min(60vh, 400px)')
             ->filtersTriggerAction(fn (Action $action): Action => $action->button()->label('Filter'))
-            ->defaultSort('updated_at', 'desc')
-            ->headerActions([
-                Action::make('table_guide')
-                    ->label('Panduan')
-                    ->icon('heroicon-o-information-circle')
-                    ->iconButton()
-                    ->color('info')
-                    ->tooltip('Lihat panduan tabel')
-                    ->modalHeading('Panduan Template Form')
-                    ->modalDescription('Setiap baris mewakili satu template form. Nama dan deskripsi template ditampilkan ringkas; arahkan kursor untuk melihat teks lengkap. Gunakan pencarian atau Filter untuk menyaring berdasarkan pengisi, status akses, program, dan tanggal pembuatan. Tanggal mulai saja mencakup hingga hari ini, sedangkan tanggal selesai saja mencakup seluruh tanggal sebelumnya. Kolom tanggal tambahan dapat ditampilkan melalui Pilih kolom.')
-                    ->modalSubmitAction(false)
-                    ->modalCancelActionLabel('Tutup')
-                    ->action(fn () => null),
-            ])
+            ->defaultSort(fn (Builder $query): Builder => self::orderByAudience($query))
             ->recordActions([
                 EditAction::make()->label('Ubah'),
-                ActionGroup::make([
-                    Action::make('demo')
-                        ->label('Demo')
-                        ->icon('heroicon-o-play')
-                        ->color('gray')
-                        ->tooltip('Coba isi kuesioner seperti responden. Jawaban tidak disimpan.')
-                        ->url(fn (SurveyForm $record): string => route('admin.survey-forms.demo', ['surveyForm' => $record]))
-                        ->openUrlInNewTab(),
-                    SurveyFormResource::googleFormAction(),
-                ])->tooltip('Demo dan Google Form'),
+                Action::make('demo')
+                    ->label('Coba isi')
+                    ->icon('heroicon-o-play')
+                    ->color('gray')
+                    ->tooltip('Coba isi kuesioner seperti responden. Jawaban tidak disimpan.')
+                    ->url(fn (SurveyForm $record): string => route('admin.survey-forms.demo', ['surveyForm' => $record]))
+                    ->openUrlInNewTab(),
+                SurveyFormResource::googleFormAction(),
             ]);
+    }
+
+    private static function withQuestionCount(Relation $versions): Relation
+    {
+        return $versions->withCount(['questions' => fn (Builder $questions): Builder => $questions->where('survey_questions.is_active', true)]);
+    }
+
+    /**
+     * Template khusus satu kegiatan ditaruh terakhir. Tanpa level, urutannya sama dengan Level 1, seperti SurveyForm::levelCode().
+     */
+    private static function orderByLevel(Builder $query): Builder
+    {
+        return $query
+            ->orderByRaw('CASE WHEN survey_forms.assessment_session_id IS NULL THEN 0 ELSE 1 END')
+            ->orderByRaw('COALESCE('
+                .'(SELECT sort_order FROM questionnaire_levels WHERE questionnaire_levels.id = COALESCE(survey_forms.questionnaire_level_id, (SELECT questionnaire_level_id FROM survey_cluster_schemes WHERE survey_cluster_schemes.id = survey_forms.survey_cluster_scheme_id))), '
+                .'(SELECT sort_order FROM questionnaire_levels WHERE code = ?), 0)', [LevelOneClusterCatalog::LEVEL_CODE]);
+    }
+
+    private static function orderByAudience(Builder $query): Builder
+    {
+        $cases = implode(' ', array_map(static fn (int $position): string => "WHEN ? THEN {$position}", array_keys(RespondentType::values())));
+
+        return $query->orderByRaw("CASE survey_forms.audience {$cases} ELSE 99 END", RespondentType::values())->orderByDesc('survey_forms.updated_at');
     }
 }

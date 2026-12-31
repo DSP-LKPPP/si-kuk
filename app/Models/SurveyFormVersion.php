@@ -6,6 +6,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 
 class SurveyFormVersion extends Model
 {
@@ -34,6 +35,11 @@ class SurveyFormVersion extends Model
     public function sections()
     {
         return $this->hasMany(SurveySection::class)->orderBy('sort_order');
+    }
+
+    public function questions(): HasManyThrough
+    {
+        return $this->hasManyThrough(SurveyQuestion::class, SurveySection::class);
     }
 
     public function accessLinks()

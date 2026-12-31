@@ -6,10 +6,13 @@ namespace App\Models;
 
 use App\Enums\Assessment\TukType;
 use App\Support\LevelOneClusterCatalog;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class SurveyForm extends Model
@@ -83,9 +86,12 @@ class SurveyForm extends Model
             return 'Khusus '.($this->assessmentSession?->name ?? 'satu kegiatan');
         }
 
-        $level = $this->questionnaireLevel ?? $this->clusterScheme?->level;
+        return $this->levelLabel().' · '.$this->tukLabel();
+    }
 
-        return ($level?->shortName() ?? 'Level 1').' · '.$this->tukLabel();
+    public function levelLabel(): string
+    {
+        return ($this->questionnaireLevel ?? $this->clusterScheme?->level)?->shortName() ?? 'Level 1';
     }
 
     public function assessmentSession(): BelongsTo
@@ -101,6 +107,21 @@ class SurveyForm extends Model
     public function versions(): HasMany
     {
         return $this->hasMany(SurveyFormVersion::class);
+    }
+
+    public function latestVersion(): HasOne
+    {
+        return $this->hasOne(SurveyFormVersion::class)->ofMany('version', 'max');
+    }
+
+    public function publishedVersion(): HasOne
+    {
+        return $this->hasOne(SurveyFormVersion::class)->ofMany(['version' => 'max'], fn (Builder $versions): Builder => $versions->where('status', 'published'));
+    }
+
+    public function submissions(): HasManyThrough
+    {
+        return $this->hasManyThrough(SurveySubmission::class, SurveyFormVersion::class);
     }
 
     public function activityLogs(): HasMany
