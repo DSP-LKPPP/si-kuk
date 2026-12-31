@@ -137,6 +137,7 @@ class PortalAuthController extends Controller
             'email' => $email,
             'validMinutes' => EmailVerificationCodeService::VALID_MINUTES,
             'secondsUntilResend' => $this->verificationCodes->secondsUntilResend($email),
+            'localCode' => $this->verificationCodes->localCode($email),
         ]);
     }
 

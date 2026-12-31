@@ -25,6 +25,9 @@ class EmailVerificationCodeService
 
     private const MAX_SENDS_PER_HOUR = 5;
 
+    /** Kode tetap untuk pengembangan lokal, lihat isMailOnlyLogged(). */
+    private const LOCAL_CODE = '123456';
+
     private const PENDING_SESSION_KEY = 'auth_email_code';
 
     private const VERIFIED_SESSION_KEY = 'auth_email_verified';
@@ -48,7 +51,9 @@ class EmailVerificationCodeService
         RateLimiter::hit($cooldownKey, self::RESEND_SECONDS);
         RateLimiter::hit($hourlyKey, 3600);
 
-        $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+        $code = self::isMailOnlyLogged()
+            ? self::LOCAL_CODE
+            : str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
 
         try {
             Notification::route('mail', $email)->notifyNow(new EmailVerificationCode($code, self::VALID_MINUTES));
@@ -104,6 +109,24 @@ class EmailVerificationCodeService
         return is_array($pending)
             && $pending['email'] === $email
             && $pending['expires_at'] > now()->getTimestamp();
+    }
+
+    /**
+     * Kode untuk ditampilkan di halaman saat pengembangan lokal, karena emailnya tidak benar-benar dikirim.
+     */
+    public function localCode(string $email): ?string
+    {
+        return self::isMailOnlyLogged() && $this->hasPendingCode($email)
+            ? self::LOCAL_CODE
+            : null;
+    }
+
+    /**
+     * Kedua syarat wajib terpenuhi agar kode tetap tidak pernah berlaku di server.
+     */
+    private static function isMailOnlyLogged(): bool
+    {
+        return app()->isLocal() && config('mail.default') === 'log';
     }
 
     public function isVerified(string $email): bool

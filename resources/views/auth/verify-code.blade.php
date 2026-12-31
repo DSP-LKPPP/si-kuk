@@ -41,6 +41,7 @@
         </div>
 
         @if(session('status'))<div class="auth-status" role="status">{{ session('status') }}</div>@endif
+        @if($localCode)<div class="auth-status" role="status">Mode lokal, email tidak dikirim. Kode Anda: <strong>{{ $localCode }}</strong></div>@endif
         @if($errors->any())<div class="auth-error" id="code-error" role="alert">{{ $errors->first() }}</div>@endif
 
         <form method="post" action="{{ route('portal.email.verify.store') }}" class="auth-form" data-auth-form>

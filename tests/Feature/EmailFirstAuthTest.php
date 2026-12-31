@@ -7,6 +7,7 @@ use App\Integrations\Monitoring\Models\ApiProvider;
 use App\Models\User;
 use App\Notifications\EmailVerificationCode;
 use Database\Factories\UserFactory;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Support\Facades\Http;
@@ -245,3 +246,26 @@ test('public pages lead to signing in instead of registering', function (string 
         ->assertDontSee(route('portal.auth.google'), false)
         ->assertDontSee('Buat akun baru');
 })->with(['home', 'legal.terms', 'legal.privacy']);
+
+test('the fixed code works only during local development without real mail', function (string $environment, string $mailer, bool $isShown): void {
+    app()->detectEnvironment(fn (): string => $environment);
+    config(['mail.default' => $mailer]);
+    $this->withoutMiddleware(PreventRequestForgery::class);
+    $this->post(route('portal.email.check'), ['email' => 'baru@example.test']);
+    $this->post(route('portal.register.start'))->assertRedirect(route('portal.email.verify'));
+
+    $page = $this->get(route('portal.email.verify'))->assertOk();
+    $isShown ? $page->assertSee('Mode lokal') : $page->assertDontSee('Mode lokal');
+
+    if ($isShown) {
+        expect(lastVerificationCode('baru@example.test'))->toBe('123456');
+        $this->post(route('portal.email.verify.store'), ['code' => '123456'])->assertSessionHasNoErrors();
+        $this->get(route('portal.register'))->assertOk();
+    } else {
+        expect(lastVerificationCode('baru@example.test'))->not->toBe('123456');
+    }
+})->with([
+    'local with log mailer' => ['local', 'log', true],
+    'local with real mail' => ['local', 'smtp', false],
+    'production with log mailer' => ['production', 'log', false],
+]);
