@@ -6,13 +6,18 @@ namespace App\Filament\Resources\AssessmentSessions\Tables;
 
 use App\Enums\Assessment\ExamScheme;
 use App\Enums\Assessment\TukType;
+use App\Filament\Resources\AssessmentSessionReports\AssessmentSessionReportResource;
+use App\Filament\Resources\AssessmentSessions\AssessmentSessionResource;
 use App\Filament\Resources\AssessmentSessions\Pages\ListAssessmentSessions;
+use App\Filament\Resources\AssessmentSessions\Pages\ViewAssessmentSession;
 use App\Filament\Resources\AssessmentSessions\Schemas\AssessmentSessionForm;
 use App\Models\AssessmentSession;
+use App\Models\AssessmentSessionReport;
 use App\Support\NonLevelOneClusterCatalog;
 use App\Support\RespondentType;
 use Carbon\Carbon;
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
@@ -43,6 +48,8 @@ class AssessmentSessionTable
             ->description(fn (ListAssessmentSessions $livewire): string => $livewire->getContextualTableDescription())
             ->modifyQueryUsing(fn (Builder $query) => $query->with(['metabaseMapping', 'report'])->withCount([
                 'slots',
+                'submissions as responses_count' => fn (Builder $q) => $q->whereIn('status', ['submitted', 'completed']),
+                'participantMembers as absent_from_exam_count' => fn (Builder $members) => $members->absentFromExam(),
                 'submissions as peserta_submissions_count' => fn (Builder $q) => $q->where('respondent_type', 'peserta'),
                 'submissions as pengawas_submissions_count' => fn (Builder $q) => $q->where('respondent_type', 'pengawas'),
                 'submissions as pelaksana_submissions_count' => fn (Builder $q) => $q->where('respondent_type', 'pelaksana'),
@@ -98,7 +105,7 @@ class AssessmentSessionTable
                     ->tooltip(fn (AssessmentSession $record): ?string => $record->metabaseMapping?->last_synced_at !== null
                         ? 'Terakhir disinkronkan '.$record->metabaseMapping->last_synced_at->diffForHumans()
                         : null)
-                    ->toggleable(),
+                    ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('attendance_summary')
                     ->label('Terdaftar / Hadir')
                     ->state(fn (AssessmentSession $record): string => implode(' / ', [
@@ -118,10 +125,29 @@ class AssessmentSessionTable
                     ->badge()
                     ->state(fn (AssessmentSession $record): string => $record->report !== null ? 'Sudah ada' : 'Belum ada')
                     ->color(fn (string $state): string => $state === 'Sudah ada' ? 'success' : 'gray')
+                    ->action(self::reportAction())
                     ->toggleable(),
+                TextColumn::make('passed')
+                    ->label('Lulus')
+                    ->state(fn (AssessmentSession $record): ?string => AssessmentSessionReport::withRate(self::report($record)?->passed, self::report($record)?->passRate()))
+                    ->placeholder('—')
+                    ->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('failed')
+                    ->label('Tidak Lulus')
+                    ->state(fn (AssessmentSession $record): ?string => AssessmentSessionReport::withRate(self::report($record)?->failed(), self::report($record)?->failureRate()))
+                    ->placeholder('—')
+                    ->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('scores')
+                    ->label('Nilai Tertinggi / Terendah')
+                    ->state(fn (AssessmentSession $record): ?string => self::report($record)?->highest_score === null
+                        ? null
+                        : $record->report->highest_score.' / '.($record->report->actualLowestScore() ?? '—'))
+                    ->placeholder('—')
+                    ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('peserta_submissions_count')
                     ->label('Mengisi Kuesioner')
                     ->badge()
+                    ->url(fn (AssessmentSession $record): ?string => self::responsesUrl($record, RespondentType::PESERTA))
                     ->color('primary')
                     ->formatStateUsing(function ($state, AssessmentSession $record): string {
                         $count = (int) $state;
@@ -135,12 +161,14 @@ class AssessmentSessionTable
                 TextColumn::make('pengawas_submissions_count')
                     ->label('Pengawas')
                     ->badge()
+                    ->url(fn (AssessmentSession $record): ?string => self::responsesUrl($record, RespondentType::PENGAWAS))
                     ->color(fn (AssessmentSession $record): string => $record->delivery_mode === 'online' ? 'gray' : 'warning')
                     ->formatStateUsing(fn ($state, AssessmentSession $record): string => $record->delivery_mode === 'online' ? '—' : (string) ((int) $state))
                     ->sortable(),
                 TextColumn::make('pelaksana_submissions_count')
                     ->label('Penyelenggara')
                     ->badge()
+                    ->url(fn (AssessmentSession $record): ?string => self::responsesUrl($record, RespondentType::PELAKSANA))
                     ->color(fn (AssessmentSession $record): string => $record->delivery_mode === 'online' ? 'gray' : 'success')
                     ->formatStateUsing(fn ($state, AssessmentSession $record): string => $record->delivery_mode === 'online' ? '—' : (string) ((int) $state))
                     ->sortable(),
@@ -311,77 +339,86 @@ class AssessmentSessionTable
             ])
             ->defaultSort('starts_at', 'desc')
             ->recordActions([
-                Action::make('verify_attendance')
-                    ->label('Verifikasi Kehadiran')
-                    ->icon('heroicon-o-user-group')
-                    ->color('info')
-                    ->visible(fn (AssessmentSession $record): bool => ! $record->isAttendanceManagedByMetabase())
-                    ->modalHeading(fn (AssessmentSession $record): string => 'Verifikasi Kehadiran Peserta · '.$record->name)
-                    ->modalDescription('Isi jumlah peserta terdaftar dan jumlah peserta yang hadir menurut Pengawas untuk mengevaluasi rasio partisipasi pengisian kuesioner.')
-                    ->modalWidth('lg')
-                    ->fillForm(fn (AssessmentSession $record): array => [
-                        'registered_participants' => $record->registered_participants,
-                        'present_participants' => $record->present_participants,
-                        'is_attendance_matched' => $record->is_attendance_matched === null ? null : ($record->is_attendance_matched ? 1 : 0),
-                        'attendance_notes' => $record->attendance_notes,
-                    ])
-                    ->schema([
-                        TextInput::make('registered_participants')
-                            ->label('Jumlah Peserta Terdaftar')
-                            ->disabled(fn (AssessmentSession $record): bool => $record->isManagedByMetabase())
-                            ->numeric()
-                            ->minValue(0)
-                            ->suffix('peserta')
-                            ->live(debounce: 200)
-                            ->afterStateUpdated(function ($state, Get $get, Set $set): void {
-                                $present = $get('present_participants');
-                                if ($state !== null && $state !== '' && $present !== null && $present !== '') {
-                                    $set('is_attendance_matched', (int) $state === (int) $present ? 1 : 0);
-                                }
-                            }),
-                        TextInput::make('present_participants')
-                            ->label('Jumlah Total Peserta Hadir (Diisi Pengawas)')
-                            ->numeric()
-                            ->minValue(0)
-                            ->required()
-                            ->suffix('peserta')
-                            ->live(debounce: 200)
-                            ->afterStateUpdated(function ($state, Get $get, Set $set): void {
-                                $registered = $get('registered_participants');
-                                if ($state !== null && $state !== '' && $registered !== null && $registered !== '') {
-                                    $set('is_attendance_matched', (int) $registered === (int) $state ? 1 : 0);
-                                }
-                            }),
-                        Select::make('is_attendance_matched')
-                            ->label('Apakah Kehadiran Sesuai Daftar?')
-                            ->options([
-                                1 => 'Sesuai (Seluruh peserta terdaftar hadir)',
-                                0 => 'Tidak Sesuai (Terdapat peserta tidak hadir / selisih)',
-                            ])
-                            ->native(false)
-                            ->required(),
-                        Textarea::make('attendance_notes')
-                            ->label('Catatan Kehadiran / Selisih (Opsional)')
-                            ->rows(2)
-                            ->maxLength(1000),
-                    ])
-                    ->action(function (AssessmentSession $record, array $data): void {
-                        $record->update([
-                            ...(array_key_exists('registered_participants', $data) ? ['registered_participants' => filled($data['registered_participants']) ? (int) $data['registered_participants'] : null] : []),
-                            'present_participants' => isset($data['present_participants']) && $data['present_participants'] !== '' ? (int) $data['present_participants'] : null,
-                            'is_attendance_matched' => isset($data['is_attendance_matched']) && $data['is_attendance_matched'] !== '' ? (bool) $data['is_attendance_matched'] : null,
-                            'attendance_notes' => $data['attendance_notes'] ?? null,
-                            'attendance_recorded_by' => auth()->id(),
-                            'attendance_recorded_at' => now(),
-                        ]);
-
-                        Notification::make()
-                            ->title('Data kehadiran berhasil diverifikasi')
-                            ->success()
-                            ->send();
-                    }),
                 ViewAction::make()->label('Lihat'),
-                EditAction::make()->label('Kelola'),
+                Action::make('responses')
+                    ->label('Kuesioner')
+                    ->icon('heroicon-o-chat-bubble-left-right')
+                    ->disabled(fn (AssessmentSession $record): bool => (int) $record->responses_count === 0)
+                    ->tooltip(fn (AssessmentSession $record): string => (int) $record->responses_count === 0 ? 'Belum ada yang mengisi' : 'Lihat siapa yang mengisi dan jawabannya')
+                    ->url(fn (AssessmentSession $record): string => AssessmentSessionResource::getUrl('view', ['record' => $record, ViewAssessmentSession::RESPONSES_PARAMETER => 'semua'])),
+                ActionGroup::make([
+                    self::reportAction(),
+                    EditAction::make()->label('Kelola'),
+                    Action::make('verify_attendance')
+                        ->label('Verifikasi Kehadiran')
+                        ->icon('heroicon-o-user-group')
+                        ->color('info')
+                        ->visible(fn (AssessmentSession $record): bool => ! $record->isAttendanceManagedByMetabase())
+                        ->modalHeading(fn (AssessmentSession $record): string => 'Verifikasi Kehadiran Peserta · '.$record->name)
+                        ->modalDescription('Isi jumlah peserta terdaftar dan jumlah peserta yang hadir menurut Pengawas untuk mengevaluasi rasio partisipasi pengisian kuesioner.')
+                        ->modalWidth('lg')
+                        ->fillForm(fn (AssessmentSession $record): array => [
+                            'registered_participants' => $record->registered_participants,
+                            'present_participants' => $record->present_participants,
+                            'is_attendance_matched' => $record->is_attendance_matched === null ? null : ($record->is_attendance_matched ? 1 : 0),
+                            'attendance_notes' => $record->attendance_notes,
+                        ])
+                        ->schema([
+                            TextInput::make('registered_participants')
+                                ->label('Jumlah Peserta Terdaftar')
+                                ->disabled(fn (AssessmentSession $record): bool => $record->isManagedByMetabase())
+                                ->numeric()
+                                ->minValue(0)
+                                ->suffix('peserta')
+                                ->live(debounce: 200)
+                                ->afterStateUpdated(function ($state, Get $get, Set $set): void {
+                                    $present = $get('present_participants');
+                                    if ($state !== null && $state !== '' && $present !== null && $present !== '') {
+                                        $set('is_attendance_matched', (int) $state === (int) $present ? 1 : 0);
+                                    }
+                                }),
+                            TextInput::make('present_participants')
+                                ->label('Jumlah Total Peserta Hadir (Diisi Pengawas)')
+                                ->numeric()
+                                ->minValue(0)
+                                ->required()
+                                ->suffix('peserta')
+                                ->live(debounce: 200)
+                                ->afterStateUpdated(function ($state, Get $get, Set $set): void {
+                                    $registered = $get('registered_participants');
+                                    if ($state !== null && $state !== '' && $registered !== null && $registered !== '') {
+                                        $set('is_attendance_matched', (int) $registered === (int) $state ? 1 : 0);
+                                    }
+                                }),
+                            Select::make('is_attendance_matched')
+                                ->label('Apakah Kehadiran Sesuai Daftar?')
+                                ->options([
+                                    1 => 'Sesuai (Seluruh peserta terdaftar hadir)',
+                                    0 => 'Tidak Sesuai (Terdapat peserta tidak hadir / selisih)',
+                                ])
+                                ->native(false)
+                                ->required(),
+                            Textarea::make('attendance_notes')
+                                ->label('Catatan Kehadiran / Selisih (Opsional)')
+                                ->rows(2)
+                                ->maxLength(1000),
+                        ])
+                        ->action(function (AssessmentSession $record, array $data): void {
+                            $record->update([
+                                ...(array_key_exists('registered_participants', $data) ? ['registered_participants' => filled($data['registered_participants']) ? (int) $data['registered_participants'] : null] : []),
+                                'present_participants' => isset($data['present_participants']) && $data['present_participants'] !== '' ? (int) $data['present_participants'] : null,
+                                'is_attendance_matched' => isset($data['is_attendance_matched']) && $data['is_attendance_matched'] !== '' ? (bool) $data['is_attendance_matched'] : null,
+                                'attendance_notes' => $data['attendance_notes'] ?? null,
+                                'attendance_recorded_by' => auth()->id(),
+                                'attendance_recorded_at' => now(),
+                            ]);
+
+                            Notification::make()
+                                ->title('Data kehadiran berhasil diverifikasi')
+                                ->success()
+                                ->send();
+                        }),
+                ]),
             ])
             ->toolbarActions([
                 BulkAction::make('assign_staff')
@@ -412,6 +449,29 @@ class AssessmentSessionTable
                     DeleteBulkAction::make(),
                 ]),
             ]);
+    }
+
+    /**
+     * Detail ujian dengan daftar orangnya sudah tersaring ke yang mengisi, langsung di tabel jenis responden itu.
+     */
+    private static function responsesUrl(AssessmentSession $record, string $respondentType): ?string
+    {
+        return (int) $record->getAttribute($respondentType.'_submissions_count') > 0
+            ? AssessmentSessionResource::getUrl('view', ['record' => $record, ViewAssessmentSession::RESPONSES_PARAMETER => $respondentType])
+            : null;
+    }
+
+    private static function reportAction(): Action
+    {
+        return AssessmentSessionReportResource::documentAction(fn (AssessmentSession $record): AssessmentSession => $record);
+    }
+
+    /**
+     * Persentase BAP dihitung dari kegiatannya, jadi relasinya diisi agar tidak memuat ulang dari database.
+     */
+    private static function report(AssessmentSession $record): ?AssessmentSessionReport
+    {
+        return $record->report?->setRelation('assessmentSession', $record->withoutRelations());
     }
 
     /**

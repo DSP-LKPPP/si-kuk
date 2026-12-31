@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace App\Filament\Resources\AssessmentSessions\Schemas;
 
 use App\Enums\Assessment\TukType;
+use App\Filament\Resources\AssessmentSessions\Tables\SessionRespondentTableRecords;
 use App\Models\AssessmentSession;
 use App\Models\AssessmentSessionSlot;
 use App\Models\SurveySubmission;
+use App\Support\RespondentType;
 use Carbon\CarbonInterface;
 use Filament\Actions\Action;
 use Filament\Infolists\Components\RepeatableEntry;
@@ -161,7 +163,27 @@ class AssessmentSessionInfolist
                         default => null,
                     })
                     ->placeholder('Tanpa batas waktu'),
+                TextEntry::make('responses')
+                    ->label('Sudah mengisi')
+                    ->badge()
+                    ->state(self::responseSummary(...))
+                    ->helperText('Jawabannya dibuka dari tombol Lihat jawaban di daftar orang.')
+                    ->placeholder('Belum ada orang yang terdaftar')
+                    ->columnSpanFull(),
             ]);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function responseSummary(AssessmentSession $record): array
+    {
+        return collect($record->allowedAudiences())
+            ->map(static fn (string $type): array => ['type' => $type, ...SessionRespondentTableRecords::responseCounts($record, $type)])
+            ->where('total', '>', 0)
+            ->map(static fn (array $counts): string => RespondentType::label($counts['type'])." {$counts['filled']} dari {$counts['total']}")
+            ->values()
+            ->all();
     }
 
     private static function slotSection(): Section

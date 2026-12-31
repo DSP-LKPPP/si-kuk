@@ -31,6 +31,9 @@ class QuestionnaireRespondentResource extends Resource
 
     protected static ?int $navigationSort = 2;
 
+    /** Pengisi kuesioner dilihat per ujian di Data Pelaksana Ujian, atau per orang di detail pengguna. */
+    protected static bool $shouldRegisterNavigation = false;
+
     public static function form(Schema $schema): Schema
     {
         return $schema->components([]);

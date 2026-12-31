@@ -42,6 +42,11 @@ abstract class SessionRespondentRelationManager extends RelationManager
 
     protected static ?string $recordTitleAttribute = 'full_name';
 
+    public static function respondentType(): string
+    {
+        return static::$respondentType;
+    }
+
     /**
      * Halaman detail pengguna, bila orang ini punya akun dan yang membuka boleh melihatnya.
      *

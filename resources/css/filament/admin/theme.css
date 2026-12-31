@@ -287,6 +287,25 @@ html.dark .fi-ta-content {
     box-shadow: 0 14px 36px rgb(0 0 0 / .18) !important;
 }
 
+/* Tombol tiap baris menempel di kanan agar tetap terlihat saat tabelnya lebih lebar dari layar. */
+@media (min-width: 1024px) {
+    .fi-ta-table tbody td.fi-ta-cell:has(> .fi-ta-actions) {
+        position: sticky;
+        inset-inline-end: 0;
+        z-index: 1;
+        background-color: #ffffff;
+        box-shadow: -10px 0 12px -12px rgb(15 23 42 / 0.35);
+    }
+
+    html.dark .fi-ta-table tbody td.fi-ta-cell:has(> .fi-ta-actions) {
+        background-color: #111827;
+    }
+
+    .fi-ta-table tbody td.fi-ta-cell:has(> .fi-ta-actions):is(:focus-within, :has([aria-expanded='true'])) {
+        z-index: 2;
+    }
+}
+
 .fi-ta-header,
 .fi-ta-footer,
 .fi-ta-pagination {

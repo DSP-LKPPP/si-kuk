@@ -108,6 +108,16 @@ class SessionRespondentTableRecords
     }
 
     /**
+     * @return array{filled: int, total: int}
+     */
+    public static function responseCounts(AssessmentSession $session, string $respondentType): array
+    {
+        $records = self::all($session, $respondentType);
+
+        return ['filled' => $records->where('questionnaire_status', 'submitted')->count(), 'total' => $records->count()];
+    }
+
+    /**
      * @return Collection<string, array<string, mixed>>
      */
     private static function all(AssessmentSession $session, string $respondentType): Collection

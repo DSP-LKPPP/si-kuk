@@ -43,6 +43,9 @@ class AssessmentSessionReportResource extends Resource
 
     protected static ?int $navigationSort = 1;
 
+    /** BAP dibuka dari Data Pelaksana Ujian, jadi tidak butuh menu sendiri. */
+    protected static bool $shouldRegisterNavigation = false;
+
     public static function canViewAny(): bool
     {
         return AssessmentSessionResource::canViewAny();
