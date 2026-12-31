@@ -6,6 +6,7 @@ namespace App\Services;
 
 use App\Enums\Assessment\TukType;
 use App\Models\AssessmentSession;
+use App\Models\ExamSyncRequest;
 use App\Models\QuestionnaireLevel;
 use App\Models\SurveyAccessLink;
 use App\Models\SurveyAnswer;
@@ -25,6 +26,7 @@ use App\Support\RespondentIdentity;
 use App\Support\RespondentType;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -369,6 +371,7 @@ class SurveySubmissionService
         User $user,
         string $audience,
         ?SurveyAccessLink $accessLink = null,
+        ?ExamSyncRequest $syncRequest = null,
     ): SurveySubmission {
         // Identitas dari database LKPP tidak bisa diganti lewat permintaan yang diubah.
         $request->merge(RespondentIdentity::lockedFor($user, $audience));
@@ -379,13 +382,18 @@ class SurveySubmissionService
             'proctor_options' => $proctorOptions,
         ] = $this->validateSubmission($request, $session, $version, $audience);
 
-        if ($this->findExistingSubmission($session, $user, $audience)) {
+        if ($session->exists && $this->findExistingSubmission($session, $user, $audience)) {
             throw ValidationException::withMessages([
                 'survey' => 'Anda sudah mengirimkan kuesioner untuk pelaksanaan ujian ini.',
             ]);
         }
 
-        return DB::transaction(function () use ($request, $validated, $session, $version, $user, $audience, $accessLink, $activeQuestions, $proctorOptions): SurveySubmission {
+        return DB::transaction(function () use ($request, $validated, $session, $version, $user, $audience, $accessLink, $syncRequest, $activeQuestions, $proctorOptions): SurveySubmission {
+            // Dikunci agar kiriman ganda untuk pengajuan yang sama tidak tersimpan dua kali.
+            if ($syncRequest !== null && ExamSyncRequest::query()->lockForUpdate()->findOrFail($syncRequest->id)->survey_submission_id !== null) {
+                throw ValidationException::withMessages(['survey' => 'Anda sudah mengirimkan kuesioner untuk ujian ini.']);
+            }
+
             $hasIssue = (bool) ($validated['has_issue'] ?? false);
 
             // Atribut melekat dikunci langsung dari akun login & master Data Pelaksana Ujian (tidak bisa dimanipulasi responden)
@@ -418,15 +426,22 @@ class SurveySubmissionService
                 'occupation' => trim((string) ($validated['occupation'] ?? '')) ?: null,
                 'education' => trim((string) ($validated['education'] ?? '')) ?: null,
                 'has_issue' => $hasIssue,
-                'status' => 'submitted',
+                'status' => $syncRequest === null ? 'submitted' : SurveySubmission::STATUS_AWAITING_EXAM,
                 'completion_percentage' => 100,
                 'started_at' => now(),
                 'submitted_at' => now(),
                 'metadata' => [
-                    'source' => $accessLink ? 'access_link' : 'portal',
+                    'source' => match (true) {
+                        $accessLink !== null => 'access_link',
+                        $syncRequest !== null => 'self_service',
+                        default => 'portal',
+                    },
                     'submitted_via' => 'web_form',
+                    // Jumlah hadir belum punya ujian untuk disimpan, jadi dicatat bersama jawabannya.
+                    ...($syncRequest !== null && $audience === 'pengawas' ? ['attendance' => Arr::only($validated, ['present_participants', 'is_attendance_matched', 'attendance_notes'])] : []),
                 ],
             ]);
+            $syncRequest?->update(['survey_submission_id' => $submission->id]);
 
             if ($hasIssue && filled($validated['issue_description'] ?? null)) {
                 $selectedHandler = null;
@@ -472,6 +487,10 @@ class SurveySubmissionService
                 }
 
                 $this->storeQuestionAnswer($submission, $question, $rawValue, $validated['answers_note'][$question->id] ?? null);
+            }
+
+            if (! $session->exists) {
+                return $submission;
             }
 
             if ($audience === 'pengawas' && $session->isAttendanceManagedByMetabase()) {

@@ -1,4 +1,4 @@
-@props(['surveys', 'questionCounts', 'availableCount', 'endingSoonCount', 'activeProgramCount', 'exams'])
+@props(['surveys', 'questionCounts', 'availableCount', 'endingSoonCount', 'activeProgramCount', 'exams', 'selectableQuestionnaires'])
 
 @php
     $now = now();
@@ -37,14 +37,16 @@
         <p>Hasil ujian Anda sudah keluar dan terbuka setelah kuesionernya dikirim.</p>
         <a class="landing-btn landing-btn-primary" href="{{ route('home', ['tab' => 'ujian']) }}">Pilih ujian <span aria-hidden="true">→</span></a>
     </x-portal.empty>
+@elseif($surveys->isEmpty() && $completedCount === 0 && $selectableQuestionnaires === [])
+    <x-portal.empty icon="check" title="Kuesioner Anda sudah terkirim">
+        <p>Terima kasih. Kuesioner hanya bisa diisi satu kali, dan sekarang tinggal menunggu data ujian Anda terhubung dengan PPSDM.</p>
+    </x-portal.empty>
+@elseif($surveys->isEmpty() && $completedCount === 0)
+    <x-portal.exam-picker :questionnaires="$selectableQuestionnaires" />
 @elseif($surveys->isEmpty())
-    <x-portal.empty icon="form" :title="$completedCount > 0 ? 'Semua kuesioner sudah Anda isi' : 'Belum ada kuesioner untuk diisi'">
-        <p>{{ $completedCount > 0 ? 'Terima kasih atas masukan Anda. Kuesioner baru tampil di sini begitu kegiatannya dibuka.' : 'Kuesioner tampil di sini setelah penyelenggara membuka kegiatan dan akun Anda terdaftar di dalamnya.' }}</p>
-        @if($completedCount > 0)
-            <a class="landing-btn landing-btn-light" href="{{ route('home', ['tab' => 'riwayat']) }}">Lihat riwayat <span aria-hidden="true">→</span></a>
-        @else
-            <a class="landing-btn landing-btn-light" href="{{ route('home', ['tab' => 'bantuan']) }}">Seharusnya ada? Laporkan <span aria-hidden="true">→</span></a>
-        @endif
+    <x-portal.empty icon="form" title="Semua kuesioner sudah Anda isi">
+        <p>Terima kasih atas masukan Anda. Kuesioner baru tampil di sini begitu kegiatannya dibuka.</p>
+        <a class="landing-btn landing-btn-light" href="{{ route('home', ['tab' => 'riwayat']) }}">Lihat riwayat <span aria-hidden="true">→</span></a>
     </x-portal.empty>
 @else
     <section aria-label="Daftar kuesioner" data-list>

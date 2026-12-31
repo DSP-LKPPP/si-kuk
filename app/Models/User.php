@@ -232,6 +232,11 @@ class User extends Authenticatable implements FilamentUser
         return $this->hasMany(SupportTicket::class);
     }
 
+    public function examSyncRequests(): HasMany
+    {
+        return $this->hasMany(ExamSyncRequest::class);
+    }
+
     public function importBatches()
     {
         return $this->hasMany(SurveyImportBatch::class, 'uploaded_by');

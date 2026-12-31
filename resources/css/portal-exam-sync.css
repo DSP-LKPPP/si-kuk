@@ -1,0 +1,96 @@
+/* Halaman pengisian mandiri saat data ujian belum tersedia. */
+
+.exam-sync-list {
+    margin-bottom: 24px;
+}
+
+.exam-sync-nudge {
+    margin-top: 18px;
+}
+
+.exam-sync-title {
+    margin: 0 0 14px;
+    font-size: 20px;
+    letter-spacing: -.03em;
+}
+
+.survey-item > .exam-sync-message {
+    display: block;
+}
+
+.exam-sync-form {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+    gap: 18px;
+    margin-top: 20px;
+}
+
+.exam-sync-submit {
+    grid-column: 1 / -1;
+}
+
+.exam-sync-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.portal-main .support-input[readonly] {
+    color: var(--muted);
+    cursor: not-allowed;
+}
+
+/* Pilihan kuesioner per skema ujian. */
+.exam-picker {
+    display: grid;
+    margin: 18px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.exam-picker li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 24px;
+    padding: 16px 0;
+    border-top: 1px solid var(--line);
+}
+
+.exam-picker h3 {
+    margin: 0;
+    font-size: 16px;
+    letter-spacing: -.02em;
+}
+
+.exam-picker-roles {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.exam-picker-roles a {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 16px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    color: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.exam-picker-roles a:hover,
+.exam-picker-roles a:focus-visible {
+    border-color: var(--brand);
+    background: var(--brand-soft);
+}
+
+/* Judul formulir tidak tertutup bilah atas saat dibuka dari pilihan kuesioner. */
+#examSyncFormTitle {
+    scroll-margin-top: 110px;
+}

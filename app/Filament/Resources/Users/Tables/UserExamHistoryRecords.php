@@ -120,7 +120,7 @@ class UserExamHistoryRecords
             'submission_id' => $submission?->getKey(),
             'questionnaire_status' => match ($submission?->status) {
                 'submitted', 'completed' => 'submitted',
-                'draft', 'voided' => $submission->status,
+                'draft', 'voided', SurveySubmission::STATUS_AWAITING_EXAM => $submission->status,
                 default => 'not_submitted',
             },
             'submitted_at' => $submission?->submitted_at,

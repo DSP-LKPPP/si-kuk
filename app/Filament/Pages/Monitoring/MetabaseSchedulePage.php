@@ -10,8 +10,10 @@ use App\Filament\Resources\AssessmentSessions\AssessmentSessionResource;
 use App\Integrations\Metabase\Clients\MetabaseClient;
 use App\Integrations\Metabase\Exceptions\MetabaseRequestException;
 use App\Integrations\Metabase\Exceptions\MetabaseSyncException;
+use App\Integrations\Metabase\Services\MetabaseSchedulePullService;
 use App\Integrations\Metabase\Services\MetabaseScheduleSyncService;
 use App\Models\User;
+use App\Services\ExamSyncRequestService;
 use Carbon\CarbonImmutable;
 use Closure;
 use Filament\Actions\Action;
@@ -72,7 +74,13 @@ class MetabaseSchedulePage extends Page implements HasTable
 
     protected static ?int $navigationSort = 2;
 
-    protected ?string $subheading = 'Tarik jadwal, periksa isinya, lalu simpan ke Data Pelaksana Ujian.';
+    public function getSubheading(): string
+    {
+        return (config('integrations.metabase.auto_sync')
+            ? 'Jadwal 14 hari ke depan masuk otomatis setiap jam. Halaman ini untuk menarik tanggal lain atau memeriksa isinya. '
+            : 'Tarik jadwal, periksa isinya, lalu simpan ke Data Pelaksana Ujian. ')
+            .resolve(MetabaseSchedulePullService::class)->connectionSummary();
+    }
 
     /** @var array{from?: string|null, until?: string|null}|null */
     public ?array $range = [];
@@ -531,6 +539,7 @@ class MetabaseSchedulePage extends Page implements HasTable
         $remainingCount = count($this->saveQueue);
         $this->saveQueue = [];
         unset($this->rows);
+        $matchedCount = $savedCount > 0 ? resolve(ExamSyncRequestService::class)->matchPending() : 0;
 
         $notification = Notification::make()
             ->title("{$savedCount} jadwal tersimpan".($failedCount > 0 ? ", {$failedCount} gagal" : ''))
@@ -538,6 +547,7 @@ class MetabaseSchedulePage extends Page implements HasTable
                 $isStopped ? "Dihentikan. {$remainingCount} jadwal belum diproses." : null,
                 $failedCount > 0 ? 'Alasannya tertulis di kolom Status simpan.' : null,
                 "{$this->accountsCreated} akun baru dibuat.",
+                $matchedCount > 0 ? "{$matchedCount} pengajuan sync terhubung." : null,
                 $this->peopleWithoutAccount > 0 ? "{$this->peopleWithoutAccount} orang belum terhubung ke akun: emailnya kosong, tidak valid, atau bentrok, atau nama pengawas di BAP cocok dengan nol atau beberapa akun." : null,
             ])->filter()->implode(' '))
             ->actions([

@@ -643,7 +643,8 @@ class AssessmentSession extends Model
 
         $combined = array_values(array_unique([...$assigned, ...$submitted]));
 
-        if ($combined !== []) {
+        // Ujian sementara belum tahu pengawasnya, jadi namanya diketik responden.
+        if ($combined !== [] || ! $this->exists) {
             return $combined;
         }
 

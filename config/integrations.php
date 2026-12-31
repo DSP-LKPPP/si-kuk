@@ -40,5 +40,7 @@ return [
         'ca_bundle' => env('METABASE_CA_BUNDLE', app_path('Integrations/Metabase/Certificates/lkpp-ca-chain.pem')),
         'connect_timeout' => (int) env('METABASE_CONNECT_TIMEOUT', 15),
         'timeout' => (int) env('METABASE_TIMEOUT', 30),
+        // Off: schedules are only pulled with the buttons. On: upcoming schedules are pulled every hour.
+        'auto_sync' => (bool) env('METABASE_AUTO_SYNC', false),
     ],
 ];

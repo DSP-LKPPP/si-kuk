@@ -11,6 +11,7 @@ use App\Integrations\Metabase\Exceptions\MetabaseRequestException;
 use App\Integrations\Metabase\Exceptions\MetabaseSyncException;
 use App\Integrations\Metabase\Services\MetabaseSessionRefreshService;
 use App\Models\AssessmentSession;
+use App\Services\ExamSyncRequestService;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Illuminate\Support\Facades\Auth;
@@ -67,10 +68,12 @@ class SyncFromMetabaseAction
             return;
         }
 
+        $matchedCount = resolve(ExamSyncRequestService::class)->matchPending();
         $notes = collect([
             $result['changes'] === [] ? 'Data di aplikasi sudah sama dengan Metabase.' : 'Berubah: '.implode(', ', $result['changes']).'.',
             $result['missing'] > 0 ? "{$result['missing']} sesi tidak ditemukan lagi di Metabase dan dibiarkan apa adanya." : null,
             $result['without_account'] > 0 ? "{$result['without_account']} orang belum terhubung ke akun." : null,
+            $matchedCount > 0 ? "{$matchedCount} pengajuan sync terhubung." : null,
         ])->filter()->implode(' ');
 
         Notification::make()

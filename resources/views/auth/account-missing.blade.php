@@ -28,7 +28,7 @@
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="8" r="4"/><path d="M3 20.5a7 7 0 0 1 11-5.7"/><path d="m16.5 16.5 4 4m0-4-4 4"/></svg>
             </div>
             <h1>Akun tidak ditemukan</h1>
-            <p style="overflow-wrap:anywhere">Belum ada akun dengan email <strong>{{ $email }}</strong>. Periksa ejaannya, atau daftar sebagai Peserta.</p>
+            <p style="overflow-wrap:anywhere">Belum ada akun dengan email <strong>{{ $email }}</strong>. Periksa ejaannya, atau daftar dengan email yang Anda pakai di PPSDM. Kuesioner tetap bisa diisi walau data ujian Anda belum masuk.</p>
         </div>
 
         @if($errors->any())<div class="auth-error" role="alert">{{ $errors->first() }}</div>@endif

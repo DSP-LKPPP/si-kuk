@@ -11,7 +11,7 @@
     "src": "_landing-faq-DEYvSYNV.css"
   },
   "resources/css/app.css": {
-    "file": "assets/app-DE3OwGqa.css",
+    "file": "assets/app-BSIGX3em.css",
     "name": "app",
     "names": [
       "app.css"
@@ -65,7 +65,7 @@
     ]
   },
   "resources/js/portal.js": {
-    "file": "assets/portal-BvXAUaqg.js",
+    "file": "assets/portal-DF72dDI0.js",
     "name": "portal",
     "src": "resources/js/portal.js",
     "isEntry": true,
@@ -73,7 +73,7 @@
       "_landing-faq-Cct4YgcD.js"
     ],
     "css": [
-      "assets/portal-D1SBZVVS.css"
+      "assets/portal-CQQoTTHv.css"
     ]
   }
 }

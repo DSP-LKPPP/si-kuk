@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Filament\Pages\QuestionnaireReport;
 use App\Http\Controllers\AdminSurveyFormController;
 use App\Http\Controllers\AssessmentReportDocumentController;
+use App\Http\Controllers\ExamSyncRequestController;
 use App\Http\Controllers\LegalController;
 use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\PasswordSetupController;
@@ -59,6 +60,10 @@ Route::middleware(['auth', EnsureTermsAccepted::class])->group(function (): void
     Route::put('/profil/password', [PortalAuthController::class, 'updatePassword'])->middleware('throttle:6,1')->name('portal.profile.password');
     Route::post('/profil/sinkron-data-lama', [PortalAuthController::class, 'syncLegacyAccount'])->name('portal.profile.sync-legacy');
     Route::post('/bantuan/laporan', [SupportTicketController::class, 'store'])->middleware('throttle:10,1')->name('portal.support.store');
+    Route::post('/ujian-mandiri', [ExamSyncRequestController::class, 'store'])->middleware('throttle:10,1')->name('portal.exam-sync.store');
+    Route::get('/ujian-mandiri/{examSyncRequest}/kuesioner', [ExamSyncRequestController::class, 'open'])->name('portal.exam-sync.open');
+    Route::post('/ujian-mandiri/{examSyncRequest}/kuesioner', [ExamSyncRequestController::class, 'submit'])->name('portal.exam-sync.submit');
+    Route::post('/ujian-mandiri/{examSyncRequest}/sync', [ExamSyncRequestController::class, 'sync'])->middleware('throttle:10,1')->name('portal.exam-sync.sync');
     Route::get('/program/{assessmentSession:code}/kuesioner', [PortalHomeController::class, 'openProgram'])->name('portal.program.open');
     Route::post('/program/{assessmentSession:code}/kuesioner', [PortalHomeController::class, 'submitProgram'])->name('portal.program.submit');
 });

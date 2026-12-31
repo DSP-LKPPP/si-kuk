@@ -357,11 +357,14 @@
         @if(session('status'))<x-portal.flash>{{ session('status') }}</x-portal.flash>@endif
         @if($errors->any())<x-portal.flash tone="error">{{ $errors->first() }}</x-portal.flash>@endif
         @if($activeTab === 'beranda')
-            <x-portal.home :surveys="$surveys" :recent-submissions="$recentSubmissions" :greeting="$greeting" :first-name="explode(' ', trim($displayName))[0]" :available-count="$availableCount" :active-program-count="$activeProgramCount" :history-count="$historyCount" :ending-soon-count="$endingSoonCount" :question-counts="$questionCounts" :exams="$exams" />
+            <x-portal.home :surveys="$surveys" :recent-submissions="$recentSubmissions" :greeting="$greeting" :open-exam-sync-count="$openExamSyncCount" :first-name="explode(' ', trim($displayName))[0]" :available-count="$availableCount" :active-program-count="$activeProgramCount" :history-count="$historyCount" :ending-soon-count="$endingSoonCount" :question-counts="$questionCounts" :exams="$exams" />
         @elseif($activeTab === 'ujian')
             <x-portal.exams :exams="$exams" />
         @elseif($activeTab === 'survei')
-            <x-portal.survey :surveys="$surveys" :question-counts="$questionCounts" :available-count="$availableCount" :ending-soon-count="$endingSoonCount" :active-program-count="$activeProgramCount" :exams="$exams" />
+            <x-portal.survey :surveys="$surveys" :question-counts="$questionCounts" :available-count="$availableCount" :ending-soon-count="$endingSoonCount" :active-program-count="$activeProgramCount" :exams="$exams" :selectable-questionnaires="$selectableQuestionnaires" />
+            @if($openExamSyncCount > 0 || $activeProgramCount > 0)<x-portal.exam-sync-nudge class="exam-sync-nudge" :open-count="$openExamSyncCount" />@endif
+        @elseif($activeTab === App\Http\Controllers\ExamSyncRequestController::TAB)
+            <x-portal.exam-sync :requests="$examSyncRequests" :is-unreachable="$isMetabaseUnreachable" />
         @elseif($activeTab === 'riwayat')
             <x-portal.history :history="$history" :monthly-activity="$monthlyActivity" :available-count="$availableCount" />
         @elseif($activeTab === 'profil')

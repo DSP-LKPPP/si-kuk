@@ -13,6 +13,12 @@ class SurveySubmission extends Model
 {
     use HasFactory;
 
+    /**
+     * Diisi sebelum data ujiannya tersedia. Status ini tidak dihitung laporan mana pun; menjadi "submitted"
+     * setelah terhubung ke ujiannya.
+     */
+    public const STATUS_AWAITING_EXAM = 'awaiting_exam';
+
     protected static function booted(): void
     {
         static::addGlobalScope('operator_questionnaire_levels', function (Builder $query): void {

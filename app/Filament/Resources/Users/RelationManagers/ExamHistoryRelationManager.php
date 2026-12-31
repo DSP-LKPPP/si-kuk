@@ -28,6 +28,7 @@ class ExamHistoryRelationManager extends RelationManager
     private const QUESTIONNAIRE_STATUSES = [
         'submitted' => 'Sudah mengisi',
         'draft' => 'Sedang mengisi',
+        SurveySubmission::STATUS_AWAITING_EXAM => 'Menunggu data ujian',
         'not_submitted' => 'Belum mengisi',
         'voided' => 'Dibatalkan',
     ];

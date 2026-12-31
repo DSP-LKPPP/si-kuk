@@ -1,4 +1,4 @@
-@props(['surveys', 'recentSubmissions', 'greeting', 'firstName', 'availableCount', 'activeProgramCount', 'historyCount', 'endingSoonCount', 'questionCounts', 'exams'])
+@props(['surveys', 'recentSubmissions', 'greeting', 'firstName', 'availableCount', 'activeProgramCount', 'historyCount', 'endingSoonCount', 'questionCounts', 'exams', 'openExamSyncCount' => 0])
 
 @php
     /*
@@ -103,7 +103,7 @@
                 <h2 id="homeFocusTitle">{{ $completedCount > 0 ? 'Terima kasih, semua kuesioner sudah Anda isi.' : 'Belum ada kuesioner untuk Anda.' }}</h2>
                 <p>{{ $completedCount > 0 ? 'Kuesioner baru akan tampil di sini begitu kegiatannya dibuka.' : 'Kuesioner tampil di sini setelah kegiatan dibuka dan akun Anda terdaftar sebagai pesertanya.' }}</p>
             </div>
-            @if($completedCount === 0)<div class="home-focus-action"><a class="home-start" href="{{ route('home', ['tab' => 'bantuan']) }}">Laporkan kendala <span aria-hidden="true">→</span></a></div>@endif
+            @if($completedCount === 0 && $openExamSyncCount === 0)<div class="home-focus-action"><a class="home-start" href="{{ route('home', ['tab' => 'survei']) }}">Ujian belum muncul? Pilih kuesioner <span aria-hidden="true">→</span></a></div>@endif
         </section>
     @endif
 
@@ -174,6 +174,7 @@
                 </ol>
             @endif
         </section>
+        @if($openExamSyncCount > 0)<x-portal.exam-sync-nudge :open-count="$openExamSyncCount" />@endif
         @if($exams->isNotEmpty())
             @php($lockedExams = $exams->where('state', App\Services\ParticipantExamService::LOCKED)->count())
             <a class="portal-nudge" href="{{ route('home', ['tab' => 'ujian']) }}" data-spotlight data-reveal>

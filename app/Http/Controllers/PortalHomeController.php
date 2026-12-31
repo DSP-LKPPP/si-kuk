@@ -4,13 +4,16 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Integrations\Metabase\Services\MetabaseSchedulePullService;
 use App\Models\AssessmentSession;
+use App\Models\ExamSyncRequest;
 use App\Models\SurveyAccessLink;
 use App\Models\SurveyFormActivityLog;
 use App\Models\SurveyQuestion;
 use App\Models\SurveySubmission;
 use App\Models\User;
 use App\Services\AccountLinkingService;
+use App\Services\ExamSyncRequestService;
 use App\Services\ParticipantExamService;
 use App\Services\SurveySubmissionService;
 use App\Support\NonLevelOneClusterCatalog;
@@ -26,7 +29,7 @@ use Illuminate\View\View;
 
 class PortalHomeController extends Controller
 {
-    public function index(Request $request, ParticipantExamService $participantExams): View|RedirectResponse
+    public function index(Request $request, ParticipantExamService $participantExams, ExamSyncRequestService $syncRequests, MetabaseSchedulePullService $metabase): View|RedirectResponse
     {
         if (! Auth::check()) {
             return view('welcome');
@@ -47,8 +50,13 @@ class PortalHomeController extends Controller
             ]);
         }
 
+        // Dicocokkan lebih dulu karena ujian yang baru masuk bisa menambah peran akun ini.
+        $examSyncRequests = $user->examSyncRequests()->with('submission')->latest('id')->limit(20)->get();
+        $examSyncRequests->each(fn (ExamSyncRequest $examRequest): bool => $syncRequests->match($examRequest));
+        $openExamSyncCount = $examSyncRequests->filter(fn (ExamSyncRequest $examRequest): bool => $examRequest->status->isOpen())->count();
+
         $canViewTemplateActivityLogs = $user->hasRole('pengawas');
-        $allowedTabs = ['beranda', 'survei', 'riwayat', 'bantuan', 'profil'];
+        $allowedTabs = ['beranda', 'survei', 'riwayat', 'bantuan', 'profil', ExamSyncRequestController::TAB];
         if ($canViewTemplateActivityLogs) {
             $allowedTabs[] = 'audit';
         }
@@ -129,6 +137,11 @@ class PortalHomeController extends Controller
 
         $exams = $canViewExams && in_array($tab, ['beranda', 'survei', 'ujian'], true) ? $participantExams->for($user) : collect();
 
+        $isMetabaseUnreachable = $tab === ExamSyncRequestController::TAB && $metabase->isRecentlyUnreachable();
+
+        $isAwaitingExam = $examSyncRequests->contains(fn (ExamSyncRequest $examRequest): bool => $examRequest->isAwaitingExam());
+        $selectableQuestionnaires = $tab === 'survei' && $activeProgramCount === 0 && ! $isAwaitingExam ? $syncRequests->availableQuestionnaires() : [];
+
         $greeting = match (true) {
             (int) $now->format('G') < 11 => 'Selamat pagi',
             (int) $now->format('G') < 15 => 'Selamat siang',
@@ -162,6 +175,10 @@ class PortalHomeController extends Controller
             'respondentTypes',
             'canViewExams',
             'exams',
+            'examSyncRequests',
+            'openExamSyncCount',
+            'isMetabaseUnreachable',
+            'selectableQuestionnaires',
         ));
     }
 

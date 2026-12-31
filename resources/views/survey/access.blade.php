@@ -847,6 +847,8 @@
                                             <option value="{{ $proctorName }}" @selected($defaultProctor === $proctorName)>{{ $proctorName }}</option>
                                         @endforeach
                                     </select>
+                                @elseif(! $program->exists)
+                                    <input class="input" id="main_proctor_name" name="main_proctor_name" value="{{ old('main_proctor_name') }}" maxlength="191" placeholder="Tulis namanya bila Anda tahu">
                                 @else
                                     <select class="select" id="main_proctor_name" disabled>
                                         <option value="">— Ditentukan oleh Pengelola —</option>
@@ -974,6 +976,8 @@
                                             <option value="{{ $proctorName }}" @selected($defaultProctor === $proctorName)>{{ $proctorName }}</option>
                                         @endforeach
                                     </select>
+                                @elseif(! $program->exists)
+                                    <input class="input" id="main_proctor_name" name="main_proctor_name" value="{{ old('main_proctor_name') }}" maxlength="191" placeholder="Tulis namanya bila Anda tahu">
                                 @else
                                     <select class="select" id="main_proctor_name" disabled>
                                         <option value="">— Ditentukan oleh Pengelola —</option>

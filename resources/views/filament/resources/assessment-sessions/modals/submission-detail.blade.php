@@ -23,6 +23,7 @@
     $statusLabel = match ($submission->status) {
         'submitted' => 'Selesai',
         'draft' => 'Draft',
+        App\Models\SurveySubmission::STATUS_AWAITING_EXAM => 'Menunggu data ujian',
         'voided' => 'Dibatalkan',
         default => ucfirst((string) $submission->status ?: 'Selesai'),
     };

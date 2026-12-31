@@ -97,7 +97,7 @@ it('explains why the home tab is empty', function (): void {
         ->get(route('home'))
         ->assertOk()
         ->assertSee('Belum ada kuesioner untuk Anda.')
-        ->assertSee('Laporkan kendala');
+        ->assertSee('Ujian belum muncul?');
 });
 
 it('summarizes the available questionnaires on the survey tab', function (): void {
