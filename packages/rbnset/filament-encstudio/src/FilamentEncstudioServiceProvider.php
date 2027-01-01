@@ -4,6 +4,7 @@ namespace Rbnset\FilamentEncstudio;
 
 use Filament\Enums\UserMenuPosition;
 use Filament\Facades\Filament;
+use Filament\Support\Colors\Color;
 use Filament\Support\Facades\FilamentColor;
 use Filament\View\PanelsRenderHook;
 use Illuminate\Support\Facades\Blade;
@@ -12,6 +13,7 @@ use Illuminate\Support\ServiceProvider;
 use Livewire\Livewire as LivewireFacade;
 use Rbnset\FilamentEncstudio\Livewire\CommandPalette;
 use Rbnset\FilamentEncstudio\Livewire\PreferenceSwitcher;
+use Rbnset\FilamentEncstudio\Support\CustomColor;
 use Rbnset\FilamentEncstudio\Support\DesignTokens;
 use Rbnset\FilamentEncstudio\Support\IconResolver;
 use Rbnset\FilamentEncstudio\Support\PreferenceResolver;
@@ -288,6 +290,10 @@ HTML;
     {
         $themes = config('filament-encstudio.themes.items', []);
         $key = PreferenceResolver::theme();
+
+        if (str_starts_with($key, '#')) {
+            return ['colors' => ['primary' => CustomColor::palette($key), 'gray' => Color::Slate]];
+        }
 
         return $themes[$key] ?? null;
     }

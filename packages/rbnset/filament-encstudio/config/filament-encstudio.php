@@ -42,7 +42,7 @@ return [
             // Palet aksen sengaja dibatasi. Gaya visual (skin) adalah
             // pilihan utama; warna hanya menjadi aksen pendamping.
             'encstudio' => [
-                'label' => 'Indigo',
+                'label' => 'Ungu',
                 'colors' => [
                     'primary' => Color::hex('#7367F0'),
                     'gray' => Color::Slate,
@@ -54,7 +54,7 @@ return [
                 'swatch' => '#7367F0',
             ],
             'ocean' => [
-                'label' => 'Ocean',
+                'label' => 'Biru',
                 'colors' => [
                     'primary' => Color::Sky,
                     'gray' => Color::Slate,
@@ -63,7 +63,7 @@ return [
                 'swatch' => '#0EA5E9',
             ],
             'emerald' => [
-                'label' => 'Emerald',
+                'label' => 'Hijau',
                 'colors' => [
                     'primary' => Color::Emerald,
                     'gray' => Color::Slate,
@@ -72,7 +72,7 @@ return [
                 'swatch' => '#10B981',
             ],
             'amber' => [
-                'label' => 'Amber',
+                'label' => 'Kuning',
                 'colors' => [
                     'primary' => Color::Amber,
                     'gray' => Color::Stone,
@@ -81,7 +81,7 @@ return [
                 'swatch' => '#F59E0B',
             ],
             'slate' => [
-                'label' => 'Slate',
+                'label' => 'Abu-abu',
                 'colors' => [
                     'primary' => Color::Slate,
                     'gray' => Color::Slate,
@@ -255,20 +255,20 @@ return [
         'options' => ['default', 'glass', 'soft', 'elegant'],
         'items' => [
             'default' => [
-                'label' => 'Default',
-                'description' => 'Bersih dan netral, dengan garis dan bayangan tipis.',
+                'label' => 'Bawaan',
+                'description' => 'Bersih dan netral.',
             ],
             'glass' => [
-                'label' => 'Glassmorphism',
-                'description' => 'Latar berwarna mengikuti aksen, kartu seperti kaca buram.',
+                'label' => 'Kaca',
+                'description' => 'Latar berwarna, kartu tembus pandang.',
             ],
             'soft' => [
-                'label' => 'Soft',
-                'description' => 'Tanpa garis, sudut sangat bulat, kartu tampak timbul.',
+                'label' => 'Lembut',
+                'description' => 'Sudut bulat, tanpa garis.',
             ],
             'elegant' => [
-                'label' => 'Elegant',
-                'description' => 'Menu hitam, sudut tegas, garis tipis, tanpa bayangan.',
+                'label' => 'Elegan',
+                'description' => 'Menu hitam, sudut tegas.',
             ],
         ],
     ],

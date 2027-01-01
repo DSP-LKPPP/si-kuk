@@ -648,9 +648,6 @@
             option.classList.toggle('is-selected', active);
             option.setAttribute('aria-pressed', active ? 'true' : 'false');
             option.setAttribute('aria-current', active ? 'true' : 'false');
-            option.title = mode === 'system'
-                ? 'System · ' + (effective === 'dark' ? 'Dark' : 'Light')
-                : mode.charAt(0).toUpperCase() + mode.slice(1);
         });
     }
 

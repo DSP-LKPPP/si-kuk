@@ -63,6 +63,7 @@ class User extends Authenticatable implements FilamentUser
             'approved_at' => 'datetime',
             'password' => 'hashed',
             'uses_temporary_password' => 'boolean',
+            'custom_colors' => 'array',
         ];
     }
 

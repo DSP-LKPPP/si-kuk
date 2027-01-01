@@ -1,87 +1,210 @@
-<div x-data="{ open: false }" @keydown.escape.window="open = false">
-    <x-filament::dropdown.list.item tag="button" type="button" x-on:click="open = true" icon="heroicon-m-adjustments-horizontal" icon-color="gray">{{ __('Preferensi Tampilan') }}</x-filament::dropdown.list.item>
+@php
+    $layoutOptions = [
+        'sidebar' => ['label' => 'Samping', 'description' => 'Menu di kiri, bilah di atas.'],
+        'compact' => ['label' => 'Ikon', 'description' => 'Menu mengecil jadi ikon.'],
+        'no_topbar' => ['label' => 'Samping penuh', 'description' => 'Tanpa bilah atas.'],
+        'topbar' => ['label' => 'Atas', 'description' => 'Menu mendatar di atas.'],
+    ];
+    $segments = [
+        ['state' => 'contentWidth', 'preference' => 'content_width', 'method' => 'selectContentWidth', 'current' => $contentWidth, 'title' => 'Lebar halaman', 'options' => ['boxed' => 'Di tengah', 'full' => 'Penuh']],
+        ['state' => 'tableDensity', 'preference' => 'table_density', 'method' => 'selectTableDensity', 'current' => $tableDensity, 'title' => 'Jarak baris tabel', 'options' => ['comfortable' => 'Lega', 'compact' => 'Rapat']],
+        ['state' => 'navbarBehavior', 'preference' => 'navbar_behavior', 'method' => 'selectNavbarBehavior', 'current' => $navbarBehavior, 'title' => 'Bilah atas saat digulir', 'options' => ['sticky' => 'Tetap', 'hidden' => 'Sembunyi']],
+    ];
+@endphp
+
+<div
+    x-data="{
+        open: false,
+        confirmingReset: false,
+        failed: false,
+        applying: false,
+        skin: @js($skin),
+        contentWidth: @js($contentWidth),
+        tableDensity: @js($tableDensity),
+        navbarBehavior: @js($navbarBehavior),
+        addingColor: false,
+        newColor: '#7367F0',
+        colorError: null,
+        reopenKey: 'enc-preferences-reopen',
+        init() {
+            // Warna dan letak menu memuat ulang halaman; panel dibuka lagi di posisi yang sama.
+            let scrollTop = null;
+            try { scrollTop = sessionStorage.getItem(this.reopenKey); sessionStorage.removeItem(this.reopenKey) } catch {}
+            if (scrollTop === null) return;
+            this.open = true;
+            setTimeout(() => { if (this.$refs.body) this.$refs.body.scrollTop = Number(scrollTop) }, 60);
+        },
+        show() { this.confirmingReset = false; this.failed = false; this.open = true },
+        close() { this.open = false },
+        async choose(state, preference, method, value) {
+            const previous = this[state];
+            if (previous === value) return;
+            const apply = (next) => {
+                this[state] = next;
+                window.dispatchEvent(new CustomEvent('enc-preference-updated', { detail: { preference, value: next } }));
+            };
+            this.failed = false;
+            apply(value);
+            try { await this.$wire.call(method, value) } catch { apply(previous); this.failed = true }
+        },
+        async reloadWith(method, ...values) {
+            this.failed = false;
+            this.applying = true;
+            try { sessionStorage.setItem(this.reopenKey, this.$refs.body.scrollTop) } catch {}
+            try { return await this.$wire.call(method, ...values) } catch {
+                try { sessionStorage.removeItem(this.reopenKey) } catch {}
+                this.applying = false;
+                this.failed = true;
+            }
+        },
+        // Kotak warna hanya menerima #rrggbb; kode lain diterjemahkan oleh browser.
+        pickerColor() {
+            const value = this.newColor.trim();
+            const code = /^[0-9a-f]{3}([0-9a-f]{3})?$/i.test(value) ? '#' + value : value;
+            if (! CSS.supports('color', code)) return '#7367f0';
+            const context = document.createElement('canvas').getContext('2d');
+            context.fillStyle = code;
+            return /^#[0-9a-f]{6}$/i.test(context.fillStyle) ? context.fillStyle : '#7367f0';
+        },
+        async addColor() {
+            this.colorError = null;
+            const error = await this.reloadWith('addCustomColor', this.newColor);
+            if (! error) return;
+            try { sessionStorage.removeItem(this.reopenKey) } catch {}
+            this.applying = false;
+            this.colorError = error;
+        },
+        reset() {
+            try { localStorage.setItem('theme', 'system') } catch {}
+            this.reloadWith('resetPreferences');
+        },
+    }"
+    x-on:keydown.escape.window="close()"
+>
+    <x-filament::dropdown.list.item tag="button" type="button" x-on:click="show()" icon="heroicon-m-adjustments-horizontal" icon-color="gray">Preferensi Tampilan</x-filament::dropdown.list.item>
 
     <template x-teleport="body">
-        <div x-show="open" x-cloak x-on:click.self="open = false" x-transition.opacity.duration.150ms class="enc-preference-overlay">
-            <section x-show="open" x-transition:enter="transition ease-out duration-180" x-transition:enter-start="translate-y-2 scale-[.98] opacity-0" x-transition:enter-end="translate-y-0 scale-100 opacity-100" x-transition:leave="transition ease-in duration-120" x-transition:leave-start="translate-y-0 scale-100 opacity-100" x-transition:leave-end="translate-y-1 scale-[.99] opacity-0" class="enc-preference-dialog" role="dialog" aria-modal="true" aria-labelledby="enc-preference-title">
-                <header class="enc-preference-header">
-                    <div class="min-w-0"><h2 id="enc-preference-title">{{ __('Preferensi Tampilan') }}</h2><p>{{ __('Atur tampilan dan navigasi tanpa menambah kontrol yang sudah disediakan Filament.') }}</p></div>
-                    <button type="button" x-on:click="open = false" class="enc-preference-close" aria-label="{{ __('Tutup') }}"><x-filament::icon icon="heroicon-m-x-mark" class="h-5 w-5" /></button>
+        {{-- Latar tidak digelapkan supaya perubahan langsung terlihat di halaman. --}}
+        <div x-show="open" x-cloak x-on:click.self="close()" class="enc-prefs-overlay">
+            <section
+                x-show="open"
+                x-trap="open"
+                x-transition:enter="enc-prefs-moving" x-transition:enter-start="enc-prefs-away" x-transition:enter-end="enc-prefs-here"
+                x-transition:leave="enc-prefs-moving" x-transition:leave-start="enc-prefs-here" x-transition:leave-end="enc-prefs-away"
+                class="enc-prefs" role="dialog" aria-modal="true" aria-labelledby="enc-prefs-title"
+            >
+                <header class="enc-prefs-head">
+                    <div>
+                        <h2 id="enc-prefs-title">Preferensi Tampilan</h2>
+                        <p>Hanya untuk akun Anda. Lihat hasilnya langsung di halaman.</p>
+                    </div>
+                    <button type="button" x-on:click="close()" class="enc-prefs-close" aria-label="Tutup"><x-filament::icon icon="heroicon-m-x-mark" /></button>
                 </header>
 
-                <div class="enc-preference-body">
-                    <x-enc::preference.section title="Appearance" description="Light, Dark, dan System mengikuti Theme switcher native Filament. Pilihan aktif ditandai border Accent Color." class="enc-appearance-status" data-enc-appearance-status>
-                        <div class="enc-appearance-grid" role="group" aria-label="{{ __('Appearance') }}">
-                            @foreach ([
-                                'light' => ['icon'=>'heroicon-m-sun','label'=>'Light','desc'=>'Mode terang'],
-                                'dark' => ['icon'=>'heroicon-m-moon','label'=>'Dark','desc'=>'Mode gelap'],
-                                'system' => ['icon'=>'heroicon-m-computer-desktop','label'=>'System','desc'=>'Ikuti sistem operasi'],
-                            ] as $value => $option)
-                                <x-enc::preference.choice :value="$value" :icon="$option['icon']" :label="__($option['label'])" :description="__($option['desc'])" variant="mode" data-appearance-option="{{ $value }}" />
+                <div class="enc-prefs-body" x-ref="body">
+                    <section data-enc-appearance-status>
+                        <h3 id="enc-prefs-mode">Mode</h3>
+                        <div class="enc-prefs-segment" role="group" aria-labelledby="enc-prefs-mode">
+                            @foreach (['light' => ['heroicon-m-sun', 'Terang'], 'dark' => ['heroicon-m-moon', 'Gelap'], 'system' => ['heroicon-m-computer-desktop', 'Otomatis']] as $value => [$icon, $label])
+                                <button type="button" data-appearance-option="{{ $value }}" aria-pressed="false"><x-filament::icon :icon="$icon" />{{ $label }}</button>
                             @endforeach
                         </div>
-                        <p class="enc-appearance-note">{{ __('Appearance tetap memiliki satu sumber kebenaran: Theme switcher native Filament.') }}</p>
-                    </x-enc::preference.section>
+                        <p class="enc-prefs-hint">Otomatis mengikuti pengaturan perangkat Anda.</p>
+                    </section>
 
-                    <x-enc::preference.section title="Style" description="Mengubah latar, kartu, sudut, bayangan, dan menu di semua halaman. Warna aksen diatur terpisah.">
-                        <div class="enc-style-grid">
+                    <section>
+                        <h3 id="enc-prefs-skin">Gaya</h3>
+                        <div class="enc-prefs-grid" role="group" aria-labelledby="enc-prefs-skin">
                             @foreach ($skinOptions as $value => $style)
-                                <button type="button" wire:click="selectSkin('{{ $value }}')" class="enc-style-card {{ $skin === $value ? 'is-selected' : '' }}" aria-pressed="{{ $skin === $value ? 'true' : 'false' }}">
+                                <button type="button" class="enc-prefs-card" x-on:click="choose('skin', 'skin', 'selectSkin', @js($value))" x-bind:aria-pressed="(skin === @js($value)).toString()" aria-pressed="{{ $skin === $value ? 'true' : 'false' }}">
                                     <span class="enc-style-preview" data-enc-skin="{{ $value }}" aria-hidden="true"><span class="enc-style-mini-nav"><i></i><i></i><i></i><i></i></span><span class="enc-style-mini-main"><span class="enc-style-mini-field"></span><span class="enc-style-mini-card"><i></i><i></i><b></b></span></span></span>
-                                    <span class="enc-style-copy"><strong>{{ $style['label'] }}</strong><small>{{ $style['description'] }}</small></span>
-                                    @if ($skin === $value)<span class="enc-choice-indicator"><x-filament::icon icon="heroicon-m-check" class="h-4 w-4" /></span>@endif
+                                    <strong>{{ $style['label'] }}</strong>
+                                    <small>{{ $style['description'] }}</small>
                                 </button>
                             @endforeach
                         </div>
-                    </x-enc::preference.section>
+                    </section>
 
-                    <div class="enc-preference-two-col">
-                        <x-enc::preference.section title="Content Width" description="Lebar area kerja halaman.">
-                            <div class="enc-segment-grid">
-                                @foreach (['boxed'=>['label'=>'Boxed','icon'=>'heroicon-m-square-2-stack','desc'=>'Terpusat dan fokus.'],'full'=>['label'=>'Full Width','icon'=>'heroicon-m-arrows-pointing-out','desc'=>'Memakai ruang penuh.']] as $value=>$option)
-                                    <x-enc::preference.choice :value="$value" :selected="$contentWidth === $value" :icon="$option['icon']" :label="__($option['label'])" :description="__($option['desc'])" wire:click="selectContentWidth('{{ $value }}')" />
-                                @endforeach
-                            </div>
-                        </x-enc::preference.section>
-                        <x-enc::preference.section title="Table Density" description="Jarak vertikal baris tabel.">
-                            <div class="enc-segment-grid">
-                                @foreach (['comfortable'=>['label'=>'Comfortable','icon'=>'heroicon-m-bars-3','desc'=>'Lebih lega.'],'compact'=>['label'=>'Compact','icon'=>'heroicon-m-bars-3-bottom-left','desc'=>'Lebih banyak data.']] as $value=>$option)
-                                    <x-enc::preference.choice :value="$value" :selected="$tableDensity === $value" :icon="$option['icon']" :label="__($option['label'])" :description="__($option['desc'])" wire:click="selectTableDensity('{{ $value }}')" />
-                                @endforeach
-                            </div>
-                        </x-enc::preference.section>
-                    </div>
-
-                    <x-enc::preference.section title="Navbar Behavior" description="Khusus Topbar. Tidak berpengaruh pada No Topbar, Compact, atau navigasi Sidebar.">
-                        <div class="enc-behavior-grid enc-behavior-grid-two">
-                            @foreach (['sticky'=>['label'=>'Sticky','icon'=>'heroicon-m-lock-closed','desc'=>'Topbar tetap menempel di viewport saat halaman di-scroll.'],'hidden'=>['label'=>'Auto Hide','icon'=>'heroicon-m-eye-slash','desc'=>'Topbar turun saat scroll ke bawah, muncul saat scroll ke atas atau berhenti.']] as $value=>$option)
-                                <x-enc::preference.choice :value="$value" :selected="$navbarBehavior === $value" :icon="$option['icon']" :label="__($option['label'])" :description="__($option['desc'])" wire:click="selectNavbarBehavior('{{ $value }}')" />
+                    <section>
+                        <h3 id="enc-prefs-color">Warna</h3>
+                        <div class="enc-prefs-colors" role="group" aria-labelledby="enc-prefs-color">
+                            @foreach ($themes as $key => $theme)
+                                @php($isCurrent = $key === $currentTheme || ($currentTheme === 'none' && $key === $defaultTheme))
+                                <button type="button" x-on:click="reloadWith('selectTheme', @js($key))" x-bind:disabled="applying" aria-pressed="{{ $isCurrent ? 'true' : 'false' }}">
+                                    <span style="background: {{ $theme['swatch'] ?? '#9CA3AF' }}" aria-hidden="true"><x-filament::icon icon="heroicon-m-check" /></span>
+                                    {{ $theme['label'] }}
+                                </button>
                             @endforeach
-                        </div>
-                    </x-enc::preference.section>
-
-                    <x-enc::preference.section title="Accent Color" description="Warna aksen untuk tombol, link, active menu, dan status interaktif.">
-                        <div class="enc-accent-grid">
-                            <button type="button" wire:click="selectTheme('none')" class="enc-accent-choice {{ $currentTheme === 'none' ? 'is-selected' : '' }}" aria-pressed="{{ $currentTheme === 'none' ? 'true' : 'false' }}"><span class="enc-accent-swatch enc-accent-default"></span><strong>{{ __('Default') }}</strong>@if($currentTheme==='none')<span class="enc-choice-indicator"><x-filament::icon icon="heroicon-m-check" class="h-4 w-4" /></span>@endif</button>
-                            @foreach ($themes as $key=>$theme)
-                                <button type="button" wire:click="selectTheme('{{ $key }}')" class="enc-accent-choice {{ $key === $currentTheme ? 'is-selected' : '' }}" aria-pressed="{{ $key === $currentTheme ? 'true' : 'false' }}"><span class="enc-accent-swatch" style="background-color: {{ $theme['swatch'] ?? '#9CA3AF' }}"></span><strong>{{ $theme['label'] }}</strong>@if($key===$currentTheme)<span class="enc-choice-indicator"><x-filament::icon icon="heroicon-m-check" class="h-4 w-4" /></span>@endif</button>
+                            @foreach ($customColors as $color)
+                                <div class="enc-prefs-custom" wire:key="custom-color-{{ $color }}">
+                                    <button type="button" x-on:click="reloadWith('selectTheme', @js($color))" x-bind:disabled="applying" aria-pressed="{{ $color === $currentTheme ? 'true' : 'false' }}">
+                                        <span style="background: {{ $color }}" aria-hidden="true"><x-filament::icon icon="heroicon-m-check" /></span>
+                                        {{ $color }}
+                                    </button>
+                                    <button type="button" class="enc-prefs-remove" x-on:click="reloadWith('removeCustomColor', @js($color))" x-bind:disabled="applying" aria-label="Hapus warna {{ $color }}" title="Hapus"><x-filament::icon icon="heroicon-m-x-mark" /></button>
+                                </div>
                             @endforeach
+                            @if ($canAddColor)
+                                <button type="button" x-on:click="addingColor = ! addingColor" x-bind:aria-expanded="addingColor.toString()" aria-expanded="false" aria-controls="enc-prefs-add-color">
+                                    <span class="enc-prefs-add" aria-hidden="true"><x-filament::icon icon="heroicon-m-plus" /></span>
+                                    Tambah
+                                </button>
+                            @endif
                         </div>
-                    </x-enc::preference.section>
+                        @if ($canAddColor)
+                            <form id="enc-prefs-add-color" class="enc-prefs-color-form" x-show="addingColor" x-cloak x-on:submit.prevent="addColor()">
+                                <label for="enc-prefs-color-code">Pilih dari kotak warna, atau ketik kodenya</label>
+                                <div>
+                                    <input type="color" x-bind:value="pickerColor()" x-on:input="newColor = $event.target.value.toUpperCase(); colorError = null" aria-label="Pilih warna">
+                                    <input id="enc-prefs-color-code" type="text" x-model="newColor" x-on:input="colorError = null" placeholder="#7367F0" maxlength="24" autocomplete="off" spellcheck="false" x-bind:aria-invalid="(colorError !== null).toString()" aria-describedby="enc-prefs-color-help">
+                                    <button type="submit" class="is-primary" x-bind:disabled="applying || newColor.trim() === ''">Simpan</button>
+                                </div>
+                                <p id="enc-prefs-color-help" role="status" x-bind:class="{ 'is-failed': colorError }" x-text="colorError ?? 'Bisa kode hex atau rgb(115, 103, 240). Warna yang terlalu terang atau gelap disesuaikan agar teks tetap terbaca.'"></p>
+                            </form>
+                        @endif
+                    </section>
 
-                    <x-enc::preference.section title="Layout" description="Pilih struktur navigasi. Style dan Accent tetap mengikuti pilihan kamu.">
-                        @php $layoutOptions = ['sidebar'=>['label'=>'Sidebar','description'=>'Sidebar selalu menjadi navigasi utama.','kind'=>'sidebar'],'compact'=>['label'=>'Compact','description'=>'Sidebar menjadi rail ikon dan melebar saat diarahkan.','kind'=>'compact'],'no_topbar'=>['label'=>'No Topbar','description'=>'Tanpa header atas. Logo dan akun tetap di sidebar.','kind'=>'no_topbar'],'topbar'=>['label'=>'Topbar','description'=>'Navigasi horizontal di bagian atas. Sidebar disembunyikan.','kind'=>'topbar']]; @endphp
-                        <div class="enc-layout-grid">
-                            @foreach ($layoutOptions as $value=>$option)
-                                <button type="button" wire:click="selectLayout('{{ $value }}')" class="enc-layout-card {{ $currentLayout === $value ? 'is-selected' : '' }}" aria-pressed="{{ $currentLayout === $value ? 'true' : 'false' }}">
-                                    <span class="enc-layout-preview enc-layout-preview-{{ $option['kind'] }}" aria-hidden="true"><span class="enc-layout-mini-top"></span><span class="enc-layout-mini-side"></span><span class="enc-layout-mini-content"><i></i><i></i><i></i></span></span>
-                                    <span class="enc-layout-copy"><strong>{{ __($option['label']) }}</strong><small>{{ __($option['description']) }}</small></span>
-                                    @if($currentLayout===$value)<span class="enc-choice-indicator"><x-filament::icon icon="heroicon-m-check" class="h-4 w-4" /></span>@endif
+                    <section>
+                        <h3 id="enc-prefs-layout">Letak menu</h3>
+                        <div class="enc-prefs-grid" role="group" aria-labelledby="enc-prefs-layout">
+                            @foreach ($layoutOptions as $value => $option)
+                                <button type="button" class="enc-prefs-card" x-on:click="reloadWith('selectLayout', @js($value))" x-bind:disabled="applying" aria-pressed="{{ $currentLayout === $value ? 'true' : 'false' }}">
+                                    <span class="enc-layout-preview enc-layout-preview-{{ $value }}" aria-hidden="true"><span class="enc-layout-mini-top"></span><span class="enc-layout-mini-side"></span><span class="enc-layout-mini-content"><i></i><i></i><i></i></span></span>
+                                    <strong>{{ $option['label'] }}</strong>
+                                    <small>{{ $option['description'] }}</small>
                                 </button>
                             @endforeach
                         </div>
-                    </x-enc::preference.section>
+                    </section>
+
+                    <section class="enc-prefs-rows">
+                        <h3>Kenyamanan membaca</h3>
+                        @foreach ($segments as $segment)
+                            @continue($segment['state'] === 'navbarBehavior' && $currentLayout === 'no_topbar')
+                            <div>
+                                <span id="enc-prefs-{{ $segment['preference'] }}">{{ $segment['title'] }}</span>
+                                <div class="enc-prefs-segment" role="group" aria-labelledby="enc-prefs-{{ $segment['preference'] }}">
+                                    @foreach ($segment['options'] as $value => $label)
+                                        <button type="button" x-on:click="choose(@js($segment['state']), @js($segment['preference']), @js($segment['method']), @js($value))" x-bind:aria-pressed="({{ $segment['state'] }} === @js($value)).toString()" aria-pressed="{{ $segment['current'] === $value ? 'true' : 'false' }}">{{ $label }}</button>
+                                    @endforeach
+                                </div>
+                            </div>
+                        @endforeach
+                    </section>
                 </div>
+
+                <footer class="enc-prefs-foot">
+                    <p role="status">
+                        <span x-show="! failed && ! applying">Tersimpan otomatis</span>
+                        <span x-show="applying" x-cloak>Menerapkan…</span>
+                        <span x-show="failed" x-cloak class="is-failed">Gagal menyimpan. Coba lagi.</span>
+                    </p>
+                    <button type="button" x-show="! confirmingReset" x-on:click="confirmingReset = true">Kembalikan ke awal</button>
+                    <div x-show="confirmingReset" x-cloak>
+                        <button type="button" x-on:click="confirmingReset = false">Batal</button>
+                        <button type="button" class="is-primary" x-on:click="reset()" x-bind:disabled="applying">Ya, kembalikan</button>
+                    </div>
+                </footer>
             </section>
         </div>
     </template>

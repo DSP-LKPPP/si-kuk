@@ -55,6 +55,11 @@ class PreferenceResolver
             return 'none';
         }
 
+        // Warna buatan pengguna disimpan sebagai kode hex, bukan nama tema.
+        if (is_string($value) && str_starts_with($value, '#')) {
+            return CustomColor::normalize($value) ?? $default;
+        }
+
         $themes = config('filament-encstudio.themes.items', []);
 
         return is_string($value) && array_key_exists($value, $themes)

@@ -3,13 +3,17 @@
 namespace Rbnset\FilamentEncstudio\Livewire;
 
 use Livewire\Component;
+use Rbnset\FilamentEncstudio\Support\CustomColor;
 use Rbnset\FilamentEncstudio\Support\PreferenceResolver;
 
 /**
  * Single Livewire surface for EncStudio visual and navigation preferences.
  * Appearance (Light/Dark/System) remains owned by Filament's native user menu.
- */ class PreferenceSwitcher extends Component
+ */
+class PreferenceSwitcher extends Component
 {
+    private const int MAX_CUSTOM_COLORS = 6;
+
     public string $currentTheme;
 
     public string $currentLayout;
@@ -36,7 +40,7 @@ use Rbnset\FilamentEncstudio\Support\PreferenceResolver;
     {
         $themes = config('filament-encstudio.themes.items', []);
 
-        if ($key !== 'none' && ! array_key_exists($key, $themes)) {
+        if ($key !== 'none' && ! array_key_exists($key, $themes) && ! in_array($key, $this->customColors(), true)) {
             return;
         }
 
@@ -54,6 +58,58 @@ use Rbnset\FilamentEncstudio\Support\PreferenceResolver;
         $this->redirect(request()->header('Referer') ?? url()->previous(), navigate: false);
     }
 
+    /**
+     * Menyimpan warna baru di akun pengguna lalu langsung memakainya.
+     *
+     * @return string|null pesan kesalahan, atau null bila berhasil
+     */
+    public function addCustomColor(string $value): ?string
+    {
+        $color = CustomColor::normalize($value);
+        $colors = $this->customColors();
+
+        if ($color === null) {
+            $this->skipRender();
+
+            return 'Kode warna tidak dikenali. Contoh yang benar: #7367F0 atau rgb(115, 103, 240).';
+        }
+
+        if (! in_array($color, $colors, true)) {
+            if (count($colors) >= self::MAX_CUSTOM_COLORS) {
+                $this->skipRender();
+
+                return 'Maksimal '.self::MAX_CUSTOM_COLORS.' warna sendiri. Hapus salah satu dulu.';
+            }
+
+            auth()->user()?->forceFill(['custom_colors' => [...$colors, $color]])->save();
+        }
+
+        $this->selectTheme($color);
+
+        return null;
+    }
+
+    public function removeCustomColor(string $color): void
+    {
+        $user = auth()->user();
+
+        if (! $user || ! in_array($color, $this->customColors(), true)) {
+            return;
+        }
+
+        $user->forceFill(['custom_colors' => array_values(array_diff($this->customColors(), [$color]))])->save();
+
+        $this->selectTheme($this->currentTheme === $color ? config('filament-encstudio.themes.default', 'none') : $this->currentTheme);
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    protected function customColors(): array
+    {
+        return array_values(array_filter((array) (auth()->user()?->custom_colors ?? [])));
+    }
+
     public function selectSkin(string $value): void
     {
         if (! in_array($value, config('filament-encstudio.skins.options', []), true)) {
@@ -61,7 +117,7 @@ use Rbnset\FilamentEncstudio\Support\PreferenceResolver;
         }
         $this->savePreference('skin', $value);
         $this->skin = $value;
-        $this->dispatch('enc-preference-updated', preference: 'skin', value: $value);
+        $this->skipRender();
     }
 
     public function selectContentWidth(string $value): void
@@ -71,7 +127,7 @@ use Rbnset\FilamentEncstudio\Support\PreferenceResolver;
         }
         $this->savePreference('content_width', $value);
         $this->contentWidth = $value;
-        $this->dispatch('enc-preference-updated', preference: 'content_width', value: $value);
+        $this->skipRender();
     }
 
     public function selectTableDensity(string $value): void
@@ -81,7 +137,7 @@ use Rbnset\FilamentEncstudio\Support\PreferenceResolver;
         }
         $this->savePreference('table_density', $value);
         $this->tableDensity = $value;
-        $this->dispatch('enc-preference-updated', preference: 'table_density', value: $value);
+        $this->skipRender();
     }
 
     public function selectNavbarBehavior(string $value): void
@@ -91,7 +147,7 @@ use Rbnset\FilamentEncstudio\Support\PreferenceResolver;
         }
         $this->savePreference('navbar_behavior', $value);
         $this->navbarBehavior = $value;
-        $this->dispatch('enc-preference-updated', preference: 'navbar_behavior', value: $value);
+        $this->skipRender();
     }
 
     public function selectLayout(string $layout): void
@@ -113,6 +169,28 @@ use Rbnset\FilamentEncstudio\Support\PreferenceResolver;
         $this->redirect(request()->header('Referer') ?? url()->previous(), navigate: false);
     }
 
+    /**
+     * Kembali ke tampilan bawaan. Mode terang/gelap disimpan di browser, jadi direset di sisi klien.
+     */
+    public function resetPreferences(): void
+    {
+        $defaults = [
+            'color_theme' => config('filament-encstudio.themes.default', 'none'),
+            'skin' => config('filament-encstudio.skins.default', 'default'),
+            'nav_layout' => config('filament-encstudio.navigation.default_layout', 'sidebar'),
+            'content_width' => config('filament-encstudio.content.default_width', 'boxed'),
+            'table_density' => config('filament-encstudio.table.default_density', 'comfortable'),
+            'navbar_behavior' => config('filament-encstudio.navbar.default_behavior', 'sticky'),
+        ];
+
+        if ($user = auth()->user()) {
+            $user->forceFill($defaults)->save();
+            PreferenceResolver::forget($user);
+        }
+
+        $this->redirect(request()->header('Referer') ?? url()->previous(), navigate: false);
+    }
+
     protected function savePreference(string $column, string $value): void
     {
         if (! auth()->check()) {
@@ -127,6 +205,9 @@ use Rbnset\FilamentEncstudio\Support\PreferenceResolver;
     {
         return view('filament-encstudio::livewire.preference-switcher', [
             'themes' => config('filament-encstudio.themes.items', []),
+            'customColors' => $this->customColors(),
+            'canAddColor' => count($this->customColors()) < self::MAX_CUSTOM_COLORS,
+            'defaultTheme' => config('filament-encstudio.themes.default', 'none'),
             'skinOptions' => config('filament-encstudio.skins.items', []),
         ]);
     }

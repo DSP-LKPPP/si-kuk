@@ -5499,6 +5499,94 @@ html.dark .fi-ta-filters-dropdown .fi-ta-filters-actions-ctn {
 }
 
 /* =========================================================================
+   PANEL PREFERENSI TAMPILAN
+   ========================================================================= */
+.enc-prefs-overlay { position: fixed; inset: 0; z-index: 1000; display: flex; justify-content: flex-end; }
+.enc-prefs {
+    --prefs-line: rgb(15 23 42 / .12);
+    --prefs-soft: rgb(15 23 42 / .05);
+    display: flex; flex-direction: column; width: min(26rem, 100vw); height: 100dvh;
+    border-inline-start: 1px solid var(--prefs-line); background: #fff; color: #0f172a;
+    box-shadow: -12px 0 40px rgb(15 23 42 / .16);
+}
+html.dark .enc-prefs { --prefs-line: rgb(255 255 255 / .14); --prefs-soft: rgb(255 255 255 / .06); background: #151b28; color: #f1f5f9; box-shadow: -12px 0 40px rgb(0 0 0 / .5); }
+html[data-enc-skin]:where(:not([data-enc-skin='default'])) .enc-prefs { background: var(--skin-card-solid); }
+.enc-prefs-moving { transition: transform .2s ease-out; }
+.enc-prefs-away { transform: translateX(100%); }
+.enc-prefs-here { transform: none; }
+
+.enc-prefs-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; padding: 1.125rem 1.25rem; border-bottom: 1px solid var(--prefs-line); }
+.enc-prefs-head h2 { font-size: 1.125rem; font-weight: 700; line-height: 1.4; }
+.enc-prefs-head p, .enc-prefs-hint, .enc-prefs-card small, .enc-prefs-foot p { color: #526077; font-size: .8125rem; line-height: 1.45; }
+html.dark :is(.enc-prefs-head p, .enc-prefs-hint, .enc-prefs-card small, .enc-prefs-foot p) { color: #a9b5c7; }
+.enc-prefs-close { display: grid; flex: none; place-items: center; width: 2.25rem; height: 2.25rem; margin: -.25rem -.5rem 0 0; border-radius: .5rem; cursor: pointer; }
+.enc-prefs-close svg { width: 1.25rem; height: 1.25rem; }
+.enc-prefs-close:hover { background: var(--prefs-soft); }
+
+.enc-prefs-body { display: grid; flex: 1; align-content: start; gap: 1.625rem; min-height: 0; padding: 1.25rem; overflow-y: auto; overscroll-behavior: contain; }
+.enc-prefs-body h3 { margin-bottom: .625rem; font-size: .9375rem; font-weight: 650; }
+.enc-prefs-hint { margin-top: .5rem; }
+
+.enc-prefs-segment { display: grid; grid-auto-columns: 1fr; grid-auto-flow: column; gap: .1875rem; padding: .1875rem; border-radius: .625rem; background: var(--prefs-soft); }
+.enc-prefs-segment button { display: inline-flex; align-items: center; justify-content: center; gap: .375rem; min-height: 2.25rem; padding-inline: .625rem; border-radius: .5rem; font-size: .875rem; white-space: nowrap; cursor: pointer; }
+.enc-prefs-segment svg { width: 1.0625rem; height: 1.0625rem; }
+.enc-prefs-segment button:hover { background: var(--prefs-soft); }
+.enc-prefs-segment button[aria-pressed='true'] { background: #fff; box-shadow: 0 0 0 1.5px var(--primary-500); font-weight: 650; }
+html.dark .enc-prefs-segment button[aria-pressed='true'] { background: #26304a; }
+
+.enc-prefs-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+.enc-prefs-card { display: grid; align-content: start; gap: .125rem; padding: .5rem .5rem .75rem; border: 1px solid var(--prefs-line); border-radius: .75rem; text-align: start; cursor: pointer; }
+.enc-prefs-card strong { margin-top: .5rem; padding-inline: .25rem; font-size: .875rem; font-weight: 650; }
+.enc-prefs-card small { padding-inline: .25rem; }
+.enc-prefs-card:hover { border-color: var(--primary-500); }
+.enc-prefs-card[aria-pressed='true'] { border-color: var(--primary-500); background: color-mix(in srgb, var(--primary-500) 9%, transparent); box-shadow: inset 0 0 0 1px var(--primary-500); }
+.enc-prefs-card .enc-layout-preview { width: 100%; height: 4.5rem; }
+
+.enc-prefs-colors { display: grid; grid-template-columns: repeat(auto-fit, minmax(3.5rem, 1fr)); gap: .5rem; }
+.enc-prefs-colors button { display: grid; justify-items: center; gap: .375rem; padding-block: .375rem; border-radius: .5rem; font-size: .8125rem; cursor: pointer; }
+.enc-prefs-colors button:hover { background: var(--prefs-soft); }
+.enc-prefs-colors span { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(100 116 139 / .35); color: #fff; }
+.enc-prefs-colors .enc-prefs-add { border: 1.5px dashed currentColor; box-shadow: none; color: inherit; }
+.enc-prefs-colors .enc-prefs-add svg { opacity: 1; }
+.enc-prefs-custom { position: relative; display: grid; }
+.enc-prefs-custom button:first-child { padding-inline: 0; font-size: .75rem; }
+.enc-prefs-colors .enc-prefs-remove { position: absolute; top: -.25rem; right: -.125rem; place-items: center; width: 1.5rem; height: 1.5rem; padding: 0; border: 1px solid var(--prefs-line); border-radius: 50%; background: #fff; color: #334155; }
+.enc-prefs-colors .enc-prefs-remove svg { width: .875rem; height: .875rem; opacity: 1; }
+.enc-prefs-colors .enc-prefs-remove:hover { background: var(--danger-600); color: #fff; }
+html.dark .enc-prefs-colors .enc-prefs-remove { background: #26304a; color: #e2e8f0; }
+.enc-prefs-color-form { margin-top: .75rem; padding: .875rem; border: 1px solid var(--prefs-line); border-radius: .75rem; font-size: .875rem; }
+.enc-prefs-color-form > div { display: grid; grid-template-columns: 3rem minmax(0, 1fr) auto; gap: .5rem; margin-block: .5rem; }
+.enc-prefs-color-form input { height: 2.5rem; border: 1px solid color-mix(in srgb, currentColor 45%, transparent); border-radius: .5rem; background: transparent; }
+.enc-prefs-color-form input[type='color'] { width: 100%; padding: .1875rem; cursor: pointer; }
+.enc-prefs-color-form input[type='text'] { min-width: 0; padding-inline: .75rem; font-size: .9375rem; }
+.enc-prefs-color-form input[aria-invalid='true'] { border-color: var(--danger-500); }
+.enc-prefs-color-form p { color: #526077; font-size: .8125rem; line-height: 1.45; }
+html.dark .enc-prefs-color-form p { color: #a9b5c7; }
+.enc-prefs-colors svg { width: 1.25rem; height: 1.25rem; opacity: 0; }
+.enc-prefs-colors button[aria-pressed='true'] { font-weight: 650; }
+.enc-prefs-colors button[aria-pressed='true'] span { outline: 2px solid currentColor; outline-color: var(--primary-500); outline-offset: 2px; }
+.enc-prefs-colors button[aria-pressed='true'] svg { opacity: 1; filter: drop-shadow(0 0 1px rgb(0 0 0 / .6)); }
+
+.enc-prefs-rows { display: grid; gap: .75rem; }
+.enc-prefs-rows h3 { margin-bottom: 0; }
+.enc-prefs-rows > div { display: grid; grid-template-columns: minmax(0, 1fr) 12.5rem; align-items: center; gap: .75rem; font-size: .875rem; }
+
+.enc-prefs-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; min-height: 3.75rem; padding: .625rem 1.25rem; border-top: 1px solid var(--prefs-line); }
+:is(.enc-prefs-foot, .enc-prefs-color-form) button { min-height: 2.25rem; padding-inline: .75rem; border-radius: .5rem; font-size: .875rem; font-weight: 600; cursor: pointer; }
+.enc-prefs-foot button:hover { background: var(--prefs-soft); }
+.enc-prefs button.is-primary { background: #0f172a; color: #fff; }
+html.dark .enc-prefs button.is-primary { background: #f1f5f9; color: #0f172a; }
+:is(.enc-prefs-foot, .enc-prefs-color-form) .is-failed { color: var(--danger-600); }
+html.dark :is(.enc-prefs-foot, .enc-prefs-color-form) .is-failed { color: var(--danger-400); }
+.enc-prefs button:disabled { opacity: .6; cursor: progress; }
+@media (max-width: 30rem) {
+    .enc-prefs-rows > div { grid-template-columns: minmax(0, 1fr); gap: .375rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .enc-prefs-moving { transition: none; }
+}
+
+/* =========================================================================
    GAYA TAMPILAN (Preferensi Tampilan > Style)
 
    Satu-satunya tempat yang mengatur perbedaan antargaya. Tiap gaya hanya
@@ -5587,8 +5675,10 @@ html.dark .fi-ta-filters-dropdown .fi-ta-filters-actions-ctn {
     --skin-radius: 1.75rem;
     --skin-radius-sm: 1.125rem;
     --skin-radius-button: 999px;
-    --skin-shadow: 9px 9px 22px rgb(130 143 170 / .32), -9px -9px 22px rgb(255 255 255 / .9);
-    --skin-shadow-control: inset 3px 3px 7px rgb(130 143 170 / .3), inset -3px -3px 7px rgb(255 255 255 / .9);
+    /* Cahaya putih cukup di tepi dalam; di luar kartu ia tampak seperti noda di latar terang. */
+    --skin-shadow: 0 1px 2px rgb(100 116 145 / .14), 0 8px 20px -6px rgb(100 116 145 / .24), inset 0 1px 0 rgb(255 255 255 / .8);
+    --skin-shadow-raised: 0 1px 2px rgb(100 116 145 / .2), 0 3px 8px -2px rgb(100 116 145 / .24), inset 0 1px 0 rgb(255 255 255 / .8);
+    --skin-shadow-control: inset 0 1px 3px rgb(100 116 145 / .28);
 }
 
 .dark[data-enc-skin='soft'],
@@ -5598,8 +5688,9 @@ html.dark .fi-ta-filters-dropdown .fi-ta-filters-actions-ctn {
     --skin-control: color-mix(in srgb, var(--primary-500) 4%, #1a202e);
     --skin-line: transparent;
     --skin-nav-text: #cbd5e1;
-    --skin-shadow: 9px 9px 22px rgb(0 0 0 / .34), -7px -7px 18px rgb(255 255 255 / .035);
-    --skin-shadow-control: inset 3px 3px 7px rgb(0 0 0 / .35), inset -3px -3px 7px rgb(255 255 255 / .04);
+    --skin-shadow: 0 1px 2px rgb(0 0 0 / .25), 0 10px 24px -8px rgb(0 0 0 / .45), inset 0 1px 0 rgb(255 255 255 / .05);
+    --skin-shadow-raised: 0 1px 2px rgb(0 0 0 / .3), 0 3px 8px -2px rgb(0 0 0 / .4), inset 0 1px 0 rgb(255 255 255 / .07);
+    --skin-shadow-control: inset 0 1px 3px rgb(0 0 0 / .45);
 }
 
 /* Elegant: kertas gading, menu hitam, sudut tegas, garis tipis tanpa bayangan. */
@@ -5819,11 +5910,7 @@ html[data-enc-skin]:where(:not([data-enc-skin='default'])) .kuk-picks .fi-btn.fi
 html[data-enc-skin='soft'] .fi-btn.fi-btn:not(.fi-color, .kuk-picks *) {
     border-color: transparent;
     background: var(--skin-card);
-    box-shadow: 4px 4px 10px rgb(130 143 170 / .32), -4px -4px 10px rgb(255 255 255 / .9);
-}
-
-html.dark[data-enc-skin='soft'] .fi-btn.fi-btn:not(.fi-color, .kuk-picks *) {
-    box-shadow: 4px 4px 10px rgb(0 0 0 / .32), -3px -3px 8px rgb(255 255 255 / .04);
+    box-shadow: var(--skin-shadow-raised);
 }
 
 html[data-enc-skin='elegant'] .fi-btn.fi-btn:not(.fi-color, .kuk-picks *) {
@@ -5888,11 +5975,6 @@ html[data-enc-skin='glass'] :is(.fi-dropdown-panel, .fi-modal-window, .fi-popove
     backdrop-filter: blur(20px) saturate(150%);
 }
 
-html[data-enc-skin]:where(:not([data-enc-skin='default'])) .enc-preference-dialog {
-    border-color: var(--skin-line);
-    background: var(--skin-card-solid);
-}
-
 /* Menu. */
 html[data-enc-skin]:where(:not([data-enc-skin='default'])) .fi-topbar.fi-topbar {
     background: var(--skin-card-solid) !important;
@@ -5936,11 +6018,7 @@ html[data-enc-skin]:where(:not([data-enc-skin='default'])) .fi-sidebar .fi-sideb
 html[data-enc-skin='soft'] .fi-sidebar-item.fi-active > .fi-sidebar-item-btn {
     border-radius: 999px;
     background: var(--skin-card) !important;
-    box-shadow: 4px 4px 10px rgb(130 143 170 / .3), -4px -4px 10px rgb(255 255 255 / .9);
-}
-
-html.dark[data-enc-skin='soft'] .fi-sidebar-item.fi-active > .fi-sidebar-item-btn {
-    box-shadow: var(--skin-shadow-control);
+    box-shadow: var(--skin-shadow-raised);
 }
 
 html[data-enc-skin='glass'] .fi-sidebar-item.fi-active > .fi-sidebar-item-btn {
@@ -5992,16 +6070,8 @@ html[data-enc-skin='elegant'] .fi-sidebar .fi-sidebar-header {
 }
 
 /* Gambar mini tiap gaya: halaman kecil yang memakai token gayanya sendiri. */
-.enc-style-grid.enc-style-grid .enc-style-card {
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-content: start;
-    gap: .7rem .5rem;
-    padding: .6rem;
-}
-
-.enc-style-card .enc-style-preview {
+.enc-prefs-card .enc-style-preview {
     display: grid;
-    grid-column: 1 / -1;
     grid-template-columns: 26% minmax(0, 1fr);
     width: 100%;
     height: 6.75rem;
@@ -6010,7 +6080,7 @@ html[data-enc-skin='elegant'] .fi-sidebar .fi-sidebar-header {
     background: var(--skin-canvas), var(--skin-canvas-color);
 }
 
-html.dark .enc-style-card .enc-style-preview {
+html.dark .enc-prefs-card .enc-style-preview {
     background: var(--skin-canvas), var(--skin-canvas-color);
 }
 
@@ -6076,18 +6146,4 @@ html.dark .enc-style-card .enc-style-preview {
     height: .6rem;
     border-radius: calc(var(--skin-radius-button) * .5);
     background: var(--primary-500);
-}
-
-@media (max-width: 47.99rem) {
-    .enc-style-grid.enc-style-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-}
-
-.enc-preference-two-col > .enc-preference-section {
-    margin-top: 0;
-}
-
-.enc-preference-two-col + .enc-preference-section {
-    margin-top: 1.35rem;
 }
