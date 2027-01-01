@@ -58,11 +58,10 @@ class AdminPanelProvider extends PanelProvider
             ->navigationGroups([
                 'Ringkasan',
                 'Ujian',
-                'Hasil & Distribusi',
                 'Kuesioner',
-                'Bantuan',
+                'Metabase',
+                'Pengguna & Akses',
                 'Monitoring',
-                'Keamanan',
             ])
             ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\Filament\Widgets')
             ->widgets([])
@@ -80,8 +79,8 @@ class AdminPanelProvider extends PanelProvider
             ->plugins([
                 FilamentShieldPlugin::make()
                     ->navigationLabel('Role & Permission')
-                    ->navigationGroup('Keamanan')
-                    ->navigationSort(2),
+                    ->navigationGroup('Pengguna & Akses')
+                    ->navigationSort(3),
             ])
             ->authMiddleware([
                 AuthenticateAdminPanel::class,

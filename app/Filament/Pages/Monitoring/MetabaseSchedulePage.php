@@ -68,11 +68,11 @@ class MetabaseSchedulePage extends Page implements HasTable
 
     protected static ?string $navigationLabel = 'Jadwal dari Metabase';
 
-    protected static string|\UnitEnum|null $navigationGroup = 'Ujian';
+    protected static string|\UnitEnum|null $navigationGroup = 'Metabase';
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-cloud-arrow-down';
 
-    protected static ?int $navigationSort = 2;
+    protected static ?int $navigationSort = 1;
 
     public function getSubheading(): string
     {

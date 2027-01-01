@@ -29,7 +29,7 @@ class MetabaseTestPage extends Page
 
     protected static ?string $navigationLabel = 'Uji API Metabase';
 
-    protected static string|\UnitEnum|null $navigationGroup = 'Monitoring';
+    protected static string|\UnitEnum|null $navigationGroup = 'Metabase';
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-circle-stack';
 

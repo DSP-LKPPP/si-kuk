@@ -28,7 +28,7 @@ class LoginCodeResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Kode Masuk';
 
-    protected static string|\UnitEnum|null $navigationGroup = 'Keamanan';
+    protected static string|\UnitEnum|null $navigationGroup = 'Pengguna & Akses';
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-key';
 

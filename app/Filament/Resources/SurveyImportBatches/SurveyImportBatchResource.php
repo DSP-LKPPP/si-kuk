@@ -23,11 +23,11 @@ class SurveyImportBatchResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Riwayat Import';
 
-    protected static string|\UnitEnum|null $navigationGroup = 'Hasil & Distribusi';
+    protected static string|\UnitEnum|null $navigationGroup = 'Kuesioner';
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-arrow-up-tray';
 
-    protected static ?int $navigationSort = 3;
+    protected static ?int $navigationSort = 4;
 
     public static function form(Schema $schema): Schema
     {

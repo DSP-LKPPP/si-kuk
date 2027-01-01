@@ -26,11 +26,11 @@ class SurveySubmissionResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Hasil Kuesioner';
 
-    protected static string|\UnitEnum|null $navigationGroup = 'Hasil & Distribusi';
+    protected static string|\UnitEnum|null $navigationGroup = 'Kuesioner';
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-chart-bar-square';
 
-    protected static ?int $navigationSort = 7;
+    protected static ?int $navigationSort = 6;
 
     protected static bool $shouldRegisterNavigation = false;
 

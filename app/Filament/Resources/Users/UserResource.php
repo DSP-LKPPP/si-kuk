@@ -27,7 +27,7 @@ class UserResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Pengguna';
 
-    protected static string|\UnitEnum|null $navigationGroup = 'Keamanan';
+    protected static string|\UnitEnum|null $navigationGroup = 'Pengguna & Akses';
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-users';
 

@@ -24,11 +24,11 @@ class SurveyAccessLinkResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Link Form';
 
-    protected static string|\UnitEnum|null $navigationGroup = 'Hasil & Distribusi';
+    protected static string|\UnitEnum|null $navigationGroup = 'Kuesioner';
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-link';
 
-    protected static ?int $navigationSort = 6;
+    protected static ?int $navigationSort = 3;
 
     public static function form(Schema $schema): Schema
     {

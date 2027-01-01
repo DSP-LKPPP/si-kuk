@@ -24,9 +24,11 @@ class SupportTicketResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Laporan Pengguna';
 
-    protected static string|\UnitEnum|null $navigationGroup = 'Bantuan';
+    protected static string|\UnitEnum|null $navigationGroup = 'Kuesioner';
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-lifebuoy';
+
+    protected static ?int $navigationSort = 5;
 
     public static function getNavigationBadge(): ?string
     {
