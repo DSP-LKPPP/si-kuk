@@ -256,19 +256,19 @@ return [
         'items' => [
             'default' => [
                 'label' => 'Default',
-                'description' => 'Bersih, netral, dan paling aman untuk semua halaman.',
+                'description' => 'Bersih dan netral, dengan garis dan bayangan tipis.',
             ],
             'glass' => [
                 'label' => 'Glassmorphism',
-                'description' => 'Transparan, blur lembut, dan depth yang modern.',
+                'description' => 'Latar berwarna mengikuti aksen, kartu seperti kaca buram.',
             ],
             'soft' => [
                 'label' => 'Soft',
-                'description' => 'Surface lembut dengan kontras rendah yang nyaman.',
+                'description' => 'Tanpa garis, sudut sangat bulat, kartu tampak timbul.',
             ],
             'elegant' => [
                 'label' => 'Elegant',
-                'description' => 'Kontras tegas, minimal, dan terasa premium.',
+                'description' => 'Menu hitam, sudut tegas, garis tipis, tanpa bayangan.',
             ],
         ],
     ],

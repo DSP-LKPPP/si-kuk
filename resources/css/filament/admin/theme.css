@@ -328,49 +328,6 @@ html.dark .fi-ta-table tbody tr {
     border-color: var(--enc-border-dark) !important;
 }
 
-html[data-enc-skin='glass'] .fi-ta-ctn,
-html[data-enc-skin='glass'] .fi-ta-content {
-    background: rgb(255 255 255 / .82) !important;
-    border-color: rgb(255 255 255 / .70) !important;
-    backdrop-filter: blur(18px) saturate(125%);
-    -webkit-backdrop-filter: blur(18px) saturate(125%);
-    box-shadow: 0 18px 46px rgb(15 23 42 / .08), inset 0 1px 0 rgb(255 255 255 / .75) !important;
-}
-
-html.dark[data-enc-skin='glass'] .fi-ta-ctn,
-html.dark[data-enc-skin='glass'] .fi-ta-content {
-    background: rgb(15 23 42 / .78) !important;
-    border-color: rgb(148 163 184 / .16) !important;
-    box-shadow: 0 22px 55px rgb(0 0 0 / .28), inset 0 1px 0 rgb(255 255 255 / .05) !important;
-}
-
-html[data-enc-skin='soft'] .fi-ta-ctn,
-html[data-enc-skin='soft'] .fi-ta-content {
-    background: var(--enc-surface-soft-light) !important;
-    border-color: rgb(15 23 42 / .05) !important;
-    box-shadow: 0 10px 28px rgb(15 23 42 / .055) !important;
-}
-
-html.dark[data-enc-skin='soft'] .fi-ta-ctn,
-html.dark[data-enc-skin='soft'] .fi-ta-content {
-    background: var(--enc-surface-soft-dark) !important;
-    border-color: rgb(255 255 255 / .055) !important;
-    box-shadow: 0 12px 30px rgb(0 0 0 / .18) !important;
-}
-
-html[data-enc-skin='elegant'] .fi-ta-ctn,
-html[data-enc-skin='elegant'] .fi-ta-content {
-    border-color: rgb(15 23 42 / .11) !important;
-    box-shadow: 0 12px 30px rgb(15 23 42 / .07) !important;
-}
-
-html.dark[data-enc-skin='elegant'] .fi-ta-ctn,
-html.dark[data-enc-skin='elegant'] .fi-ta-content {
-    background: #0f172a !important;
-    border-color: rgb(148 163 184 / .15) !important;
-    box-shadow: 0 18px 42px rgb(0 0 0 / .24) !important;
-}
-
 /* =========================================================================
    3. SKIN: NAVIGATION / ACTIVE STATE
    ========================================================================= */
@@ -387,11 +344,6 @@ html.dark[data-enc-skin='elegant'] .fi-ta-content {
 
 html.dark .fi-sidebar-item-active > .fi-sidebar-item-button {
     background: color-mix(in srgb, var(--primary-500) 13%, transparent) !important;
-}
-
-html[data-enc-skin='glass'] .fi-sidebar-item-active > .fi-sidebar-item-button {
-    background: color-mix(in srgb, var(--primary-500) 10%, transparent) !important;
-    backdrop-filter: blur(8px);
 }
 
 /* =========================================================================
@@ -411,18 +363,6 @@ html.dark .fi-topbar > nav {
     background: var(--enc-nav-dark) !important;
     border-bottom-color: var(--enc-border-dark) !important;
     box-shadow: 0 1px 0 rgb(255 255 255 / .025), 0 8px 24px rgb(0 0 0 / .18) !important;
-}
-
-html[data-enc-skin='glass'] .fi-topbar,
-html[data-enc-skin='glass'] .fi-topbar > nav {
-    background: rgb(255 255 255 / .94) !important;
-    backdrop-filter: blur(18px) saturate(130%);
-    -webkit-backdrop-filter: blur(18px) saturate(130%);
-}
-
-html.dark[data-enc-skin='glass'] .fi-topbar,
-html.dark[data-enc-skin='glass'] .fi-topbar > nav {
-    background: rgb(11 16 32 / .94) !important;
 }
 
 /* Search is native Filament's search. Do not inject a second search. */
@@ -916,20 +856,6 @@ html.dark .enc-preference-dialog {
     border-color: var(--enc-border-dark);
 }
 
-html[data-enc-skin='glass'] .enc-preference-dialog {
-    /* Glass remains recognisable, but the dialog is intentionally opaque
-     * enough that the page behind it cannot compete with the settings. */
-    background: rgb(255 255 255 / .97);
-    border-color: color-mix(in srgb, var(--primary-500) 16%, transparent);
-    backdrop-filter: blur(24px) saturate(135%);
-    -webkit-backdrop-filter: blur(24px) saturate(135%);
-}
-
-html.dark[data-enc-skin='glass'] .enc-preference-dialog {
-    background: rgb(15 23 42 / .96);
-    border-color: color-mix(in srgb, var(--primary-500) 22%, transparent);
-}
-
 .enc-preference-header {
     display: flex;
     align-items: center;
@@ -1238,63 +1164,6 @@ html.dark .enc-style-card:hover {
 
 html.dark .enc-style-preview {
     background: #111827;
-}
-
-.enc-style-preview-top {
-    position: absolute;
-    inset: 0 0 auto;
-    height: 9px;
-    background: rgb(148 163 184 / .28);
-}
-
-.enc-style-preview-side {
-    position: absolute;
-    inset: 9px auto 0 0;
-    width: 15px;
-    background: rgb(148 163 184 / .20);
-}
-
-.enc-style-preview-panel {
-    position: absolute;
-    left: 20px;
-    right: 5px;
-    top: 15px;
-    bottom: 5px;
-    border-radius: .35rem;
-    background: white;
-    box-shadow: 0 2px 5px rgb(15 23 42 / .08);
-}
-
-html.dark .enc-style-preview-panel {
-    background: #1a2436;
-    box-shadow: none;
-}
-
-.enc-style-preview-glass .enc-style-preview-panel {
-    background: rgb(255 255 255 / .55);
-    backdrop-filter: blur(3px);
-}
-
-html.dark .enc-style-preview-glass .enc-style-preview-panel {
-    background: rgb(51 65 85 / .55);
-}
-
-.enc-style-preview-soft .enc-style-preview-panel {
-    box-shadow: none;
-    background: #f3f6f7;
-}
-
-html.dark .enc-style-preview-soft .enc-style-preview-panel {
-    background: #182333;
-}
-
-.enc-style-preview-elegant .enc-style-preview-panel {
-    box-shadow: 0 3px 7px rgb(15 23 42 / .14);
-}
-
-html.dark .enc-style-preview-elegant .enc-style-preview-panel {
-    background: #0f172a;
-    box-shadow: 0 3px 7px rgb(0 0 0 / .25);
 }
 
 /* Two-column settings */
@@ -1963,18 +1832,6 @@ body.enc-command-open {
     box-shadow: var(--enc-shadow-lg,0 18px 45px rgb(15 23 42 / .16)) !important;
 }
 
-html[data-enc-skin='glass'] .fi-dropdown-panel,
-html[data-enc-skin='glass'] .fi-modal-window {
-    background: rgb(255 255 255 / .88) !important;
-    backdrop-filter: blur(18px) saturate(125%);
-    -webkit-backdrop-filter: blur(18px) saturate(125%);
-}
-
-html.dark[data-enc-skin='glass'] .fi-dropdown-panel,
-html.dark[data-enc-skin='glass'] .fi-modal-window {
-    background: rgb(15 23 42 / .88) !important;
-}
-
 /* =========================================================================
    14. RESPONSIVE PREFERENCE UI
    ========================================================================= */
@@ -2282,15 +2139,6 @@ html.dark .enc-mode-choice.is-selected {
 }
 
 /* Glass preference dialog stays opaque enough to preserve hierarchy. */
-html[data-enc-skin='glass'] .enc-preference-dialog {
-    background: rgb(255 255 255 / .975) !important;
-    backdrop-filter: blur(20px) saturate(125%);
-    -webkit-backdrop-filter: blur(20px) saturate(125%);
-}
-html.dark[data-enc-skin='glass'] .enc-preference-dialog {
-    background: rgb(15 23 42 / .965) !important;
-}
-
 /* Command palette: denser but calmer result rows. */
 .enc-command-palette {
     position: fixed;
@@ -3511,42 +3359,6 @@ html.dark {
 
 /* Skin-level semantic overrides. Components do not need to know which skin
    is active; they simply consume the same semantic roles. */
-html[data-enc-skin='soft'] {
-    --enc-surface-panel: var(--enc-surface-soft-light);
-    --enc-surface-elevated: #ffffff;
-    --enc-surface-hover: rgb(15 23 42 / .045);
-}
-
-html.dark[data-enc-skin='soft'] {
-    --enc-surface-panel: #151d2d;
-    --enc-surface-elevated: #1a2437;
-    --enc-surface-hover: rgb(255 255 255 / .055);
-}
-
-html[data-enc-skin='elegant'] {
-    --enc-surface-panel: #ffffff;
-    --enc-surface-elevated: #ffffff;
-    --enc-border-default: rgb(15 23 42 / .13);
-}
-
-html.dark[data-enc-skin='elegant'] {
-    --enc-surface-panel: #0f172a;
-    --enc-surface-elevated: #111b2f;
-    --enc-border-default: rgb(148 163 184 / .15);
-}
-
-html[data-enc-skin='glass'] {
-    --enc-surface-panel: rgb(255 255 255 / .88);
-    --enc-surface-elevated: rgb(255 255 255 / .94);
-    --enc-surface-overlay: rgb(255 255 255 / .96);
-}
-
-html.dark[data-enc-skin='glass'] {
-    --enc-surface-panel: rgb(17 24 39 / .90);
-    --enc-surface-elevated: rgb(17 24 39 / .95);
-    --enc-surface-overlay: rgb(11 16 32 / .97);
-}
-
 /* -------------------------------------------------------------------------
    Primitive: Surface
    ------------------------------------------------------------------------- */
@@ -3946,20 +3758,6 @@ html.dark .enc-skeleton::after { background: linear-gradient(90deg, transparent,
 }
 
 /* Do not let the glass skin turn navigation into see-through chrome. */
-html[data-enc-skin='glass'] .fi-sidebar,
-html[data-enc-skin='glass'] .fi-sidebar-header,
-html[data-enc-skin='glass'] .fi-sidebar-footer {
-    background: var(--enc-nav-light) !important;
-    background-color: var(--enc-nav-light) !important;
-}
-
-html.dark[data-enc-skin='glass'] .fi-sidebar,
-html.dark[data-enc-skin='glass'] .fi-sidebar-header,
-html.dark[data-enc-skin='glass'] .fi-sidebar-footer {
-    background: var(--enc-nav-dark) !important;
-    background-color: var(--enc-nav-dark) !important;
-}
-
 /* Motion follows the token system and respects accessibility preferences. */
 @media (prefers-reduced-motion: reduce) {
     .fi-sidebar,
@@ -4155,10 +3953,6 @@ html.dark .enc-choice-copy small { color: var(--enc-text-secondary, rgb(148 163 
 .enc-notification-surface { border-color: var(--enc-border-default, rgb(15 23 42 / .10)); border-radius: var(--enc-radius-lg, 1rem); box-shadow: var(--enc-shadow-lg, 0 12px 24px -4px rgb(0 0 0 / .10)); }
 html.dark .enc-user-menu-surface,
 html.dark .enc-notification-surface { border-color: var(--enc-border-default, rgb(255 255 255 / .10)); }
-html[data-enc-skin='glass'] .enc-user-menu-surface,
-html[data-enc-skin='glass'] .enc-notification-surface { background: rgb(255 255 255 / .88); backdrop-filter: blur(18px) saturate(140%); -webkit-backdrop-filter: blur(18px) saturate(140%); }
-html.dark[data-enc-skin='glass'] .enc-user-menu-surface,
-html.dark[data-enc-skin='glass'] .enc-notification-surface { background: rgb(15 23 42 / .94); }
 .enc-command-item-favorite { flex: 0 0 2rem; min-width: 2rem; min-height: 2rem; display: grid; place-items: center; border-radius: var(--enc-radius-sm, .375rem); color: var(--enc-text-muted, rgb(100 116 139)); }
 .enc-command-item-favorite:hover, .enc-command-item-favorite:focus-visible { color: var(--primary-600); background: color-mix(in srgb, var(--primary-500) 8%, transparent); }
 .enc-command-item-favorite.is-active { color: var(--primary-600); background: color-mix(in srgb, var(--primary-500) 10%, transparent); }
@@ -4857,22 +4651,6 @@ html.dark .fi-input-wrp {
 }
 
 /* Glass: enough opacity to preserve hierarchy in both themes. */
-html[data-enc-skin='glass'] .fi-section,
-html[data-enc-skin='glass'] .fi-ta-ctn,
-html[data-enc-skin='glass'] .fi-dropdown-panel,
-html[data-enc-skin='glass'] .fi-popover {
-    background: rgb(255 255 255 / .91) !important;
-    backdrop-filter: blur(18px) saturate(125%);
-    -webkit-backdrop-filter: blur(18px) saturate(125%);
-}
-
-html.dark[data-enc-skin='glass'] .fi-section,
-html.dark[data-enc-skin='glass'] .fi-ta-ctn,
-html.dark[data-enc-skin='glass'] .fi-dropdown-panel,
-html.dark[data-enc-skin='glass'] .fi-popover {
-    background: rgb(15 23 42 / .93) !important;
-}
-
 /* Accent selection always reads as selection, never as an extra decoration. */
 .enc-mode-choice.is-selected,
 .enc-style-card.is-selected,
@@ -5643,4 +5421,598 @@ html.dark .fi-ta-filters-dropdown .fi-ta-filters-actions-ctn {
 
 .dark .kuk-impact a {
     color: var(--primary-400);
+}
+
+/* =========================================================================
+   GAYA TAMPILAN (Preferensi Tampilan > Style)
+
+   Satu-satunya tempat yang mengatur perbedaan antargaya. Tiap gaya hanya
+   mengisi token --skin-*; aturan di bawahnya memakai token itu untuk semua
+   kartu, input, tombol, dan menu. Token juga dipakai gambar mini di
+   Preferensi Tampilan, jadi contohnya selalu sama dengan hasilnya.
+   ========================================================================= */
+[data-enc-skin] {
+    --skin-canvas-color: #f5f7fa;
+    --skin-canvas: none;
+    --skin-card: #fff;
+    --skin-card-solid: #fff;
+    --skin-overlay: #fff;
+    --skin-control: #fff;
+    --skin-nav: transparent;
+    --skin-nav-text: #475569;
+    --skin-line: rgb(15 23 42 / .09);
+    --skin-accent-line: var(--skin-line);
+    --skin-radius: 1rem;
+    --skin-radius-sm: .75rem;
+    --skin-radius-button: .625rem;
+    --skin-shadow: 0 1px 3px rgb(15 23 42 / .08);
+    --skin-shadow-control: none;
+}
+
+.dark[data-enc-skin],
+.dark [data-enc-skin] {
+    --skin-canvas-color: #0b1020;
+    --skin-card: #111827;
+    --skin-card-solid: #111827;
+    --skin-overlay: #111827;
+    --skin-control: #151d2d;
+    --skin-nav-text: #cbd5e1;
+    --skin-line: rgb(255 255 255 / .09);
+    --skin-shadow: none;
+}
+
+/* Glassmorphism: latar berwarna mengikuti aksen, kartu seperti kaca buram. */
+[data-enc-skin='glass'] {
+    --skin-canvas-color: #e8ebfa;
+    --skin-canvas:
+        radial-gradient(60% 55% at 8% 0%, color-mix(in srgb, var(--primary-400) 55%, transparent), transparent 70%),
+        radial-gradient(50% 55% at 100% 12%, rgb(56 189 248 / .42), transparent 70%),
+        radial-gradient(60% 60% at 82% 100%, rgb(244 114 182 / .36), transparent 70%),
+        radial-gradient(55% 55% at 12% 100%, rgb(45 212 191 / .32), transparent 70%);
+    --skin-card: rgb(255 255 255 / .58);
+    --skin-card-solid: #f1f3fd;
+    --skin-overlay: rgb(255 255 255 / .86);
+    --skin-control: rgb(255 255 255 / .62);
+    --skin-nav: rgb(255 255 255 / .4);
+    --skin-nav-text: #334155;
+    --skin-line: rgb(255 255 255 / .85);
+    --skin-radius: 1.25rem;
+    --skin-radius-sm: .875rem;
+    --skin-radius-button: .75rem;
+    --skin-shadow: 0 10px 34px rgb(49 46 129 / .13), inset 0 1px 0 #fff;
+}
+
+.dark[data-enc-skin='glass'],
+.dark [data-enc-skin='glass'] {
+    --skin-canvas-color: #090c1c;
+    --skin-canvas:
+        radial-gradient(60% 55% at 8% 0%, color-mix(in srgb, var(--primary-500) 50%, transparent), transparent 70%),
+        radial-gradient(50% 55% at 100% 12%, rgb(14 165 233 / .32), transparent 70%),
+        radial-gradient(60% 60% at 82% 100%, rgb(192 38 211 / .28), transparent 70%),
+        radial-gradient(55% 55% at 12% 100%, rgb(13 148 136 / .28), transparent 70%);
+    --skin-card: rgb(148 163 214 / .11);
+    --skin-card-solid: #171c38;
+    --skin-overlay: rgb(20 25 51 / .9);
+    --skin-control: rgb(255 255 255 / .07);
+    --skin-nav: rgb(9 12 28 / .42);
+    --skin-nav-text: #dbe2f0;
+    --skin-line: rgb(255 255 255 / .17);
+    --skin-shadow: 0 14px 40px rgb(0 0 0 / .35), inset 0 1px 0 rgb(255 255 255 / .1);
+}
+
+/* Soft: tanpa garis, kartu timbul dari latar yang senada, input tenggelam. */
+[data-enc-skin='soft'] {
+    --skin-canvas-color: color-mix(in srgb, var(--primary-500) 5%, #e9edf4);
+    --skin-card: color-mix(in srgb, var(--primary-500) 2%, #f1f4f9);
+    --skin-card-solid: var(--skin-card);
+    --skin-overlay: var(--skin-card);
+    --skin-control: color-mix(in srgb, var(--primary-500) 3%, #e8ecf3);
+    --skin-nav-text: #475569;
+    --skin-line: transparent;
+    --skin-radius: 1.75rem;
+    --skin-radius-sm: 1.125rem;
+    --skin-radius-button: 999px;
+    --skin-shadow: 9px 9px 22px rgb(130 143 170 / .32), -9px -9px 22px rgb(255 255 255 / .9);
+    --skin-shadow-control: inset 3px 3px 7px rgb(130 143 170 / .3), inset -3px -3px 7px rgb(255 255 255 / .9);
+}
+
+.dark[data-enc-skin='soft'],
+.dark [data-enc-skin='soft'] {
+    --skin-canvas-color: color-mix(in srgb, var(--primary-500) 5%, #1c2332);
+    --skin-card: color-mix(in srgb, var(--primary-500) 5%, #232b3c);
+    --skin-control: color-mix(in srgb, var(--primary-500) 4%, #1a202e);
+    --skin-line: transparent;
+    --skin-nav-text: #cbd5e1;
+    --skin-shadow: 9px 9px 22px rgb(0 0 0 / .34), -7px -7px 18px rgb(255 255 255 / .035);
+    --skin-shadow-control: inset 3px 3px 7px rgb(0 0 0 / .35), inset -3px -3px 7px rgb(255 255 255 / .04);
+}
+
+/* Elegant: kertas gading, menu hitam, sudut tegas, garis tipis tanpa bayangan. */
+[data-enc-skin='elegant'] {
+    --skin-canvas-color: #f6f3ec;
+    --skin-card: #fffefb;
+    --skin-card-solid: #fffefb;
+    --skin-overlay: #fffefb;
+    --skin-control: #fff;
+    --skin-nav: #171512;
+    --skin-nav-text: #d6d0c4;
+    --skin-line: #d3ccbd;
+    --skin-accent-line: #1c1917;
+    --skin-radius: .1875rem;
+    --skin-radius-sm: .125rem;
+    --skin-radius-button: .125rem;
+    --skin-shadow: none;
+}
+
+.dark[data-enc-skin='elegant'],
+.dark [data-enc-skin='elegant'] {
+    --skin-canvas-color: #100f0d;
+    --skin-card: #191715;
+    --skin-card-solid: #191715;
+    --skin-overlay: #1f1d1a;
+    --skin-control: #100f0d;
+    --skin-nav: #000;
+    --skin-nav-text: #d6d0c4;
+    --skin-line: #3b3731;
+    --skin-accent-line: #e7e0d2;
+    --skin-shadow: none;
+}
+
+/* Token gaya mengisi token EncStudio yang sudah dipakai komponen lain. */
+html[data-enc-skin]:where(:not([data-enc-skin='default'])) {
+    --enc-canvas-light: var(--skin-canvas-color);
+    --enc-canvas-dark: var(--skin-canvas-color);
+    --enc-surface-light: var(--skin-card-solid);
+    --enc-surface-dark: var(--skin-card-solid);
+    --enc-surface-soft-light: var(--skin-control);
+    --enc-surface-soft-dark: var(--skin-control);
+    --enc-border-light: var(--skin-line);
+    --enc-border-dark: var(--skin-line);
+    --enc-radius-sm: calc(var(--skin-radius-sm) * .6);
+    --enc-radius-md: var(--skin-radius-sm);
+    --enc-radius-lg: var(--skin-radius);
+    --enc-radius-xl: var(--skin-radius);
+    background-color: var(--skin-canvas-color);
+}
+
+/* Soft tidak memakai garis kartu, tetapi baris tabel tetap perlu pemisah. */
+html[data-enc-skin='soft'] {
+    --enc-border-light: rgb(15 23 42 / .08);
+    --enc-border-dark: rgb(255 255 255 / .07);
+}
+
+html[data-enc-skin='glass'] {
+    --enc-border-light: rgb(30 41 89 / .13);
+    --enc-border-dark: rgb(255 255 255 / .13);
+}
+
+/* Abu-abu sedikit lebih gelap agar teks kecil tetap terbaca di latar berwarna. */
+html:not(.dark)[data-enc-skin]:where(:not([data-enc-skin='default'])) {
+    --gray-500: var(--gray-600);
+}
+
+html[data-enc-skin='glass'] .fi-body.fi-body {
+    background: transparent !important;
+}
+
+html[data-enc-skin='glass'] .fi-body::before {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background: var(--skin-canvas);
+    content: "";
+    pointer-events: none;
+}
+
+/* Kartu. */
+html[data-enc-skin]:where(:not([data-enc-skin='default'])) :is(
+    .fi-section:where(:not(.fi-section-not-contained, .fi-aside)),
+    .fi-ta-ctn,
+    .fi-wi-stats-overview-stat,
+    .fi-tabs:where(:not(.fi-contained)),
+    .enc-surface-panel,
+    .kv-card,
+    .kb-card,
+    .kb-section,
+    .report-download-card,
+    .report-panel,
+    .report-filters,
+    .report-kpi,
+    .report-empty,
+    .section-accordion,
+    .import-chart-panel
+),
+html[data-enc-skin]:where(:not([data-enc-skin='default'])) .fi-ta-content-grid .fi-ta-record,
+html[data-enc-skin]:where(:not([data-enc-skin='default'])) .fi-main :where(.rounded-xl, .rounded-2xl).bg-white {
+    border: 1px solid var(--skin-line) !important;
+    border-radius: var(--skin-radius) !important;
+    background: var(--skin-card) !important;
+    box-shadow: var(--skin-shadow) !important;
+    backdrop-filter: none;
+}
+
+html[data-enc-skin]:where(:not([data-enc-skin='default'])) .report-hero.report-hero,
+html[data-enc-skin]:where(:not([data-enc-skin='default'])) .fi-main .rounded-2xl {
+    border-radius: var(--skin-radius);
+}
+
+html[data-enc-skin]:where(:not([data-enc-skin='default'])) .fi-main .rounded-xl {
+    border-radius: var(--skin-radius-sm);
+}
+
+html[data-enc-skin]:where(:not([data-enc-skin='default'])) .fi-ta-table > thead > tr {
+    background: color-mix(in srgb, var(--skin-control) 60%, transparent);
+}
+
+/* Kartu di dalam kartu tidak ikut timbul. */
+html[data-enc-skin]:where(:not([data-enc-skin='default'])) :is(.fi-section, .fi-ta-ctn, .kb-card, .kv-card, .report-panel, .rounded-2xl.bg-white) :is(.fi-section, .fi-ta-ctn, .kb-card, .bg-white) {
+    box-shadow: none !important;
+}
+
+html[data-enc-skin]:where(:not([data-enc-skin='default'])) .fi-ta-content:where(:not(.fi-ta-content-grid)) {
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+}
+
+html[data-enc-skin='elegant'] :is(.fi-section:where(:not(.fi-section-not-contained, .fi-aside)), .fi-ta-ctn, .fi-wi-stats-overview-stat, .kv-card, .kb-card, .report-panel, .report-kpi),
+html[data-enc-skin='elegant'] .fi-ta-content-grid .fi-ta-record,
+html[data-enc-skin='elegant'] .fi-main .rounded-2xl.bg-white {
+    border-top: 2px solid var(--skin-accent-line) !important;
+}
+
+/* Kolom tombol yang menempel harus tidak tembus pandang. */
+html[data-enc-skin]:where(:not([data-enc-skin='default'])) .fi-ta-table tbody td.fi-ta-cell:has(> .fi-ta-actions) {
+    background-color: var(--skin-card-solid);
+}
+
+/* Halaman dengan warna sendiri. */
+html[data-enc-skin]:where(:not([data-enc-skin='default'])) .kuk-builder.kuk-builder {
+    --kb-card: var(--skin-card);
+    --kb-line: var(--enc-border-light);
+}
+
+html[data-enc-skin]:where(:not([data-enc-skin='default'])) .kb-sticky.kb-sticky {
+    --kb-card: var(--skin-card-solid);
+    --kb-line: var(--enc-border-light);
+}
+
+html[data-enc-skin]:where(:not([data-enc-skin='default'])) .kv.kv {
+    --c: var(--skin-card-solid);
+    --l: var(--enc-border-light);
+}
+
+html[data-enc-skin]:where(:not([data-enc-skin='default'])) .kuk-report.kuk-report {
+    --kr-line: var(--enc-border-light);
+    --kr-bg: var(--skin-control);
+}
+
+html.dark[data-enc-skin]:where(:not([data-enc-skin='default'])) :is(.kuk-builder.kuk-builder, .kb-sticky.kb-sticky, .kuk-report.kuk-report) {
+    --kb-line: var(--enc-border-dark);
+    --kr-line: var(--enc-border-dark);
+}
+
+html.dark[data-enc-skin]:where(:not([data-enc-skin='default'])) .kv.kv {
+    --l: var(--enc-border-dark);
+}
+
+html[data-enc-skin]:where(:not([data-enc-skin='default'])) .filter-fields.filter-fields :is(select, .filter-dropdown-trigger, input[type='date'], input[type='number']) {
+    border-color: var(--kr-line);
+    border-radius: min(var(--skin-radius-sm), .75rem);
+    background-color: var(--skin-card-solid);
+}
+
+html[data-enc-skin]:where(:not([data-enc-skin='default'])) .filter-fields.filter-fields label > span:first-child {
+    background: transparent !important;
+}
+
+html[data-enc-skin]:where(:not([data-enc-skin='default'])) .report-period-pill.report-period-pill input:not(:checked) + span,
+html[data-enc-skin]:where(:not([data-enc-skin='default'])) .report-year-field.report-year-field input {
+    border-color: var(--kr-line);
+    background: var(--skin-control);
+}
+
+/* Input dan tombol. */
+html[data-enc-skin]:where(:not([data-enc-skin='default'])) .fi-input-wrp.fi-input-wrp {
+    border-radius: var(--skin-radius-button) !important;
+    background: var(--skin-control) !important;
+}
+
+html[data-enc-skin]:where(:not([data-enc-skin='default'])) .fi-input-wrp :is(.fi-input, .fi-select-input, .fi-textarea) {
+    background: transparent !important;
+}
+
+html[data-enc-skin]:where(:not([data-enc-skin='default'])) .fi-input-wrp:has(textarea) {
+    border-radius: var(--skin-radius-sm) !important;
+}
+
+html[data-enc-skin='soft'] .fi-input-wrp:not(:focus-within, .fi-invalid) {
+    border-color: transparent !important;
+    box-shadow: var(--skin-shadow-control) !important;
+    --tw-ring-color: transparent;
+}
+
+html[data-enc-skin]:where(:not([data-enc-skin='default'])) .fi-btn.fi-btn {
+    border-radius: var(--skin-radius-button) !important;
+}
+
+html[data-enc-skin]:where(:not([data-enc-skin='default'])) .kuk-picks .fi-btn.fi-btn {
+    border-radius: var(--skin-radius-sm) !important;
+}
+
+html[data-enc-skin='soft'] .fi-btn.fi-btn:not(.fi-color, .kuk-picks *) {
+    border-color: transparent;
+    background: var(--skin-card);
+    box-shadow: 4px 4px 10px rgb(130 143 170 / .32), -4px -4px 10px rgb(255 255 255 / .9);
+}
+
+html.dark[data-enc-skin='soft'] .fi-btn.fi-btn:not(.fi-color, .kuk-picks *) {
+    box-shadow: 4px 4px 10px rgb(0 0 0 / .32), -3px -3px 8px rgb(255 255 255 / .04);
+}
+
+html[data-enc-skin='elegant'] .fi-btn.fi-btn:not(.fi-color, .kuk-picks *) {
+    background: transparent;
+    box-shadow: inset 0 0 0 1px var(--skin-accent-line);
+}
+
+html[data-enc-skin='elegant'] .fi-badge {
+    border-radius: .125rem;
+}
+
+/* Elegant menonjolkan hierarki lewat tipografi. */
+html[data-enc-skin='elegant'] .fi-header-heading.fi-header-heading {
+    font-size: 1.75rem !important;
+    font-weight: 700 !important;
+    letter-spacing: -.03em;
+}
+
+html[data-enc-skin='elegant'] .fi-ta-header-cell {
+    font-size: .6875rem;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+}
+
+/* Bilah Simpan yang menempel di bawah, tabel isian, dan tab aktif. */
+html[data-enc-skin]:where(:not([data-enc-skin='default'])) .fi-sc-actions.fi-sticky .fi-ac {
+    border: 1px solid var(--enc-border-light);
+    border-radius: min(var(--skin-radius), 1.25rem);
+    background: var(--skin-card-solid);
+}
+
+html[data-enc-skin]:where(:not([data-enc-skin='default'])) :is(.fi-fo-table-repeater > table, .fi-fo-repeater-item) {
+    border-radius: var(--skin-radius-sm);
+    background: color-mix(in srgb, var(--skin-control) 55%, transparent);
+}
+
+html[data-enc-skin]:where(:not([data-enc-skin='default'])) .fi-fo-table-repeater > table > thead > tr > th {
+    background: transparent;
+}
+
+html[data-enc-skin]:where(:not([data-enc-skin='default'])) .fi-tabs-item.fi-active {
+    border-radius: var(--skin-radius-button);
+    background: color-mix(in srgb, var(--primary-500) 13%, transparent);
+}
+
+html[data-enc-skin]:where(:not([data-enc-skin='default'])) .kuk-impact {
+    border-radius: var(--skin-radius-sm);
+}
+
+html[data-enc-skin='glass'] .fi-btn.fi-btn:not(.fi-color, .kuk-picks *) {
+    background: var(--skin-control);
+}
+
+/* Panel yang melayang. */
+html[data-enc-skin]:where(:not([data-enc-skin='default'])) :is(.fi-dropdown-panel, .fi-modal-window, .fi-popover) {
+    border: 1px solid var(--skin-line) !important;
+    border-radius: min(var(--skin-radius), 1.25rem) !important;
+    background: var(--skin-overlay) !important;
+}
+
+html[data-enc-skin='glass'] :is(.fi-dropdown-panel, .fi-modal-window, .fi-popover, .fi-topbar) {
+    backdrop-filter: blur(20px) saturate(150%);
+}
+
+html[data-enc-skin]:where(:not([data-enc-skin='default'])) .enc-preference-dialog {
+    border-color: var(--skin-line);
+    background: var(--skin-card-solid);
+}
+
+/* Menu. */
+html[data-enc-skin]:where(:not([data-enc-skin='default'])) .fi-topbar.fi-topbar {
+    background: var(--skin-card-solid) !important;
+    border-bottom-color: var(--skin-line) !important;
+}
+
+html[data-enc-skin='glass'] .fi-topbar.fi-topbar {
+    background: var(--skin-overlay) !important;
+}
+
+html[data-enc-skin]:where(:not([data-enc-skin='default'])) .fi-topbar.fi-topbar > nav {
+    background: transparent !important;
+}
+
+@media (min-width: 64rem) {
+    html[data-enc-skin]:where(:not([data-enc-skin='default'])) .fi-sidebar.fi-sidebar {
+        background: var(--skin-nav) !important;
+    }
+
+    html[data-enc-skin='glass'] .fi-sidebar.fi-sidebar {
+        border-inline-end: 1px solid var(--skin-line) !important;
+    }
+}
+
+@media (max-width: 63.99rem) {
+    html[data-enc-skin]:where(:not([data-enc-skin='default'])) .fi-sidebar.fi-sidebar {
+        background: var(--skin-card-solid) !important;
+    }
+
+    html[data-enc-skin='elegant'] .fi-sidebar.fi-sidebar {
+        background: var(--skin-nav) !important;
+    }
+}
+
+html[data-enc-skin]:where(:not([data-enc-skin='default'])) .fi-sidebar :is(.fi-sidebar-header, .fi-sidebar-footer),
+html[data-enc-skin]:where(:not([data-enc-skin='default'])) .fi-sidebar .fi-sidebar-header-ctn {
+    background: transparent !important;
+    box-shadow: none !important;
+}
+
+html[data-enc-skin='soft'] .fi-sidebar-item.fi-active > .fi-sidebar-item-btn {
+    border-radius: 999px;
+    background: var(--skin-card) !important;
+    box-shadow: 4px 4px 10px rgb(130 143 170 / .3), -4px -4px 10px rgb(255 255 255 / .9);
+}
+
+html.dark[data-enc-skin='soft'] .fi-sidebar-item.fi-active > .fi-sidebar-item-btn {
+    box-shadow: var(--skin-shadow-control);
+}
+
+html[data-enc-skin='glass'] .fi-sidebar-item.fi-active > .fi-sidebar-item-btn {
+    background: var(--skin-card) !important;
+    box-shadow: inset 0 0 0 1px var(--skin-line);
+}
+
+html[data-enc-skin='elegant'] .fi-sidebar :is(.fi-sidebar-item-label, .fi-sidebar-item-icon, .fi-sidebar-group-label, .fi-logo, .fi-user-menu-trigger, .fi-user-menu-trigger-text, .fi-sidebar-header .fi-icon-btn, .fi-sidebar-group-collapse-btn, .fi-user-menu-trigger > .fi-icon) {
+    color: var(--skin-nav-text) !important;
+}
+
+html[data-enc-skin='elegant'] .fi-sidebar .fi-sidebar-group-label {
+    color: #a39c8e !important;
+    font-size: .6875rem;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+}
+
+html[data-enc-skin='elegant'] .fi-sidebar .fi-sidebar-item-btn:hover,
+html[data-enc-skin='elegant'] .fi-sidebar .fi-user-menu-trigger:hover {
+    background: rgb(255 255 255 / .07) !important;
+}
+
+html[data-enc-skin='elegant'] .fi-sidebar .fi-sidebar-item.fi-active > .fi-sidebar-item-btn {
+    border-radius: 0;
+    background: rgb(255 255 255 / .1) !important;
+    box-shadow: inset 3px 0 0 var(--primary-400);
+}
+
+html[data-enc-skin='elegant'] .fi-sidebar .fi-sidebar-item.fi-active > .fi-sidebar-item-btn :is(.fi-sidebar-item-label, .fi-sidebar-item-icon),
+html[data-enc-skin='elegant'] .fi-sidebar .fi-logo {
+    color: #fff !important;
+}
+
+html[data-enc-skin='elegant'] .fi-sidebar .fi-global-search-field .fi-input-wrp.fi-input-wrp {
+    border-color: rgb(255 255 255 / .2) !important;
+    background: rgb(255 255 255 / .08) !important;
+    box-shadow: none !important;
+}
+
+html[data-enc-skin='elegant'] .fi-sidebar .fi-global-search-field :is(.fi-input, .fi-icon) {
+    color: var(--skin-nav-text) !important;
+}
+
+html[data-enc-skin='elegant'] .fi-sidebar .fi-sidebar-footer,
+html[data-enc-skin='elegant'] .fi-sidebar .fi-sidebar-header-ctn,
+html[data-enc-skin='elegant'] .fi-sidebar .fi-sidebar-header {
+    border-color: rgb(255 255 255 / .12) !important;
+}
+
+/* Gambar mini tiap gaya: halaman kecil yang memakai token gayanya sendiri. */
+.enc-style-grid.enc-style-grid .enc-style-card {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-content: start;
+    gap: .7rem .5rem;
+    padding: .6rem;
+}
+
+.enc-style-card .enc-style-preview {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: 26% minmax(0, 1fr);
+    width: 100%;
+    height: 6.75rem;
+    border-color: color-mix(in srgb, var(--gray-500) 28%, transparent);
+    border-radius: .6rem;
+    background: var(--skin-canvas), var(--skin-canvas-color);
+}
+
+html.dark .enc-style-card .enc-style-preview {
+    background: var(--skin-canvas), var(--skin-canvas-color);
+}
+
+.enc-style-mini-nav {
+    display: grid;
+    align-content: start;
+    gap: .4rem;
+    padding: .65rem .4rem;
+    background: var(--skin-nav);
+}
+
+.enc-style-mini-nav i,
+.enc-style-mini-card i {
+    display: block;
+    height: .25rem;
+    border-radius: 9px;
+    background: var(--skin-nav-text);
+    opacity: .45;
+}
+
+.enc-style-mini-nav i:first-child {
+    background: var(--primary-500);
+    opacity: 1;
+}
+
+.enc-style-mini-main {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: .5rem;
+    padding: .6rem;
+}
+
+.enc-style-mini-field {
+    height: .8rem;
+    border: 1px solid var(--skin-line);
+    border-radius: calc(var(--skin-radius-button) * .5);
+    background: var(--skin-control);
+    box-shadow: var(--skin-shadow-control);
+}
+
+.enc-style-mini-card {
+    display: grid;
+    align-content: center;
+    gap: .35rem;
+    padding: .55rem;
+    border: 1px solid var(--skin-line);
+    border-top-color: var(--skin-accent-line);
+    border-radius: calc(var(--skin-radius) * .5);
+    background: var(--skin-card);
+    box-shadow: var(--skin-shadow);
+}
+
+.enc-style-mini-card i {
+    background: color-mix(in srgb, var(--gray-500) 80%, transparent);
+}
+
+.enc-style-mini-card i:nth-child(2) {
+    width: 70%;
+}
+
+.enc-style-mini-card b {
+    width: 1.9rem;
+    height: .6rem;
+    border-radius: calc(var(--skin-radius-button) * .5);
+    background: var(--primary-500);
+}
+
+@media (max-width: 47.99rem) {
+    .enc-style-grid.enc-style-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+.enc-preference-two-col > .enc-preference-section {
+    margin-top: 0;
+}
+
+.enc-preference-two-col + .enc-preference-section {
+    margin-top: 1.35rem;
 }

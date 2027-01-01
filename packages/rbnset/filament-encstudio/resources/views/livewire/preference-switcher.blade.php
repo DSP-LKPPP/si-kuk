@@ -23,11 +23,11 @@
                         <p class="enc-appearance-note">{{ __('Appearance tetap memiliki satu sumber kebenaran: Theme switcher native Filament.') }}</p>
                     </x-enc::preference.section>
 
-                    <x-enc::preference.section title="Style" description="Gaya mengatur surface, border, shadow, dan depth — bukan warna aksen.">
+                    <x-enc::preference.section title="Style" description="Mengubah latar, kartu, sudut, bayangan, dan menu di semua halaman. Warna aksen diatur terpisah.">
                         <div class="enc-style-grid">
                             @foreach ($skinOptions as $value => $style)
                                 <button type="button" wire:click="selectSkin('{{ $value }}')" class="enc-style-card {{ $skin === $value ? 'is-selected' : '' }}" aria-pressed="{{ $skin === $value ? 'true' : 'false' }}">
-                                    <span class="enc-style-preview enc-style-preview-{{ $value }}" aria-hidden="true"><span class="enc-style-preview-top"></span><span class="enc-style-preview-side"></span><span class="enc-style-preview-panel"></span></span>
+                                    <span class="enc-style-preview" data-enc-skin="{{ $value }}" aria-hidden="true"><span class="enc-style-mini-nav"><i></i><i></i><i></i><i></i></span><span class="enc-style-mini-main"><span class="enc-style-mini-field"></span><span class="enc-style-mini-card"><i></i><i></i><b></b></span></span></span>
                                     <span class="enc-style-copy"><strong>{{ $style['label'] }}</strong><small>{{ $style['description'] }}</small></span>
                                     @if ($skin === $value)<span class="enc-choice-indicator"><x-filament::icon icon="heroicon-m-check" class="h-4 w-4" /></span>@endif
                                 </button>
