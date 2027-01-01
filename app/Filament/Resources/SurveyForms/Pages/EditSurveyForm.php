@@ -94,7 +94,7 @@ class EditSurveyForm extends Page
                                 ? 'Contoh: Publikasi perdana standar kuesioner evaluasi pelaksanaan ujian.'
                                 : 'Jelaskan alasan perubahan pada versi ini (contoh: Menambahkan pertanyaan evaluasi kendala teknis dan menghapus pertanyaan duplikat)...')
                             ->helperText('Catatan ini akan tersimpan permanen di Riwayat Versi sebagai bahan monitoring.')
-                            ->default($isFirstVersion ? 'Publikasi perdana template form kuesioner.' : '')
+                            ->default($isFirstVersion ? 'Publikasi perdana template kuesioner.' : '')
                             ->required()
                             ->minLength(5)
                             ->maxLength(1000)

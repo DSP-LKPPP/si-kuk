@@ -21,7 +21,7 @@ class ViewSurveyForm extends Page
 
     protected string $view = 'filament.resources.survey-forms.pages.view-survey-form';
 
-    protected static ?string $title = 'Lihat Template Form';
+    protected static ?string $title = 'Lihat Template Kuesioner';
 
     public SurveyForm|int|string $record;
 

@@ -31,7 +31,7 @@ class ListSurveyForms extends ListRecords
             return null;
         }
 
-        $heading = 'Template Form';
+        $heading = 'Template Kuesioner';
 
         if ($this->hasActiveTableFilters()) {
             $heading .= ' · Hasil Filter';
@@ -109,7 +109,7 @@ class ListSurveyForms extends ListRecords
                 ->label('Panduan')
                 ->icon('heroicon-o-question-mark-circle')
                 ->color('gray')
-                ->modalHeading('Panduan Template Form')
+                ->modalHeading('Panduan Template Kuesioner')
                 ->modalContent(view('filament.resources.survey-forms.modals.guide'))
                 ->modalWidth(Width::Large)
                 ->modalSubmitAction(false)

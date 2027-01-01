@@ -16,7 +16,7 @@ use OpenSpout\Writer\XLSX\Writer;
 /**
  * Menulis template impor pertanyaan (.xlsx) kuesioner Non Level 1: sheet pertama berisi judul kolom
  * seperti ekspor respons Google Form, sheet "Struktur Form" menjelaskan jenis, pilihan, bagian, dan
- * kluster tiap kolom sehingga dapat langsung dipakai di menu Import Template Form.
+ * kluster tiap kolom sehingga dapat langsung dipakai di menu Import Template Kuesioner.
  */
 final class NonLevelOneTemplateWriter
 {

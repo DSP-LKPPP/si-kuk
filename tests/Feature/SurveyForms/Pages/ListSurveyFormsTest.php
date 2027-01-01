@@ -14,7 +14,7 @@ use Spatie\Permission\Models\Permission;
 
 uses(RefreshDatabase::class);
 
-test('template form filters keep the list concise and show the active context', function (): void {
+test('template kuesioner filters keep the list concise and show the active context', function (): void {
     $this->travelTo('2026-06-10 12:00:00');
 
     $admin = User::query()->create([
@@ -60,7 +60,7 @@ test('template form filters keep the list concise and show the active context', 
         ])
         ->assertCanSeeTableRecords([$matchingForm])
         ->assertCanNotSeeTableRecords([$beforeDateRange, $inactiveForm, $differentAudience, $afterDateRange])
-        ->assertSeeText('Template Form · Hasil Filter')
+        ->assertSeeText('Template Kuesioner · Hasil Filter')
         ->assertSeeText('Pengisi: Peserta')
         ->assertSeeText('Akses: Aktif')
         ->assertSeeText('Tanggal dibuat: 05 Jun 2026 – 10 Jun 2026');

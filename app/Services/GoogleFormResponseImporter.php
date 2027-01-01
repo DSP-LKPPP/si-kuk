@@ -433,7 +433,7 @@ class GoogleFormResponseImporter
         $source = SurveyFormImportService::readData($path, 'local');
         $versionId = BackupGoogleForm::versionIdFrom($source['headers']);
         if ($versionId === null) {
-            throw new RuntimeException('File ini bukan dari Google Form cadangan. Buat Google Form-nya dari menu Template Form, atau pakai "Import data lama" untuk file lain.');
+            throw new RuntimeException('File ini bukan dari Google Form cadangan. Buat Google Form-nya dari menu Template Kuesioner, atau pakai "Import data lama" untuk file lain.');
         }
 
         $version = SurveyFormVersion::query()->with(['form', 'sections.questions.options'])->find($versionId);

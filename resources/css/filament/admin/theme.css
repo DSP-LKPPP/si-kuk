@@ -5304,46 +5304,46 @@ html.dark .fi-ta-filters-dropdown .fi-ta-filters-actions-ctn {
 }
 
 /* =========================================================================
-   Template Form: kartu per kuesioner, dikelompokkan per level.
+   Template Kuesioner dan Kluster Pertanyaan: kartu per kuesioner, dikelompokkan per level.
    ========================================================================= */
-.fi-resource-list-records-page.fi-resource-survey-forms .fi-ta-ctn.fi-ta-ctn,
-.fi-resource-list-records-page.fi-resource-survey-forms .fi-ta-main,
-.fi-resource-list-records-page.fi-resource-survey-forms .fi-ta-content,
-.fi-resource-list-records-page.fi-resource-survey-forms .fi-ta-content-ctn,
-.fi-resource-list-records-page.fi-resource-survey-forms .fi-ta-header-toolbar {
+.fi-resource-list-records-page:is(.fi-resource-survey-forms, .fi-resource-survey-cluster-schemes) .fi-ta-ctn.fi-ta-ctn,
+.fi-resource-list-records-page:is(.fi-resource-survey-forms, .fi-resource-survey-cluster-schemes) .fi-ta-main,
+.fi-resource-list-records-page:is(.fi-resource-survey-forms, .fi-resource-survey-cluster-schemes) .fi-ta-content,
+.fi-resource-list-records-page:is(.fi-resource-survey-forms, .fi-resource-survey-cluster-schemes) .fi-ta-content-ctn,
+.fi-resource-list-records-page:is(.fi-resource-survey-forms, .fi-resource-survey-cluster-schemes) .fi-ta-header-toolbar {
     border: 0 !important;
     background: transparent !important;
     box-shadow: none !important;
     overflow: visible !important;
 }
 
-.fi-resource-list-records-page.fi-resource-survey-forms .fi-ta-header-toolbar {
+.fi-resource-list-records-page:is(.fi-resource-survey-forms, .fi-resource-survey-cluster-schemes) .fi-ta-header-toolbar {
     padding: 0;
 }
 
-.fi-resource-list-records-page.fi-resource-survey-forms .fi-ta-content-grid {
+.fi-resource-list-records-page:is(.fi-resource-survey-forms, .fi-resource-survey-cluster-schemes) .fi-ta-content-grid {
     gap: 1rem;
     padding: 0 0 1rem;
 }
 
-.fi-resource-list-records-page.fi-resource-survey-forms .fi-ta-group-header {
+.fi-resource-list-records-page:is(.fi-resource-survey-forms, .fi-resource-survey-cluster-schemes) .fi-ta-group-header {
     margin: 1rem 0 0;
     padding: 0;
     border: 0;
     background: transparent;
 }
 
-.fi-resource-list-records-page.fi-resource-survey-forms .fi-ta-group-header .fi-ta-group-heading {
+.fi-resource-list-records-page:is(.fi-resource-survey-forms, .fi-resource-survey-cluster-schemes) .fi-ta-group-header .fi-ta-group-heading {
     font-size: 1rem;
     font-weight: 700;
 }
 
-.fi-resource-list-records-page.fi-resource-survey-forms .fi-ta-record {
+.fi-resource-list-records-page:is(.fi-resource-survey-forms, .fi-resource-survey-cluster-schemes) .fi-ta-record {
     display: flex;
     border-radius: 1rem;
 }
 
-.fi-resource-list-records-page.fi-resource-survey-forms .fi-ta-record-content-ctn {
+.fi-resource-list-records-page:is(.fi-resource-survey-forms, .fi-resource-survey-cluster-schemes) .fi-ta-record-content-ctn {
     display: flex;
     flex: 1;
     flex-direction: column;
@@ -5353,12 +5353,12 @@ html.dark .fi-ta-filters-dropdown .fi-ta-filters-actions-ctn {
     padding: 0;
 }
 
-.fi-resource-list-records-page.fi-resource-survey-forms .fi-ta-record-content {
+.fi-resource-list-records-page:is(.fi-resource-survey-forms, .fi-resource-survey-cluster-schemes) .fi-ta-record-content {
     flex: 1;
     padding: 1.25rem;
 }
 
-.fi-resource-list-records-page.fi-resource-survey-forms .fi-ta-record .fi-ta-actions {
+.fi-resource-list-records-page:is(.fi-resource-survey-forms, .fi-resource-survey-cluster-schemes) .fi-ta-record .fi-ta-actions {
     gap: .25rem 1.25rem;
     padding: .75rem 1.25rem;
     border-top: 1px solid color-mix(in srgb, var(--gray-500) 20%, transparent);
@@ -5488,4 +5488,159 @@ html.dark .fi-ta-filters-dropdown .fi-ta-filters-actions-ctn {
 .dark .kuk-template.is-draft .kuk-template-status,
 .dark .kuk-template-note strong {
     color: var(--warning-400);
+}
+
+.kuk-template-usage.is-clamped {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+
+/* =========================================================================
+   Baris pengaturan dan kartu pilihan, sama seperti di editor Template Kuesioner.
+   ========================================================================= */
+.kuk-settings .fi-section.fi-aside {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: .75rem 1.75rem;
+}
+
+@media (min-width: 64rem) {
+    .kuk-settings .fi-section.fi-aside {
+        grid-template-columns: 12rem minmax(0, 1fr);
+    }
+}
+
+.kuk-settings .fi-section.fi-aside > .fi-section-content-ctn {
+    grid-column: auto;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+.kuk-settings .fi-section.fi-aside .fi-section-header {
+    padding: 0;
+    border: 0;
+}
+
+.kuk-settings .fi-section.fi-aside .fi-section-header-heading {
+    font-size: .875rem;
+    font-weight: 700;
+}
+
+.kuk-settings .fi-section.fi-aside .fi-section-header-description {
+    font-size: .8125rem;
+}
+
+.kuk-settings .fi-grid-col:has(> .fi-sc-component > .fi-sc-section > .fi-aside) + .fi-grid-col {
+    padding-top: 1.5rem;
+    border-top: 1px solid color-mix(in srgb, var(--gray-500) 20%, transparent);
+}
+
+.kuk-picks.fi-fo-toggle-buttons {
+    gap: .5rem;
+}
+
+.kuk-picks.is-cards.fi-fo-toggle-buttons {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(7.25rem, 1fr));
+}
+
+.kuk-picks .fi-btn.fi-btn {
+    min-height: 2.625rem;
+    border: 1px solid color-mix(in srgb, var(--gray-500) 24%, transparent);
+    border-radius: .6875rem;
+    background: transparent;
+    box-shadow: none;
+    color: inherit;
+    font-weight: 600;
+}
+
+.kuk-picks.is-cards .fi-btn.fi-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    min-height: 5.25rem;
+    text-align: center;
+    white-space: normal;
+}
+
+.kuk-picks .fi-btn.fi-btn svg {
+    width: 1.5rem;
+    height: 1.5rem;
+    color: var(--gray-500);
+}
+
+.kuk-picks .fi-btn.fi-btn:hover {
+    border-color: var(--primary-500);
+}
+
+.kuk-picks :checked + .fi-btn.fi-btn {
+    border-color: var(--primary-500);
+    background: color-mix(in srgb, var(--primary-500) 8%, transparent);
+    box-shadow: inset 0 0 0 1px var(--primary-500);
+    color: var(--primary-700);
+}
+
+.dark .kuk-picks :checked + .fi-btn.fi-btn {
+    color: var(--primary-400);
+}
+
+.kuk-picks :checked + .fi-btn.fi-btn svg {
+    color: inherit;
+}
+
+.kuk-picks :focus-visible + .fi-btn.fi-btn {
+    outline: 2px solid var(--primary-500);
+    outline-offset: 2px;
+}
+
+.kuk-impact {
+    --tone: #2563eb;
+    display: flex;
+    gap: .6875rem;
+    padding: .8125rem 1rem;
+    border-radius: .75rem;
+    background: color-mix(in srgb, var(--tone) 10%, transparent);
+    font-size: .875rem;
+    line-height: 1.5;
+}
+
+.kuk-impact[data-tone="ok"] { --tone: #16a34a; }
+.kuk-impact[data-tone="warn"] { --tone: #f59e0b; }
+.kuk-impact[data-tone="bad"] { --tone: #ef4444; }
+
+.kuk-impact::before {
+    flex: none;
+    width: .5625rem;
+    height: .5625rem;
+    margin-top: .375rem;
+    border-radius: 999px;
+    background: var(--tone);
+    content: "";
+}
+
+.kuk-impact p {
+    margin-top: .125rem;
+    color: var(--gray-600);
+    font-size: .8125rem;
+}
+
+.dark .kuk-impact p {
+    color: var(--gray-400);
+}
+
+.kuk-impact a {
+    color: var(--primary-700);
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+.dark .kuk-impact a {
+    color: var(--primary-400);
 }

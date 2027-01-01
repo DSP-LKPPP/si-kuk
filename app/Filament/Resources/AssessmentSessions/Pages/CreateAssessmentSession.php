@@ -42,7 +42,7 @@ class CreateAssessmentSession extends CreateRecord
                 [
                     'code' => strtoupper(substr($session->code, 0, 50)).'-'.$audience,
                     'name' => $session->name.' · '.RespondentType::label($audience),
-                    'description' => 'Template form untuk '.Str::lower(RespondentType::label($audience)).' pada program '.$session->name.'.',
+                    'description' => 'Template kuesioner untuk '.Str::lower(RespondentType::label($audience)).' pada program '.$session->name.'.',
                     'allow_guest' => false,
                     'is_active' => true,
                 ],

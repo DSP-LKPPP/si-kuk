@@ -18,11 +18,11 @@ class SurveyQuestionResource extends Resource
 {
     protected static ?string $model = SurveyQuestion::class;
 
-    protected static ?string $navigationLabel = 'Pertanyaan Template Form';
+    protected static ?string $navigationLabel = 'Pertanyaan Template Kuesioner';
 
-    protected static ?string $modelLabel = 'Pertanyaan Template Form';
+    protected static ?string $modelLabel = 'Pertanyaan Template Kuesioner';
 
-    protected static ?string $pluralModelLabel = 'Pertanyaan Template Form';
+    protected static ?string $pluralModelLabel = 'Pertanyaan Template Kuesioner';
 
     protected static string|\UnitEnum|null $navigationGroup = 'Survei';
 

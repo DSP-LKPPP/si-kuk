@@ -364,19 +364,54 @@ test('renaming a group and its clusters keeps the codes used by reports and impo
         ->and($cluster->refresh())->name->toBe('Tata Kelola Baru')->code->toBe('tata_kelola');
 });
 
-test('the list is split by questionnaire', function (): void {
+test('the list groups clusters by level and tabs separate used, unused, and inactive ones', function (): void {
     Gate::before(fn (): bool => true);
-    $levelOne = SurveyClusterScheme::query()->where('code', 'level_1_peserta')->sole();
-    $general = SurveyClusterScheme::factory()->create(['questionnaire_level_id' => null]);
+    $used = SurveyClusterScheme::query()->where('code', 'level_1_peserta')->sole();
+    SurveyForm::query()->create(['code' => 'template-peserta', 'name' => 'Template Peserta', 'audience' => 'peserta', 'survey_cluster_scheme_id' => $used->id]);
+    $unused = SurveyClusterScheme::factory()->create(['questionnaire_level_id' => null]);
+    $inactive = SurveyClusterScheme::factory()->create(['is_active' => false]);
 
     Livewire::actingAs(clusterTemplateManager())
         ->test(ListSurveyClusterSchemes::class)
-        ->set('activeTab', 'kuesioner-level_1')
-        ->assertCanSeeTableRecords([$levelOne])
-        ->assertCanNotSeeTableRecords([$general])
-        ->set('activeTab', 'semua-kuesioner')
-        ->assertCanSeeTableRecords([$general])
-        ->assertCanNotSeeTableRecords([$levelOne]);
+        ->assertSeeInOrder(['Level 1', $used->name, 'Semua kuesioner', $unused->name])
+        ->set('activeTab', 'used')
+        ->assertCanSeeTableRecords([$used])
+        ->assertCanNotSeeTableRecords([$unused, $inactive])
+        ->set('activeTab', 'unused')
+        ->assertCanSeeTableRecords([$unused])
+        ->assertCanNotSeeTableRecords([$used, $inactive])
+        ->set('activeTab', 'inactive')
+        ->assertCanSeeTableRecords([$inactive])
+        ->assertCanNotSeeTableRecords([$used, $unused]);
+});
+
+test('clusters can be found by the name of a topic inside them', function (): void {
+    Gate::before(fn (): bool => true);
+    $cluster = schemeCluster('level_1_pelaksana', 'tata_kelola');
+    $other = SurveyClusterScheme::factory()->create();
+
+    Livewire::actingAs(clusterTemplateManager())
+        ->test(ListSurveyClusterSchemes::class)
+        ->searchTable($cluster->name)
+        ->assertCanSeeTableRecords([$cluster->scheme])
+        ->assertCanNotSeeTableRecords([$other]);
+});
+
+test('the form tells what the chosen respondent and level mean for templates', function (): void {
+    Gate::before(fn (): bool => true);
+    $scheme = SurveyClusterScheme::query()->where('code', 'level_1_peserta')->sole();
+    $form = SurveyForm::query()->create(['code' => 'template-peserta', 'name' => 'Template Peserta', 'audience' => 'peserta', 'survey_cluster_scheme_id' => $scheme->id]);
+
+    Livewire::actingAs(clusterTemplateManager())
+        ->test(EditSurveyClusterScheme::class, ['record' => $scheme->getRouteKey()])
+        ->assertSee(['Dipakai 1 template', $form->name])
+        ->set('data.audience', 'asesor')
+        ->assertSee('Pengisinya berbeda dengan template yang memakai');
+
+    Livewire::test(CreateSurveyClusterScheme::class)
+        ->set('data.questionnaire_level_id', $scheme->questionnaire_level_id)
+        ->set('data.audience', 'peserta')
+        ->assertSee(['Sudah ada kluster untuk pilihan ini', $scheme->name]);
 });
 
 test('the detail page counts only questions from the latest template version', function (): void {

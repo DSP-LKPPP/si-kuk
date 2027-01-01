@@ -1,6 +1,5 @@
 @php
     use App\Support\RespondentType;
-    use Filament\Support\Icons\Heroicon;
 
     /** @var \App\Models\SurveyForm $record */
     $record = $getRecord();
@@ -12,13 +11,6 @@
         $published === null => ['key' => 'draft', 'label' => 'Belum tayang'],
         default => ['key' => 'live', 'label' => 'Tayang'],
     };
-    $icon = match ($record->audience) {
-        RespondentType::PENGAWAS => Heroicon::OutlinedEye,
-        RespondentType::PELAKSANA => Heroicon::OutlinedBuildingOffice2,
-        RespondentType::ASESOR => Heroicon::OutlinedClipboardDocumentCheck,
-        RespondentType::TIM_LAYANAN => Heroicon::OutlinedLifebuoy,
-        default => Heroicon::OutlinedAcademicCap,
-    };
     $facts = [
         'Pertanyaan' => number_format((int) $shown?->questions_count, 0, ',', '.'),
         'Jawaban' => number_format((int) $record->submissions_count, 0, ',', '.'),
@@ -28,7 +20,7 @@
 
 <article class="kuk-template is-{{ $status['key'] }}">
     <header class="kuk-template-head">
-        <span class="kuk-template-icon">{{ \Filament\Support\generate_icon_html($icon) }}</span>
+        <span class="kuk-template-icon">{{ \Filament\Support\generate_icon_html(RespondentType::icon($record->audience)) }}</span>
         <span class="kuk-template-role">{{ RespondentType::label($record->audience) }}</span>
         <span class="kuk-template-status">{{ $status['label'] }}</span>
     </header>

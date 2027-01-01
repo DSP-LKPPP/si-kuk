@@ -234,7 +234,7 @@ test('respondents can choose the other option and write their own short answer',
         ->and(SurveyAnswer::query()->where('survey_question_id', $shortQuestion->id)->exists())->toBeFalse();
 });
 
-test('template managers can import a template form from an excel file through the import page', function (): void {
+test('template managers can import a template kuesioner from an excel file through the import page', function (): void {
     Role::findOrCreate('super_admin', 'web');
     $manager = User::create([
         'name' => 'Pengelola Template',

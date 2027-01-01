@@ -385,7 +385,7 @@ class ImportSurveyResults extends Page implements HasForms
                 ])->columns(['default' => 1, 'lg' => 3]),
 
             Section::make('3. Form tujuan')
-                ->description('Satu Template Form dapat digunakan bersama oleh banyak Program Ujian agar pertanyaan dan laporan tetap konsisten.')
+                ->description('Satu Template Kuesioner dapat digunakan bersama oleh banyak Program Ujian agar pertanyaan dan laporan tetap konsisten.')
                 ->icon('heroicon-o-document-text')
                 ->schema([
                     Select::make('mode')->label('Sumber form')->options([

@@ -536,7 +536,7 @@ test('survey form template supports draft vs published versioning, diff review, 
         Permission::findOrCreate('Update:SurveyForm', 'web'),
     );
 
-    // 1. Buat Template Form baru -> otomatis tersimpan sebagai Draf Versi #1
+    // 1. Buat Template Kuesioner baru -> otomatis tersimpan sebagai Draf Versi #1
     $initialPayload = [[
         'title' => 'Evaluasi Pelaksanaan',
         'description' => 'Bagian utama evaluasi.',

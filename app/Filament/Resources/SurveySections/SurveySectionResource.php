@@ -18,11 +18,11 @@ class SurveySectionResource extends Resource
 {
     protected static ?string $model = SurveySection::class;
 
-    protected static ?string $navigationLabel = 'Bagian Template Form';
+    protected static ?string $navigationLabel = 'Bagian Template Kuesioner';
 
-    protected static ?string $modelLabel = 'Bagian Template Form';
+    protected static ?string $modelLabel = 'Bagian Template Kuesioner';
 
-    protected static ?string $pluralModelLabel = 'Bagian Template Form';
+    protected static ?string $pluralModelLabel = 'Bagian Template Kuesioner';
 
     protected static string|\UnitEnum|null $navigationGroup = 'Survei';
 

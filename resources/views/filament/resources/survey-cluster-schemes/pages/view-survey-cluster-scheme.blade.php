@@ -1,5 +1,5 @@
 @php
-    $card = 'rounded-xl bg-white shadow-sm ring-1 ring-gray-950/5 dark:bg-gray-900 dark:ring-white/10';
+    $card = 'rounded-2xl border border-gray-200 bg-white dark:border-white/10 dark:bg-gray-900';
     $muted = 'text-gray-500 dark:text-gray-400';
     $strong = 'text-gray-950 dark:text-white';
     $unclusteredCount = count($unclustered);

@@ -25,11 +25,11 @@ class SurveyFormResource extends Resource
 {
     protected static ?string $model = SurveyForm::class;
 
-    protected static ?string $navigationLabel = 'Template Form';
+    protected static ?string $navigationLabel = 'Template Kuesioner';
 
-    protected static ?string $modelLabel = 'Template Form';
+    protected static ?string $modelLabel = 'Template Kuesioner';
 
-    protected static ?string $pluralModelLabel = 'Template Form';
+    protected static ?string $pluralModelLabel = 'Template Kuesioner';
 
     protected static string|\UnitEnum|null $navigationGroup = 'Kuesioner';
 

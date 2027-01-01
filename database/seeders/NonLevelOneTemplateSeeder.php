@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\Storage;
 
 /**
  * Template master kuesioner Non Level 1 untuk Peserta, Asesor, Pengawas, PUK, dan Tim Layanan.
- * Dibuat lewat jalur Import Template Form (file template + sheet Struktur Form) lalu dipublikasikan.
+ * Dibuat lewat jalur Import Template Kuesioner (file template + sheet Struktur Form) lalu dipublikasikan.
  * Template yang sudah ada tidak diubah.
  */
 class NonLevelOneTemplateSeeder extends Seeder

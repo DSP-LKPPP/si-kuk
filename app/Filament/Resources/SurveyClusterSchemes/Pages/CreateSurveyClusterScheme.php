@@ -11,7 +11,9 @@ class CreateSurveyClusterScheme extends CreateRecord
 {
     protected static string $resource = SurveyClusterSchemeResource::class;
 
-    protected static ?string $title = 'Tambah Kluster Pertanyaan';
+    protected static ?string $title = 'Buat kluster pertanyaan';
+
+    public static bool $formActionsAreSticky = true;
 
     protected static bool $canCreateAnother = false;
 }

@@ -18,11 +18,11 @@ class SurveyFormVersionResource extends Resource
 {
     protected static ?string $model = SurveyFormVersion::class;
 
-    protected static ?string $navigationLabel = 'Versi Template Form';
+    protected static ?string $navigationLabel = 'Versi Template Kuesioner';
 
-    protected static ?string $modelLabel = 'Versi Template Form';
+    protected static ?string $modelLabel = 'Versi Template Kuesioner';
 
-    protected static ?string $pluralModelLabel = 'Versi Template Form';
+    protected static ?string $pluralModelLabel = 'Versi Template Kuesioner';
 
     protected static string|\UnitEnum|null $navigationGroup = 'Survei';
 

@@ -49,7 +49,7 @@ class ImportSurveyForm extends Page implements HasForms
 
     protected string $view = 'filament.resources.survey-forms.pages.import-survey-form';
 
-    protected static ?string $title = 'Import Template Form dari Excel';
+    protected static ?string $title = 'Import Template Kuesioner dari Excel';
 
     /**
      * @var array<string, string>
@@ -86,7 +86,7 @@ class ImportSurveyForm extends Page implements HasForms
                 ])->storeFileNamesIn('file_name')->maxSize(20480)->required()->helperText('Maksimal 20 MB. Setelah memilih file, klik "Preview data".'),
             ])->columns(1),
             Section::make('2. Informasi template')->description('Terisi otomatis dari file setelah preview; ubah bila perlu.')->schema([
-                TextInput::make('name')->label('Nama template form')->placeholder('Contoh: Kuesioner Peserta Level-1')->required(fn (): bool => $this->hasPreview)->maxLength(255),
+                TextInput::make('name')->label('Nama template kuesioner')->placeholder('Contoh: Kuesioner Peserta Level-1')->required(fn (): bool => $this->hasPreview)->maxLength(255),
                 Select::make('audience')->label('Diisi oleh')->options(RespondentType::FORM_LABELS)->native(false)->required(fn (): bool => $this->hasPreview),
                 Select::make('questionnaire_level_id')->label('Level ujian')->options(fn (): array => self::levelOptions())->native(false)->live()
                     ->afterStateUpdated(fn (Set $set): mixed => $set('survey_cluster_scheme_id', null))
@@ -323,7 +323,7 @@ class ImportSurveyForm extends Page implements HasForms
                 'tuk_types' => $state['tuk_types'] ?? null,
             ], auth()->id());
 
-            Notification::make()->title('Template form berhasil diimport')->body('Pertanyaan sudah dibuat sebagai draf. Periksa lalu publikasikan template.')->success()->send();
+            Notification::make()->title('Template kuesioner berhasil diimport')->body('Pertanyaan sudah dibuat sebagai draf. Periksa lalu publikasikan template.')->success()->send();
             $this->redirect(SurveyFormResource::getUrl('edit', ['record' => $form]));
         } catch (ValidationException $e) {
             throw $e;
@@ -340,7 +340,7 @@ class ImportSurveyForm extends Page implements HasForms
                 ->icon('heroicon-o-arrow-down-tray')
                 ->color('gray')
                 ->modalHeading('Unduh template impor kuesioner Non Level 1')
-                ->modalDescription('Template berisi pertanyaan sesuai Google Form Non Level 1 beserta sheet "'.SurveyFormImportService::STRUCTURE_SHEET.'" (jenis, pilihan, bagian, dan kluster). Unggah kembali file ini di halaman ini untuk membuat template form.')
+                ->modalDescription('Template berisi pertanyaan sesuai Google Form Non Level 1 beserta sheet "'.SurveyFormImportService::STRUCTURE_SHEET.'" (jenis, pilihan, bagian, dan kluster). Unggah kembali file ini di halaman ini untuk membuat template kuesioner.')
                 ->modalSubmitActionLabel('Unduh')
                 ->schema([
                     Select::make('audience')

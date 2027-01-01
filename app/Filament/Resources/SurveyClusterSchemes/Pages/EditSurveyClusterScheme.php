@@ -12,6 +12,8 @@ class EditSurveyClusterScheme extends EditRecord
 {
     protected static string $resource = SurveyClusterSchemeResource::class;
 
+    public static bool $formActionsAreSticky = true;
+
     public function getTitle(): string
     {
         return 'Ubah '.$this->getRecord()->name;
@@ -45,6 +47,8 @@ class EditSurveyClusterScheme extends EditRecord
         return [
             DeleteAction::make()
                 ->label('Hapus')
+                ->icon('heroicon-o-trash')
+                ->outlined()
                 ->modalHeading('Hapus kluster pertanyaan ini?')
                 ->modalDescription('Template yang memakai kelompok ini akan kembali tanpa kelompok, dan pertanyaannya kehilangan kluster. Laporan kembali dikelompokkan per bagian pertanyaan.'),
         ];

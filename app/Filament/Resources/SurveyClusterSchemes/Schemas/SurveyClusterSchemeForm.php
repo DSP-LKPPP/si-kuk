@@ -4,9 +4,13 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\SurveyClusterSchemes\Schemas;
 
+use App\Filament\Resources\SurveyClusterSchemes\SurveyClusterSchemeResource;
+use App\Filament\Resources\SurveyForms\SurveyFormResource;
 use App\Models\QuestionnaireLevel;
 use App\Models\SurveyCluster;
 use App\Models\SurveyClusterScheme;
+use App\Models\SurveyForm;
+use App\Support\RespondentType;
 use Filament\Actions\Action;
 use Filament\Forms\Components\KeyValue;
 use Filament\Forms\Components\Repeater;
@@ -17,10 +21,12 @@ use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Forms\Components\ToggleButtons;
 use Filament\Infolists\Components\TextEntry;
+use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\Fieldset;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
+use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -32,42 +38,53 @@ class SurveyClusterSchemeForm
     public static function configure(Schema $schema): Schema
     {
         return $schema->components([
-            Section::make('Untuk kuesioner yang mana?')
-                ->description('Pilih kuesioner dan pengisinya. Nama terisi otomatis dan masih bisa diubah.')
-                ->icon('heroicon-o-clipboard-document-list')
+            Section::make('Untuk siapa kluster ini?')
+                ->description('Tentukan pengisi, level kuesioner, dan namanya.')
                 ->columnSpanFull()
+                ->extraAttributes(['class' => 'kuk-settings'])
                 ->schema([
-                    ToggleButtons::make('questionnaire_level_id')
-                        ->label('Kuesioner')
-                        ->options(fn (?SurveyClusterScheme $record): array => self::levelOptions($record))
-                        ->formatStateUsing(fn (mixed $state, string $operation): mixed => $state ?? ($operation === 'create' ? null : self::ALL_LEVELS))
-                        ->dehydrateStateUsing(fn (mixed $state): ?int => self::levelId($state))
-                        ->inline()
-                        ->required()
-                        ->live()
-                        ->afterStateUpdated(fn (mixed $state, mixed $old, Get $get, Set $set) => self::refreshSuggestedName($get, $set, $old, $get('audience'))),
-                    ToggleButtons::make('audience')
-                        ->label('Diisi oleh')
-                        ->options(SurveyClusterScheme::AUDIENCES)
-                        ->inline()
-                        ->required()
-                        ->live()
-                        ->afterStateUpdated(fn (mixed $state, mixed $old, Get $get, Set $set) => self::refreshSuggestedName($get, $set, $get('questionnaire_level_id'), $old))
-                        ->helperText(fn (Get $get, ?SurveyClusterScheme $record): ?string => self::duplicateNotice($get, $record)),
-                    TextInput::make('name')
-                        ->label('Nama')
-                        ->placeholder('Terisi otomatis, mis. Level 1 – Peserta')
-                        ->required()
-                        ->maxLength(255),
-                    Toggle::make('is_active')
-                        ->label('Aktif')
-                        ->default(true)
-                        ->hiddenOn('create')
-                        ->helperText('Matikan bila kelompok ini tidak lagi dipakai di laporan dan pilihan template.'),
+                    self::row('Pengisi', 'Siapa yang menjawab kuesionernya.', [
+                        ToggleButtons::make('audience')
+                            ->label('Pengisi')
+                            ->hiddenLabel()
+                            ->options(SurveyClusterScheme::AUDIENCES)
+                            ->icons(array_map(RespondentType::icon(...), array_combine(array_keys(SurveyClusterScheme::AUDIENCES), array_keys(SurveyClusterScheme::AUDIENCES))))
+                            ->inline()
+                            ->required()
+                            ->live()
+                            ->extraAttributes(['class' => 'kuk-picks is-cards'])
+                            ->afterStateUpdated(fn (mixed $state, mixed $old, Get $get, Set $set) => self::refreshSuggestedName($get, $set, $get('questionnaire_level_id'), $old)),
+                    ]),
+                    self::row('Kuesioner', 'Level ujian yang dinilai dengan kluster ini.', [
+                        ToggleButtons::make('questionnaire_level_id')
+                            ->label('Kuesioner')
+                            ->hiddenLabel()
+                            ->options(fn (?SurveyClusterScheme $record): array => self::levelOptions($record))
+                            ->formatStateUsing(fn (mixed $state, string $operation): mixed => $state ?? ($operation === 'create' ? null : self::ALL_LEVELS))
+                            ->dehydrateStateUsing(fn (mixed $state): ?int => self::levelId($state))
+                            ->inline()
+                            ->required()
+                            ->live()
+                            ->extraAttributes(['class' => 'kuk-picks'])
+                            ->afterStateUpdated(fn (mixed $state, mixed $old, Get $get, Set $set) => self::refreshSuggestedName($get, $set, $old, $get('audience'))),
+                        View::make('filament.resources.survey-cluster-schemes.schemas.impact')
+                            ->viewData(fn (Get $get, ?SurveyClusterScheme $record): array => ['impact' => self::impact($get, $record)]),
+                    ]),
+                    self::row('Nama', 'Terisi otomatis dan masih bisa diubah.', [
+                        TextInput::make('name')
+                            ->label('Nama kluster pertanyaan')
+                            ->placeholder('Contoh: Level 1 – Peserta')
+                            ->required()
+                            ->maxLength(255),
+                        Toggle::make('is_active')
+                            ->label('Aktif')
+                            ->default(true)
+                            ->hiddenOn('create')
+                            ->helperText('Matikan bila kelompok ini tidak lagi dipakai di laporan dan pilihan template.'),
+                    ]),
                 ]),
             Section::make('Daftar kluster')
                 ->description('Kluster adalah topik penilaian, misalnya "Materi Ujian" atau "Pengawas Ujian". Geser baris untuk mengatur urutan tampil di laporan.')
-                ->icon('heroicon-o-squares-2x2')
                 ->columnSpanFull()
                 ->schema([
                     Repeater::make('clusters')
@@ -76,7 +93,7 @@ class SurveyClusterSchemeForm
                             'questions' => fn (Builder $questions): Builder => $questions->inLatestTemplateVersion(),
                         ]))
                         ->orderColumn('sort_order')
-                        ->addActionLabel('Tambah kluster')
+                        ->addActionLabel('+ Tambah kluster')
                         ->minItems(1)
                         ->validationMessages(['min' => 'Tambahkan minimal satu kluster.'])
                         ->table(fn (string $operation): array => [
@@ -104,6 +121,7 @@ class SurveyClusterSchemeForm
                                 ->color(fn (?SurveyCluster $record): string => (int) $record?->questions_count > 0 ? 'primary' : 'gray'),
                         ])
                         ->deleteAction(fn (Action $action): Action => $action
+                            ->color('gray')
                             ->requiresConfirmation()
                             ->modalHidden(fn (array $arguments, Repeater $component): bool => self::usageCount($arguments, $component) === 0)
                             ->modalHeading('Hapus kluster ini?')
@@ -112,7 +130,6 @@ class SurveyClusterSchemeForm
                 ]),
             Section::make('Pengaturan lanjutan')
                 ->description('Sudah diatur otomatis. Buka hanya bila perlu mengubah cara hitung atau teks di laporan.')
-                ->icon('heroicon-o-adjustments-horizontal')
                 ->columnSpanFull()
                 ->collapsed()
                 ->schema([
@@ -209,22 +226,52 @@ class SurveyClusterSchemeForm
         return SurveyClusterScheme::suggestedName(QuestionnaireLevel::query()->find(self::levelId($level)), $audience);
     }
 
-    private static function duplicateNotice(Get $get, ?SurveyClusterScheme $record): ?string
+    /**
+     * Dampak pilihan pengisi dan level terhadap template, dengan nada yang sama seperti di editor template.
+     *
+     * @return array{tone: string, title: string, text: string, links: list<array{label: string, url: string}>}|null
+     */
+    private static function impact(Get $get, ?SurveyClusterScheme $record): ?array
     {
-        if (blank($get('questionnaire_level_id')) || blank($get('audience'))) {
+        $audience = $get('audience');
+        if (blank($get('questionnaire_level_id')) || blank($audience)) {
             return null;
         }
 
-        $existingName = SurveyClusterScheme::query()
+        $forms = $record?->forms()->orderBy('name')->get() ?? collect();
+        $formLinks = $forms->map(fn (SurveyForm $form): array => ['label' => $form->name, 'url' => SurveyFormResource::getUrl('edit', ['record' => $form])])->all();
+
+        if ($forms->contains(fn (SurveyForm $form): bool => $form->audience !== $audience)) {
+            return ['tone' => 'bad', 'title' => 'Pengisinya berbeda dengan template yang memakai', 'links' => $formLinks, 'text' => 'Template hanya bisa memakai kluster untuk pengisi yang sama.'];
+        }
+
+        $duplicate = SurveyClusterScheme::query()
             ->active()
-            ->forAudience((string) $get('audience'))
+            ->forAudience((string) $audience)
             ->where('questionnaire_level_id', self::levelId($get('questionnaire_level_id')))
             ->when($record, fn (Builder $query): Builder => $query->whereKeyNot($record->getKey()))
-            ->value('name');
+            ->first();
 
-        return $existingName === null
-            ? null
-            : "Pilihan ini sudah punya \"{$existingName}\". Sebaiknya ubah yang sudah ada agar laporan tidak membingungkan.";
+        return match (true) {
+            $duplicate !== null => [
+                'tone' => 'warn',
+                'title' => 'Sudah ada kluster untuk pilihan ini',
+                'links' => [['label' => $duplicate->name, 'url' => SurveyClusterSchemeResource::getUrl('edit', ['record' => $duplicate])]],
+                'text' => 'Sebaiknya ubah yang sudah ada agar laporan tidak membingungkan.',
+            ],
+            $forms->isNotEmpty() => ['tone' => 'ok', 'title' => 'Dipakai '.$forms->count().' template', 'links' => $formLinks, 'text' => 'Perubahan kluster ikut mengubah pengelompokan di laporannya.'],
+            default => ['tone' => 'info', 'title' => 'Belum dipakai template', 'links' => [], 'text' => 'Setelah disimpan, pilih kluster ini di pengaturan template kuesioner.'],
+        };
+    }
+
+    /**
+     * Satu baris pengaturan: keterangan di kiri, isian di kanan.
+     *
+     * @param  array<Component>  $components
+     */
+    private static function row(string $heading, string $description, array $components): Section
+    {
+        return Section::make($heading)->description($description)->aside()->contained(false)->schema($components);
     }
 
     /**
