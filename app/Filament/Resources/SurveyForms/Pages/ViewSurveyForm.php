@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\SurveyForms\Pages;
 
+use App\Filament\Resources\SurveyForms\Pages\Concerns\ComparesFormVersions;
 use App\Filament\Resources\SurveyForms\SurveyFormResource;
 use App\Models\SurveyForm;
 use App\Services\SurveyFormBuilder;
@@ -13,6 +14,7 @@ use Filament\Schemas\Schema;
 
 class ViewSurveyForm extends Page
 {
+    use ComparesFormVersions;
     use HasRelationManagers;
 
     protected static string $resource = SurveyFormResource::class;

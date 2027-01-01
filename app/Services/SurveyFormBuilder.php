@@ -549,6 +549,7 @@ class SurveyFormBuilder
         $removedSections = [];
         $modifiedSections = [];
         $matchedPrevSectionIds = [];
+        $renamedSections = [];
 
         foreach ($currentSections as $currSec) {
             $prevSec = $previousSections->first(fn (SurveySection $s): bool => ! in_array($s->id, $matchedPrevSectionIds, true) && $s->code === $currSec->code)
@@ -566,6 +567,7 @@ class SurveyFormBuilder
             $matchedPrevSectionIds[] = $prevSec->id;
             $secChanges = [];
             if (trim($prevSec->title) !== trim($currSec->title)) {
+                $renamedSections[$prevSec->title] = $currSec->title;
                 $secChanges[] = "Judul bagian diubah dari \"{$prevSec->title}\" menjadi \"{$currSec->title}\"";
             }
             if (self::plainText((string) $prevSec->description) !== self::plainText((string) $currSec->description)) {
@@ -640,6 +642,8 @@ class SurveyFormBuilder
             }
 
             $prevQ = $previousQuestionsFlat[$currToPrevMap[$cIdx]];
+            // Pertanyaan di bagian yang hanya berganti judul tidak dihitung pindah bagian.
+            $prevQ['section_title'] = $renamedSections[$prevQ['section_title']] ?? $prevQ['section_title'];
             $qChanges = self::diffQuestionAttributes($prevQ, $currQ);
 
             if ($qChanges !== []) {

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\SurveyForms\Pages;
 
+use App\Filament\Resources\SurveyForms\Pages\Concerns\ComparesFormVersions;
 use App\Filament\Resources\SurveyForms\SurveyFormResource;
 use App\Models\AssessmentSession;
 use App\Models\SurveyForm;
@@ -17,6 +18,8 @@ use Illuminate\Support\Facades\Gate;
 
 class EditSurveyForm extends Page
 {
+    use ComparesFormVersions;
+
     protected static string $resource = SurveyFormResource::class;
 
     protected string $view = 'filament.resources.survey-forms.pages.edit-survey-form';
