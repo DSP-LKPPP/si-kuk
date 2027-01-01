@@ -11,6 +11,7 @@ use App\Models\SurveyImportBatch;
 use App\Models\SurveyQuestion;
 use App\Models\SurveySubmission;
 use App\Models\User;
+use App\Support\AnswerRule;
 use App\Support\BackupGoogleForm;
 use App\Support\ChoiceNote;
 use App\Support\LevelOneClusterCatalog;
@@ -443,7 +444,7 @@ class GoogleFormResponseImporter
         // Google Form sudah memeriksa isian wajib; jawaban yang terlanjur dikirim tidak ditolak lagi karena kurang lengkap.
         $version->sections->flatMap->questions->each(function (SurveyQuestion $question): void {
             $question->is_required = false;
-            $question->config = [...(array) $question->config, ChoiceNote::CONFIG_REQUIRED => false];
+            $question->config = [...AnswerRule::without((array) $question->config), ChoiceNote::CONFIG_REQUIRED => false];
         });
 
         $positions = collect($source['headers'])->map(fn (string $header): string => $this->fold($header))->flip();

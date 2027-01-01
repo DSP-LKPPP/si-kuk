@@ -36,6 +36,8 @@
 
     $isDemo = (bool) ($isDemo ?? false);
     $demoInfo = $demoInfo ?? [];
+    $previewQuestionId = $previewQuestionId ?? null;
+    $previewScope = $previewScope ?? 'question';
     $portalUrl = $isDemo ? ($demoExitUrl ?? url('/admin')) : route('home', ['tab' => 'survei']);
 @endphp
 <!doctype html>
@@ -235,6 +237,8 @@
         .step-item.is-current .dot{background:var(--brand);box-shadow:0 0 0 3px rgba(21,94,239,.18)}
 
         .stage{min-height:0;flex:1;display:flex;flex-direction:column;gap:8px}
+        .brand,.brand-copy{min-width:0}
+        .brand-copy > *{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
         .stage-notes{display:grid;gap:6px;max-height:16vh;overflow-y:auto;flex:none}
         .stage-notes:not(:has(*)){display:none}
         .alert-error{background:var(--danger-soft);border:1px solid #fecdca;color:var(--danger);border-radius:12px;padding:8px 12px;font-size:12px;font-weight:650}
@@ -328,7 +332,8 @@
         .choice-note[hidden]{display:none}
         .choice-note label{font-size:13px;font-weight:700}
         .choice-note label small{font-weight:500;color:var(--muted)}
-        .choice-note .textarea{min-height:84px;background:var(--paper)}
+        .choice-note :is(.input,.textarea){background:var(--paper)}
+        .choice-note .textarea{min-height:84px}
         .ripple{position:absolute;border-radius:50%;background:rgba(21,94,239,.22);transform:scale(0);animation:ripple .5s ease-out;pointer-events:none}
         @keyframes ripple{to{transform:scale(4);opacity:0}}
 
@@ -602,6 +607,17 @@
 </head>
 <body>
 {{-- ONBOARDING WELCOME OVERLAY (3 DETIK / INTERAKTIF) --}}
+@if($previewQuestionId !== null)
+    {{-- Pratinjau di editor template: navigasi hanya ada bila cakupannya lebih dari satu pertanyaan. --}}
+    <style>
+        @if($previewScope !== 'all') #btnToggleDrawer{display:none} @endif
+        @if($previewScope === 'question') .pager .bar,.pager-row:not(.preview-actions){display:none} @endif
+        .preview-actions{justify-content:space-between}
+        .preview-result{font-size:12.5px;font-weight:700;color:var(--green)}
+        .preview-result:empty{display:none}
+    </style>
+@endif
+@if($previewQuestionId === null)
 <div class="welcome-overlay" id="welcomeOverlay" role="dialog" aria-modal="true" aria-label="Selamat Datang di Kuesioner">
     <div class="welcome-card">
         <div class="welcome-top">
@@ -677,6 +693,8 @@
     </div>
 </div>
 
+@endif
+
 @if($isDemo)
     <div class="demo-bar" role="status">
         <div class="demo-bar-inner">
@@ -746,7 +764,7 @@
                 {{-- HALAMAN 1: TEMPLATE ATRIBUT MELEKAT & IDENTITAS RESPONDEN --}}
                 <section class="page" data-page data-kind="identity" data-group-key="identitas" data-group-title="Identitas Responden" data-label="Identitas & Data Responden">
                     <div class="section-head">
-                        <span class="section-step">Bagian 1 · Atribut Melekat</span>
+                        <span class="section-step">Data awal</span>
                         <h2>Identitas & Informasi Pelaksanaan</h2>
                         @if(filled($form?->description))
                             <div class="form-intro">{!! $form->description !!}</div>
@@ -1021,7 +1039,7 @@
                     @php
                         $activeQuestions = $section->questions->where('is_active', true)->sortBy('sort_order')->values();
                         $sectionKey = 'section_'.$sectionIndex;
-                        $sectionTitle = $section->title ?: 'Bagian '.($sectionIndex + 2);
+                        $sectionTitle = $section->title ?: 'Bagian '.($sectionIndex + 1);
                     @endphp
                     @foreach($activeQuestions as $qInSec => $question)
                         @php
@@ -1045,16 +1063,19 @@
                         <section class="page" data-page data-kind="question"
                             data-group-key="{{ $sectionKey }}"
                             data-group-title="{{ $sectionTitle }}"
+                            data-section-number="{{ $sectionIndex + 1 }}"
                             data-label="{{ \Illuminate\Support\Str::limit($qTitleText, 45) }}"
                             data-number="{{ $currentQNo }}"
                             @isset($questionConditions[$qId])
                                 data-show-if-name="answers[{{ $questionConditions[$qId]['question_id'] }}]"
                                 data-show-if-value="{{ $questionConditions[$qId]['option_id'] }}"
                             @endisset
+                            @if($previewQuestionId === $qId) data-preview-start @endif
+                            @if($previewQuestionId !== null) data-question-id="{{ $qId }}" @endif
                             data-required="{{ $question->is_required ? '1' : '0' }}">
 
                             <div class="section-head">
-                                <span class="section-step">Bagian {{ $sectionIndex + 2 }} · {{ $sectionTitle }}</span>
+                                <span class="section-step">Bagian {{ $sectionIndex + 1 }} · {{ $sectionTitle }}</span>
                                 @if(filled($section->description))
                                     {{-- Petunjuk tampil penuh di soal pertama, lalu cukup bisa dibuka agar soal tetap jadi fokus. --}}
                                     <details class="section-guide" @if($qInSec === 0) open @endif>
@@ -1075,9 +1096,9 @@
                                 @endif
 
                                 @if($question->type === 'textarea')
-                                    <textarea class="textarea" name="{{ $qName }}" placeholder="{{ $answerPlaceholder ?? 'Tulis jawaban Anda di sini…' }}" @required($question->is_required)>{{ is_scalar($oldVal) ? $oldVal : '' }}</textarea>
+                                    <textarea class="textarea" name="{{ $qName }}" {{ new \Illuminate\View\ComponentAttributeBag(\App\Support\AnswerRule::inputAttributes((string) $question->type, $config)) }} placeholder="{{ $answerPlaceholder ?? 'Tulis jawaban Anda di sini…' }}" @required($question->is_required)>{{ is_scalar($oldVal) ? $oldVal : '' }}</textarea>
                                 @elseif($question->type === 'number')
-                                    <input class="input" type="number" step="any" name="{{ $qName }}" value="{{ is_scalar($oldVal) ? $oldVal : '' }}" placeholder="{{ $answerPlaceholder ?? 'Masukkan angka…' }}" @required($question->is_required)>
+                                    <input class="input" name="{{ $qName }}" {{ new \Illuminate\View\ComponentAttributeBag(\App\Support\AnswerRule::inputAttributes((string) $question->type, $config)) }} value="{{ is_scalar($oldVal) ? $oldVal : '' }}" placeholder="{{ $answerPlaceholder ?? 'Masukkan angka…' }}" @required($question->is_required)>
                                 @elseif($question->type === 'date')
                                     <input class="input" type="date" name="{{ $qName }}" value="{{ is_scalar($oldVal) ? $oldVal : '' }}" @required($question->is_required)>
                                 @elseif($question->type === 'time')
@@ -1191,9 +1212,12 @@
                                         </table>
                                     </div>
                                 @else
-                                    <input class="input" type="text" name="{{ $qName }}" value="{{ is_scalar($oldVal) ? $oldVal : '' }}" placeholder="{{ $answerPlaceholder ?? 'Ketik jawaban Anda…' }}" @required($question->is_required)>
+                                    <input class="input" name="{{ $qName }}" {{ new \Illuminate\View\ComponentAttributeBag(\App\Support\AnswerRule::inputAttributes((string) $question->type, $config)) }} value="{{ is_scalar($oldVal) ? $oldVal : '' }}" placeholder="{{ $answerPlaceholder ?? 'Ketik jawaban Anda…' }}" @required($question->is_required)>
                                 @endif
-                                <div class="q-error">Pertanyaan ini wajib diisi dengan benar sebelum melanjutkan.</div>
+                                @if($answerHint = \App\Support\AnswerRule::hint((string) $question->type, $config))
+                                    <div class="field-help">{{ $answerHint }}</div>
+                                @endif
+                                <div class="q-error" @if($answerHint) data-rule-error="Jawaban belum sesuai. {{ $answerHint }}" @endif>Pertanyaan ini wajib diisi dengan benar sebelum melanjutkan.</div>
                             </div>
                         </section>
                     @endforeach
@@ -1273,6 +1297,13 @@
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m9 18 6-6-6-6"/></svg>
                     </button>
                 </div>
+                @if($previewQuestionId !== null)
+                    <p class="preview-result" id="previewResult" role="status"></p>
+                    <div class="pager-row preview-actions" @if($previewScope !== 'question') hidden style="display:none" @endif>
+                        <button type="button" class="nav-btn" id="previewReset">Kosongkan</button>
+                        <button type="button" class="nav-btn primary" id="previewCheck">Periksa jawaban</button>
+                    </div>
+                @endif
             </div>
         </form>
     </section>
@@ -1472,7 +1503,6 @@
             });
         };
         const visiblePagesOf = (group) => group.pages.filter((pIdx) => !isHidden(pages[pIdx]));
-        const visibleGroups = () => groups.filter((group) => visiblePagesOf(group).length > 0);
         const nextVisible = (from, step) => {
             let index = from + step;
             while (pages[index] && isHidden(pages[index])) index += step;
@@ -1500,8 +1530,14 @@
             });
         };
 
+        /* Soal opsional boleh dilewati; isian yang sudah ditulis tetap harus sesuai aturannya. */
+        const canLeave = (page) => firstInvalid(page) === null && (page.dataset.required === '0' || isPageAnswered(page));
+
+        /* Browser hanya memeriksa minlength untuk teks yang diketik langsung, tidak untuk teks yang ditempel. */
+        const isTooShort = (el) => el.minLength > 0 && el.value !== '' && el.value.length < el.minLength;
+
         const invalidIn = (scope) => [...scope.querySelectorAll('input,select,textarea')]
-            .filter((el) => !el.disabled && el.willValidate && !el.checkValidity());
+            .filter((el) => !el.disabled && el.willValidate && (!el.checkValidity() || isTooShort(el)));
 
         const firstInvalid = (page) => invalidIn(page)[0] ?? null;
 
@@ -1522,11 +1558,14 @@
             group.pages.push(index);
         });
 
+        /* Nomor bagian mengikuti nomor di editor template; data awal dan catatan kendala tidak bernomor. */
+        const groupBadge = (group) => pages[group.pages[0]].dataset.sectionNumber ?? '•';
+
         /* Render Step Groups di Kolom Kiri & Drawer Mobile */
         const buildStepGroups = (container) => {
             if (!container) return;
             container.innerHTML = '';
-            groups.forEach((group, gIndex) => {
+            groups.forEach((group) => {
                 const li = document.createElement('li');
                 li.className = 'step-group';
                 li.dataset.groupKey = group.key;
@@ -1534,7 +1573,7 @@
                 const isQuestions = group.pages.some(pIdx => pages[pIdx].dataset.kind === 'question');
                 li.innerHTML = `
                     <button type="button" class="step-head">
-                        <span class="step-badge">${gIndex + 1}</span>
+                        <span class="step-badge">${groupBadge(group)}</span>
                         <span class="step-head-text">
                             <strong>${group.title}</strong>
                             <small>${isQuestions ? group.pages.length + ' pertanyaan' : 'Formulir'}</small>
@@ -1644,14 +1683,15 @@
             const activePage = pages[current];
             const activeGroupKey = activePage.dataset.groupKey;
             const currentGroup = groups.find(g => g.key === activeGroupKey);
-            const currentGroupIndex = visibleGroups().indexOf(currentGroup);
             const currentGroupPages = visiblePagesOf(currentGroup);
             const questionIdxInGroup = currentGroupPages.indexOf(current) + 1;
 
             document.getElementById('pageNow').textContent = activePage.dataset.kind === 'question'
                 ? `Soal ${questionIdxInGroup} dari ${currentGroupPages.length}`
                 : activePage.dataset.groupTitle;
-            document.getElementById('pageTotal').textContent = `Bagian ${currentGroupIndex + 1} dari ${visibleGroups().length}`;
+            document.getElementById('pageTotal').textContent = activePage.dataset.sectionNumber
+                ? `Bagian ${activePage.dataset.sectionNumber} dari {{ $sections->count() }}`
+                : (activePage.dataset.kind === 'identity' ? 'Langkah awal' : 'Langkah akhir');
             document.getElementById('pageBar').style.width = (((current + 1) / pages.length) * 100) + '%';
 
             // Pastikan tombol pager menampilkan HANYA soal-soal di bagian aktif saat ini
@@ -1695,8 +1735,7 @@
                 if (isGroupFullyAnswered) {
                     badge.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>`;
                 } else {
-                    const gIdx = visibleGroups().indexOf(group);
-                    badge.textContent = gIdx + 1;
+                    badge.textContent = groupBadge(group);
                 }
 
                 const items = li.querySelectorAll('.step-item');
@@ -1708,14 +1747,33 @@
                 });
             });
 
-            prevBtn.disabled = current === 0;
+            prevBtn.disabled = !canStep(-1);
             const isLast = current === pages.length - 1;
             nextBtn.classList.toggle('success', isLast);
             nextBtn.classList.toggle('primary', !isLast);
             nextBtn.innerHTML = isLast
                 ? '<span class="lbl">{{ $isDemo ? 'Selesai (Demo)' : 'Kirim Jawaban' }}</span> <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>'
                 : '<span class="lbl">Berikutnya</span> <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m9 18 6-6-6-6"/></svg>';
+            if (isBrowsing) {
+                nextBtn.disabled = !canStep(1);
+                previewResult.textContent = nextBtn.disabled ? (previewScope === 'all' ? 'Ini akhir kuesioner.' : 'Ini soal terakhir di bagian ini.') : '';
+            }
         };
+
+        /* Cakupan pratinjau di editor template: satu soal, satu bagian, atau seluruh kuesioner. */
+        const markedStart = pages.findIndex((page) => 'previewStart' in page.dataset);
+        /* Editor menamai bingkainya "soal-{id}" agar halaman yang sama bisa dibuka lagi di soal terakhir yang dilihat. */
+        const namedStart = markedStart === -1 ? -1 : pages.findIndex((page) => page.dataset.questionId && window.name === `soal-${page.dataset.questionId}`);
+        const previewStart = namedStart === -1 ? markedStart : namedStart;
+        const previewScope = previewStart === -1 ? null : @json($previewScope);
+        const previewResult = document.getElementById('previewResult');
+        const isInScope = (index) => pages[index] !== undefined && (
+            previewScope === null || previewScope === 'all' || index === previewStart
+            || (previewScope === 'section' && pages[index].dataset.groupKey === pages[previewStart].dataset.groupKey)
+        );
+        const canStep = (step) => isInScope(nextVisible(current, step));
+        let isPreviewReady = false;
+        const isBrowsing = previewScope === 'section' || previewScope === 'all';
 
         const centerActiveNumber = () => {
             setTimeout(() => {
@@ -1725,6 +1783,7 @@
         };
 
         function go(index) {
+            if (previewScope !== null && !isInScope(index)) return;
             if (index < 0 || index >= pages.length || (index === current && pages[current].classList.contains('is-active'))) {
                 return;
             }
@@ -1737,6 +1796,9 @@
             page.addEventListener('animationend', () => page.classList.remove(direction), { once: true });
             refresh();
             centerActiveNumber();
+            if (isBrowsing && isPreviewReady && page.dataset.questionId) {
+                window.parent.postMessage({ type: 'kuk-preview-question', question: Number(page.dataset.questionId) }, '*');
+            }
         }
 
         /* Validasi & Error Responsif */
@@ -1749,6 +1811,13 @@
             const pIdx = Number(page.dataset.index);
             numsWrap.querySelector(`.num[data-page-index="${pIdx}"]`)?.classList.add('is-error');
 
+            const errorBox = page.querySelector('[data-rule-error]');
+            if (errorBox) {
+                errorBox.dataset.requiredError ??= errorBox.textContent;
+                const isBroken = invalid && (invalid.value !== '' || invalid.validity.badInput);
+                errorBox.textContent = isBroken ? errorBox.dataset.ruleError : errorBox.dataset.requiredError;
+            }
+
             if (invalid && !['radio', 'checkbox'].includes(invalid.type)) {
                 invalid.classList.add('is-invalid');
                 setTimeout(() => invalid.focus({ preventScroll: true }), 250);
@@ -1759,9 +1828,9 @@
         };
 
         const validateCurrent = () => {
+            if (isBrowsing) return true; // Pratinjau beberapa soal bebas dilihat tanpa mengisi dulu.
             const page = pages[current];
-            const invalid = firstInvalid(page);
-            if (invalid || !isPageAnswered(page)) {
+            if (!canLeave(page)) {
                 flagErrors(page);
                 return false;
             }
@@ -1769,7 +1838,7 @@
         };
 
         const submitForm = () => {
-            const badIndex = pages.findIndex((p) => firstInvalid(p) !== null || !isPageAnswered(p));
+            const badIndex = pages.findIndex((p) => !canLeave(p));
             if (badIndex !== -1) {
                 go(badIndex);
                 setTimeout(() => flagErrors(pages[badIndex]), 120);
@@ -1785,7 +1854,32 @@
             if (current > 0) go(nextVisible(current, -1));
         });
 
+        /* Pratinjau satu soal: jawaban hanya diperiksa di tempat, tidak berpindah dan tidak dikirim. */
+        const checkPreview = () => {
+            previewResult.textContent = '';
+            if (!validateCurrent()) return;
+            previewResult.textContent = isPageAnswered(pages[current]) ? '✓ Jawaban sesuai' : '✓ Boleh dikosongkan';
+        };
+        if (previewStart !== -1) {
+            document.getElementById('previewCheck').addEventListener('click', checkPreview);
+            document.getElementById('previewReset').addEventListener('click', () => {
+                const page = pages[previewStart];
+                form.reset();
+                previewResult.textContent = '';
+                page.classList.remove('has-error', 'shake');
+                page.querySelectorAll('.is-invalid').forEach((el) => el.classList.remove('is-invalid'));
+                page.querySelectorAll('[data-other-input]').forEach((input) => syncOtherInput(input.dataset.otherInput));
+                page.querySelectorAll('[data-choice-note]').forEach((box) => syncChoiceNote(box.dataset.choiceNote));
+                refresh();
+            });
+        }
+
         nextBtn.addEventListener('click', () => {
+            if (previewScope !== null) {
+                if (isBrowsing) go(nextVisible(current, 1));
+                else checkPreview();
+                return;
+            }
             if (current === pages.length - 1) {
                 submitForm();
                 return;
@@ -1796,10 +1890,38 @@
         });
 
         form.addEventListener('submit', (event) => {
-            if (!submitting) {
+            if (previewStart !== -1) {
+                event.preventDefault();
+            } else if (!submitting) {
                 event.preventDefault();
                 submitForm();
             }
+        });
+
+        /* Aturan jawaban: karakter yang tidak diizinkan tidak bisa diketik, dan dibuang dari teks yang ditempel. */
+        const forbidden = { digits: /[^0-9]/g, letters: /[^\p{L}\p{M}\s.,'’\-]/gu, alphanumeric: /[^\p{L}\p{M}\p{N}\s]/gu, integer: /[^0-9\-]/g, decimal: /[^0-9.,\-]/g };
+        const isTextRule = (field) => forbidden[field.dataset?.answerFormat] && field.type !== 'number';
+        const cleanAnswer = (field) => {
+            const clean = (text) => text.replace(forbidden[field.dataset.answerFormat], '');
+            if (clean(field.value) === field.value) return;
+            const caret = clean(field.value.slice(0, field.selectionStart ?? field.value.length)).length;
+            field.value = clean(field.value);
+            field.setSelectionRange(caret, caret);
+        };
+        form.addEventListener('beforeinput', (event) => {
+            const rule = forbidden[event.target.dataset?.answerFormat];
+            if (rule && event.data && !event.isComposing && event.inputType === 'insertText' && event.data.replace(rule, '') === '') event.preventDefault();
+        });
+        form.addEventListener('input', (event) => { if (isTextRule(event.target) && !event.isComposing) cleanAnswer(event.target); }, true);
+        form.addEventListener('compositionend', (event) => { if (isTextRule(event.target)) cleanAnswer(event.target); });
+        form.addEventListener('paste', (event) => {
+            const field = event.target;
+            if (!isTextRule(field)) return;
+            event.preventDefault();
+            const room = (field.maxLength < 0 ? Infinity : field.maxLength) - field.value.length + field.selectionEnd - field.selectionStart;
+            const text = (event.clipboardData?.getData('text') ?? '').replace(forbidden[field.dataset.answerFormat], '').slice(0, room);
+            field.setRangeText(text, field.selectionStart, field.selectionEnd, 'end');
+            field.dispatchEvent(new Event('input', { bubbles: true }));
         });
 
         /* Opsi "Lainnya": isian teks wajib saat opsinya dipilih, dan mengetik otomatis memilih opsinya */
@@ -1844,19 +1966,20 @@
             const source = form.querySelector(`input[name="${CSS.escape(name)}"]:checked,select[name="${CSS.escape(name)}"]`);
             const open = source?.value === box.dataset.noteValue;
             box.hidden = !open;
-            box.querySelector('textarea').disabled = !open;
+            box.querySelector('input,textarea').disabled = !open;
             return open ? box : null;
         };
 
         const onFieldChange = (target) => {
             const page = target.closest('[data-page]');
             if (!page) return;
+            if (previewResult) previewResult.textContent = '';
             syncOtherFromTarget(target);
             syncConditions();
             const openNote = target.matches('input[type=radio],select') ? syncChoiceNote(target.name) : null;
-            openNote?.querySelector('textarea').focus();
+            openNote?.querySelector('input,textarea').focus();
             target.classList.remove('is-invalid');
-            if (firstInvalid(page) === null && isPageAnswered(page)) {
+            if (canLeave(page)) {
                 page.classList.remove('has-error');
                 const pIdx = Number(page.dataset.index);
                 numsWrap.querySelector(`.num[data-page-index="${pIdx}"]`)?.classList.remove('is-error');
@@ -1890,6 +2013,7 @@
             if (event.target.matches('input[type=text],input[type=number],input[type=email],input[type=date],input[type=time],textarea,select')) {
                 return;
             }
+            if (previewScope === 'question') return;
             if (event.key === 'ArrowRight') {
                 nextBtn.click();
             } else if (event.key === 'ArrowLeft') {
@@ -1910,9 +2034,34 @@
             ripple.addEventListener('animationend', () => ripple.remove());
         });
 
+        /* Pratinjau seluruh kuesioner: data awal yang masih kosong diisi contoh, dan jawaban yang memunculkan soal ini dipilihkan. */
+        if (previewScope !== null) {
+            const samples = { identity_number: '3201010101900001', institution: 'Kementerian Contoh', facilitator_name: 'Pengajar Contoh' };
+            fieldsOf(pages[0]).filter((field) => field.value === '').forEach((field) => {
+                if (field.tagName === 'SELECT') field.selectedIndex = Math.min(1, field.options.length - 1);
+                else field.value = samples[field.name] ?? '';
+            });
+            const seen = new Set();
+            for (let page = pages[previewStart]; page?.dataset.showIfName && !seen.has(page);) {
+                seen.add(page);
+                const name = CSS.escape(page.dataset.showIfName);
+                const select = form.querySelector(`select[name="${name}"]`);
+                const radio = [...form.querySelectorAll(`input[name="${name}"]`)].find((input) => input.value === page.dataset.showIfValue);
+                if (select) select.value = page.dataset.showIfValue;
+                if (radio) radio.checked = true;
+                page = (select ?? radio)?.closest('[data-page]');
+            }
+            form.querySelectorAll('[data-choice-note]').forEach((box) => syncChoiceNote(box.dataset.choiceNote));
+        }
+
         pages[0].classList.add('is-active');
         syncConditions();
         refresh();
+        if (previewStart !== -1) {
+            go(previewStart);
+            pages[previewStart].classList.remove('enter-next');
+            isPreviewReady = true;
+        }
         if (hasServerErrors) {
             const badIndex = pages.findIndex((p) => firstInvalid(p) !== null);
             if (badIndex > 0) go(badIndex);

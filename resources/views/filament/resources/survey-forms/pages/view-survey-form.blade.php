@@ -81,6 +81,12 @@
                                         @if(filled($conditionLabel = $questionLabelsByCode[$q['config'][\App\Support\ConditionalQuestion::CONFIG_QUESTION] ?? ''] ?? null))
                                             <p>Hanya tampil bila “{{ \App\Services\SurveyFormBuilder::plainText((string) $conditionLabel) }}” dijawab “{{ $q['config'][\App\Support\ConditionalQuestion::CONFIG_ANSWER] ?? '' }}”.</p>
                                         @endif
+                                        @if($answerHint = \App\Support\AnswerRule::hint((string) $q['type'], (array) $q['config']))
+                                            <p>Aturan jawaban: {{ $answerHint }}</p>
+                                        @endif
+                                        @if(\App\Support\ChoiceNote::isEnabled((string) $q['type'], (array) $q['config']))
+                                            <p>Bila dijawab “{{ $q['config'][\App\Support\ChoiceNote::CONFIG_ANSWER] }}”, muncul isian “{{ \App\Support\ChoiceNote::label((array) $q['config']) }}” ({{ ($q['config'][\App\Support\ChoiceNote::CONFIG_REQUIRED] ?? false) ? 'wajib' : 'opsional' }}).</p>
+                                        @endif
                                         @if(!empty($q['options']))
                                             <div class="kv-options">@foreach($q['options'] as $option)<span class="kv-option">{{ $option['label'] }}</span>@endforeach</div>
                                         @endif

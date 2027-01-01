@@ -13,6 +13,7 @@ use App\Models\SurveyClusterScheme;
 use App\Models\SurveyForm;
 use App\Models\SurveyFormActivityLog;
 use App\Models\SurveyFormVersion;
+use App\Models\SurveyOption;
 use App\Models\SurveyQuestion;
 use App\Models\SurveySection;
 use App\Support\LevelOneClusterCatalog;
@@ -415,6 +416,56 @@ class SurveyFormBuilder
      * Mempublikasikan versi draf terbaru, mengarsipkan versi terpublikasi sebelumnya,
      * mencatat alasan edit (change_summary), dan menyinkronkan tautan akses aktif.
      */
+    /**
+     * Isi editor yang belum disimpan sebagai versi sementara di memori, agar pratinjaunya memakai halaman
+     * pengisian yang sebenarnya. ID pertanyaan adalah urutannya di seluruh template, mulai dari 1.
+     *
+     * @param  array<int, array<string, mixed>>  $sections
+     */
+    public static function unsavedVersion(SurveyForm $form, array $sections): SurveyFormVersion
+    {
+        $questionId = 0;
+        $optionId = 0;
+        $version = (new SurveyFormVersion(['version' => 1, 'status' => 'draft']))->setRelation('form', $form);
+
+        return $version->setRelation('sections', SurveySection::make()->newCollection(array_map(
+            function (array $section) use (&$questionId, &$optionId): SurveySection {
+                $questions = array_map(function (array $data) use (&$questionId, &$optionId): SurveyQuestion {
+                    $questionId++;
+                    $options = array_values(array_filter((array) ($data['options'] ?? []), fn (mixed $option): bool => trim((string) ($option['label'] ?? '')) !== ''));
+                    $question = (new SurveyQuestion)->forceFill([
+                        'id' => $questionId,
+                        'code' => (string) ($data['code'] ?? '') ?: 'BARU-'.$questionId,
+                        'label' => self::cleanRichText((string) ($data['label'] ?? '')),
+                        'type' => (string) ($data['type'] ?? 'text'),
+                        'help_text' => self::cleanRichText((string) ($data['help_text'] ?? '')),
+                        'config' => self::cleanConfig($data['config'] ?? []),
+                        'is_required' => (bool) ($data['is_required'] ?? false),
+                        'is_active' => true,
+                        'sort_order' => $questionId,
+                    ]);
+
+                    return $question->setRelation('options', SurveyOption::make()->newCollection(array_map(
+                        function (array $option) use (&$optionId): SurveyOption {
+                            $optionId++;
+
+                            return (new SurveyOption)->forceFill([
+                                'id' => $optionId, 'label' => trim((string) $option['label']), 'value' => 'option_'.$optionId, 'is_active' => true, 'sort_order' => $optionId,
+                            ]);
+                        },
+                        $options,
+                    )));
+                }, array_values((array) ($section['questions'] ?? [])));
+
+                return (new SurveySection([
+                    'title' => trim((string) ($section['title'] ?? '')) ?: 'Bagian pertanyaan',
+                    'description' => self::cleanRichText((string) ($section['description'] ?? '')),
+                ]))->setRelation('questions', SurveyQuestion::make()->newCollection($questions));
+            },
+            array_values($sections),
+        )));
+    }
+
     public static function publishVersion(SurveyForm $form, string $changeSummary, ?int $publishedBy = null): SurveyFormVersion
     {
         return SurveyFormActivityLog::withoutRecording(function () use ($form, $changeSummary, $publishedBy): SurveyFormVersion {

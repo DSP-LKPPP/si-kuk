@@ -18,6 +18,7 @@ use App\Models\SurveyQuestion;
 use App\Models\SurveySubmission;
 use App\Models\SurveySubmissionIssue;
 use App\Models\User;
+use App\Support\AnswerRule;
 use App\Support\ChoiceNote;
 use App\Support\ConditionalQuestion;
 use App\Support\LevelOneClusterCatalog;
@@ -343,13 +344,22 @@ class SurveySubmissionService
                 $messages["{$key}.required"] = "Pertanyaan \"{$label}\" wajib diisi.";
             }
 
+            $answerRules = AnswerRule::validationRules((string) $question->type, (array) ($question->config ?? []));
+            if ($answerRules !== []) {
+                $rules[$key] = [...$rules[$key], ...$answerRules];
+                $hint = AnswerRule::hint((string) $question->type, (array) $question->config);
+                foreach (['numeric', 'integer', 'email', 'regex', 'min', 'max'] as $rule) {
+                    $messages["{$key}.{$rule}"] = "Jawaban \"{$label}\" belum sesuai. {$hint}";
+                }
+            }
+
             if (OtherChoiceAnswer::isEnabled((string) $question->type, (array) ($question->config ?? []))) {
                 $rules["answers_other.{$question->id}"] = ['nullable', 'string', 'max:'.OtherChoiceAnswer::MAX_LENGTH];
             }
 
             if (ChoiceNote::isTriggered($question, $request->input($key))) {
                 $rules["answers_note.{$question->id}"] = [ChoiceNote::isRequired($question) ? 'required' : 'nullable', 'string', 'max:'.ChoiceNote::MAX_LENGTH];
-                $messages["answers_note.{$question->id}.required"] = "Catatan untuk pertanyaan \"{$label}\" wajib diisi.";
+                $messages["answers_note.{$question->id}.required"] = '"'.ChoiceNote::label((array) $question->config)."\" pada pertanyaan \"{$label}\" wajib diisi.";
             }
         }
 

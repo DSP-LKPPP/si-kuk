@@ -156,7 +156,7 @@ it('keeps the note setting when the template is edited', function (): void {
     $admin->forceFill(['terms_accepted_at' => now()])->save();
     $admin->assignRole('super_admin');
 
-    Livewire::actingAs($admin)->test(EditSurveyForm::class, ['record' => $this->form])->assertSee('Munculkan catatan bila jawabannya');
+    Livewire::actingAs($admin)->test(EditSurveyForm::class, ['record' => $this->form])->assertSee('Munculkan isian bila jawabannya');
     $this->put(route('admin.survey-forms.update', $this->form), [
         'name' => $this->form->name, 'audience' => 'peserta', 'sections' => json_encode(SurveyFormBuilder::loadSections($this->form)),
     ])->assertSessionHasNoErrors()->assertRedirect();

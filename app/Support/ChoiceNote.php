@@ -23,6 +23,14 @@ final class ChoiceNote
 
     public const CONFIG_PLACEHOLDER = 'note_placeholder';
 
+    /** Teks pertanyaan lanjutan, mis. "Jelaskan alasannya". */
+    public const CONFIG_LABEL = 'note_label';
+
+    /** "short" untuk satu baris; selain itu paragraf. */
+    public const CONFIG_INPUT = 'note_input';
+
+    public const DEFAULT_LABEL = 'Mohon tambahkan catatan';
+
     public const DEFAULT_PLACEHOLDER = 'Ceritakan singkat apa yang terjadi…';
 
     public const MAX_LENGTH = 1000;
@@ -65,6 +73,14 @@ final class ChoiceNote
     public static function isRequired(SurveyQuestion $question): bool
     {
         return filter_var($question->config[self::CONFIG_REQUIRED] ?? false, FILTER_VALIDATE_BOOLEAN);
+    }
+
+    /**
+     * @param  array<string, mixed>  $config
+     */
+    public static function label(array $config): string
+    {
+        return trim((string) ($config[self::CONFIG_LABEL] ?? '')) ?: self::DEFAULT_LABEL;
     }
 
     /**

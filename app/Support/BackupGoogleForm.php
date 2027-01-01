@@ -214,6 +214,7 @@ final class BackupGoogleForm
     {
         $config = (array) ($question->config ?? []);
         $help = self::plain((string) $question->help_text);
+        $help = trim($help.' '.AnswerRule::hint((string) $question->type, $config));
         if ($condition !== null) {
             $help = trim("Isi hanya bila jawaban nomor {$numberById[$condition['question_id']]} adalah \"".self::plain($condition['option_label'])."\". {$help}");
         }
@@ -246,7 +247,7 @@ final class BackupGoogleForm
 
         return $trigger === null ? [$field] : [
             $field,
-            self::field(self::noteTitle($number), 'text', false, "Isi bila jawaban nomor {$number} \"".self::plain((string) $trigger->label).'".'),
+            self::field(self::noteTitle($number), 'text', false, "Isi bila jawaban nomor {$number} \"".self::plain((string) $trigger->label).'".'.(filled($config[ChoiceNote::CONFIG_LABEL] ?? null) ? ' '.ChoiceNote::label($config) : '')),
         ];
     }
 

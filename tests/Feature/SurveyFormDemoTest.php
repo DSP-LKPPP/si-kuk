@@ -155,3 +155,69 @@ test('the demo can be tried inside phone, tablet, and laptop frames', function (
         ->assertSee('src="'.e(route('admin.survey-forms.demo', [...$query, 'mode' => 'tuk_sewaktu_terpusat'])).'"', false)
         ->assertSee(route('admin.survey-forms.preview', [...$query, 'mode' => 'tuk_sewaktu_tersebar']));
 });
+
+test('the editor previews unsaved questions on the real questionnaire page', function (): void {
+    $sections = [['title' => 'Bagian Draf', 'questions' => [
+        ['label' => 'Ada masalah?', 'type' => 'radio', 'code' => 'Q-A', 'is_required' => true, 'options' => [['label' => 'Iya'], ['label' => 'Tidak'], ['label' => '']], 'config' => ['note_when' => 'Iya', 'note_label' => 'Jelaskan masalahnya']],
+        ['label' => 'NIK <script>alert(1)</script>', 'type' => 'text', 'config' => ['answer_format' => 'digits', 'show_if_question' => 'Q-A', 'show_if_answer' => 'Iya']],
+    ]]];
+    $url = route('admin.survey-forms.draft-preview');
+    $payload = ['name' => 'Belum disimpan', 'audience' => 'peserta', 'sections' => json_encode($sections), 'question' => 2];
+    $manager = createTemplateManager();
+    $manager->givePermissionTo(Permission::findOrCreate('ViewAny:SurveyForm', 'web'));
+
+    $this->actingAs($manager)->post($url, $payload)
+        ->assertOk()
+        ->assertSee('Demo · Belum disimpan')
+        ->assertSeeInOrder(['Ada masalah?', 'Jelaskan masalahnya', 'data-preview-start', 'Hanya angka.'], false)
+        ->assertDontSee('<script>alert(1)</script>', false)
+        ->assertDontSee('data-show-if-name=', false)
+        ->assertDontSee('id="welcomeOverlay"', false)
+        ->assertSeeInOrder(['Kosongkan', 'Periksa jawaban']);
+    $this->post($url, [...$payload, 'question' => 3])->assertNotFound();
+
+    expect(SurveyForm::query()->count())->toBe(0);
+});
+
+test('the unsaved preview needs access to templates', function (): void {
+    $this->actingAs(createTemplateManager(canViewTemplates: false))
+        ->post(route('admin.survey-forms.draft-preview'), ['audience' => 'peserta', 'sections' => '[]', 'question' => 1])
+        ->assertForbidden();
+});
+
+test('the unsaved preview keeps only the conditions that can be met inside its scope', function (string $scope, array $conditionalQuestions): void {
+    $choice = ['type' => 'radio', 'options' => [['label' => 'Iya'], ['label' => 'Tidak']]];
+    $condition = fn (string $code): array => ['config' => ['show_if_question' => $code, 'show_if_answer' => 'Iya']];
+    $sections = [
+        ['title' => 'Pendaftaran', 'questions' => [['label' => 'Soal satu', 'code' => 'Q-A', ...$choice]]],
+        ['title' => 'Pelaksanaan', 'questions' => [
+            ['label' => 'Soal dua', 'code' => 'Q-B', ...$choice, ...$condition('Q-A')],
+            ['label' => 'Soal tiga', 'code' => 'Q-C', 'type' => 'text', ...$condition('Q-B')],
+        ]],
+    ];
+    $manager = createTemplateManager();
+    $manager->givePermissionTo(Permission::findOrCreate('ViewAny:SurveyForm', 'web'));
+
+    $response = $this->actingAs($manager)
+        ->post(route('admin.survey-forms.draft-preview'), ['audience' => 'peserta', 'sections' => json_encode($sections), 'question' => 3, 'scope' => $scope])
+        ->assertOk()
+        ->assertSeeInOrder(['Data awal', 'Bagian 1 · Pendaftaran', 'Bagian 2 · Pelaksanaan'])
+        ->assertSee('Budi Contoh')
+        ->assertDontSee($manager->email);
+
+    preg_match_all('/data-show-if-name="answers\[(\d+)\]"/', $response->getContent(), $matches);
+    expect($matches[1])->toBe($conditionalQuestions);
+})->with([
+    'one question' => ['question', ['1']],
+    'one section' => ['section', ['2']],
+    'whole questionnaire' => ['all', ['1', '2']],
+]);
+
+test('the unsaved preview rejects an unknown scope', function (): void {
+    $manager = createTemplateManager();
+    $manager->givePermissionTo(Permission::findOrCreate('ViewAny:SurveyForm', 'web'));
+
+    $this->actingAs($manager)
+        ->post(route('admin.survey-forms.draft-preview'), ['audience' => 'peserta', 'sections' => '[]', 'question' => 1, 'scope' => 'semua'])
+        ->assertSessionHasErrors('scope');
+});

@@ -10,12 +10,18 @@ use App\Models\AssessmentSession;
 use App\Models\SurveyForm;
 use App\Models\SurveyFormVersion;
 use App\Models\SurveyQuestion;
+use App\Models\SurveySection;
+use App\Models\User;
+use App\Services\SurveyFormBuilder;
 use App\Services\SurveySubmissionService;
+use App\Support\ConditionalQuestion;
 use App\Support\OtherChoiceAnswer;
+use App\Support\RespondentType;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 /**
@@ -48,6 +54,64 @@ class SurveyFormDemoController extends Controller
                 ? route('admin.survey-forms.preview', ['surveyForm' => $surveyForm->id, 'version' => $version->id, 'mode' => $demoInfo['alternate_mode']])
                 : null,
             'exitUrl' => $this->templateUrl($surveyForm),
+        ]);
+    }
+
+    /**
+     * Halaman pengisian untuk isi editor yang belum disimpan, langsung terbuka di satu pertanyaan.
+     * Cakupannya satu pertanyaan itu saja, satu bagiannya, atau seluruh kuesioner dengan identitas contoh.
+     */
+    public function draft(Request $request): View
+    {
+        abort_unless(Gate::any(['create', 'viewAny'], SurveyForm::class), 403);
+
+        $payload = $request->validate([
+            'name' => ['nullable', 'string', 'max:255'],
+            'audience' => ['required', RespondentType::rule()],
+            'tuk_types' => ['nullable', 'array'],
+            'tuk_types.*' => [Rule::enum(TukType::class)],
+            'sections' => ['required', 'json'],
+            'question' => ['required', 'integer', 'min:1'],
+            'scope' => ['nullable', Rule::in(['question', 'section', 'all'])],
+        ]);
+        $scope = $payload['scope'] ?? 'question';
+        $sections = json_decode($payload['sections'], true);
+        abort_unless(is_array($sections) && array_is_list($sections), 422);
+
+        $form = new SurveyForm([
+            'name' => $payload['name'] ?? 'Template baru',
+            'audience' => $payload['audience'],
+            'tuk_types' => ($payload['tuk_types'] ?? []) ?: null,
+        ]);
+        $version = SurveyFormBuilder::unsavedVersion($form, $sections);
+        $question = $version->sections->flatMap->questions->firstWhere('id', (int) $payload['question']);
+        abort_if($question === null, 404);
+        if ($scope !== 'all') {
+            // Syarat yang soal acuannya di luar cakupan tidak bisa dipenuhi di pratinjau, jadi soalnya selalu tampil.
+            $inScope = $scope === 'section'
+                ? $version->sections->first(fn (SurveySection $section): bool => $section->questions->contains($question))->questions
+                : collect([$question]);
+            $inScope
+                ->reject(fn (SurveyQuestion $item): bool => $inScope->contains('code', $item->config[ConditionalQuestion::CONFIG_QUESTION] ?? null))
+                ->each(function (SurveyQuestion $item): void {
+                    $item->config = array_diff_key((array) $item->config, [ConditionalQuestion::CONFIG_QUESTION => true]);
+                });
+        }
+
+        $sampleUser = (new User)->forceFill(['name' => 'Budi Contoh', 'email' => 'budi@contoh.test', 'institution' => 'Kementerian Contoh']);
+
+        return view('survey.access', [
+            'link' => null,
+            'program' => $this->demoProgram($request, $form),
+            'form' => $form,
+            'version' => $version,
+            'audience' => $form->audience,
+            'user' => $sampleUser,
+            'submitUrl' => '#',
+            'isDemo' => true,
+            'demoExitUrl' => '#',
+            'previewQuestionId' => $question->id,
+            'previewScope' => $scope,
         ]);
     }
 

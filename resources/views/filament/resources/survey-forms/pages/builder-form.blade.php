@@ -114,8 +114,11 @@
     </div>
 
     <aside class="kb-side" aria-label="Daftar bagian">
-        <h2>Daftar bagian</h2>
-        <div id="kbOutline"></div>
+        <details class="kb-outline" id="kbOutlineBox" open>
+            <summary>Daftar bagian</summary>
+            <div id="kbOutline"></div>
+        </details>
+        <section class="kb-panel" id="kbPinned" aria-label="Pratinjau tersemat" hidden></section>
     </aside>
 </div>
 

@@ -6,6 +6,7 @@ use App\Filament\Resources\SurveyForms\Pages\EditSurveyForm;
 use App\Filament\Resources\SurveyForms\Pages\ViewSurveyForm;
 use App\Models\SurveyForm;
 use App\Services\SurveyFormBuilder;
+use App\Support\ConditionalQuestion;
 use Database\Factories\UserFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
@@ -81,4 +82,29 @@ test('renaming a section does not report its questions as moved', function (): v
 
     expect($diff['counts']['modified_sections'])->toBe(1)
         ->and($diff['counts']['modified_questions'])->toBe(0);
+});
+
+test('a question moved to another section of a draft keeps its identity, options, and condition', function (): void {
+    $form = SurveyForm::create(['code' => 'PINDAH', 'name' => 'Template pindah', 'audience' => 'peserta', 'is_active' => true]);
+    SurveyFormBuilder::saveSections($form, [
+        ['title' => 'Satu', 'questions' => [
+            ['label' => 'Ada masalah?', 'type' => 'radio', 'code' => 'Q-A', 'options' => [['label' => 'Iya'], ['label' => 'Tidak']]],
+            ['label' => 'Ruang nyaman?', 'type' => 'textarea', 'code' => 'Q-B'],
+        ]],
+        ['title' => 'Dua', 'questions' => [
+            ['label' => 'Jelaskan', 'type' => 'textarea', 'code' => 'Q-C', 'config' => ['show_if_question' => 'Q-A', 'show_if_answer' => 'Iya']],
+        ]],
+    ]);
+
+    $sections = SurveyFormBuilder::loadSections($form);
+    array_unshift($sections[1]['questions'], array_shift($sections[0]['questions']));
+    $version = SurveyFormBuilder::saveSections($form, $sections);
+    $questions = $version->sections->sortBy('sort_order')->map(fn ($section) => $section->questions->sortBy('sort_order')->pluck('code')->all());
+
+    expect($form->versions()->count())->toBe(1)
+        ->and($questions->values()->all())->toBe([['Q-B'], ['Q-A', 'Q-C']]);
+
+    $all = $version->sections->flatMap->questions;
+    expect($all->firstWhere('code', 'Q-A')->options->pluck('label')->all())->toBe(['Iya', 'Tidak'])
+        ->and(ConditionalQuestion::conditions($all))->toHaveKey($all->firstWhere('code', 'Q-C')->id);
 });
