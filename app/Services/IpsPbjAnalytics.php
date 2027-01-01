@@ -149,8 +149,9 @@ final class IpsPbjAnalytics
             'items' => [],
         ];
 
-        $scheme = SurveyClusterScheme::query()->where('code', $schemeCode)->with('clusters')->first();
-        if ($scheme === null || ! $scheme->is_active || $summary['scheme_code'] !== $schemeCode) {
+        // clusterSummary() hanya memilih skema aktif dan sudah memuat klusternya.
+        $scheme = $summary['scheme'];
+        if ($scheme === null || $summary['scheme_code'] !== $schemeCode) {
             $result['status'] = 'no_scheme';
             $result['note'] = 'Skema kluster '.self::levelLabel($this->levelCode).' untuk pihak ini tidak aktif, sehingga tidak dihitung dalam IPS.';
 

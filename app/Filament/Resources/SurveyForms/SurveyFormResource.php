@@ -57,7 +57,7 @@ class SurveyFormResource extends Resource
             ->icon('heroicon-o-document-duplicate')
             ->color('gray')
             ->tooltip('Buat Google Form cadangan dari template ini')
-            ->visible(fn (SurveyForm $record): bool => $record->versions()->where('status', 'published')->exists())
+            ->visible(fn (SurveyForm $record): bool => $record->publishedVersion !== null)
             ->modalHeading('Buat Google Form cadangan')
             ->modalWidth(Width::TwoExtraLarge)
             ->modalContent(function (SurveyForm $record): View {

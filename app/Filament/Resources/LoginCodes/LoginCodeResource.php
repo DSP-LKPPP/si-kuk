@@ -88,13 +88,12 @@ class LoginCodeResource extends Resource
                 TextColumn::make('status')->label('Status')->badge()
                     ->state(fn (LoginCode $record) => $record->status()),
                 ViewColumn::make('code')->label('Kode')->view('filament.resources.login-codes.tables.code'),
-                ViewColumn::make('time_left')->label('Sisa waktu')->view('filament.resources.login-codes.tables.time-left'),
+                ViewColumn::make('time_left')->label('Berlaku sampai')->view('filament.resources.login-codes.tables.time-left'),
                 TextColumn::make('failed_attempts')->label('Salah')
                     ->formatStateUsing(fn (int $state): string => $state.' dari '.LoginCodeService::MAX_ATTEMPTS)
                     ->description(fn (LoginCode $record): ?string => $record->last_ip !== null ? 'IP '.$record->last_ip : null),
                 TextColumn::make('created_at')->label('Dibuat')->dateTime('d M Y, H:i')->sortable()
                     ->description(fn (LoginCode $record): ?string => $record->creator !== null ? 'Oleh '.$record->creator->name : null),
-                TextColumn::make('expires_at')->label('Berlaku sampai')->dateTime('H:i')->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
                 Filter::make('needs_replacement')->label('Hangus, belum dibuatkan kode baru')->toggle()
@@ -102,7 +101,6 @@ class LoginCodeResource extends Resource
             ])
             ->recordActions([IssueLoginCodeAction::forLoginCode()])
             ->defaultSort('id', 'desc')
-            ->poll('5s')
             ->emptyStateIcon('heroicon-o-key')
             ->emptyStateHeading('Belum ada kode')
             ->emptyStateDescription('Buat kode saat pengguna perlu masuk tetapi email tidak bisa dikirim.');

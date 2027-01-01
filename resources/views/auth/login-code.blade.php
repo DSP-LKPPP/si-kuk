@@ -37,7 +37,7 @@
             <p>Untuk akun <strong>{{ $email }}</strong>.</p>
         </div>
 
-        <div class="code-state" data-code-state="{{ $requestState }}" data-status-url="{{ route('portal.login-code.status') }}" role="status">
+        <div class="code-state" data-code-state="{{ $requestState }}" data-status-url="{{ route('portal.login-code.status') }}" data-pulse-url="{{ $pulseUrl }}" data-pulse-version="{{ $pulseVersion }}" role="status">
             <div data-state="pending"><strong>Permintaan sudah dikirim ke admin</strong><p>Hubungi admin untuk membuktikan bahwa ini akun Anda, lalu admin menyampaikan kodenya. Biarkan halaman ini terbuka.</p></div>
             <div data-state="ready"><strong>Kode Anda sudah dibuat</strong><p>Tanyakan kodenya kepada admin dan masukkan di bawah sebelum waktunya habis.</p></div>
             <div data-state="rejected"><strong>Permintaan ditolak admin</strong><p>Hubungi admin untuk mengetahui alasannya sebelum meminta lagi.</p></div>
@@ -74,11 +74,21 @@
 <script>
     (() => {
         const box = document.querySelector('[data-code-state]');
+        let version = box.dataset.pulseVersion;
+        let checkedAt = Date.now();
         const check = async () => {
             if (document.hidden) return;
             try {
+                /* Status baru ditanyakan saat ada perubahan, atau tiap menit karena kode bisa kedaluwarsa. */
+                const pulse = await fetch(box.dataset.pulseUrl, { credentials: 'omit' });
+                if (! pulse.ok) return;
+                const latest = (await pulse.json()).version;
+                if (latest === version && Date.now() - checkedAt < 60000) return;
                 const response = await fetch(box.dataset.statusUrl, { headers: { Accept: 'application/json' } });
-                if (response.ok) box.dataset.codeState = (await response.json()).state;
+                if (! response.ok) return;
+                box.dataset.codeState = (await response.json()).state;
+                version = latest;
+                checkedAt = Date.now();
             } catch { /* Coba lagi pada putaran berikutnya. */ }
         };
         setInterval(check, 8000);

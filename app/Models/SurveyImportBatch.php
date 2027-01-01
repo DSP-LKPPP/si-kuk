@@ -37,16 +37,44 @@ class SurveyImportBatch extends Model
      */
     public function scopeForExamScheme(Builder $query, string $scheme): Builder
     {
-        $legacyLevelCode = $scheme === ExamScheme::LevelOne->value ? ExamScheme::LevelOne->levelCode() : $scheme;
+        $legacyLevelId = QuestionnaireLevel::query()->where('code', self::legacyLevelCode($scheme))->value('id');
 
         return $query->where(fn (Builder $batch): Builder => $batch
             ->where('options->exam_scheme', $scheme)
             ->when(
-                QuestionnaireLevel::query()->where('code', $legacyLevelCode)->value('id'),
+                $legacyLevelId,
                 fn (Builder $batch, mixed $levelId): Builder => $batch->orWhere(fn (Builder $legacy): Builder => $legacy
                     ->whereNull('options->exam_scheme')
                     ->where('options->questionnaire_level_id', (int) $levelId)),
             ));
+    }
+
+    private static function legacyLevelCode(string $scheme): string
+    {
+        return $scheme === ExamScheme::LevelOne->value ? ExamScheme::LevelOne->levelCode() : $scheme;
+    }
+
+    /**
+     * Jumlah batch untuk beberapa skema sekaligus, dengan aturan yang sama seperti scopeForExamScheme().
+     *
+     * @param  Builder<SurveyImportBatch>  $query
+     * @param  list<string>  $schemes
+     * @return array<string, int> jumlah per skema
+     */
+    public static function countByExamScheme(Builder $query, array $schemes): array
+    {
+        $levelIds = QuestionnaireLevel::query()->pluck('id', 'code');
+        $groups = (clone $query)->reorder()->toBase()
+            ->select(['options->exam_scheme as scheme', 'options->questionnaire_level_id as level_id'])
+            ->selectRaw('COUNT(*) as total')
+            ->groupBy('options->exam_scheme', 'options->questionnaire_level_id')
+            ->get();
+
+        return collect($schemes)->mapWithKeys(fn (string $scheme): array => [$scheme => (int) $groups
+            ->filter(fn (object $group): bool => in_array($group->scheme, [null, 'null'], true)
+                ? (int) $group->level_id === (int) ($levelIds[self::legacyLevelCode($scheme)] ?? -1)
+                : $group->scheme === $scheme)
+            ->sum('total')])->all();
     }
 
     public function examSchemeLabel(): ?string

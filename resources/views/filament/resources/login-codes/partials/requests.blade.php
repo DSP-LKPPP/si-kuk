@@ -18,7 +18,7 @@
                     </div>
                     <dl>
                         <div><dt>Telepon terdaftar</dt><dd>{{ $codeRequest->user?->phone ?: '—' }}</dd></div>
-                        <div><dt>Diminta</dt><dd>{{ $codeRequest->created_at->diffForHumans() }}</dd></div>
+                        <div><dt>Diminta</dt><dd>Pukul {{ $codeRequest->created_at->format('H:i') }}</dd></div>
                     </dl>
                     <div class="kuk-request-actions">
                         @if ($denialReason === null)

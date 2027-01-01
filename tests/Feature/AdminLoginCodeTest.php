@@ -11,8 +11,10 @@ use App\Models\LoginCode;
 use App\Models\LoginCodeRequest;
 use App\Models\User;
 use App\Services\LoginCodeService;
+use App\Support\LoginCodePulse;
 use Database\Factories\UserFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
@@ -332,5 +334,28 @@ test('admins are notified once about a new request', function (): void {
     session()->forget('filament.notifications');
     $alert->call('check')->assertNotNotified();
 
-    $this->get(LoginCodeResource::getUrl())->assertOk()->assertSeeHtml('wire:poll.15s="check"');
+    $this->get(LoginCodeResource::getUrl())->assertOk()->assertSeeHtml('data-pulse-url=')->assertDontSeeHtml('wire:poll');
+});
+
+test('waiting pages only ask one small question until a code or request changes', function (): void {
+    $admin = accountWithRole('admin', 'admin@example.test');
+    $service = resolve(LoginCodeService::class);
+    $pulse = fn (): string => $this->getJson(LoginCodePulse::url())->assertOk()->json('version');
+    $seen = [$pulse()];
+
+    $service->request('baru@example.test', null);
+    $seen[] = $pulse();
+    $service->reject(LoginCodeRequest::query()->sole(), $admin);
+    $seen[] = $pulse();
+    $service->issue('baru@example.test', $admin);
+    $seen[] = $pulse();
+    $service->verify('baru@example.test', 'salah', null);
+    $seen[] = $pulse();
+
+    expect(array_unique($seen))->toHaveCount(5)->and($pulse())->toBe(end($seen));
+
+    DB::enableQueryLog();
+    $pulse();
+    expect(DB::getQueryLog())->toBeEmpty();
+    $this->getJson(route('login-codes.pulse'))->assertForbidden();
 });

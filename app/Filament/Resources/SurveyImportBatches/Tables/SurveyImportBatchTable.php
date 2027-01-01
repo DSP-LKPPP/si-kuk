@@ -159,7 +159,7 @@ class SurveyImportBatchTable
                     ]),
                 SelectFilter::make('uploaded_by')
                     ->label('Diimpor oleh')
-                    ->relationship('uploader', 'name')
+                    ->relationship('uploader', 'name', fn (Builder $query): Builder => $query->whereIn('users.id', SurveyImportBatch::query()->select('uploaded_by')))
                     ->searchable()
                     ->preload(),
                 SelectFilter::make('audience')

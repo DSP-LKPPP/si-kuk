@@ -9,7 +9,6 @@ use App\Enums\Assessment\TukType;
 use App\Models\AssessmentSession;
 use App\Models\SurveySubmission;
 use App\Models\User;
-use App\Services\IpsPbjAnalytics;
 use App\Services\IpsPbjTrend;
 use Carbon\Carbon;
 use Filament\Pages\Dashboard as BaseDashboard;
@@ -65,27 +64,34 @@ class Dashboard extends BaseDashboard
         };
 
         // Metrik survei & responden
-        $totalSubmissions = SurveySubmission::query()->count();
+        $submissionTotals = SurveySubmission::query()->toBase()->selectRaw(<<<'SQL'
+            COUNT(*) as total,
+            SUM(CASE WHEN respondent_type = 'peserta' THEN 1 ELSE 0 END) as peserta,
+            SUM(CASE WHEN respondent_type = 'pengawas' THEN 1 ELSE 0 END) as pengawas,
+            SUM(CASE WHEN respondent_type = 'pelaksana' THEN 1 ELSE 0 END) as pelaksana,
+            SUM(CASE WHEN has_issue = 1 THEN 1 ELSE 0 END) as issues,
+            COUNT(DISTINCT NULLIF(execution_label, '')) as execution_labels
+            SQL)->first();
+        $totalSubmissions = (int) $submissionTotals->total;
         $audienceCounts = [
-            'peserta' => SurveySubmission::query()->where('respondent_type', 'peserta')->count(),
-            'pengawas' => SurveySubmission::query()->where('respondent_type', 'pengawas')->count(),
-            'pelaksana' => SurveySubmission::query()->where('respondent_type', 'pelaksana')->count(),
+            'peserta' => (int) $submissionTotals->peserta,
+            'pengawas' => (int) $submissionTotals->pengawas,
+            'pelaksana' => (int) $submissionTotals->pelaksana,
         ];
 
         // Sesi ujian
-        $totalSessions = AssessmentSession::query()->count();
-        $activeSessions = AssessmentSession::query()->whereIn('status', ['active', 'in_progress', 'scheduled'])->count();
+        $sessionTotals = AssessmentSession::query()->toBase()
+            ->selectRaw("COUNT(*) as total, SUM(CASE WHEN status IN ('active', 'in_progress', 'scheduled') THEN 1 ELSE 0 END) as active")
+            ->first();
+        $totalSessions = (int) $sessionTotals->total;
+        $activeSessions = (int) $sessionTotals->active;
 
         // Isu & kendala
-        $issueCount = SurveySubmission::query()->where('has_issue', true)->count();
+        $issueCount = (int) $submissionTotals->issues;
         $issueRate = $totalSubmissions > 0 ? round(($issueCount / $totalSubmissions) * 100, 1) : 0.0;
 
         // Pelaksana & lokasi
-        $totalPelaksana = SurveySubmission::query()
-            ->whereNotNull('execution_label')
-            ->where('execution_label', '!=', '')
-            ->distinct('execution_label')
-            ->count('execution_label');
+        $totalPelaksana = (int) $submissionTotals->execution_labels;
 
         $topPelaksana = SurveySubmission::query()
             ->whereNotNull('execution_label')
@@ -101,8 +107,11 @@ class Dashboard extends BaseDashboard
             ->limit(5)
             ->get();
 
-        $totalUsers = User::query()->count();
-        $approvedUsers = User::query()->where('account_status', 'approved')->count();
+        $userTotals = User::query()->toBase()
+            ->selectRaw("COUNT(*) as total, SUM(CASE WHEN account_status = 'approved' THEN 1 ELSE 0 END) as approved")
+            ->first();
+        $totalUsers = (int) $userTotals->total;
+        $approvedUsers = (int) $userTotals->approved;
 
         $calendarSessions = AssessmentSession::query()
             ->with(['questionnaireLevel:id,code,name', 'report'])
@@ -112,6 +121,8 @@ class Dashboard extends BaseDashboard
                 'submissions as pelaksana_submissions_count' => fn (Builder $q) => $q->where('respondent_type', 'pelaksana'),
                 'issues as issues_count' => fn (Builder $q) => $q->where('has_issue', true),
             ])
+            ->withMin('submissions', 'assessment_date')
+            ->withMax('submissions', 'assessment_date')
             ->orderByRaw('COALESCE(starts_at, created_at) DESC')
             ->limit(500)
             ->get();
@@ -137,8 +148,8 @@ class Dashboard extends BaseDashboard
                     ? Carbon::parse($metaEndDate)->timezone('Asia/Jakarta')->endOfDay()
                     : $start->copy()->endOfDay();
             } else {
-                $minSubmissionDate = $session->submissions()->whereNotNull('assessment_date')->min('assessment_date');
-                $maxSubmissionDate = $session->submissions()->whereNotNull('assessment_date')->max('assessment_date');
+                $minSubmissionDate = $session->submissions_min_assessment_date;
+                $maxSubmissionDate = $session->submissions_max_assessment_date;
                 if (! $minSubmissionDate) {
                     return null;
                 }
@@ -246,9 +257,10 @@ class Dashboard extends BaseDashboard
             'initialCalendarDate' => $initialCalendarDate,
             'todayDate' => $nowJakarta->format('Y-m-d'),
             'ipsPbj' => collect(IpsPbjReport::accessibleLevels())->keys()->map(function (string $levelCode): array {
-                $ips = (new IpsPbjAnalytics(levelCode: $levelCode))->build();
+                $trend = new IpsPbjTrend($levelCode);
+                $ips = $trend->current();
 
-                return [...$ips, 'trend' => (new IpsPbjTrend($levelCode))->dashboardSummary($ips)];
+                return [...$ips, 'trend' => $trend->dashboardSummary($ips)];
             })->values()->all(),
         ];
     }

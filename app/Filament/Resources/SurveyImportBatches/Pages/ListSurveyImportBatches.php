@@ -6,6 +6,7 @@ namespace App\Filament\Resources\SurveyImportBatches\Pages;
 
 use App\Enums\Assessment\ExamScheme;
 use App\Filament\Resources\SurveyImportBatches\SurveyImportBatchResource;
+use App\Models\SurveyImportBatch;
 use App\Models\User;
 use Carbon\Carbon;
 use Filament\Resources\Pages\ListRecords;
@@ -177,8 +178,11 @@ class ListSurveyImportBatches extends ListRecords
 
         $tabCounts = ['all' => (clone $query)->count()];
 
-        foreach ($this->schemeTabs() as $tabKey => $scheme) {
-            $tabCounts[$tabKey] = (clone $query)->forExamScheme($scheme)->count();
+        $schemeTabs = $this->schemeTabs();
+        $schemeCounts = SurveyImportBatch::countByExamScheme($query, array_values($schemeTabs));
+
+        foreach ($schemeTabs as $tabKey => $scheme) {
+            $tabCounts[$tabKey] = $schemeCounts[$scheme];
         }
 
         return $this->filteredTabCountsCache[$cacheKey] = $tabCounts;

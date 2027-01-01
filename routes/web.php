@@ -25,6 +25,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [PortalHomeController::class, 'index'])->middleware(EnsureTermsAccepted::class)->name('home');
+Route::get('/kode-masuk/denyut', [LoginCodeController::class, 'pulse'])->withoutMiddleware('web')->middleware('signed:relative')->name('login-codes.pulse');
 Route::get('/syarat-ketentuan', [LegalController::class, 'terms'])->name('legal.terms');
 Route::get('/kebijakan-privasi', [LegalController::class, 'privacy'])->name('legal.privacy');
 

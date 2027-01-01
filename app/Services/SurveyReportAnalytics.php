@@ -681,7 +681,7 @@ class SurveyReportAnalytics
      * Ringkasan kluster saja (tanpa grafik, profil, dan kendala) untuk indeks lintas jenis responden
      * seperti IPS PBJ. Cakupan data sama dengan panel kluster pada laporan per jenis responden.
      *
-     * @return array{scheme_code: string|null, responses: int, sections: list<array<string, mixed>>}
+     * @return array{scheme: SurveyClusterScheme|null, scheme_code: string|null, responses: int, sections: list<array<string, mixed>>}
      */
     public function clusterSummary(): array
     {
@@ -691,7 +691,7 @@ class SurveyReportAnalytics
             : null;
         [$scheme, $scope] = $this->resolveClusterScheme($questionStats ?? []);
         if ($scheme === null) {
-            return ['scheme_code' => null, 'responses' => 0, 'sections' => []];
+            return ['scheme' => null, 'scheme_code' => null, 'responses' => 0, 'sections' => []];
         }
 
         if ($scope === self::CLUSTER_SCOPE_DEFAULT && $scheme->questionnaire_level_id !== null) {
@@ -703,7 +703,7 @@ class SurveyReportAnalytics
             ? $this->clusterSectionsForScheme($scheme, $questionStats ?? $this->collectQuestionStats((clone $base)->select('survey_submissions.id')))[0]
             : [];
 
-        return ['scheme_code' => $scheme->code, 'responses' => $responses, 'sections' => $sections];
+        return ['scheme' => $scheme, 'scheme_code' => $scheme->code, 'responses' => $responses, 'sections' => $sections];
     }
 
     /**

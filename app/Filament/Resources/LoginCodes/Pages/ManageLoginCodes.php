@@ -19,6 +19,7 @@ use Filament\Schemas\Schema;
 use Filament\Support\Enums\Size;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
+use Livewire\Attributes\On;
 
 class ManageLoginCodes extends ManageRecords
 {
@@ -34,6 +35,12 @@ class ManageLoginCodes extends ManageRecords
     {
         return 'Jalan cadangan untuk masuk saat email tidak bisa dikirim.';
     }
+
+    /**
+     * Dikirim LoginCodeRequestAlert saat penanda LoginCodePulse berganti; cukup merender ulang halaman.
+     */
+    #[On('login-codes-changed')]
+    public function refreshCodes(): void {}
 
     protected function getHeaderActions(): array
     {

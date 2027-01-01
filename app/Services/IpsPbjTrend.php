@@ -288,6 +288,16 @@ final class IpsPbjTrend
     }
 
     /**
+     * Nilai seluruh data untuk dasbor. Halaman IPS PBJ menghitungnya langsung.
+     *
+     * @return array<string, mixed>
+     */
+    public function current(): array
+    {
+        return $this->cachedBuild(null, null);
+    }
+
+    /**
      * @return array<string, mixed>|null null bila tidak ada data sama sekali pada periode tersebut
      */
     private function buildPeriod(IpsPbjPeriod $period): ?array
@@ -304,13 +314,13 @@ final class IpsPbjTrend
     }
 
     /**
-     * Hanya nilai pembanding dan riwayat yang di-cache; nilai utama selalu dihitung langsung.
+     * Nilai yang di-cache ikut berganti saat datanya berubah; lihat fingerprint().
      *
      * @return array<string, mixed>
      */
-    private function cachedBuild(?Carbon $from, Carbon $to): array
+    private function cachedBuild(?Carbon $from, ?Carbon $to): array
     {
-        $key = implode(':', ['ips-pbj-trend-v2', $this->levelCode, $from?->toDateString() ?? 'awal', $to->toDateString(), $this->fingerprint()]);
+        $key = implode(':', ['ips-pbj-trend-v2', $this->levelCode, $from?->toDateString() ?? 'awal', $to?->toDateString() ?? 'akhir', $this->fingerprint()]);
 
         return Cache::remember($key, now()->addMinutes(self::CACHE_MINUTES), fn (): array => (new IpsPbjAnalytics($from, $to, $this->levelCode))->build());
     }

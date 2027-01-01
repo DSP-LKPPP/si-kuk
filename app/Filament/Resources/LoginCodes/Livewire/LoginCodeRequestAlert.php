@@ -6,6 +6,7 @@ namespace App\Filament\Resources\LoginCodes\Livewire;
 
 use App\Filament\Resources\LoginCodes\LoginCodeResource;
 use App\Models\LoginCodeRequest;
+use App\Support\LoginCodePulse;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Illuminate\Contracts\View\View;
@@ -17,12 +18,20 @@ use Livewire\Component;
  */
 class LoginCodeRequestAlert extends Component
 {
+    private const int INTERVAL_SECONDS = 15;
+
+    private const int LIVE_INTERVAL_SECONDS = 5;
+
     #[Locked]
     public int $lastSeenId = 0;
+
+    #[Locked]
+    public int $intervalSeconds = self::INTERVAL_SECONDS;
 
     public function mount(): void
     {
         $this->lastSeenId = (int) LoginCodeRequest::query()->max('id');
+        $this->intervalSeconds = request()->routeIs(LoginCodeResource::getRouteBaseName().'.*') ? self::LIVE_INTERVAL_SECONDS : self::INTERVAL_SECONDS;
     }
 
     public function check(): void
@@ -31,6 +40,7 @@ class LoginCodeRequestAlert extends Component
             return;
         }
 
+        $this->dispatch('refresh-sidebar');
         $newRequests = LoginCodeRequest::query()->pending()->where('id', '>', $this->lastSeenId)->latest('id')->get();
 
         if ($newRequests->isEmpty()) {
@@ -38,7 +48,6 @@ class LoginCodeRequestAlert extends Component
         }
 
         $this->lastSeenId = $newRequests->first()->id;
-        $this->dispatch('refresh-sidebar');
 
         Notification::make()
             ->warning()
@@ -51,6 +60,9 @@ class LoginCodeRequestAlert extends Component
 
     public function render(): View
     {
-        return view('filament.resources.login-codes.request-alert');
+        return view('filament.resources.login-codes.request-alert', [
+            'pulseUrl' => LoginCodePulse::url(),
+            'pulseVersion' => LoginCodePulse::version(),
+        ]);
     }
 }

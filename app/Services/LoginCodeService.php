@@ -10,6 +10,7 @@ use App\Enums\Security\RoleName;
 use App\Models\LoginCode;
 use App\Models\LoginCodeRequest;
 use App\Models\User;
+use App\Support\LoginCodePulse;
 use DomainException;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Support\Facades\Crypt;
@@ -62,6 +63,7 @@ class LoginCodeService
             ]);
             $this->closeRequests($email, LoginCodeRequestStatus::Fulfilled, $admin);
         });
+        LoginCodePulse::touch();
 
         return $code;
     }
@@ -72,7 +74,7 @@ class LoginCodeService
     public function verify(string $email, string $code, ?string $ipAddress): ?string
     {
         // Baris dikunci agar beberapa request bersamaan tidak mendapat lebih dari tiga percobaan.
-        return DB::transaction(function () use ($email, $code, $ipAddress): ?string {
+        $error = DB::transaction(function () use ($email, $code, $ipAddress): ?string {
             $loginCode = LoginCode::query()->where('email', $email)->latest('id')->lockForUpdate()->first();
 
             if ($loginCode?->locked_at !== null) {
@@ -107,6 +109,9 @@ class LoginCodeService
                 ? 'Kode salah '.self::MAX_ATTEMPTS.' kali dan sudah hangus. Minta kode baru kepada admin.'
                 : 'Kode belum sesuai. Sisa percobaan: '.(self::MAX_ATTEMPTS - $failedAttempts).'.';
         });
+        LoginCodePulse::touch();
+
+        return $error;
     }
 
     /**
@@ -123,11 +128,13 @@ class LoginCodeService
             'user_id' => User::query()->where('email', $email)->value('id'),
             'ip_address' => $ipAddress,
         ]);
+        LoginCodePulse::touch();
     }
 
     public function reject(LoginCodeRequest $request, User $admin): void
     {
         $this->closeRequests($request->email, LoginCodeRequestStatus::Rejected, $admin);
+        LoginCodePulse::touch();
     }
 
     /**

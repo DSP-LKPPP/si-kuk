@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Services\EmailVerificationCodeService;
 use App\Services\LoginCodeService;
 use App\Services\PortalSignInService;
+use App\Support\LoginCodePulse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -34,6 +35,8 @@ class LoginCodeController extends Controller
         return view('auth.login-code', [
             'email' => $email,
             'requestState' => $this->loginCodes->requestState($email),
+            'pulseUrl' => LoginCodePulse::url(),
+            'pulseVersion' => LoginCodePulse::version(),
             'backUrl' => $this->isRegistered($email) ? route('portal.login') : route('portal.email.verify'),
         ]);
     }
@@ -49,6 +52,11 @@ class LoginCodeController extends Controller
         $this->loginCodes->request($email, $request->ip());
 
         return redirect()->route('portal.login-code');
+    }
+
+    public function pulse(): JsonResponse
+    {
+        return response()->json(['version' => LoginCodePulse::version()])->header('Cache-Control', 'no-store');
     }
 
     public function status(Request $request): JsonResponse

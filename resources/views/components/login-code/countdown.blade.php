@@ -11,7 +11,7 @@
         init() {
             this.left = Number(this.$el.dataset.seconds);
             this.endsAt = Date.now() + this.left * 1000;
-            this.timer = setInterval(() => this.tick(), 500);
+            this.timer = setInterval(() => this.tick(), 1000);
         },
         tick() {
             this.left = Math.max(0, Math.ceil((this.endsAt - Date.now()) / 1000));

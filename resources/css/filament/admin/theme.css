@@ -5492,6 +5492,8 @@ html.dark .fi-ta-filters-dropdown .fi-ta-filters-actions-ctn {
 .kuk-code-cell { padding: .75rem; font-size: .875rem; }
 .kuk-code-ended { color: var(--gray-400); }
 .kuk-code-bar { --code-tone: var(--primary-500); display: grid; gap: .375rem; width: 5rem; }
+.kuk-code-until { font-size: .875rem; font-variant-numeric: tabular-nums; }
+.kuk-code-bar b { color: var(--code-tone); font-size: .8125rem; }
 .kuk-code-bar i { height: .25rem; overflow: hidden; border-radius: 1rem; background: color-mix(in srgb, var(--code-tone) 20%, transparent); }
 .kuk-code-bar i::after { content: ""; display: block; width: calc(var(--left, 1) * 100%); height: 100%; border-radius: inherit; background: var(--code-tone); transition: width .5s linear; }
 @media (prefers-reduced-motion: reduce) {
