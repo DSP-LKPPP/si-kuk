@@ -79,9 +79,9 @@
     function sectionHtml(s, si) {
         const id = `kbs-${si}`, questions = s.questions || [];
         const description = openDescriptions.has(s)
-            ? `<div class="kb-rich-wrap">${richToolbar(id)}<div id="${id}" class="kb-rich-editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Deskripsi bagian ${si + 1}" data-placeholder="Jelaskan apa yang perlu diperhatikan pengisi di bagian ini." oninput="kbSetSectionRich(${si},this)">${safeRich(s.description || '')}</div></div>`
+            ? `<div class="kb-rich-wrap">${richToolbar(id)}<div id="${id}" class="kb-rich-editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Petunjuk bagian ${si + 1}" data-placeholder="Jelaskan apa yang perlu diperhatikan pengisi di bagian ini." oninput="kbSetSectionRich(${si},this)">${safeRich(s.description || '')}</div></div>`
             : (plain(s.description) ? `<div class="kb-section-desc">${safeRich(s.description)}</div>` : '')
-                + `<button class="kb-add" type="button" onclick="kbEditDescription(${si})">${plain(s.description) ? 'Ubah deskripsi' : '+ Deskripsi bagian'}</button>`;
+                + `<button class="kb-add" type="button" onclick="kbEditDescription(${si})">${plain(s.description) ? 'Ubah petunjuk bagian' : '+ Petunjuk bagian'}</button>`;
 
         return `<section class="kb-section" id="kbSection-${si}" aria-label="Bagian ${si + 1}">
             <div class="kb-section-head">

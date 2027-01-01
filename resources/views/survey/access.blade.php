@@ -1077,8 +1077,8 @@
                             <div class="section-head">
                                 <span class="section-step">Bagian {{ $sectionIndex + 1 }} · {{ $sectionTitle }}</span>
                                 @if(filled($section->description))
-                                    {{-- Petunjuk tampil penuh di soal pertama, lalu cukup bisa dibuka agar soal tetap jadi fokus. --}}
-                                    <details class="section-guide" @if($qInSec === 0) open @endif>
+                                    {{-- Petunjuk tampil di semua soal; bila ditutup, tetap tertutup di soal lain dalam bagian yang sama. --}}
+                                    <details class="section-guide" open>
                                         <summary>Petunjuk bagian ini</summary>
                                         <div>{!! $section->description !!}</div>
                                     </details>
@@ -1621,6 +1621,14 @@
         };
 
         buildStepGroups(drawerStepList);
+
+        /* Petunjuk bagian yang ditutup atau dibuka pengisi berlaku untuk semua soal di bagian itu. */
+        groups.forEach((group) => {
+            const guides = group.pages.map((pIdx) => pages[pIdx].querySelector('.section-guide')).filter(Boolean);
+            guides.forEach((guide) => guide.addEventListener('toggle', () => {
+                if (pages[current].contains(guide)) guides.forEach((other) => { other.open = guide.open; });
+            }));
+        });
 
         let activeRenderedGroupKey = null;
 

@@ -164,12 +164,20 @@ it('opens on the question with the exam info and question list tucked in a close
     $user = lkppParticipant();
     $session = identitySession($user);
 
-    $html = $this->actingAs($user)->get(route('portal.program.open', $session))
+    $this->actingAs($user)->get(route('portal.program.open', $session))
         ->assertOk()
         ->assertSee('<div class="drawer-backdrop" id="drawerBackdrop" inert>', false)
         ->assertSee('id="btnToggleDrawer"', false)
-        ->assertDontSee('class="rail"', false)
-        ->getContent();
+        ->assertDontSee('class="rail"', false);
 
-    expect(substr_count($html, '<details class="section-guide" open>'))->toBeLessThan(substr_count($html, '<details class="section-guide"'));
+});
+
+it('shows the section guide on every question of the section', function (): void {
+    $user = lkppParticipant();
+
+    $html = $this->actingAs($user)->get(route('portal.program.open', identitySession($user)))->assertOk()->getContent();
+
+    expect(substr_count($html, '<details class="section-guide" open>'))
+        ->toBeGreaterThan(1)
+        ->toBe(substr_count($html, '<details class="section-guide"'));
 });

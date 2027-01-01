@@ -622,7 +622,7 @@ class SurveyFormBuilder
                 $secChanges[] = "Judul bagian diubah dari \"{$prevSec->title}\" menjadi \"{$currSec->title}\"";
             }
             if (self::plainText((string) $prevSec->description) !== self::plainText((string) $currSec->description)) {
-                $secChanges[] = 'Deskripsi bagian diperbarui';
+                $secChanges[] = 'Petunjuk bagian diperbarui';
             }
             if ($secChanges !== []) {
                 $modifiedSections[] = [
