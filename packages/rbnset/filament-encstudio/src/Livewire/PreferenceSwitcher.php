@@ -5,6 +5,7 @@ namespace Rbnset\FilamentEncstudio\Livewire;
 use Livewire\Component;
 use Rbnset\FilamentEncstudio\Support\CustomColor;
 use Rbnset\FilamentEncstudio\Support\PreferenceResolver;
+use Rbnset\FilamentEncstudio\Support\ThemePalette;
 
 /**
  * Single Livewire surface for EncStudio visual and navigation preferences.
@@ -36,6 +37,20 @@ class PreferenceSwitcher extends Component
         $this->navbarBehavior = PreferenceResolver::navbarBehavior();
     }
 
+    /**
+     * Warna semua tema, diambil sekali saat panel dibuka supaya mengganti warna tidak perlu memuat ulang halaman.
+     *
+     * @return array<string, array{variables: array<string, string>, button: array<int, string>}>
+     */
+    public function palettes(): array
+    {
+        $this->skipRender();
+
+        $keys = [...array_keys(config('filament-encstudio.themes.items', [])), ...$this->customColors()];
+
+        return array_combine($keys, array_map(ThemePalette::forBrowser(...), $keys));
+    }
+
     public function selectTheme(string $key): void
     {
         $themes = config('filament-encstudio.themes.items', []);
@@ -52,33 +67,28 @@ class PreferenceSwitcher extends Component
 
         $this->currentTheme = $key;
 
-        // Reload penuh: warna didaftarkan lewat FilamentColor::register
-        // di awal request (Filament::serving()), jadi ganti tema butuh
-        // request baru supaya CSS variable barunya kepakai.
-        $this->redirect(request()->header('Referer') ?? url()->previous(), navigate: false);
+        // Warnanya sudah diganti di browser, lihat palettes().
+        $this->skipRender();
     }
 
     /**
      * Menyimpan warna baru di akun pengguna lalu langsung memakainya.
      *
-     * @return string|null pesan kesalahan, atau null bila berhasil
+     * @return array{error: string}|array{color: string, palette: array<string, mixed>}
      */
-    public function addCustomColor(string $value): ?string
+    public function addCustomColor(string $value): array
     {
+        $this->skipRender();
         $color = CustomColor::normalize($value);
         $colors = $this->customColors();
 
         if ($color === null) {
-            $this->skipRender();
-
-            return 'Kode warna tidak dikenali. Contoh yang benar: #7367F0 atau rgb(115, 103, 240).';
+            return ['error' => 'Kode warna tidak dikenali. Contoh yang benar: #7367F0 atau rgb(115, 103, 240).'];
         }
 
         if (! in_array($color, $colors, true)) {
             if (count($colors) >= self::MAX_CUSTOM_COLORS) {
-                $this->skipRender();
-
-                return 'Maksimal '.self::MAX_CUSTOM_COLORS.' warna sendiri. Hapus salah satu dulu.';
+                return ['error' => 'Maksimal '.self::MAX_CUSTOM_COLORS.' warna sendiri. Hapus salah satu dulu.'];
             }
 
             auth()->user()?->forceFill(['custom_colors' => [...$colors, $color]])->save();
@@ -86,11 +96,12 @@ class PreferenceSwitcher extends Component
 
         $this->selectTheme($color);
 
-        return null;
+        return ['color' => $color, 'palette' => ThemePalette::forBrowser($color)];
     }
 
     public function removeCustomColor(string $color): void
     {
+        $this->skipRender();
         $user = auth()->user();
 
         if (! $user || ! in_array($color, $this->customColors(), true)) {
@@ -206,7 +217,7 @@ class PreferenceSwitcher extends Component
         return view('filament-encstudio::livewire.preference-switcher', [
             'themes' => config('filament-encstudio.themes.items', []),
             'customColors' => $this->customColors(),
-            'canAddColor' => count($this->customColors()) < self::MAX_CUSTOM_COLORS,
+            'maxCustomColors' => self::MAX_CUSTOM_COLORS,
             'defaultTheme' => config('filament-encstudio.themes.default', 'none'),
             'skinOptions' => config('filament-encstudio.skins.items', []),
         ]);

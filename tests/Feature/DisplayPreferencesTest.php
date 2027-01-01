@@ -87,7 +87,9 @@ test('color codes are read in the usual formats', function (string $input, ?stri
 test('a custom color is saved, used on the page, and can be picked again', function (): void {
     $this->actingAs($user = preferenceUser());
 
-    Livewire::test(PreferenceSwitcher::class)->call('addCustomColor', 'rgb(139, 0, 0)')->assertReturned(null)->assertRedirect();
+    Livewire::test(PreferenceSwitcher::class)->call('addCustomColor', 'rgb(139, 0, 0)')
+        ->assertReturned(fn (array $result): bool => $result['color'] === '#8B0000' && $result['palette']['variables']['--primary-500'] === CustomColor::palette('#8B0000')[500])
+        ->assertNoRedirect();
     expect($user->fresh()->color_theme)->toBe('#8B0000')->and($user->fresh()->custom_colors)->toBe(['#8B0000']);
 
     $panel = Livewire::test(PreferenceSwitcher::class)->assertSee('#8B0000');
@@ -102,8 +104,8 @@ test('invalid, unsaved, or too many custom colors are refused', function (): voi
     $this->actingAs($user = preferenceUser(['color_theme' => 'ocean', 'custom_colors' => ['#000001', '#000002', '#000003', '#000004', '#000005', '#000006']]));
 
     $panel = Livewire::test(PreferenceSwitcher::class);
-    expect($panel->call('addCustomColor', 'merah')->effects['returns'][0])->toContain('tidak dikenali')
-        ->and($panel->call('addCustomColor', '#ABCDEF')->effects['returns'][0])->toContain('Maksimal 6');
+    expect($panel->call('addCustomColor', 'merah')->effects['returns'][0]['error'])->toContain('tidak dikenali')
+        ->and($panel->call('addCustomColor', '#ABCDEF')->effects['returns'][0]['error'])->toContain('Maksimal 6');
     $panel->call('selectTheme', '#ABCDEF');
 
     expect($user->fresh()->color_theme)->toBe('ocean');
@@ -126,5 +128,21 @@ test('the palette keeps the chosen shade but stays readable', function (): void 
     foreach (['#FFFFFF', '#FFFF00', '#000000', '#8B0000'] as $hex) {
         // 600 dipakai untuk teks di latar terang, 400 di latar gelap.
         expect($lightness($hex, 600))->toBeLessThanOrEqual(.6)->and($lightness($hex, 400))->toBeGreaterThanOrEqual(.72);
+    }
+});
+
+test('colors can be swapped in the browser without reloading the page', function (): void {
+    $this->actingAs(preferenceUser(['custom_colors' => ['#8B0000']]));
+
+    $panel = Livewire::test(PreferenceSwitcher::class);
+    $panel->call('selectTheme', 'ocean')->assertNoRedirect();
+    $palettes = $panel->call('palettes')->effects['returns'][0];
+
+    expect(array_keys($palettes))->toBe([...array_keys(config('filament-encstudio.themes.items')), '#8B0000']);
+
+    foreach ($palettes as $palette) {
+        // Semua warna harus ikut dikirim agar sisa tema sebelumnya tidak tertinggal.
+        expect($palette['variables'])->toHaveKeys(['--primary-500', '--gray-500', '--success-500', '--danger-500', '--warning-500', '--info-500'])
+            ->and($palette['button'])->toContain('fi-color-primary');
     }
 });

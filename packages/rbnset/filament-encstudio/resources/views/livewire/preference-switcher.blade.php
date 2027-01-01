@@ -18,6 +18,15 @@
         confirmingReset: false,
         failed: false,
         applying: false,
+        busy: null,
+        notice: null,
+        noticeTimer: null,
+        theme: @js($currentTheme === 'none' ? $defaultTheme : $currentTheme),
+        customColors: @js($customColors),
+        palettes: {},
+        palettesRequest: null,
+        picking: false,
+        pickedColor: null,
         skin: @js($skin),
         contentWidth: @js($contentWidth),
         tableDensity: @js($tableDensity),
@@ -27,14 +36,80 @@
         colorError: null,
         reopenKey: 'enc-preferences-reopen',
         init() {
-            // Warna dan letak menu memuat ulang halaman; panel dibuka lagi di posisi yang sama.
+            // Letak menu memuat ulang halaman; panel dibuka lagi di posisi yang sama.
             let scrollTop = null;
             try { scrollTop = sessionStorage.getItem(this.reopenKey); sessionStorage.removeItem(this.reopenKey) } catch {}
             if (scrollTop === null) return;
-            this.open = true;
+            this.show();
             setTimeout(() => { if (this.$refs.body) this.$refs.body.scrollTop = Number(scrollTop) }, 60);
         },
-        show() { this.confirmingReset = false; this.failed = false; this.open = true },
+        show() {
+            this.confirmingReset = false;
+            this.failed = false;
+            this.open = true;
+            this.loadPalettes().catch(() => {});
+        },
+        get status() { return this.busy ?? (this.failed ? 'Gagal menyimpan. Coba lagi.' : (this.notice ?? 'Tersimpan otomatis')) },
+        // Menampilkan keterangan selama pekerjaan berjalan, lalu hasilnya sebentar.
+        async track(message, done, task) {
+            clearTimeout(this.noticeTimer);
+            this.notice = null;
+            this.failed = false;
+            this.busy = message;
+            try {
+                const result = await task();
+                if (this.busy === message) this.busy = null;
+                this.notice = done;
+                this.noticeTimer = setTimeout(() => this.notice = null, 3000);
+                return result;
+            } catch (error) {
+                this.busy = null;
+                this.failed = true;
+                throw error;
+            }
+        },
+        loadPalettes() {
+            return this.palettesRequest ??= this.$wire.call('palettes')
+                .then((palettes) => { this.palettes = { ...palettes, ...this.palettes } })
+                .catch((error) => { this.palettesRequest = null; throw error });
+        },
+        paint(key) {
+            const palette = this.palettes[key];
+            if (! palette) return;
+            for (const [name, value] of Object.entries(palette.variables)) document.documentElement.style.setProperty(name, value);
+            document.querySelectorAll('.fi-btn.fi-color-primary:not(.fi-outlined)').forEach((button) => {
+                button.classList.remove(...[...button.classList].filter((name) => /fi-(bg|text|border)-color-\d+$/.test(name)));
+                button.classList.add(...palette.button);
+            });
+        },
+        async pickColor(key) {
+            const previous = this.theme;
+            if (previous === key) return;
+            this.theme = key;
+            this.paint(key);
+            try {
+                await this.track('Menerapkan warna…', 'Warna tersimpan', async () => {
+                    await this.loadPalettes();
+                    if (this.theme === key) this.paint(key);
+                    await this.$wire.call('selectTheme', key);
+                });
+            } catch {
+                if (this.theme !== key) return;
+                this.theme = previous;
+                this.paint(previous);
+            }
+        },
+        async removeColor(color) {
+            const colors = this.customColors;
+            const previous = this.theme;
+            this.customColors = colors.filter((item) => item !== color);
+            if (previous === color) { this.theme = @js($defaultTheme); this.paint(this.theme) }
+            try { await this.track('Menghapus warna…', 'Warna dihapus', () => this.$wire.call('removeCustomColor', color)) } catch {
+                this.customColors = colors;
+                this.theme = previous;
+                this.paint(previous);
+            }
+        },
         close() { this.open = false },
         async choose(state, preference, method, value) {
             const previous = this[state];
@@ -43,40 +118,59 @@
                 this[state] = next;
                 window.dispatchEvent(new CustomEvent('enc-preference-updated', { detail: { preference, value: next } }));
             };
-            this.failed = false;
             apply(value);
-            try { await this.$wire.call(method, value) } catch { apply(previous); this.failed = true }
+            try { await this.track('Menyimpan…', 'Tersimpan', () => this.$wire.call(method, value)) } catch { apply(previous) }
         },
-        async reloadWith(method, ...values) {
+        async reloadWith(message, method, ...values) {
             this.failed = false;
             this.applying = true;
+            this.busy = message;
             try { sessionStorage.setItem(this.reopenKey, this.$refs.body.scrollTop) } catch {}
-            try { return await this.$wire.call(method, ...values) } catch {
+            try { await this.$wire.call(method, ...values) } catch {
                 try { sessionStorage.removeItem(this.reopenKey) } catch {}
                 this.applying = false;
+                this.busy = null;
                 this.failed = true;
             }
         },
-        // Kotak warna hanya menerima #rrggbb; kode lain diterjemahkan oleh browser.
-        pickerColor() {
+        // Browser mengirim puluhan perubahan per detik saat warna digeser; cukup satu per gambar layar.
+        fromPicker(value) {
+            this.pickedColor = value;
+            if (this.picking) return;
+            this.picking = true;
+            requestAnimationFrame(() => {
+                this.picking = false;
+                this.newColor = this.pickedColor.toUpperCase();
+                this.colorError = null;
+            });
+        },
+        // Kotak warna hanya menerima #rrggbb, jadi kode lain diterjemahkan dulu.
+        fromText() {
+            this.colorError = null;
             const value = this.newColor.trim();
             const code = /^[0-9a-f]{3}([0-9a-f]{3})?$/i.test(value) ? '#' + value : value;
-            if (! CSS.supports('color', code)) return '#7367f0';
+            if (! CSS.supports('color', code)) return;
             const context = document.createElement('canvas').getContext('2d');
             context.fillStyle = code;
-            return /^#[0-9a-f]{6}$/i.test(context.fillStyle) ? context.fillStyle : '#7367f0';
+            if (/^#[0-9a-f]{6}$/i.test(context.fillStyle)) this.$refs.picker.value = context.fillStyle;
         },
         async addColor() {
             this.colorError = null;
-            const error = await this.reloadWith('addCustomColor', this.newColor);
-            if (! error) return;
-            try { sessionStorage.removeItem(this.reopenKey) } catch {}
-            this.applying = false;
-            this.colorError = error;
+            this.applying = true;
+            try {
+                const result = await this.track('Menyimpan dan menerapkan warna…', null, () => this.$wire.call('addCustomColor', this.newColor));
+                if (result.error) { this.colorError = result.error; return }
+                this.palettes[result.color] = result.palette;
+                if (! this.customColors.includes(result.color)) this.customColors = [...this.customColors, result.color];
+                this.theme = result.color;
+                this.paint(result.color);
+                this.addingColor = false;
+                this.notice = 'Warna tersimpan dan dipakai';
+            } catch {} finally { this.applying = false }
         },
         reset() {
             try { localStorage.setItem('theme', 'system') } catch {}
-            this.reloadWith('resetPreferences');
+            this.reloadWith('Mengembalikan tampilan awal…', 'resetPreferences');
         },
     }"
     x-on:keydown.escape.window="close()"
@@ -100,6 +194,8 @@
                     </div>
                     <button type="button" x-on:click="close()" class="enc-prefs-close" aria-label="Tutup"><x-filament::icon icon="heroicon-m-x-mark" /></button>
                 </header>
+
+                <div class="enc-prefs-progress" x-bind:data-active="(busy !== null).toString()" aria-hidden="true"></div>
 
                 <div class="enc-prefs-body" x-ref="body">
                     <section data-enc-appearance-status>
@@ -129,46 +225,41 @@
                         <h3 id="enc-prefs-color">Warna</h3>
                         <div class="enc-prefs-colors" role="group" aria-labelledby="enc-prefs-color">
                             @foreach ($themes as $key => $theme)
-                                @php($isCurrent = $key === $currentTheme || ($currentTheme === 'none' && $key === $defaultTheme))
-                                <button type="button" x-on:click="reloadWith('selectTheme', @js($key))" x-bind:disabled="applying" aria-pressed="{{ $isCurrent ? 'true' : 'false' }}">
+                                <button type="button" x-on:click="pickColor(@js($key))" x-bind:disabled="applying" x-bind:aria-pressed="(theme === @js($key)).toString()">
                                     <span style="background: {{ $theme['swatch'] ?? '#9CA3AF' }}" aria-hidden="true"><x-filament::icon icon="heroicon-m-check" /></span>
                                     {{ $theme['label'] }}
                                 </button>
                             @endforeach
-                            @foreach ($customColors as $color)
-                                <div class="enc-prefs-custom" wire:key="custom-color-{{ $color }}">
-                                    <button type="button" x-on:click="reloadWith('selectTheme', @js($color))" x-bind:disabled="applying" aria-pressed="{{ $color === $currentTheme ? 'true' : 'false' }}">
-                                        <span style="background: {{ $color }}" aria-hidden="true"><x-filament::icon icon="heroicon-m-check" /></span>
-                                        {{ $color }}
+                            <template x-for="color in customColors" x-bind:key="color">
+                                <div class="enc-prefs-custom">
+                                    <button type="button" x-on:click="pickColor(color)" x-bind:disabled="applying" x-bind:aria-pressed="(theme === color).toString()">
+                                        <span x-bind:style="{ background: color }" aria-hidden="true"><x-filament::icon icon="heroicon-m-check" /></span>
+                                        <b x-text="color"></b>
                                     </button>
-                                    <button type="button" class="enc-prefs-remove" x-on:click="reloadWith('removeCustomColor', @js($color))" x-bind:disabled="applying" aria-label="Hapus warna {{ $color }}" title="Hapus"><x-filament::icon icon="heroicon-m-x-mark" /></button>
+                                    <button type="button" class="enc-prefs-remove" x-on:click="removeColor(color)" x-bind:disabled="applying" x-bind:aria-label="'Hapus warna ' + color" title="Hapus"><x-filament::icon icon="heroicon-m-x-mark" /></button>
                                 </div>
-                            @endforeach
-                            @if ($canAddColor)
-                                <button type="button" x-on:click="addingColor = ! addingColor" x-bind:aria-expanded="addingColor.toString()" aria-expanded="false" aria-controls="enc-prefs-add-color">
-                                    <span class="enc-prefs-add" aria-hidden="true"><x-filament::icon icon="heroicon-m-plus" /></span>
-                                    Tambah
-                                </button>
-                            @endif
+                            </template>
+                            <button type="button" x-show="customColors.length < {{ $maxCustomColors }}" x-on:click="addingColor = ! addingColor" x-bind:aria-expanded="addingColor.toString()" aria-expanded="false" aria-controls="enc-prefs-add-color">
+                                <span class="enc-prefs-add" aria-hidden="true"><x-filament::icon icon="heroicon-m-plus" /></span>
+                                Tambah
+                            </button>
                         </div>
-                        @if ($canAddColor)
-                            <form id="enc-prefs-add-color" class="enc-prefs-color-form" x-show="addingColor" x-cloak x-on:submit.prevent="addColor()">
+                            <form id="enc-prefs-add-color" class="enc-prefs-color-form" x-show="addingColor && customColors.length < {{ $maxCustomColors }}" x-cloak x-on:submit.prevent="addColor()">
                                 <label for="enc-prefs-color-code">Pilih dari kotak warna, atau ketik kodenya</label>
                                 <div>
-                                    <input type="color" x-bind:value="pickerColor()" x-on:input="newColor = $event.target.value.toUpperCase(); colorError = null" aria-label="Pilih warna">
-                                    <input id="enc-prefs-color-code" type="text" x-model="newColor" x-on:input="colorError = null" placeholder="#7367F0" maxlength="24" autocomplete="off" spellcheck="false" x-bind:aria-invalid="(colorError !== null).toString()" aria-describedby="enc-prefs-color-help">
-                                    <button type="submit" class="is-primary" x-bind:disabled="applying || newColor.trim() === ''">Simpan</button>
+                                    <span class="enc-prefs-picker"><input type="color" x-ref="picker" value="#7367f0" x-on:input="fromPicker($event.target.value)" aria-label="Pilih warna"></span>
+                                    <input id="enc-prefs-color-code" type="text" x-model="newColor" x-on:input="fromText()" placeholder="#7367F0" maxlength="24" autocomplete="off" spellcheck="false" x-bind:aria-invalid="(colorError !== null).toString()" aria-describedby="enc-prefs-color-help">
+                                    <button type="submit" class="is-primary" x-bind:disabled="applying || newColor.trim() === ''" x-text="applying ? 'Menyimpan…' : 'Simpan'">Simpan</button>
                                 </div>
                                 <p id="enc-prefs-color-help" role="status" x-bind:class="{ 'is-failed': colorError }" x-text="colorError ?? 'Bisa kode hex atau rgb(115, 103, 240). Warna yang terlalu terang atau gelap disesuaikan agar teks tetap terbaca.'"></p>
                             </form>
-                        @endif
                     </section>
 
                     <section>
                         <h3 id="enc-prefs-layout">Letak menu</h3>
                         <div class="enc-prefs-grid" role="group" aria-labelledby="enc-prefs-layout">
                             @foreach ($layoutOptions as $value => $option)
-                                <button type="button" class="enc-prefs-card" x-on:click="reloadWith('selectLayout', @js($value))" x-bind:disabled="applying" aria-pressed="{{ $currentLayout === $value ? 'true' : 'false' }}">
+                                <button type="button" class="enc-prefs-card" x-on:click="reloadWith('Mengubah letak menu, halaman dimuat ulang…', 'selectLayout', @js($value))" x-bind:disabled="applying" aria-pressed="{{ $currentLayout === $value ? 'true' : 'false' }}">
                                     <span class="enc-layout-preview enc-layout-preview-{{ $value }}" aria-hidden="true"><span class="enc-layout-mini-top"></span><span class="enc-layout-mini-side"></span><span class="enc-layout-mini-content"><i></i><i></i><i></i></span></span>
                                     <strong>{{ $option['label'] }}</strong>
                                     <small>{{ $option['description'] }}</small>
@@ -194,11 +285,7 @@
                 </div>
 
                 <footer class="enc-prefs-foot">
-                    <p role="status">
-                        <span x-show="! failed && ! applying">Tersimpan otomatis</span>
-                        <span x-show="applying" x-cloak>Menerapkan…</span>
-                        <span x-show="failed" x-cloak class="is-failed">Gagal menyimpan. Coba lagi.</span>
-                    </p>
+                    <p role="status" x-bind:class="{ 'is-failed': failed }" x-text="status">Tersimpan otomatis</p>
                     <button type="button" x-show="! confirmingReset" x-on:click="confirmingReset = true">Kembalikan ke awal</button>
                     <div x-show="confirmingReset" x-cloak>
                         <button type="button" x-on:click="confirmingReset = false">Batal</button>
