@@ -17,17 +17,7 @@
         ? \Illuminate\Support\Str::mask($sentEmail, '•', min(2, $atPosition), max(0, $atPosition - 2))
         : $sentEmail;
 @endphp
-<header class="topbar">
-    <div class="topbar-inner">
-        <a href="{{ route('home') }}" class="brand" aria-label="Kuesioner LKPP">
-            <span class="brand-mark">LKPP</span>
-            <span class="brand-copy"><strong>Kuesioner LKPP</strong><span>Platform Kuesioner Uji Kompetensi</span></span>
-        </a>
-        <div class="header-actions">
-            <a class="btn btn-secondary" href="{{ route('portal.login') }}">Masuk</a>
-        </div>
-    </div>
-</header>
+<x-auth.topbar />
 
 <main class="auth-main">
     <div class="auth-card">

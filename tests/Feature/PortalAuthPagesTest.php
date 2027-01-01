@@ -148,3 +148,15 @@ it('offers the same theme choices and navigation shell on the landing page and i
     $assertSharedShell($this->actingAs($participant)->get(route('home', ['tab' => 'riwayat'])))
         ->assertSee('aria-current="page"', false);
 });
+
+it('uses the landing page navigation on the sign-in and password pages', function (string $routeName, string $action): void {
+    $this->get(route($routeName))
+        ->assertOk()
+        ->assertSee('landing-topbar', false)
+        ->assertSee('href="'.route('home').'#cara-kerja"', false)
+        ->assertSee('data-theme-choice="dark"', false)
+        ->assertSeeInOrder(['nav-cta', $action], false);
+})->with([
+    'sign in' => ['portal.login', 'Beranda'],
+    'forgot password' => ['password.request', 'Masuk'],
+]);

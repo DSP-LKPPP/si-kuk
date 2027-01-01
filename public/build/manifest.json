@@ -1,14 +1,11 @@
 {
-  "_landing-faq-Cct4YgcD.js": {
-    "file": "assets/landing-faq-Cct4YgcD.js",
-    "name": "landing-faq",
-    "css": [
-      "assets/landing-faq-DEYvSYNV.css"
-    ]
-  },
   "_landing-faq-DEYvSYNV.css": {
     "file": "assets/landing-faq-DEYvSYNV.css",
     "src": "_landing-faq-DEYvSYNV.css"
+  },
+  "_nav-indicator-C7KmAkGV.js": {
+    "file": "assets/nav-indicator-C7KmAkGV.js",
+    "name": "nav-indicator"
   },
   "resources/css/app.css": {
     "file": "assets/app-DiU1rJa3.css",
@@ -17,6 +14,15 @@
       "app.css"
     ],
     "src": "resources/css/app.css",
+    "isEntry": true
+  },
+  "resources/css/auth-nav.css": {
+    "file": "assets/auth-nav-6FzYeikS.css",
+    "name": "auth-nav",
+    "names": [
+      "auth-nav.css"
+    ],
+    "src": "resources/css/auth-nav.css",
     "isEntry": true
   },
   "resources/css/filament/admin/theme.css": {
@@ -34,6 +40,15 @@
     "src": "resources/js/app.js",
     "isEntry": true
   },
+  "resources/js/auth-nav.js": {
+    "file": "assets/auth-nav-DOjpkMVB.js",
+    "name": "auth-nav",
+    "src": "resources/js/auth-nav.js",
+    "isEntry": true,
+    "imports": [
+      "_nav-indicator-C7KmAkGV.js"
+    ]
+  },
   "resources/js/landing-guide.js": {
     "file": "assets/landing-guide-DAfdiFnC.js",
     "name": "landing-guide",
@@ -44,15 +59,16 @@
     ]
   },
   "resources/js/landing-hero.js": {
-    "file": "assets/landing-hero-Crx_U9Qr.js",
+    "file": "assets/landing-hero-CUfsosRr.js",
     "name": "landing-hero",
     "src": "resources/js/landing-hero.js",
     "isEntry": true,
     "imports": [
-      "_landing-faq-Cct4YgcD.js"
+      "_nav-indicator-C7KmAkGV.js"
     ],
     "css": [
-      "assets/landing-hero-Bx4wTcn9.css"
+      "assets/landing-hero-Bx4wTcn9.css",
+      "assets/landing-faq-DEYvSYNV.css"
     ]
   },
   "resources/js/legal.js": {
@@ -65,15 +81,16 @@
     ]
   },
   "resources/js/portal.js": {
-    "file": "assets/portal-DF72dDI0.js",
+    "file": "assets/portal-DxRN54f0.js",
     "name": "portal",
     "src": "resources/js/portal.js",
     "isEntry": true,
     "imports": [
-      "_landing-faq-Cct4YgcD.js"
+      "_nav-indicator-C7KmAkGV.js"
     ],
     "css": [
-      "assets/portal-CQQoTTHv.css"
+      "assets/portal-CQQoTTHv.css",
+      "assets/landing-faq-DEYvSYNV.css"
     ]
   }
 }

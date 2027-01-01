@@ -1,4 +1,4 @@
-@props(['variant' => 'top'])
+@props(['variant' => 'top', 'baseUrl' => ''])
 
 @php
     /*
@@ -23,7 +23,7 @@
     <nav class="desktop-nav guest-nav" aria-label="Navigasi landing page" data-section-nav>
         <span class="guest-nav-indicator" aria-hidden="true"></span>
         @foreach($sections as $section)
-            <a class="nav-link" href="#{{ $section['target'] }}" data-section-link="{{ $section['target'] }}">
+            <a class="nav-link" href="{{ $baseUrl }}#{{ $section['target'] }}" data-section-link="{{ $section['target'] }}">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ $section['path'] }}"/></svg>
                 {{ $section['label'] }}
             </a>

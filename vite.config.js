@@ -12,6 +12,8 @@ export default defineConfig({
                 'resources/js/landing-guide.js',
                 'resources/js/portal.js',
                 'resources/js/legal.js',
+                'resources/css/auth-nav.css',
+                'resources/js/auth-nav.js',
                 'resources/css/filament/admin/theme.css',
             ],
             refresh: true,

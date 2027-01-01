@@ -10,14 +10,7 @@
     <x-auth.recovery-assets />
 </head>
 <body>
-<header class="topbar">
-    <div class="topbar-inner">
-        <a href="{{ route('home') }}" class="brand" aria-label="Kuesioner LKPP">
-            <span class="brand-mark">LKPP</span>
-            <span class="brand-copy"><strong>Kuesioner LKPP</strong><span>Platform Kuesioner Uji Kompetensi</span></span>
-        </a>
-    </div>
-</header>
+<x-auth.topbar action="home" />
 
 <main class="auth-main">
     <div class="auth-card">

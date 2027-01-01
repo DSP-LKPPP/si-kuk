@@ -1,0 +1,1 @@
+import{t as e}from"./nav-indicator-C7KmAkGV.js";var t=document.querySelector(`.auth-topbar`);if(t){let n=()=>t.classList.toggle(`is-scrolled`,window.scrollY>8);e(t.querySelector(`.guest-nav`),`.nav-link`,()=>null),window.addEventListener(`scroll`,n,{passive:!0}),n()}

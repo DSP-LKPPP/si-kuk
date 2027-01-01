@@ -1,0 +1,11 @@
+@import './guest-shell.css';
+@import './landing-nav.css';
+
+/* Halaman autentikasi berpindah per langkah; kapsul tidak perlu masuk ulang setiap kali. */
+.auth-topbar.landing-topbar .topbar-inner {
+    animation: none;
+}
+
+.auth-topbar a:hover {
+    text-decoration: none;
+}
