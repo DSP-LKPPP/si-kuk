@@ -179,3 +179,23 @@ test('the template editor names the template and explains where changes are save
     Livewire::test(EditSurveyForm::class, ['record' => $form])->assertOk()
         ->assertSee(['Versi 1 sedang tayang.', 'Disimpan sebagai draf versi 2.']);
 });
+
+test('the editor shows the saved settings as the selected choices', function (): void {
+    $form = usageTemplate('Kuesioner Terpilih', ['tuk_mandiri'], 'non_level_1');
+    $session = usageSession('tuk_mandiri');
+    $chosen = function (string $html): array {
+        $document = new DOMDocument;
+        @$document->loadHTML($html);
+        $nodes = (new DOMXPath($document))->query('//*[@id="kbSettings"]//input[@checked] | //*[@id="kbProgram"]/option[@selected]');
+
+        return array_map(fn (DOMElement $node): string => $node->getAttribute('value'), iterator_to_array($nodes, false));
+    };
+    $this->actingAs(usageAdmin());
+
+    $html = $this->get(EditSurveyForm::getUrl(['record' => $form]))->assertOk()->getContent();
+    expect($chosen($html))->toBe(['peserta', 'usage', (string) usageLevelId('non_level_1'), 'tuk_mandiri']);
+
+    $form->update(['assessment_session_id' => $session->id]);
+    $html = $this->get(EditSurveyForm::getUrl(['record' => $form]))->assertOk()->getContent();
+    expect($chosen($html))->toContain('program', (string) $session->id)->not->toContain('usage');
+});

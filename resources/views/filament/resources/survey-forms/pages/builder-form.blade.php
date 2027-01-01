@@ -14,6 +14,15 @@
     $selectedLevelId = (string) old('questionnaire_level_id', collect($usage['levels'])->firstWhere('code', $form?->levelCode() ?? \App\Support\LevelOneClusterCatalog::LEVEL_CODE)['id'] ?? '');
     $isSettingsOpen = ! $isEdit || $errors->hasAny(['name', 'description', 'audience', 'questionnaire_level_id', 'tuk_types', 'assessment_session_id', 'survey_cluster_scheme_id']);
     $selectedTukTypes = array_filter((array) old('tuk_types', $form?->tuk_types ?? array_keys($tukOptions)));
+    $selectedAudience = old('audience', $form?->audience ?? 'peserta');
+    $selectedProgramId = (string) old('assessment_session_id', $form?->assessment_session_id);
+    $savedLevelId = (string) (collect($usage['levels'])->firstWhere('code', $form?->levelCode())['id'] ?? '');
+    $savedSettings = $form ? [
+        'usage' => $form->assessment_session_id
+            ? [$form->audience, (string) $form->assessment_session_id]
+            : [$form->audience, $savedLevelId, $form->tuk_types ? array_values(array_intersect(array_keys($tukOptions), $form->tuk_types)) : array_keys($tukOptions)],
+        'scheme' => (string) $form->survey_cluster_scheme_id,
+    ] : null;
 @endphp
 
 @include('filament.resources.survey-forms.partials.builder-styles')
@@ -47,51 +56,91 @@
             <summary class="kb-head">
                 <div>
                     <h2>{{ $isEdit ? 'Pengaturan template' : 'Untuk siapa template ini?' }}</h2>
-                    <p>{{ $isEdit ? \App\Support\RespondentType::label($form->audience).' · '.$form->usageLabel() : 'Tentukan nama, pengisi, dan ujian yang memakainya.' }}</p>
+                    <p id="kbSettingsSummary">{{ $isEdit ? \App\Support\RespondentType::label($form->audience).' · '.$form->usageLabel() : 'Tentukan pengisi, ujian yang memakainya, dan namanya.' }}</p>
                 </div>
-                @if($isEdit)<span class="kb-chip">Ubah pengaturan</span>@endif
+                @if($isEdit)<span class="kb-chip"><span class="when-closed">Ubah pengaturan</span><span class="when-open">Tutup</span></span>@endif
             </summary>
-            <div class="kb-body">
-                <div class="kb-grid">
-                    <div class="kb-field"><label for="kbName">Nama template <b class="kb-req" aria-hidden="true">*</b></label><input class="kb-input" id="kbName" name="name" form="kbForm" value="{{ old('name', $form?->name) }}" placeholder="Contoh: Kuesioner Peserta Level 1" required></div>
-                    <div class="kb-field"><label for="kbAudience">Diisi oleh <b class="kb-req" aria-hidden="true">*</b></label><select class="kb-select" id="kbAudience" name="audience" form="kbForm" required>@foreach(\App\Support\RespondentType::LABELS as $audienceValue => $audienceLabel)<option value="{{ $audienceValue }}" @selected(old('audience', $form?->audience ?? 'peserta') === $audienceValue)>{{ $audienceLabel }}</option>@endforeach</select></div>
-                    <div class="kb-field full" id="kbUsage">
-                        <div class="kb-usage">
-                            <div class="kb-field">
-                                <label for="kbLevel">Level ujian <b class="kb-req" aria-hidden="true">*</b></label>
-                                <select class="kb-select" id="kbLevel" name="questionnaire_level_id" form="kbForm">
+            <div class="kb-settings">
+                <div class="kb-setting" role="radiogroup" aria-labelledby="kbAudienceTitle">
+                    <h3 id="kbAudienceTitle">Pengisi</h3>
+                    <p>Siapa yang menjawab kuesioner ini.</p>
+                    <div class="kb-cards">
+                        @foreach(\App\Support\RespondentType::LABELS as $audienceValue => $audienceLabel)
+                            <label class="kb-pick"><input type="radio" name="audience" value="{{ $audienceValue }}" data-label="{{ $audienceLabel }}" form="kbForm" required @checked($selectedAudience === $audienceValue)>{{ \Filament\Support\generate_icon_html(\App\Support\RespondentType::icon($audienceValue)) }}<span>{{ $audienceLabel }}</span></label>
+                        @endforeach
+                    </div>
+                </div>
+
+                <div class="kb-setting" role="group" aria-labelledby="kbUsageTitle">
+                    <h3 id="kbUsageTitle">Dipakai di ujian</h3>
+                    <p>Kegiatan yang cocok otomatis memakai template ini.</p>
+                    <div class="kb-stack">
+                        <div class="kb-segment" role="radiogroup" aria-label="Cakupan kegiatan">
+                            <label><input type="radio" name="kb_scope" value="usage" @checked(! $selectedProgramId)><span>Sesuai level dan TUK</span></label>
+                            <label><input type="radio" name="kb_scope" value="program" @checked($selectedProgramId)><span>Satu kegiatan saja</span></label>
+                        </div>
+                        <div class="kb-stack" id="kbUsage">
+                            <fieldset class="kb-field">
+                                <legend class="kb-label">Level ujian</legend>
+                                <div class="kb-chips" id="kbLevel">
                                     @foreach($usage['levels'] as $level)
-                                        <option value="{{ $level['id'] }}" @selected($selectedLevelId === (string) $level['id'])>{{ $level['name'] }}</option>
+                                        <label class="kb-pick"><input type="radio" name="questionnaire_level_id" value="{{ $level['id'] }}" data-label="{{ $level['name'] }}" form="kbForm" @checked($selectedLevelId === (string) $level['id'])><span>{{ $level['name'] }}</span></label>
                                     @endforeach
-                                </select>
-                            </div>
-                            <fieldset class="kb-field" id="kbTuk">
-                                <legend>Jenis TUK <b class="kb-req" aria-hidden="true">*</b></legend>
+                                </div>
+                            </fieldset>
+                            <fieldset class="kb-field">
+                                <legend class="kb-label">Jenis TUK <span class="kb-help">boleh lebih dari satu</span></legend>
                                 <input type="hidden" name="tuk_types[]" value="" form="kbForm">
-                                <div class="kb-tuk">
+                                <div class="kb-chips" id="kbTuk">
                                     @foreach($tukOptions as $tukValue => $tukLabel)
-                                        <label><input type="checkbox" name="tuk_types[]" value="{{ $tukValue }}" form="kbForm" @checked(in_array($tukValue, $selectedTukTypes, true))> {{ $tukLabel }}</label>
+                                        <label class="kb-pick"><input type="checkbox" name="tuk_types[]" value="{{ $tukValue }}" data-label="{{ $tukLabel }}" form="kbForm" @checked(in_array($tukValue, $selectedTukTypes, true))><span>{{ $tukLabel }}<small></small></span></label>
                                     @endforeach
                                 </div>
                             </fieldset>
                         </div>
-                    </div>
-                    <div class="kb-field full kb-usage-hint" id="kbUsageHint" role="status"></div>
-                    <div class="kb-field full"><label for="kbDescription">Pengantar untuk pengisi</label><textarea class="kb-textarea" id="kbDescription" name="description" form="kbForm" placeholder="Contoh: Mohon kesediaan Bapak/Ibu memberikan penilaian sebagai bahan perbaikan.">{{ old('description',$form?->description) }}</textarea></div>
-                    <details class="full kb-advanced" @if(old('assessment_session_id', $form?->assessment_session_id) || $errors->hasAny(['assessment_session_id', 'survey_cluster_scheme_id'])) open @endif>
-                        <summary>Pengaturan lanjutan <span class="kb-help" style="display:inline">biasanya tidak perlu diubah</span></summary>
-                        <div class="kb-field full"><label for="kbProgram">Khusus satu kegiatan <span class="kb-help" style="display:inline">opsional</span></label><select class="kb-select" id="kbProgram" name="assessment_session_id" form="kbForm"><option value="">Tidak, pakai level dan jenis TUK</option>@foreach($programs as $program)<option value="{{ $program['id'] }}" @selected((string)old('assessment_session_id',$form?->assessment_session_id)===(string)$program['id'])>{{ $program['name'] }} · {{ $program['code'] }}{{ $program['scheme'] ? ' · '.$program['scheme'] : '' }}</option>@endforeach</select></div>
-                        <div class="kb-field full">
-                            <label for="kbScheme">Kluster pertanyaan</label>
-                            <select class="kb-select" id="kbScheme" name="survey_cluster_scheme_id" form="kbForm" data-touched="{{ $isEdit ? '1' : '0' }}">
-                                <option value="">Tanpa kluster — laporan dikelompokkan per bagian pertanyaan</option>
-                                @foreach($clusterSchemes as $scheme)
-                                    <option value="{{ $scheme['id'] }}" data-audience="{{ $scheme['audience'] }}" data-level="{{ $scheme['level_id'] }}" @selected($selectedSchemeId === (string) $scheme['id'])>{{ $scheme['name'] }} · {{ $audienceLabels[$scheme['audience']] ?? $scheme['audience'] }}{{ $scheme['level'] ? ' · '.$scheme['level'] : ' · semua level' }}</option>
+                        <div class="kb-field" id="kbProgramBox" hidden>
+                            <label for="kbProgram">Kegiatan</label>
+                            @if(count($programs) > 6)
+                                <input class="kb-input" id="kbProgramSearch" type="search" placeholder="Cari nama atau kode kegiatan" aria-label="Cari kegiatan" autocomplete="off">
+                            @endif
+                            <select class="kb-select kb-listbox" id="kbProgram" name="assessment_session_id" form="kbForm" size="6" required>
+                                @foreach($programs as $program)
+                                    <option value="{{ $program['id'] }}" @selected($selectedProgramId === (string) $program['id'])>{{ $program['name'] }} · {{ $program['code'] }}{{ $program['scheme'] ? ' · '.$program['scheme'] : '' }}</option>
                                 @endforeach
                             </select>
-                            <div class="kb-help">Mengelompokkan nilai di laporan. Terpilih otomatis sesuai pengisi dan level. Kalau diganti, kluster yang sudah dipilih di tiap pertanyaan dikosongkan saat disimpan.</div>
+                            <div class="kb-help" id="kbProgramCount" role="status"></div>
                         </div>
-                    </details>
+                        <div class="kb-impact" id="kbImpact" role="status"></div>
+                    </div>
+                </div>
+
+                <div class="kb-setting" role="group" aria-labelledby="kbIdentityTitle">
+                    <h3 id="kbIdentityTitle">Nama dan pengantar</h3>
+                    <p>Pengantar tampil di halaman pertama kuesioner.</p>
+                    <div class="kb-stack">
+                        <div class="kb-field">
+                            <label for="kbName">Nama template <b class="kb-req" aria-hidden="true">*</b></label>
+                            <input class="kb-input" id="kbName" name="name" form="kbForm" value="{{ old('name', $form?->name) }}" placeholder="Contoh: Kuesioner Peserta Level 1" maxlength="255" required>
+                            <button class="kb-add" id="kbNameSuggestion" type="button" hidden></button>
+                        </div>
+                        <div class="kb-field"><label for="kbDescription">Pengantar untuk pengisi <span class="kb-help">opsional</span></label><textarea class="kb-textarea" id="kbDescription" name="description" form="kbForm" maxlength="5000" placeholder="Contoh: Mohon kesediaan Bapak/Ibu memberikan penilaian sebagai bahan perbaikan.">{{ old('description', $form?->description) }}</textarea></div>
+                    </div>
+                </div>
+
+                <div class="kb-setting" role="group" aria-labelledby="kbReportTitle">
+                    <h3 id="kbReportTitle">Laporan</h3>
+                    <p>Cara nilai dikelompokkan.</p>
+                    <div class="kb-field">
+                        <label for="kbScheme">Kluster pertanyaan</label>
+                        <select class="kb-select" id="kbScheme" name="survey_cluster_scheme_id" form="kbForm" data-touched="{{ $isEdit ? '1' : '0' }}">
+                            <option value="">Tanpa kluster, dikelompokkan per bagian</option>
+                            @foreach($clusterSchemes as $scheme)
+                                <option value="{{ $scheme['id'] }}" data-audience="{{ $scheme['audience'] }}" data-level="{{ $scheme['level_id'] }}" @selected($selectedSchemeId === (string) $scheme['id'])>{{ $scheme['name'] }} · {{ $audienceLabels[$scheme['audience']] ?? $scheme['audience'] }}{{ $scheme['level'] ? ' · '.$scheme['level'] : ' · semua level' }}</option>
+                            @endforeach
+                        </select>
+                        <div class="kb-help">Terpilih otomatis sesuai pengisi dan level.</div>
+                        <div class="kb-help kb-problem" id="kbSchemeWarning" role="status" hidden>Kluster diganti, jadi kluster yang sudah dipilih di tiap pertanyaan akan dikosongkan saat disimpan.</div>
+                    </div>
                 </div>
             </div>
         </details>

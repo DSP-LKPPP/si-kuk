@@ -173,40 +173,87 @@
     window.kbCfgRender=(si,qi,k,v)=>{const q=state[si].questions[qi];q.config=q.config||{};if(v===''){delete q.config[k];}else{q.config[k]=v;}render();};
     window.kbUseSuggestion=(si,qi)=>{applySuggestion(state[si].questions[qi]);render();};
     window.kbUseAllSuggestions=()=>{state.forEach(s=>(s.questions||[]).forEach(applySuggestion));render();};
-    el('kbScheme')?.addEventListener('change',e=>{e.target.dataset.touched='1';render();});
     const usage = @json($usage);
-    const schemeFits=o=>o.dataset.audience===el('kbAudience').value&&(!o.dataset.level||!el('kbLevel').value||el('kbProgram').value||o.dataset.level===el('kbLevel').value);
+    /* Pengaturan template: pilihan berupa kartu, dan dampaknya ke kegiatan langsung ditampilkan. */
+    const savedSettings = @json($savedSettings), templateEditUrl = @json(\App\Filament\Resources\SurveyForms\SurveyFormResource::getUrl('edit', ['record' => '__ID__']));
+    const pickedInput=name=>document.querySelector('#kbSettings input[name="'+name+'"]:checked'), picked=name=>pickedInput(name)?.value||'';
+    const isForProgram=()=>picked('kb_scope')==='program', programValue=()=>isForProgram()?el('kbProgram').value:'';
+    const tukInputs=()=>[...document.querySelectorAll('#kbTuk input')];
+    const schemeFits=o=>o.dataset.audience===picked('audience')&&(!o.dataset.level||!picked('questionnaire_level_id')||isForProgram()||o.dataset.level===picked('questionnaire_level_id'));
     function filterSchemeOptions(){[...el('kbScheme').options].forEach(o=>{if(o.value)o.hidden=!schemeFits(o)&&o.value!==el('kbScheme').value;});}
     function syncScheme(){
         const select=el('kbScheme'),current=select.selectedOptions[0];
         if(current?.value?!schemeFits(current):select.dataset.touched!=='1'){
             const fits=[...select.options].filter(o=>o.value&&schemeFits(o));
-            select.value=(fits.find(o=>o.dataset.level===el('kbLevel').value)||fits[0])?.value||'';
+            select.value=(fits.find(o=>o.dataset.level===picked('questionnaire_level_id'))||fits[0])?.value||'';
         }
         filterSchemeOptions();
     }
-    const names=list=>list.map(t=>'“'+t.name+'”').join(', ');
-    function syncUsage(){
-        const program=el('kbProgram'),boxes=[...document.querySelectorAll('#kbTuk input[type=checkbox]')],hint=el('kbUsageHint');
-        el('kbUsage').hidden=program.value!=='';
-        boxes.forEach(b=>b.disabled=program.value!=='');el('kbLevel').disabled=program.value!=='';
-        const tuk=boxes.filter(b=>b.checked).map(b=>b.value),level=usage.levels.find(l=>String(l.id)===el('kbLevel').value),audience=el('kbAudience');
-        boxes[0].setCustomValidity(program.value===''&&!tuk.length?'Pilih minimal satu jenis TUK.':'');
-        const overlaps=list=>list.some(t=>tuk.includes(t)),lines=[];
-        if(program.value!==''){lines.push('Template ini hanya dipakai oleh kegiatan yang dipilih.');}
-        else if(!tuk.length){lines.push('Pilih minimal satu jenis TUK.');}
-        else if(level?.code!=='non_level_1'&&['asesor','tim_layanan'].includes(audience.value)){lines.push(audience.selectedOptions[0].text+' hanya mengisi kuesioner ujian Non Level 1.');}
-        else{
-            const total=usage.sessions.filter(s=>String(s.level_id)===el('kbLevel').value&&overlaps(s.tuk)).reduce((sum,s)=>sum+s.total,0);
-            lines.push(total?'Cocok dengan '+total+' kegiatan.':'Belum ada kegiatan dengan level dan jenis TUK ini.');
-            const others=usage.templates.filter(t=>t.audience===audience.value&&String(t.level_id)===el('kbLevel').value&&overlaps(t.tuk_types));
-            if(others.length)lines.push(@json($isEdit)?'Template '+names(others)+' juga berlaku untuk pilihan ini, padahal tiap kegiatan hanya memakai satu template.':'Sudah ada template '+names(others)+'. Kalau hanya ingin mengganti pertanyaannya, ubah template itu saja.');
-        }
-        if(@json($publishedVersion !== null))lines.push('Perubahan level dan jenis TUK langsung berlaku setelah disimpan.');
-        hint.replaceChildren(...lines.map(text=>{const p=document.createElement('p');p.textContent=text;return p;}));
+    /* Nama usulan dari pilihan di atas; dipakai otomatis selama nama template baru belum ditulis sendiri. */
+    let isNameOwn=el('kbName').value.trim()!=='';
+    function suggestedName(){
+        const tuk=tukInputs(), checked=tuk.filter(input=>input.checked), audience=picked('audience')==='pelaksana'?'PUK':pickedInput('audience')?.dataset.label;
+        const usageName=isForProgram()?el('kbProgram').selectedOptions[0]?.text.split(' · ')[0]:[pickedInput('questionnaire_level_id')?.dataset.label,checked.length&&checked.length<tuk.length?checked.map(input=>input.dataset.label).join(' dan '):''].filter(Boolean).join(' ');
+        return ['Kuesioner',audience,usageName].filter(Boolean).join(' ').slice(0,255);
     }
-    ['kbAudience','kbLevel','kbProgram'].forEach(id=>el(id).addEventListener('change',()=>{syncScheme();syncUsage();render();}));
-    el('kbTuk').addEventListener('change',syncUsage);
+    function syncName(isTyping=false){
+        const name=suggestedName(), button=el('kbNameSuggestion');
+        if(!isNameOwn&&!isTyping) el('kbName').value=name;
+        button.hidden=el('kbName').value.trim()===name||(savedSettings!==null&&!isUsageChanged());
+        button.textContent='Pakai nama “'+name+'”';
+    }
+    const usageKey=()=>JSON.stringify(isForProgram()?[picked('audience'),programValue()]:[picked('audience'),picked('questionnaire_level_id'),tukInputs().filter(input=>input.checked).map(input=>input.value)]);
+    const isUsageChanged=()=>savedSettings!==null&&usageKey()!==JSON.stringify(savedSettings.usage);
+    function showImpact(tone,title,lines=[],action=null){
+        const box=el('kbImpact'), heading=document.createElement('b'), body=document.createElement('div');
+        heading.textContent=title;
+        body.append(heading,...lines.map(line=>{const p=document.createElement('p');p.append(...[line].flat());return p;}));
+        if(action){const button=document.createElement('button');button.type='button';button.className='kb-add';button.textContent=action[0];button.addEventListener('click',action[1]);body.append(button);}
+        box.dataset.tone=tone;
+        box.replaceChildren(body);
+    }
+    const templateLinks=list=>list.flatMap((template,index)=>{const link=document.createElement('a');link.href=templateEditUrl.replace('__ID__',template.id);link.target='_blank';link.rel='noopener';link.textContent=template.name;return index?[', ',link]:[link];});
+    function syncUsage(){
+        const program=el('kbProgram'), boxes=tukInputs(), forProgram=isForProgram(), levelId=picked('questionnaire_level_id');
+        el('kbUsage').hidden=forProgram;el('kbProgramBox').hidden=!forProgram;program.disabled=!forProgram;
+        document.querySelectorAll('#kbUsage input').forEach(input=>{input.disabled=forProgram;});
+        const tuk=boxes.filter(box=>box.checked).map(box=>box.value), level=usage.levels.find(item=>String(item.id)===levelId), audience=pickedInput('audience');
+        boxes[0].setCustomValidity(!forProgram&&!tuk.length?'Pilih minimal satu jenis TUK.':'');
+        const countFor=types=>usage.sessions.filter(row=>String(row.level_id)===levelId&&row.tuk.some(type=>types.includes(type))).reduce((sum,row)=>sum+row.total,0);
+        boxes.forEach(box=>{const total=countFor([box.value]);box.parentElement.querySelector('small').textContent=total?total+' kegiatan':'';});
+        const total=countFor(tuk), live=@json($publishedVersion !== null)&&isUsageChanged()?['Perubahan pengisi dan ujian langsung berlaku setelah disimpan, tanpa menunggu publikasi.']:[];
+        const nonLevelOne=usage.levels.find(item=>item.code==='non_level_1');
+        const others=forProgram?[]:usage.templates.filter(item=>item.audience===audience?.value&&String(item.level_id)===levelId&&item.tuk_types.some(type=>tuk.includes(type)));
+        if(forProgram) program.value?showImpact('ok','Hanya dipakai di kegiatan ini',[program.selectedOptions[0].text,...live]):showImpact('bad','Pilih kegiatannya dulu');
+        else if(!tuk.length) showImpact('bad','Pilih minimal satu jenis TUK');
+        else if(level?.code!=='non_level_1'&&['asesor','tim_layanan'].includes(audience?.value)) showImpact('bad',audience.dataset.label+' hanya mengisi kuesioner Non Level 1',[],nonLevelOne?['Ganti ke '+nonLevelOne.name,()=>document.querySelector('#kbLevel input[value="'+nonLevelOne.id+'"]').click()]:null);
+        else if(others.length) showImpact('warn','Sudah ada template untuk pilihan ini',[templateLinks(others),savedSettings?'Tiap kegiatan hanya memakai satu template. Bedakan jenis TUK-nya agar tidak tumpang tindih.':'Kalau hanya ingin mengganti pertanyaannya, ubah template itu saja.',...live]);
+        else if(total) showImpact('ok','Berlaku untuk '+total+' kegiatan',live);
+        else showImpact('info','Belum ada kegiatan yang cocok',['Template ini dipakai otomatis begitu kegiatannya ada.',...live]);
+        const scheme=currentScheme(), tukText=tuk.length===boxes.length?'Semua jenis TUK':boxes.filter(box=>box.checked).map(box=>box.dataset.label).join(', ');
+        if(savedSettings) el('kbSettingsSummary').textContent=[audience?.dataset.label,...(forProgram?['Khusus '+(program.selectedOptions[0]?.text.split(' · ')[0]||'satu kegiatan')]:[level?.name,tukText]),scheme?'Kluster: '+scheme.name:'Tanpa kluster'].filter(Boolean).join(' · ');
+        el('kbSchemeWarning').hidden=!savedSettings?.scheme||el('kbScheme').value===savedSettings.scheme;
+        syncName();
+    }
+    el('kbSettings').addEventListener('change',event=>{
+        if(event.target===el('kbScheme')) event.target.dataset.touched='1';
+        if(['audience','questionnaire_level_id','kb_scope','assessment_session_id'].includes(event.target.name)) syncScheme();
+        syncUsage();
+        if(event.target.name!=='tuk_types[]'&&!['kbName','kbDescription'].includes(event.target.id)) render();
+    });
+    el('kbName').addEventListener('input',event=>{isNameOwn=event.target.value.trim()!=='';syncName(true);});
+    el('kbNameSuggestion').addEventListener('click',()=>{el('kbName').value=suggestedName();isNameOwn=savedSettings!==null;el('kbName').dispatchEvent(new Event('change',{bubbles:true}));isSettingsDirty=true;queuePreview();el('kbName').focus();});
+    const programOptions=[...el('kbProgram').options];
+    el('kbProgramSearch')?.addEventListener('input',event=>{
+        event.stopPropagation();
+        const select=el('kbProgram'), value=select.value, words=fold(event.target.value).split(/\s+/);
+        const matches=programOptions.filter(option=>words.every(word=>fold(option.text).includes(word)));
+        select.replaceChildren(...programOptions.filter(option=>matches.includes(option)||(value!==''&&option.value===value)));
+        select.value=value;
+        el('kbProgramCount').textContent=event.target.value.trim()===''?'':(matches.length?matches.length+' dari '+programOptions.length+' kegiatan':'Tidak ada kegiatan yang cocok.');
+    });
+    el('kbProgramSearch')?.addEventListener('change',event=>event.stopPropagation());
+    el('kbProgramSearch')?.addEventListener('keydown',event=>{if(event.key==='Enter')event.preventDefault();});
     function safeRich(value){
         const root=document.createElement('div'); root.innerHTML=String(value??'');
         root.querySelectorAll('div').forEach(node=>{const paragraph=document.createElement('p');while(node.firstChild)paragraph.appendChild(node.firstChild);node.replaceWith(paragraph);});
@@ -432,7 +479,8 @@
         body.append('question',allQuestions().indexOf(owner)+1);
         body.append('scope',previewScope);
         body.append('name',document.querySelector('[form="kbForm"][name="name"],#kbForm [name="name"]')?.value||'');
-        body.append('audience',el('kbAudience').value);
+        body.append('audience',picked('audience'));
+        body.append('description',el('kbDescription').value);
         document.querySelectorAll('#kbTuk input:checked').forEach(box=>body.append('tuk_types[]',box.value));
         return body;
     }

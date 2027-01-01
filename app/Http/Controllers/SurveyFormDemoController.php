@@ -67,6 +67,7 @@ class SurveyFormDemoController extends Controller
 
         $payload = $request->validate([
             'name' => ['nullable', 'string', 'max:255'],
+            'description' => ['nullable', 'string', 'max:5000'],
             'audience' => ['required', RespondentType::rule()],
             'tuk_types' => ['nullable', 'array'],
             'tuk_types.*' => [Rule::enum(TukType::class)],
@@ -80,6 +81,7 @@ class SurveyFormDemoController extends Controller
 
         $form = new SurveyForm([
             'name' => $payload['name'] ?? 'Template baru',
+            'description' => SurveyFormBuilder::cleanRichText((string) ($payload['description'] ?? '')),
             'audience' => $payload['audience'],
             'tuk_types' => ($payload['tuk_types'] ?? []) ?: null,
         ]);

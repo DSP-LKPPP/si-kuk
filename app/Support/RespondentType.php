@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Support;
 
+use Filament\Support\Icons\Heroicon;
+
 /**
  * Jenis responden kuesioner (kolom respondent_type / audience). Satu sumber daftar dan label
  * untuk pilihan form, filter, validasi, dan laporan.
@@ -60,6 +62,20 @@ final class RespondentType
     public static function label(?string $type): string
     {
         return self::LABELS[$type] ?? (string) $type;
+    }
+
+    /**
+     * Ikon yang sama di daftar template, daftar kluster, dan pilihan pengisi.
+     */
+    public static function icon(?string $type): Heroicon
+    {
+        return match ($type) {
+            self::PENGAWAS => Heroicon::OutlinedEye,
+            self::PELAKSANA => Heroicon::OutlinedBuildingOffice2,
+            self::ASESOR => Heroicon::OutlinedClipboardDocumentCheck,
+            self::TIM_LAYANAN => Heroicon::OutlinedLifebuoy,
+            default => Heroicon::OutlinedAcademicCap,
+        };
     }
 
     /**

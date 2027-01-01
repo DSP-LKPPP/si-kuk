@@ -88,7 +88,7 @@ class SurveyFormBuilder
     /**
      * Data untuk memilih level dan jenis TUK: jumlah kegiatan tiap kombinasi dan template umum lain yang aktif.
      *
-     * @return array{levels: list<array{id: int, name: string, code: string}>, sessions: list<array{level_id: int, tuk: list<string>, total: int}>, templates: list<array{name: string, audience: string, level_id: int|null, tuk_types: list<string>}>}
+     * @return array{levels: list<array{id: int, name: string, code: string}>, sessions: list<array{level_id: int, tuk: list<string>, total: int}>, templates: list<array{id: int, name: string, audience: string, level_id: int|null, tuk_types: list<string>}>}
      */
     public static function usageOptions(?SurveyForm $form = null): array
     {
@@ -119,7 +119,7 @@ class SurveyFormBuilder
                 ->whereHas('versions', fn (Builder $versions): Builder => $versions->where('status', 'published'))
                 ->orderBy('name')->get()
                 ->map(fn (SurveyForm $other): array => [
-                    'name' => $other->name, 'audience' => $other->audience,
+                    'id' => (int) $other->id, 'name' => $other->name, 'audience' => $other->audience,
                     'level_id' => $levelIds[$other->levelCode()] ?? null,
                     'tuk_types' => $other->tuk_types ?? $allTukTypes,
                 ])->all(),
@@ -243,7 +243,7 @@ class SurveyFormBuilder
                         'version' => $nextVersionNumber,
                         'status' => 'draft',
                         'change_summary' => $nextVersionNumber === 1
-                            ? 'Draf awal template form (belum dipublikasikan)'
+                            ? 'Draf awal template kuesioner (belum dipublikasikan)'
                             : 'Draf perubahan menunggu review & publikasi',
                     ]);
                 }
@@ -485,8 +485,8 @@ class SurveyFormBuilder
                 $summary = trim($changeSummary);
                 if ($summary === '') {
                     $summary = $latestVersion->version === 1
-                        ? 'Publikasi perdana template form.'
-                        : 'Pembaruan versi template form.';
+                        ? 'Publikasi perdana template kuesioner.'
+                        : 'Pembaruan versi template kuesioner.';
                 }
 
                 $latestVersion->update([
@@ -496,7 +496,7 @@ class SurveyFormBuilder
                     'change_summary' => $summary,
                 ]);
 
-                // Arahkan tautan akses aktif untuk template form ini ke versi yang baru dipublikasikan
+                // Arahkan tautan akses aktif untuk template kuesioner ini ke versi yang baru dipublikasikan
                 $allVersionIds = $form->versions()->pluck('id')->all();
                 if ($allVersionIds !== []) {
                     SurveyAccessLink::query()
@@ -528,7 +528,7 @@ class SurveyFormBuilder
     }
 
     /**
-     * Membandingkan dua versi template form untuk menghasilkan rincian penambahan,
+     * Membandingkan dua versi template kuesioner untuk menghasilkan rincian penambahan,
      * pengurangan, dan perubahan bagian maupun pertanyaan.
      *
      * @return array{
@@ -769,7 +769,7 @@ class SurveyFormBuilder
     }
 
     /**
-     * Menghasilkan daftar riwayat seluruh versi template form beserta diff terhadap versi sebelumnya.
+     * Menghasilkan daftar riwayat seluruh versi template kuesioner beserta diff terhadap versi sebelumnya.
      *
      * @return list<array<string, mixed>>
      */

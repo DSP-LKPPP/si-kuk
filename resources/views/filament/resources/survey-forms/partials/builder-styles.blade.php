@@ -19,10 +19,10 @@
     .kb-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 22px; border-bottom: 1px solid var(--kb-line); }
     .kb-head h2, .kb-questions-head h2 { margin: 0; font-size: 16px; font-weight: 700; }
     .kb-head p { margin: 3px 0 0; color: var(--kb-muted); font-size: 13px; }
-    .kb-body { padding: 20px 22px; }
     summary.kb-head { cursor: pointer; list-style: none; border-radius: 16px; }
     summary.kb-head::-webkit-details-marker { display: none; }
     details:not([open]) > summary.kb-head { border-bottom: 0; }
+    details[open] > summary.kb-head { border-radius: 16px 16px 0 0; }
     .kb-chip { display: inline-flex; flex: none; padding: 4px 10px; border-radius: 999px; background: var(--kb-soft); color: var(--kb-accent); font-size: 12px; font-weight: 600; }
 
     /* Status versi */
@@ -36,27 +36,55 @@
     .kb-error ul { margin: 4px 0 0 18px; list-style: disc; }
 
     /* Isian */
-    .kb-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-    .kb-grid .full { grid-column: 1 / -1; }
     .kb-field { min-width: 0; }
-    .kb-field > label, .kb-label, .kb-usage legend { display: block; margin-bottom: 6px; padding: 0; color: var(--kb-text); font-size: 13px; font-weight: 600; }
+    .kb-field > label, .kb-label { display: block; margin-bottom: 6px; padding: 0; color: var(--kb-text); font-size: 13px; font-weight: 600; }
     .kb-req { color: var(--kb-danger); }
     .kb-input, .kb-select, .kb-textarea { width: 100%; min-height: 42px; padding: 9px 12px; border: 1px solid var(--kb-line); border-radius: 10px; background: var(--kb-card); color: var(--kb-text); font-size: 14px; }
     .kb-input:focus, .kb-select:focus, .kb-textarea:focus, .kb-rich-wrap:focus-within { border-color: var(--kb-primary); outline: 0; box-shadow: 0 0 0 3px color-mix(in srgb, var(--kb-primary) 16%, transparent); }
     .kb-select { padding-inline-end: 34px; }
     .kb-textarea { min-height: 84px; resize: vertical; }
     .kb-help, .kb-type-help { margin-top: 6px; color: var(--kb-muted); font-size: 12.5px; font-weight: 400; line-height: 1.5; }
-    .kb-usage { display: grid; grid-template-columns: minmax(0, .4fr) minmax(0, 1.6fr); gap: 16px; }
-    .kb-usage fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
-    .kb-tuk { display: flex; flex-wrap: wrap; gap: 8px; }
-    .kb-tuk label { display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 8px 12px; border: 1px solid var(--kb-line); border-radius: 10px; cursor: pointer; }
-    .kb-tuk label:has(:checked) { border-color: var(--kb-primary); background: var(--kb-soft); }
-    .kb-tuk input, .kb-switch input { accent-color: var(--kb-primary); }
-    .kb-usage-hint { color: var(--kb-muted); font-size: 13px; line-height: 1.55; }
-    .kb-usage-hint p { margin: 0; }
-    .kb-advanced { padding-top: 14px; border-top: 1px solid var(--kb-line); }
-    .kb-advanced summary { cursor: pointer; font-weight: 600; }
-    .kb-advanced .kb-field { margin-top: 14px; }
+    .kb-field legend .kb-help, .kb-field label .kb-help { font-weight: 400; }
+
+    /* Pengaturan template: keterangan di kiri, pilihan di kanan */
+    .kb-settings { padding: 4px 22px 8px; container: kb-settings / inline-size; }
+    .kb-setting { display: grid; grid-template-columns: 190px minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 2px 28px; min-width: 0; margin: 0; padding: 22px 0; border: 0; }
+    .kb-setting + .kb-setting { border-top: 1px solid var(--kb-line); }
+    .kb-setting > h3 { margin: 0; padding: 0; font-size: 14px; font-weight: 700; }
+    .kb-setting > p { grid-column: 1; margin: 0; color: var(--kb-muted); font-size: 12.5px; line-height: 1.5; }
+    .kb-setting > :last-child { grid-row: 1 / span 2; grid-column: 2; }
+    .kb-stack { display: grid; gap: 16px; min-width: 0; }
+    .kb-stack fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+    .kb-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 8px; }
+    .kb-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .kb-pick { position: relative; display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 8px 14px; border: 1px solid var(--kb-line); border-radius: 11px; background: var(--kb-card); font-weight: 600; cursor: pointer; transition: border-color .12s, background-color .12s; }
+    .kb-pick small { display: block; color: var(--kb-muted); font-size: 12px; font-weight: 400; }
+    .kb-pick small:empty { display: none; }
+    .kb-cards .kb-pick { flex-direction: column; justify-content: center; min-height: 84px; padding: 12px 8px; font-size: 13.5px; text-align: center; }
+    .kb-pick svg { width: 24px; height: 24px; color: var(--kb-muted); }
+    .kb-pick input { accent-color: var(--kb-primary); }
+    .kb-pick input[type="radio"], .kb-segment input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+    .kb-pick:hover { border-color: var(--kb-primary); }
+    .kb-pick:has(:checked) { border-color: var(--kb-primary); background: var(--kb-soft); box-shadow: inset 0 0 0 1px var(--kb-primary); }
+    .kb-pick:has(:checked) svg, .kb-pick:has([type="radio"]:checked) { color: var(--kb-accent); }
+    .kb-pick:has(:focus-visible), .kb-segment label:has(:focus-visible) { outline: 2px solid var(--kb-primary); outline-offset: 2px; }
+    .kb-segment { display: grid; grid-template-columns: repeat(2, 1fr); gap: 3px; max-width: 420px; padding: 3px; border-radius: 12px; background: var(--kb-soft); }
+    .kb-segment label { position: relative; display: grid; place-items: center; min-height: 38px; padding: 4px 10px; border-radius: 9px; color: var(--kb-muted); font-size: 13.5px; font-weight: 600; text-align: center; cursor: pointer; }
+    .kb-segment label:has(:checked) { background: var(--kb-card); color: var(--kb-accent); box-shadow: 0 1px 3px #0f172a33; }
+    .kb-listbox { height: auto; margin-top: 8px; padding: 6px; background-image: none; }
+    .kb-listbox option { padding: 8px 10px; border-radius: 8px; }
+    .kb-impact { --tone: #2563eb; display: flex; gap: 11px; padding: 13px 16px; border-radius: 12px; background: color-mix(in srgb, var(--tone) 9%, var(--kb-card)); line-height: 1.5; }
+    .kb-impact[data-tone="ok"] { --tone: #16a34a; }
+    .kb-impact[data-tone="warn"] { --tone: #f59e0b; }
+    .kb-impact[data-tone="bad"] { --tone: #ef4444; }
+    .kb-impact::before { flex: none; width: 9px; height: 9px; margin-top: 6px; border-radius: 50%; background: var(--tone); content: ""; }
+    .kb-impact p { margin: 2px 0 0; color: var(--kb-muted); font-size: 13px; }
+    .kb-impact a { color: var(--kb-accent); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+    details[open] > summary .when-closed, details:not([open]) > summary .when-open { display: none; }
+    @container kb-settings (max-width: 620px) {
+        .kb-setting { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+        .kb-setting > :last-child { grid-row: auto; grid-column: 1; margin-top: 12px; }
+    }
 
     /* Editor teks: tombol format hanya tampil saat sedang mengetik */
     .kb-rich-wrap { overflow: hidden; border: 1px solid var(--kb-line); border-radius: 10px; background: var(--kb-card); }
@@ -193,6 +221,7 @@
     .kb-addrow { padding: 10px 14px; }
     .kb-addrow .kb-btn { width: 100%; border-style: dashed; color: var(--kb-accent); }
     .kb-qtools { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: auto; }
+    .kb-switch input { accent-color: var(--kb-primary); }
     .kb-switch { display: flex; align-items: center; gap: 8px; min-height: 36px; font-weight: 600; cursor: pointer; }
 
     /* Pratinjau: halaman pengisian asli di layar HP 390 x 780 */
@@ -240,8 +269,8 @@
         .kb-side { display: none; }
     }
     @media (max-width: 700px) {
-        .kb-grid, .kb-usage { grid-template-columns: minmax(0, 1fr); }
-        .kb-head, .kb-body { padding: 16px; }
+        .kb-head { padding: 16px; }
+        .kb-settings { padding-inline: 16px; }
         .kb-section-head { padding: 8px 8px 14px 16px; }
         .kb-q-row, .kb-question:not(.is-open) .kb-q-row { grid-template-columns: 22px minmax(0, 1fr) 18px; gap: 8px; padding: 11px 14px 11px 34px; }
         .kb-q-required, .kb-q-row > i, .kb-moves { display: none; }

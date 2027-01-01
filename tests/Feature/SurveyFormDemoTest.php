@@ -162,7 +162,7 @@ test('the editor previews unsaved questions on the real questionnaire page', fun
         ['label' => 'NIK <script>alert(1)</script>', 'type' => 'text', 'config' => ['answer_format' => 'digits', 'show_if_question' => 'Q-A', 'show_if_answer' => 'Iya']],
     ]]];
     $url = route('admin.survey-forms.draft-preview');
-    $payload = ['name' => 'Belum disimpan', 'audience' => 'peserta', 'sections' => json_encode($sections), 'question' => 2];
+    $payload = ['name' => 'Belum disimpan', 'description' => 'Mohon penilaiannya.<script>alert(2)</script>', 'audience' => 'peserta', 'sections' => json_encode($sections), 'question' => 2];
     $manager = createTemplateManager();
     $manager->givePermissionTo(Permission::findOrCreate('ViewAny:SurveyForm', 'web'));
 
@@ -170,7 +170,8 @@ test('the editor previews unsaved questions on the real questionnaire page', fun
         ->assertOk()
         ->assertSee('Demo · Belum disimpan')
         ->assertSeeInOrder(['Ada masalah?', 'Jelaskan masalahnya', 'data-preview-start', 'Hanya angka.'], false)
-        ->assertDontSee('<script>alert(1)</script>', false)
+        ->assertSee('Mohon penilaiannya.')
+        ->assertDontSee(['<script>alert(1)</script>', '<script>alert(2)</script>'], false)
         ->assertDontSee('data-show-if-name=', false)
         ->assertDontSee('id="welcomeOverlay"', false)
         ->assertSeeInOrder(['Kosongkan', 'Periksa jawaban']);
