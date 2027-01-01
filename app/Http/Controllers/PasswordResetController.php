@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password as PasswordRule;
 use Illuminate\View\View;
+use Throwable;
 
 /**
  * Lupa password: meminta tautan reset lewat email, lalu membuat password baru.
@@ -39,7 +40,22 @@ class PasswordResetController extends Controller
             ],
         );
 
-        $status = Password::sendResetLink(['email' => $validated['email']]);
+        try {
+            $status = Password::sendResetLink(['email' => $validated['email']]);
+        } catch (Throwable $exception) {
+            report($exception);
+
+            // Tautannya tidak pernah sampai, jadi jangan membuat pengguna menunggu sebelum mencoba lagi.
+            if ($user = Password::getUser(['email' => $validated['email']])) {
+                Password::deleteToken($user);
+            }
+
+            $request->session()->put(PortalAuthController::AUTH_EMAIL_SESSION_KEY, Str::lower(trim($validated['email'])));
+
+            return back()
+                ->withErrors(['email' => 'Email sedang tidak dapat dikirim. Coba lagi nanti, atau minta kode masuk kepada admin.'])
+                ->onlyInput('email');
+        }
 
         if ($status === Password::RESET_THROTTLED) {
             return back()

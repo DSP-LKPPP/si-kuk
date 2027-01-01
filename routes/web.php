@@ -7,6 +7,7 @@ use App\Http\Controllers\AdminSurveyFormController;
 use App\Http\Controllers\AssessmentReportDocumentController;
 use App\Http\Controllers\ExamSyncRequestController;
 use App\Http\Controllers\LegalController;
+use App\Http\Controllers\LoginCodeController;
 use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\PasswordSetupController;
 use App\Http\Controllers\PortalAuthController;
@@ -36,6 +37,10 @@ Route::middleware('guest')->group(function (): void {
     Route::get('/masuk/verifikasi', [PortalAuthController::class, 'showVerifyEmail'])->name('portal.email.verify');
     Route::post('/masuk/verifikasi', [PortalAuthController::class, 'verifyEmail'])->middleware('throttle:60,1,email-verify')->name('portal.email.verify.store');
     Route::post('/masuk/verifikasi/kirim-ulang', [PortalAuthController::class, 'resendCode'])->middleware('throttle:60,1,email-resend')->name('portal.email.resend');
+    Route::get('/masuk/kode-admin', [LoginCodeController::class, 'create'])->name('portal.login-code');
+    Route::post('/masuk/kode-admin', [LoginCodeController::class, 'store'])->middleware('throttle:60,1,login-code')->name('portal.login-code.store');
+    Route::post('/masuk/kode-admin/minta', [LoginCodeController::class, 'requestCode'])->middleware('throttle:20,1,login-code-request')->name('portal.login-code.request');
+    Route::get('/masuk/kode-admin/status', [LoginCodeController::class, 'status'])->name('portal.login-code.status');
     Route::get('/daftar', [PortalAuthController::class, 'showRegister'])->name('portal.register');
     Route::post('/daftar', [PortalAuthController::class, 'register'])->name('portal.register.store');
     Route::get('/auth/google', [PortalAuthController::class, 'redirectToGoogle'])->name('portal.auth.google');

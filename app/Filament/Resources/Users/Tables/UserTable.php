@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\Users\Tables;
 
+use App\Filament\Resources\LoginCodes\Actions\IssueLoginCodeAction;
 use App\Filament\Resources\Users\Actions\SyncFromMetabaseAction;
 use App\Filament\Resources\Users\Pages\ListUsers;
 use App\Models\User;
@@ -197,6 +198,7 @@ class UserTable
                 ActionGroup::make([
                     ViewAction::make()->label('Lihat detail'),
                     SyncFromMetabaseAction::make(),
+                    IssueLoginCodeAction::forUser(),
                     Action::make('sync_legacy')
                         ->label('Kaitkan riwayat lama')
                         ->icon('heroicon-o-link')

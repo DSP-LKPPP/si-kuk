@@ -87,6 +87,7 @@
                 <button type="submit" class="auth-submit" data-idle-label="Kirim tautan reset" data-busy-label="Mengirim…"><span class="spinner" aria-hidden="true"></span><span data-submit-label>Kirim tautan reset</span> <span class="submit-arrow" aria-hidden="true">→</span></button>
             </form>
 
+            <x-auth.admin-code-link>Email tidak masuk?</x-auth.admin-code-link>
             <div class="auth-footer">Ingat password Anda? <a href="{{ route('portal.login') }}">Masuk</a></div>
         @endif
     </div>

@@ -26,7 +26,9 @@
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3M12 15v2"/></svg>
             </div>
             <h1>Buat password baru</h1>
-            <p>Anda masuk dengan password sementara. Sebaiknya buat password sendiri, karena NIK dan nomor ujian bisa diketahui orang lain.</p>
+            <p>{{ $usedLoginCode
+                ? 'Anda masuk dengan kode dari admin yang hanya berlaku sekali. Buat password supaya berikutnya bisa masuk sendiri.'
+                : 'Anda masuk dengan password sementara. Sebaiknya buat password sendiri, karena NIK dan nomor ujian bisa diketahui orang lain.' }}</p>
         </div>
 
         @if($errors->any())

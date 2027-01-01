@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\Users\Pages;
 
+use App\Filament\Resources\LoginCodes\Actions\IssueLoginCodeAction;
 use App\Filament\Resources\Users\Actions\SyncFromMetabaseAction;
 use App\Filament\Resources\Users\UserResource;
 use App\Models\User;
@@ -45,6 +46,7 @@ class ViewUser extends ViewRecord
     {
         return [
             SyncFromMetabaseAction::make(),
+            IssueLoginCodeAction::forUser()->color('gray'),
             EditAction::make()
                 ->label(fn (User $record): string => $record->isManagedByMetabase() ? 'Atur akses' : 'Ubah akun')
                 ->icon('heroicon-o-key')

@@ -5424,6 +5424,81 @@ html.dark .fi-ta-filters-dropdown .fi-ta-filters-actions-ctn {
 }
 
 /* =========================================================================
+   KODE MASUK: kartu kode yang sedang berlaku dengan hitung mundur.
+   ========================================================================= */
+.kuk-codes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); gap: 1rem; }
+.kuk-code {
+    --code-tone: var(--primary-600);
+    display: flex; flex-direction: column; gap: 1rem; min-width: 0; padding: 1.125rem;
+    border: 1px solid var(--skin-line); border-radius: var(--skin-radius);
+    background: var(--skin-card); box-shadow: var(--skin-shadow);
+}
+.dark .kuk-code { --code-tone: var(--primary-400); }
+.kuk-code[data-status="locked"] { border-color: color-mix(in srgb, var(--danger-500) 50%, transparent); }
+.kuk-code[data-status="used"] { border-color: color-mix(in srgb, var(--success-500) 50%, transparent); }
+.kuk-code-head, .kuk-code-foot { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+.kuk-code-foot { margin-top: auto; min-height: 2rem; }
+.kuk-code-who { display: grid; min-width: 0; line-height: 1.4; }
+.kuk-code-who strong { overflow: hidden; font-size: .9375rem; text-overflow: ellipsis; white-space: nowrap; }
+.kuk-code-who span { overflow-wrap: anywhere; font-size: .8125rem; color: var(--gray-500); }
+.dark .kuk-code-who span, .dark .kuk-code-note, .dark .kuk-code-tries { color: var(--gray-400); }
+
+.kuk-code-ring { position: relative; display: grid; flex: none; place-items: center; width: 3.75rem; height: 3.75rem; }
+.kuk-code-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+.kuk-code-ring circle { fill: none; stroke: color-mix(in srgb, var(--code-tone) 18%, transparent); stroke-width: 3.5; }
+.kuk-code-ring circle + circle { stroke: var(--code-tone); stroke-linecap: round; stroke-dasharray: var(--left, 1) 1; transition: stroke-dasharray .5s linear, stroke .3s; }
+.kuk-code-ring b, .kuk-code-bar b { font-size: .9375rem; font-variant-numeric: tabular-nums; font-weight: 700; }
+.kuk-code-ring[data-urgency="medium"], .kuk-code-bar[data-urgency="medium"] { --code-tone: var(--warning-500); }
+.kuk-code-ring[data-urgency="high"], .kuk-code-bar[data-urgency="high"] { --code-tone: var(--danger-500); }
+
+.kuk-code-value { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; margin: -.375rem; padding: .375rem; border-radius: var(--skin-radius-button); cursor: pointer; }
+.kuk-code-digits { display: flex; gap: .25rem; }
+.kuk-code-digits span {
+    display: grid; place-items: center; width: 1.8125rem; height: 2.5rem; border-radius: var(--skin-radius-button);
+    background: color-mix(in srgb, var(--code-tone) 12%, transparent);
+    font-size: 1.375rem; font-variant-numeric: tabular-nums; font-weight: 750;
+}
+.kuk-code-digits span:nth-child(3) { margin-inline-end: .5rem; }
+.kuk-code-note { font-size: .875rem; line-height: 1.5; color: var(--gray-500); }
+
+.kuk-copy-label { display: inline-flex; align-items: center; gap: .375rem; color: var(--code-tone); font-size: .8125rem; font-weight: 650; }
+.kuk-copy-label svg { width: 1.125rem; height: 1.125rem; }
+.kuk-code-inline { --code-tone: var(--primary-600); display: inline-flex; align-items: center; gap: .5rem; padding: .25rem .5rem; margin-inline-start: -.5rem; border-radius: var(--skin-radius-button); cursor: pointer; }
+.dark .kuk-code-inline { --code-tone: var(--primary-400); }
+.kuk-code-inline b { font-size: 1rem; font-variant-numeric: tabular-nums; letter-spacing: .06em; }
+.kuk-code-value:hover, .kuk-code-inline:hover { background: color-mix(in srgb, var(--code-tone) 10%, transparent); }
+.kuk-code-value:focus-visible, .kuk-code-inline:focus-visible { outline: 2px solid var(--code-tone); outline-offset: 2px; }
+.kuk-code-ended { font-variant-numeric: tabular-nums; letter-spacing: .06em; }
+
+.kuk-requests { overflow: hidden; border: 1px solid color-mix(in srgb, var(--warning-500) 45%, transparent); border-radius: var(--skin-radius); background: var(--skin-card); box-shadow: var(--skin-shadow); }
+.kuk-requests h2 { display: flex; align-items: center; gap: .5rem; padding: .875rem 1.125rem; font-size: .9375rem; font-weight: 650; background: color-mix(in srgb, var(--warning-500) 10%, transparent); }
+.kuk-requests h2 span { min-width: 1.5rem; padding-inline: .375rem; border-radius: 1rem; background: var(--warning-500); color: #1c1400; font-size: .8125rem; line-height: 1.5rem; text-align: center; }
+.kuk-requests li { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.2fr) auto; align-items: center; gap: .875rem 1.25rem; padding: .875rem 1.125rem; border-top: 1px solid var(--skin-line); }
+.kuk-requests dl { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; font-size: .875rem; }
+.kuk-requests dt { font-size: .8125rem; color: var(--gray-500); }
+.dark .kuk-requests dt { color: var(--gray-400); }
+.kuk-request-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .5rem .75rem; }
+.kuk-request-actions .kuk-code-note { max-width: 18rem; }
+@media (max-width: 62rem) {
+    .kuk-requests li { grid-template-columns: minmax(0, 1fr); }
+    .kuk-request-actions { justify-content: flex-start; }
+}
+
+.kuk-code-tries { display: flex; align-items: center; gap: .3125rem; font-size: .8125rem; color: var(--gray-500); }
+.kuk-code-tries i { width: .5rem; height: .5rem; border-radius: 50%; background: color-mix(in srgb, currentColor 30%, transparent); }
+.kuk-code-tries i.is-failed { background: var(--danger-500); }
+.kuk-code-tries span { margin-inline-start: .25rem; }
+
+.kuk-code-cell { padding: .75rem; font-size: .875rem; }
+.kuk-code-ended { color: var(--gray-400); }
+.kuk-code-bar { --code-tone: var(--primary-500); display: grid; gap: .375rem; width: 5rem; }
+.kuk-code-bar i { height: .25rem; overflow: hidden; border-radius: 1rem; background: color-mix(in srgb, var(--code-tone) 20%, transparent); }
+.kuk-code-bar i::after { content: ""; display: block; width: calc(var(--left, 1) * 100%); height: 100%; border-radius: inherit; background: var(--code-tone); transition: width .5s linear; }
+@media (prefers-reduced-motion: reduce) {
+    .kuk-code-ring circle + circle, .kuk-code-bar i::after { transition: none; }
+}
+
+/* =========================================================================
    GAYA TAMPILAN (Preferensi Tampilan > Style)
 
    Satu-satunya tempat yang mengatur perbedaan antargaya. Tiap gaya hanya

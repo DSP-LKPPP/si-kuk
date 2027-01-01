@@ -81,6 +81,7 @@
         @endif
 
         @if($isPasswordStep)
+            <x-auth.admin-code-link>Lupa password dan email tidak masuk?</x-auth.admin-code-link>
             <div class="auth-footer">Bukan email Anda? <a href="{{ route('portal.login', ['ganti' => 1]) }}">Ganti email</a></div>
         @endif
     </div>

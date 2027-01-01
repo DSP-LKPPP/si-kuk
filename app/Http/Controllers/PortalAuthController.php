@@ -9,6 +9,7 @@ use App\Models\SocialAccount;
 use App\Models\User;
 use App\Services\AccountLinkingService;
 use App\Services\EmailVerificationCodeService;
+use App\Services\PortalSignInService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -25,7 +26,10 @@ use Spatie\Permission\Models\Role;
 
 class PortalAuthController extends Controller
 {
-    public function __construct(private readonly EmailVerificationCodeService $verificationCodes) {}
+    public function __construct(
+        private readonly EmailVerificationCodeService $verificationCodes,
+        private readonly PortalSignInService $signIn,
+    ) {}
 
     /** Email yang sudah melewati langkah pertama (cek email) pada sesi ini. */
     public const AUTH_EMAIL_SESSION_KEY = 'auth_email';
@@ -115,7 +119,7 @@ class PortalAuthController extends Controller
         }
 
         if (! $this->verificationCodes->hasPendingCode($email) && $error = $this->verificationCodes->send($email)) {
-            return redirect()->route('portal.account-missing')->withErrors(['email' => $error]);
+            return redirect()->route('portal.email.verify')->withErrors(['code' => $error]);
         }
 
         return redirect()->route('portal.email.verify');
@@ -137,6 +141,7 @@ class PortalAuthController extends Controller
             'email' => $email,
             'validMinutes' => EmailVerificationCodeService::VALID_MINUTES,
             'secondsUntilResend' => $this->verificationCodes->secondsUntilResend($email),
+            'isCodeSent' => $this->verificationCodes->hasPendingCode($email),
             'localCode' => $this->verificationCodes->localCode($email),
         ]);
     }
@@ -232,18 +237,13 @@ class PortalAuthController extends Controller
 
         RateLimiter::clear($attemptKey);
         RateLimiter::clear($dailyKey);
-        Auth::login($user, $request->boolean('remember'));
-        $request->session()->regenerate();
-        $this->forgetCheckedEmail($request);
-        $user->forceFill(['last_login_at' => now()])->save();
-        AccountLinkingService::linkUserToLegacyData($user);
-        $destination = $this->redirectForUser($request, $user);
+        $destination = $this->signIn->signIn($request, $user, $request->boolean('remember'));
 
         if (! $hasTemporaryPassword) {
-            return $destination;
+            return redirect()->to($destination);
         }
 
-        $request->session()->put('url.intended', $destination->getTargetUrl());
+        $request->session()->put('url.intended', $destination);
 
         return redirect()->route('portal.password.setup');
     }
@@ -302,7 +302,11 @@ class PortalAuthController extends Controller
             'account_status' => 'approved',
             'approved_at' => now(),
         ]);
-        $user->forceFill(['terms_accepted_at' => now(), 'email_verified_at' => now()])->save();
+        // Kode dari admin tidak membuktikan kepemilikan email, jadi emailnya tetap dianggap belum terverifikasi.
+        $user->forceFill([
+            'terms_accepted_at' => now(),
+            'email_verified_at' => $this->verificationCodes->isVerifiedByAdmin($email) ? null : now(),
+        ])->save();
         $user->syncRoles([$role]);
         AccountLinkingService::linkUserToLegacyData($user);
 
@@ -313,28 +317,9 @@ class PortalAuthController extends Controller
         return $this->redirectForUser($request, $user);
     }
 
-    /** Arahkan berdasarkan akses, bukan hanya URL yang diminta sebelum login. */
-    private function redirectForUser(Request $request, User $user)
+    private function redirectForUser(Request $request, User $user): RedirectResponse
     {
-        $intended = $request->session()->pull('url.intended');
-        $intendedPath = is_string($intended) ? (parse_url($intended, PHP_URL_PATH) ?: '') : '';
-
-        if ($user->hasAdminPanelAccess()) {
-            // Akun admin hanya dikembalikan ke URL intended bila URL itu berada di dalam panel admin.
-            if ($intendedPath === '/admin' || str_starts_with($intendedPath, '/admin/')) {
-                return redirect()->to($intended);
-            }
-
-            return redirect()->to($user->homeUrl());
-        }
-
-        // Pertahankan deep-link kuesioner untuk pengguna portal, tetapi jangan pernah
-        // mengarahkan akun portal ke panel admin berdasarkan URL intended lama.
-        if (str_starts_with($intendedPath, '/k/') || str_starts_with($intendedPath, '/program/')) {
-            return redirect()->to($intended);
-        }
-
-        return redirect()->to($user->homeUrl());
+        return redirect()->to($this->signIn->destination($request, $user));
     }
 
     public function updateProfile(Request $request): RedirectResponse

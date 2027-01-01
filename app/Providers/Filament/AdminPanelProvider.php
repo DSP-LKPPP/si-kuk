@@ -4,6 +4,8 @@ namespace App\Providers\Filament;
 
 use App\Filament\Auth\PortalRedirectLogin;
 use App\Filament\Pages\Dashboard;
+use App\Filament\Resources\LoginCodes\Livewire\LoginCodeRequestAlert;
+use App\Filament\Resources\LoginCodes\LoginCodeResource;
 use App\Http\Middleware\AuthenticateAdminPanel;
 use App\Support\DesignTokens;
 use BezhanSalleh\FilamentShield\FilamentShieldPlugin;
@@ -20,6 +22,7 @@ use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
+use Livewire\Livewire;
 
 class AdminPanelProvider extends PanelProvider
 {
@@ -41,6 +44,11 @@ class AdminPanelProvider extends PanelProvider
             ->renderHook(
                 PanelsRenderHook::BODY_END,
                 fn () => view('filament.components.global-import-dock'),
+            )
+            ->livewireComponents([LoginCodeRequestAlert::class])
+            ->renderHook(
+                PanelsRenderHook::BODY_END,
+                fn (): string => LoginCodeResource::canViewAny() ? Livewire::mount(LoginCodeRequestAlert::class) : '',
             )
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\Filament\Resources')
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\Filament\Pages')

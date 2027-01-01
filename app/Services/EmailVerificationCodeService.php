@@ -30,13 +30,18 @@ class EmailVerificationCodeService
 
     private const PENDING_SESSION_KEY = 'auth_email_code';
 
+    private const STARTED_SESSION_KEY = 'auth_email_verification_started';
+
     private const VERIFIED_SESSION_KEY = 'auth_email_verified';
+
+    private const VERIFIED_BY_ADMIN_SESSION_KEY = 'auth_email_verified_by_admin';
 
     /**
      * @return string|null pesan kegagalan, atau null bila kode terkirim
      */
     public function send(string $email): ?string
     {
+        session()->put(self::STARTED_SESSION_KEY, $email);
         $cooldownKey = 'email-code-cooldown:'.sha1($email);
         $hourlyKey = 'email-code-hourly:'.sha1($email);
 
@@ -61,7 +66,7 @@ class EmailVerificationCodeService
             report($exception);
             RateLimiter::clear($cooldownKey);
 
-            return 'Kode belum dapat dikirim. Coba lagi beberapa saat lagi.';
+            return 'Email sedang tidak dapat dikirim. Coba lagi nanti, atau minta kode kepada admin.';
         }
 
         session()->put(self::PENDING_SESSION_KEY, [
@@ -98,8 +103,17 @@ class EmailVerificationCodeService
 
         session()->forget(self::PENDING_SESSION_KEY);
         session()->put(self::VERIFIED_SESSION_KEY, $email);
+        session()->forget(self::VERIFIED_BY_ADMIN_SESSION_KEY);
 
         return null;
+    }
+
+    /**
+     * Sudah mencoba verifikasi lewat email, walaupun emailnya gagal dikirim.
+     */
+    public function hasStarted(string $email): bool
+    {
+        return $email !== '' && session(self::STARTED_SESSION_KEY) === $email;
     }
 
     public function hasPendingCode(string $email): bool
@@ -134,6 +148,20 @@ class EmailVerificationCodeService
         return $email !== '' && session(self::VERIFIED_SESSION_KEY) === $email;
     }
 
+    /**
+     * Membuka pendaftaran dengan kode dari admin saat email tidak bisa dikirim.
+     */
+    public function markVerifiedByAdmin(string $email): void
+    {
+        session()->forget(self::PENDING_SESSION_KEY);
+        session()->put([self::VERIFIED_SESSION_KEY => $email, self::VERIFIED_BY_ADMIN_SESSION_KEY => $email]);
+    }
+
+    public function isVerifiedByAdmin(string $email): bool
+    {
+        return $email !== '' && session(self::VERIFIED_BY_ADMIN_SESSION_KEY) === $email;
+    }
+
     public function secondsUntilResend(string $email): int
     {
         $cooldownKey = 'email-code-cooldown:'.sha1($email);
@@ -143,6 +171,6 @@ class EmailVerificationCodeService
 
     public function forget(): void
     {
-        session()->forget([self::PENDING_SESSION_KEY, self::VERIFIED_SESSION_KEY]);
+        session()->forget([self::STARTED_SESSION_KEY, self::PENDING_SESSION_KEY, self::VERIFIED_SESSION_KEY, self::VERIFIED_BY_ADMIN_SESSION_KEY]);
     }
 }
