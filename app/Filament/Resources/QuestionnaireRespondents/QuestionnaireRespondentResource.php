@@ -7,11 +7,13 @@ namespace App\Filament\Resources\QuestionnaireRespondents;
 use App\Filament\Resources\QuestionnaireRespondents\Pages\ListQuestionnaireRespondents;
 use App\Filament\Resources\QuestionnaireRespondents\Tables\QuestionnaireRespondentsTable;
 use App\Models\SurveySubmission;
+use App\Support\ReportCache;
 use App\Support\RespondentType;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Facades\DB;
 
@@ -44,7 +46,40 @@ class QuestionnaireRespondentResource extends Resource
         return QuestionnaireRespondentsTable::configure($table);
     }
 
+    /**
+     * @return array<string, int> jumlah responden unik per jenis pengisi
+     */
+    public static function respondentCounts(): array
+    {
+        return ReportCache::remember('jumlah-pengisi', [], fn (): array => DB::query()
+            ->fromSub(self::respondentSummary(), 'respondent_summary')
+            ->select('respondent_type')
+            ->selectRaw('COUNT(*) as respondents_count')
+            ->groupBy('respondent_type')
+            ->pluck('respondents_count', 'respondent_type')
+            ->map(fn (mixed $count): int => (int) $count)
+            ->all(), freshMinutes: 0);
+    }
+
     public static function getEloquentQuery(): Builder
+    {
+        return SurveySubmission::query()
+            ->joinSub(self::respondentSummary(), 'respondent_summary', function (JoinClause $join): void {
+                $join->on('survey_submissions.id', '=', 'respondent_summary.id');
+            })
+            ->select('survey_submissions.*')
+            ->addSelect([
+                'respondent_summary.sessions_count',
+                'respondent_summary.latest_submission_at',
+                'respondent_summary.respondent_identity_type',
+                'respondent_summary.respondent_identity',
+            ]);
+    }
+
+    /**
+     * Satu baris per responden unik untuk tiap jenis pengisi.
+     */
+    private static function respondentSummary(): QueryBuilder
     {
         $identityType = <<<'SQL'
             CASE
@@ -82,7 +117,7 @@ class QuestionnaireRespondentResource extends Resource
             ->selectRaw("{$identityType} AS respondent_identity_type")
             ->selectRaw("{$identity} AS respondent_identity");
 
-        $respondents = DB::query()
+        return DB::query()
             ->fromSub($identifiedRespondents, 'identified_submissions')
             ->selectRaw('MIN(identified_submissions.id) AS id')
             ->selectRaw('COUNT(DISTINCT identified_submissions.assessment_session_id) AS sessions_count')
@@ -97,18 +132,6 @@ class QuestionnaireRespondentResource extends Resource
                 'identified_submissions.respondent_identity_type',
                 'identified_submissions.respondent_identity',
             );
-
-        return SurveySubmission::query()
-            ->joinSub($respondents, 'respondent_summary', function (JoinClause $join): void {
-                $join->on('survey_submissions.id', '=', 'respondent_summary.id');
-            })
-            ->select('survey_submissions.*')
-            ->addSelect([
-                'respondent_summary.sessions_count',
-                'respondent_summary.latest_submission_at',
-                'respondent_summary.respondent_identity_type',
-                'respondent_summary.respondent_identity',
-            ]);
     }
 
     public static function getPages(): array

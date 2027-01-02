@@ -24,10 +24,8 @@ class SurveySubmission extends Model
         static::addGlobalScope('operator_questionnaire_levels', function (Builder $query): void {
             $user = auth()->user();
             if ($user?->isLevelScopedOperator()) {
-                $query->whereHas('assessmentSession', fn (Builder $sessions) => $sessions->whereIn(
-                    'questionnaire_level_id',
-                    $user->allowedQuestionnaireLevelIds(),
-                ));
+                // Batas levelnya sudah diterapkan oleh scope yang sama di AssessmentSession.
+                $query->whereIn($query->qualifyColumn('assessment_session_id'), AssessmentSession::query()->select('assessment_sessions.id'));
             }
         });
 

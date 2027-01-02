@@ -4,13 +4,9 @@ declare(strict_types=1);
 
 namespace App\Services;
 
-use App\Models\SurveyCluster;
-use App\Models\SurveyClusterScheme;
-use App\Models\SurveyQuestion;
-use App\Models\SurveySubmission;
 use App\Support\IpsPbjPeriod;
+use App\Support\ReportCache;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Cache;
 
 /**
  * Tren dan perbandingan IPS PBJ satu level: grafik garis kecil (sparkline) serta selisih poin terhadap
@@ -24,12 +20,14 @@ final class IpsPbjTrend
     /** Jumlah titik grafik per jenis periode, termasuk periode terpilih. */
     private const POINTS = ['month' => 12, 'quarter' => 8, 'year' => 5, 'custom' => 8];
 
-    private const CACHE_MINUTES = 10;
-
     /** @var list<string> */
     private readonly array $availableMonths;
 
-    private ?string $fingerprint = null;
+    /** @var array<string, SurveyReportAnalytics> */
+    private readonly array $reports;
+
+    /** @var array<string, array<string, mixed>> */
+    private array $builds = [];
 
     /**
      * @param  list<string>|null  $availableMonths  Bulan (Y-m) yang memiliki data, terbaru lebih dulu.
@@ -37,6 +35,33 @@ final class IpsPbjTrend
     public function __construct(private readonly string $levelCode, ?array $availableMonths = null)
     {
         $this->availableMonths = $availableMonths ?? IpsPbjAnalytics::availableMonths($levelCode);
+        $this->reports = IpsPbjAnalytics::sharedReports($levelCode);
+    }
+
+    /**
+     * Nilai seluruh data beserta trennya untuk kartu dasbor.
+     *
+     * @return array<string, mixed>
+     */
+    public static function dashboardCard(string $levelCode): array
+    {
+        return ReportCache::remember('ips-dasbor', [$levelCode, today()->toDateString()], function () use ($levelCode): array {
+            $trend = new self($levelCode);
+            $ips = $trend->build();
+
+            return [...$ips, 'trend' => $trend->dashboardSummary($ips)];
+        });
+    }
+
+    /**
+     * Nilai satu periode. Periode yang terdiri atas bulan utuh diturunkan dari satu kali penarikan jawaban.
+     *
+     * @return array<string, mixed> Hasil IpsPbjAnalytics::build()
+     */
+    public function build(?Carbon $from = null, ?Carbon $to = null): array
+    {
+        return $this->builds[($from?->toDateString() ?? 'awal').':'.($to?->toDateString() ?? 'akhir')]
+            ??= (new IpsPbjAnalytics($from, $to, $this->levelCode, $this->reports))->build();
     }
 
     /**
@@ -185,7 +210,7 @@ final class IpsPbjTrend
         }
 
         $month = IpsPbjPeriod::month($this->availableMonths[0]);
-        $latest = $this->cachedBuild($month->from, $month->to);
+        $latest = $this->build($month->from, $month->to);
 
         return [...$summary, 'latest' => [
             'label' => $month->label(),
@@ -288,21 +313,11 @@ final class IpsPbjTrend
     }
 
     /**
-     * Nilai seluruh data untuk dasbor. Halaman IPS PBJ menghitungnya langsung.
-     *
-     * @return array<string, mixed>
-     */
-    public function current(): array
-    {
-        return $this->cachedBuild(null, null);
-    }
-
-    /**
      * @return array<string, mixed>|null null bila tidak ada data sama sekali pada periode tersebut
      */
     private function buildPeriod(IpsPbjPeriod $period): ?array
     {
-        return $period->overlapsAnyMonth($this->availableMonths) ? $this->cachedBuild($period->from, $period->to) : null;
+        return $period->overlapsAnyMonth($this->availableMonths) ? $this->build($period->from, $period->to) : null;
     }
 
     /**
@@ -310,30 +325,6 @@ final class IpsPbjTrend
      */
     private function buildUntil(Carbon $to): ?array
     {
-        return min($this->availableMonths) <= $to->format('Y-m') ? $this->cachedBuild(null, $to) : null;
-    }
-
-    /**
-     * Nilai yang di-cache ikut berganti saat datanya berubah; lihat fingerprint().
-     *
-     * @return array<string, mixed>
-     */
-    private function cachedBuild(?Carbon $from, ?Carbon $to): array
-    {
-        $key = implode(':', ['ips-pbj-trend-v2', $this->levelCode, $from?->toDateString() ?? 'awal', $to?->toDateString() ?? 'akhir', $this->fingerprint()]);
-
-        return Cache::remember($key, now()->addMinutes(self::CACHE_MINUTES), fn (): array => (new IpsPbjAnalytics($from, $to, $this->levelCode))->build());
-    }
-
-    /**
-     * Berubah saat kuesioner masuk, diubah, atau dibatalkan, dan saat butir atau kluster diatur ulang,
-     * sehingga riwayat lama tidak dibandingkan dengan nilai baru.
-     */
-    private function fingerprint(): string
-    {
-        return $this->fingerprint ??= md5((string) json_encode(array_map(
-            fn (string $model): array => (array) $model::query()->toBase()->selectRaw('COUNT(*) as total, MAX(updated_at) as latest')->first(),
-            [SurveySubmission::class, SurveyQuestion::class, SurveyCluster::class, SurveyClusterScheme::class],
-        )));
+        return min($this->availableMonths) <= $to->format('Y-m') ? $this->build(null, $to) : null;
     }
 }

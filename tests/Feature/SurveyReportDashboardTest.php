@@ -15,11 +15,13 @@ use App\Models\SurveySection;
 use App\Models\SurveySubmission;
 use App\Models\SurveySubmissionIssue;
 use App\Models\User;
+use App\Services\SurveyAnswerStatistics;
 use App\Services\SurveyReportAnalytics;
 use App\Support\PesertaLevelOneClusters;
 use Filament\Support\Facades\FilamentView;
 use Filament\View\PanelsRenderHook;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Livewire;
@@ -908,4 +910,23 @@ test('participant report for level 1 groups yes/no, scale, and grid questions in
         'mode' => 'all', 'levels' => [], 'level' => 'all',
         'programs' => [], 'program' => 'all', 'from' => null, 'to' => null,
     ]))->build()['section_grouping'])->toBe('cluster');
+});
+
+test('choice answers count the chosen options and fall back to the written text', function (): void {
+    $session = AssessmentSession::create(['name' => 'BKD Pilihan', 'delivery_mode' => 'ujian_daerah', 'status' => 'open']);
+    seedReportDataFor('pelaksana', $session);
+    $radio = SurveyQuestion::query()->where('code', 'Q-2')->sole();
+    $blankOption = SurveyOption::create(['survey_question_id' => $radio->id, 'value' => 'kosong', 'label' => ' ', 'sort_order' => 3, 'is_active' => true]);
+
+    foreach ([['value_text' => 'Lainnya'], ['value_text' => 'lainnya '], ['value_text' => 'Lainnya'], ['value_json' => ['Teks A', ' ', 'Teks B']], ['value_text' => 'Dari teks', 'option' => $blankOption->id]] as $answer) {
+        $submission = SurveySubmission::query()->first()->replicate();
+        $submission->save();
+        $saved = SurveyAnswer::create(['survey_submission_id' => $submission->id, 'survey_question_id' => $radio->id, ...Arr::except($answer, 'option')]);
+        $saved->options()->attach($answer['option'] ?? []);
+    }
+
+    $statistics = SurveyAnswerStatistics::for(SurveySubmission::query())->questions()[$radio->id];
+
+    expect($statistics['n'])->toBe(7)
+        ->and($statistics['dist'])->toBe(['Tidak' => 1, 'Ya' => 1, 'Lainnya' => 2, 'lainnya' => 1, 'Teks A' => 1, 'Teks B' => 1, 'Dari teks' => 1]);
 });

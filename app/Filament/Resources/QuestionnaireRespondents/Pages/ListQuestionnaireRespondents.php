@@ -24,12 +24,7 @@ class ListQuestionnaireRespondents extends ListRecords
 
     public function getTabs(): array
     {
-        $respondentCounts = QuestionnaireRespondentResource::getEloquentQuery()
-            ->reorder()
-            ->select('survey_submissions.respondent_type')
-            ->selectRaw('COUNT(*) AS respondents_count')
-            ->groupBy('survey_submissions.respondent_type')
-            ->pluck('respondents_count', 'survey_submissions.respondent_type');
+        $respondentCounts = QuestionnaireRespondentResource::respondentCounts();
 
         return [
             'peserta' => Tab::make('Peserta')

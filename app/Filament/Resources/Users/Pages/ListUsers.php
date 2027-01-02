@@ -6,11 +6,13 @@ namespace App\Filament\Resources\Users\Pages;
 
 use App\Enums\Security\RoleName;
 use App\Filament\Resources\Users\UserResource;
+use App\Models\User;
 use Carbon\Carbon;
 use Filament\Actions\CreateAction;
 use Filament\Resources\Pages\ListRecords;
 use Filament\Schemas\Components\Tabs\Tab;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Spatie\Permission\Models\Role;
 
@@ -179,12 +181,16 @@ class ListUsers extends ListRecords
             'all' => $query->clone()->count(),
             self::NO_ROLE_TAB => $query->clone()->whereDoesntHave('roles')->count(),
         ];
-        $roles = Role::query()
-            ->withCount(['users' => fn (Builder $users): Builder => $users->whereIn('users.id', $query->clone()->toBase())])
-            ->get();
+        $roleCounts = DB::table('model_has_roles')
+            ->join('roles', 'roles.id', '=', 'model_has_roles.role_id')
+            ->where('model_has_roles.model_type', (new User)->getMorphClass())
+            ->whereIn('model_has_roles.model_id', $query->clone()->toBase())
+            ->groupBy('roles.name')
+            ->selectRaw('roles.name, COUNT(*) as users_count')
+            ->pluck('users_count', 'name');
 
-        foreach ($roles as $role) {
-            $tabCounts[self::ROLE_TAB_PREFIX.$role->name] = (int) $role->getAttribute('users_count');
+        foreach ($roleCounts as $roleName => $count) {
+            $tabCounts[self::ROLE_TAB_PREFIX.$roleName] = (int) $count;
         }
 
         return $this->filteredTabCountsCache[$cacheKey] = $tabCounts;

@@ -10,6 +10,7 @@
             <span title="Program: {{ $this->getProgramLabel() }}"><strong>Program:</strong> {{ $this->getProgramLabel() }}</span>
             <span title="Periode: {{ $this->getPeriodLabel() }}"><strong>Periode:</strong> {{ $this->getPeriodLabel() }}</span>
         </div>
+        @include('filament.pages.partials.report-freshness', ['onDark' => true])
         <div class="report-fullscreen-tools">
             <button type="button" class="report-fullscreen-button" data-report-fullscreen aria-pressed="false" hidden>
                 <x-filament::icon icon="heroicon-o-arrows-pointing-out" class="h-4 w-4" />

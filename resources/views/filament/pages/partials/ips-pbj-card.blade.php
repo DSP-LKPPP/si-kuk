@@ -22,6 +22,10 @@
         </a>
     </div>
 
+    <div class="mt-4">
+        @include('filament.pages.partials.report-freshness', ['takenAt' => $ipsTakenAt])
+    </div>
+
     <div class="mt-4 grid grid-cols-1 gap-4 {{ count($levels) > 1 ? 'lg:grid-cols-2' : '' }}">
         @foreach($levels as $ips)
             @php($comparison = $ips['trend']['comparison'])

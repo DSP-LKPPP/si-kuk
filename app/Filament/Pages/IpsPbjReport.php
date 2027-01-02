@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Filament\Pages;
 
+use App\Filament\Pages\Concerns\RefreshesReportData;
 use App\Models\QuestionnaireLevel;
 use App\Services\IpsPbjAnalytics;
 use App\Services\IpsPbjTrend;
 use App\Support\IpsPbjPeriod;
 use App\Support\LevelOneClusterCatalog;
+use App\Support\ReportCache;
 use Filament\Pages\Page;
 use Illuminate\Support\Carbon;
 use Livewire\Attributes\Url;
@@ -20,6 +22,8 @@ use Livewire\Attributes\Url;
  */
 class IpsPbjReport extends Page
 {
+    use RefreshesReportData;
+
     /** @var array<string, string> */
     public const PERIOD_MODES = [
         'month' => 'Bulanan',
@@ -280,34 +284,49 @@ class IpsPbjReport extends Page
     protected function getViewData(): array
     {
         $resolvedPeriod = $this->resolvePeriod();
-        $trend = new IpsPbjTrend($this->level, $this->monthOptions);
-        $cumulative = (new IpsPbjAnalytics(levelCode: $this->level))->build();
-        $period = $resolvedPeriod ? (new IpsPbjAnalytics($resolvedPeriod->from, $resolvedPeriod->to, $this->level))->build() : null;
 
+        return [
+            ...ReportCache::remember(
+                'ips-halaman',
+                [$this->level, $this->monthOptions, $resolvedPeriod?->mode, $resolvedPeriod?->from, $resolvedPeriod?->to, $this->comparison],
+                fn (): array => $this->indexData($resolvedPeriod),
+            ),
+            'takenAt' => ReportCache::takenAt('ips-halaman'),
+            'levelOptions' => self::accessibleLevels(),
+            'levelLabel' => IpsPbjAnalytics::levelLabel($this->level),
+            'isLevelOne' => $this->level === LevelOneClusterCatalog::LEVEL_CODE,
+            'periodLabel' => $resolvedPeriod?->label(),
+            'comparisonOptions' => self::COMPARISONS[$this->periodMode] ?? [],
+            'periodModes' => self::PERIOD_MODES,
+            'quarterOptions' => self::QUARTERS,
+            'yearOptions' => $this->yearOptions(),
+            'monthLabels' => collect($this->monthOptions)
+                ->mapWithKeys(fn (string $month): array => [$month => Carbon::createFromFormat('!Y-m', $month)->translatedFormat('F Y')])
+                ->all(),
+        ];
+    }
+
+    /**
+     * @return array{period: array<string, mixed>|null, periodTrend: array<string, mixed>|null, drivers: array<string, mixed>|null, cumulative: array<string, mixed>, cumulativeTrend: array<string, mixed>}
+     */
+    private function indexData(?IpsPbjPeriod $resolvedPeriod): array
+    {
+        $trend = new IpsPbjTrend($this->level, $this->monthOptions);
+        $cumulative = $trend->build();
+        $period = $resolvedPeriod ? $trend->build($resolvedPeriod->from, $resolvedPeriod->to) : null;
         $comparison = $resolvedPeriod
             ? $trend->comparePeriod($period, $this->comparison === 'last_year' ? $resolvedPeriod->sameLastYear() : $resolvedPeriod->previous())
             : null;
 
         return [
-            'levelOptions' => self::accessibleLevels(),
-            'levelLabel' => IpsPbjAnalytics::levelLabel($this->level),
-            'isLevelOne' => $this->level === LevelOneClusterCatalog::LEVEL_CODE,
             'period' => $period,
-            'periodLabel' => $resolvedPeriod?->label(),
             'periodTrend' => $resolvedPeriod ? [
                 'points' => $trend->periodSeries($resolvedPeriod, $period),
                 'comparison' => $comparison,
             ] : null,
             'drivers' => $comparison ? IpsPbjTrend::drivers($period, $comparison['data']) : null,
-            'comparisonOptions' => self::COMPARISONS[$this->periodMode] ?? [],
-            'periodModes' => self::PERIOD_MODES,
-            'quarterOptions' => self::QUARTERS,
-            'yearOptions' => $this->yearOptions(),
             'cumulative' => $cumulative,
             'cumulativeTrend' => $trend->cumulative($cumulative),
-            'monthLabels' => collect($this->monthOptions)
-                ->mapWithKeys(fn (string $month): array => [$month => Carbon::createFromFormat('!Y-m', $month)->translatedFormat('F Y')])
-                ->all(),
         ];
     }
 }

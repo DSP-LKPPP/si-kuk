@@ -139,7 +139,8 @@ class User extends Authenticatable implements FilamentUser
 
     public function allowedQuestionnaireLevelIds(): array
     {
-        return $this->questionnaireLevels()->pluck('questionnaire_levels.id')->map(static fn (mixed $id): int => (int) $id)->all();
+        // Dibaca setiap query yang dibatasi level, jadi relasinya cukup dimuat sekali per pengguna.
+        return $this->questionnaireLevels->map(static fn (QuestionnaireLevel $level): int => (int) $level->getKey())->all();
     }
 
     public function isLevelScopedOperator(): bool

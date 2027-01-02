@@ -16,6 +16,7 @@ use App\Models\SurveySubmission;
 use App\Models\User;
 use App\Services\SurveyReportAnalytics;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
 
@@ -140,3 +141,21 @@ test('old report addresses open the matching tab with their filters', function (
     ['participant-survey-report', 'level_1', 'peserta'],
     ['service-team-survey-report', 'non_level_1', 'tim_layanan'],
 ]);
+
+test('the menu decides the report access without counting the submissions', function (): void {
+    $this->actingAs(reportTabUser());
+    DB::enableQueryLog();
+
+    expect(QuestionnaireReport::canAccess())->toBeTrue()
+        ->and(collect(DB::getQueryLog())->pluck('query')->filter(fn (string $query): bool => str_contains($query, 'survey_submissions')))->toBeEmpty();
+});
+
+test('the report stays accessible without active clusters as long as there are responses', function (): void {
+    SurveyClusterScheme::query()->update(['is_active' => false]);
+    $this->actingAs(reportTabUser());
+    expect(QuestionnaireReport::canAccess())->toBeFalse();
+
+    reportTabSubmission(reportTabSession('level_1'), 'peserta');
+
+    expect(QuestionnaireReport::canAccess())->toBeTrue();
+});

@@ -682,3 +682,17 @@ test('participant submissions sync into the roster without creating duplicates',
     expect($members)->toHaveCount(1)
         ->and($members->first()->attendance_status)->toBe('hadir');
 });
+
+test('only participants managed in this application can be selected in the participant list', function (): void {
+    $session = createParticipantTestSession();
+    $members = collect(['Manual' => null, 'Dari Metabase' => '12345', 'Dari BAP' => 'bap:andi'])
+        ->map(fn (?string $externalId, string $name): AssessmentSessionMember => AssessmentSessionMember::query()->create([
+            'assessment_session_id' => $session->id, 'full_name' => $name, 'external_id' => $externalId, 'role' => 'peserta',
+        ]));
+    $selectableIds = $members->reject(fn (AssessmentSessionMember $member): bool => $member->isManagedByMetabase())->pluck('id')->map(strval(...))->values()->all();
+
+    $page = Livewire::actingAs(createParticipantTestAdmin(['ViewAny:AssessmentSessionMember']))->test(ListAssessmentSessionMembers::class)->assertOk();
+
+    expect($page->instance()->getAllSelectableTableRecordsCount())->toBe(2)
+        ->and($page->instance()->getAllSelectableTableRecordKeys())->toEqualCanonicalizing($selectableIds);
+});

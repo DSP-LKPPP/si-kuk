@@ -26,6 +26,7 @@
                     <span title="Pihak dinilai: {{ $partyLabels }}"><strong>Pihak:</strong> {{ $partyLabels }}</span>
                     <span><strong>Skala:</strong> 0–100</span>
                 </div>
+                @include('filament.pages.partials.report-freshness', ['onDark' => true])
             </div>
             <div class="hero-mark" aria-hidden="true">
                 <div class="hero-mark-ring ring-one"></div><div class="hero-mark-ring ring-two"></div>
@@ -40,7 +41,7 @@
             <div class="filter-heading">
                 <div>
                     <strong>Filter laporan</strong>
-                    <span>Pilih level kuesioner dan periode pelaksanaan: bulanan, triwulan (satu atau beberapa TW berurutan), tahunan, atau rentang tanggal. Data diperbarui otomatis.</span>
+                    <span>Pilih level kuesioner dan periode pelaksanaan: bulanan, triwulan (satu atau beberapa TW berurutan), tahunan, atau rentang tanggal. Hasil langsung mengikuti pilihan.</span>
                 </div>
                 <a href="{{ \App\Filament\Pages\IpsPbjReport::getUrl() }}" class="reset-filter">Reset filter</a>
             </div>

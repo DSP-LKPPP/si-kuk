@@ -10,6 +10,7 @@ use App\Models\QuestionnaireLevel;
 use App\Services\SurveyReportAnalytics;
 use App\Support\LevelOneClusterCatalog;
 use App\Support\NonLevelOneClusterCatalog;
+use App\Support\ReportCache;
 use App\Support\RespondentType;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
@@ -116,7 +117,7 @@ trait BuildsSurveyReport
 
         $rawPrograms = request()->query('programs', request()->query('program'));
         $programList = is_array($rawPrograms) ? $rawPrograms : (is_string($rawPrograms) && $rawPrograms !== 'all' ? explode(',', $rawPrograms) : []);
-        $allValidPrograms = $this->reportSessionQuery()->pluck('id')->map(fn ($id) => (string) $id)->all();
+        $allValidPrograms = $programList === [] ? [] : $this->reportSessionQuery()->whereKey($programList)->pluck('id')->map(fn ($id) => (string) $id)->all();
         $this->programIds = array_values(array_intersect(array_map('strval', $programList), $allValidPrograms));
         if ($isScoped) {
             $this->programIds = [];
@@ -187,10 +188,11 @@ trait BuildsSurveyReport
             'report' => (new SurveyReportAnalytics(
                 $this->audience(),
                 $this->reportFilters($this->mode, $this->programIds, $this->skemas, $from, $to, $this->period),
-            ))->build(),
+            ))->cached(),
             'audience' => $this->audience(),
             'reportTabs' => $reportTabs = static::reportTabs(),
             'tabResponses' => $reportTabs[$this->reportLevelCode()]['audiences'][$this->audience()] ?? 0,
+            'takenAt' => ReportCache::takenAt('kuesioner', 'jumlah-respons'),
             'isNonLevelOneReport' => $this->isNonLevelOneReport(),
             'audienceLabel' => RespondentType::label($this->audience()),
         ];
@@ -242,7 +244,7 @@ trait BuildsSurveyReport
 
         [$from, $to] = $this->resolveCustomDateRange($period, $startDate, $endDate, $year, $quarter);
 
-        return (new SurveyReportAnalytics($this->audience(), $this->reportFilters($mode, $programList, $skemaList, $from, $to, $period)))->build();
+        return (new SurveyReportAnalytics($this->audience(), $this->reportFilters($mode, $programList, $skemaList, $from, $to, $period)))->cached();
     }
 
     private function validatedYear(mixed $value): int
@@ -418,7 +420,7 @@ trait BuildsSurveyReport
         $summaries = [];
         foreach (range(1, $this->annualQuarterCount($this->year)) as $quarterNumber) {
             [$from, $to] = $this->resolveCustomDateRange('quarter', null, null, $this->year, $quarterNumber);
-            $kpis = (new SurveyReportAnalytics($this->audience(), $this->reportFilters($this->mode, $this->programIds, $this->skemas, $from, $to, 'quarter')))->build()['kpis'];
+            $kpis = (new SurveyReportAnalytics($this->audience(), $this->reportFilters($this->mode, $this->programIds, $this->skemas, $from, $to, 'quarter')))->cached()['kpis'];
             $summaries[] = [
                 'quarter' => $quarterNumber,
                 'label' => 'TW '.$quarterNumber,

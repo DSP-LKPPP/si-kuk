@@ -5,13 +5,18 @@ declare(strict_types=1);
 namespace App\Filament\Pages;
 
 use App\Filament\Pages\Concerns\BuildsSurveyReport;
+use App\Filament\Pages\Concerns\RefreshesReportData;
 use App\Models\QuestionnaireLevel;
 use App\Models\SurveyClusterScheme;
 use App\Models\SurveySubmission;
+use App\Models\User;
 use App\Support\LevelOneClusterCatalog;
+use App\Support\ReportCache;
 use App\Support\RespondentType;
 use Filament\Pages\Page;
 use Illuminate\Contracts\Support\Htmlable;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Livewire\Attributes\Locked;
 
 /**
@@ -21,6 +26,7 @@ use Livewire\Attributes\Locked;
 class QuestionnaireReport extends Page
 {
     use BuildsSurveyReport;
+    use RefreshesReportData;
 
     public const array AUDIENCE_ICONS = [
         RespondentType::PESERTA => 'heroicon-o-user-group',
@@ -64,14 +70,9 @@ class QuestionnaireReport extends Page
             return [];
         }
 
-        $allowedLevelIds = $user->isLevelScopedOperator() ? $user->allowedQuestionnaireLevelIds() : [];
-        $levels = QuestionnaireLevel::query()
-            ->when($allowedLevelIds !== [], fn ($query) => $query->whereKey($allowedLevelIds))
-            ->orderBy('sort_order')
-            ->orderBy('id')
-            ->get();
+        $levels = self::reportLevels($user);
         $schemes = SurveyClusterScheme::query()->active()->get(['audience', 'questionnaire_level_id']);
-        $responseCounts = self::responseCounts();
+        $responseCounts = ReportCache::remember('jumlah-respons', [], self::responseCounts(...));
         $tabs = [];
 
         foreach ($levels as $level) {
@@ -125,7 +126,34 @@ class QuestionnaireReport extends Page
      */
     public static function canAccess(): bool
     {
-        return self::reportTabs() !== [];
+        $user = auth()->user();
+        if ($user === null) {
+            return false;
+        }
+
+        // Dipanggil menu di setiap halaman admin. Jumlah respons baru dihitung bila tidak ada tab dari kluster aktif.
+        $levels = self::reportLevels($user);
+        $hasClusterTab = SurveyClusterScheme::query()->active()->whereIn('audience', RespondentType::values())
+            ->where(fn (Builder $scheme): Builder => $scheme
+                ->whereIn('questionnaire_level_id', $levels->modelKeys())
+                ->when($levels->contains('is_active', true), fn (Builder $general): Builder => $general->orWhereNull('questionnaire_level_id')))
+            ->exists();
+
+        return $hasClusterTab || self::reportTabs() !== [];
+    }
+
+    /**
+     * @return Collection<int, QuestionnaireLevel>
+     */
+    private static function reportLevels(User $user): Collection
+    {
+        $allowedLevelIds = $user->isLevelScopedOperator() ? $user->allowedQuestionnaireLevelIds() : [];
+
+        return QuestionnaireLevel::query()
+            ->when($allowedLevelIds !== [], fn ($query) => $query->whereKey($allowedLevelIds))
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get();
     }
 
     public function mount(): void

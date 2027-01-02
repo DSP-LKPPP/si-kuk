@@ -7,15 +7,17 @@ namespace App\Services;
 use App\Enums\Assessment\ExamScheme;
 use App\Enums\Assessment\TukType;
 use App\Models\AssessmentSession;
-use App\Models\SurveyAnswer;
+use App\Models\QuestionnaireLevel;
 use App\Models\SurveyCluster;
 use App\Models\SurveyClusterScheme;
 use App\Models\SurveySubmission;
 use App\Models\SurveySubmissionIssue;
 use App\Support\LevelOneClusterCatalog;
 use App\Support\NonLevelOneClusterCatalog;
+use App\Support\ReportCache;
 use App\Support\YesNoAnswer;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
@@ -26,16 +28,15 @@ use Illuminate\Support\Str;
  */
 class SurveyReportAnalytics
 {
-    /** Tanggal pelaksanaan ujian; jika kosong memakai tanggal pengiriman (hasil import lama). */
-    private const EVENT_DATE_SQL = 'COALESCE(assessment_date, DATE(submitted_at))';
+    private const EVENT_DATE_SQL = SurveyAnswerStatistics::EVENT_DATE_SQL;
 
-    private const SCORE_TYPES = ['linear_scale', 'rating', 'number'];
+    private const SCALE_TYPES = SurveyAnswerStatistics::SCALE_TYPES;
 
-    private const SCALE_TYPES = ['linear_scale', 'rating'];
+    private const CHOICE_TYPES = SurveyAnswerStatistics::CHOICE_TYPES;
 
-    private const CHOICE_TYPES = ['radio', 'select', 'checkbox'];
+    private const GRID_TYPES = SurveyAnswerStatistics::GRID_TYPES;
 
-    private const GRID_TYPES = ['multiple_grid', 'checkbox_grid'];
+    private const int MAX_RESOLVED_SUBMISSIONS = 5000;
 
     private const CLUSTER_SCOPE_FILTERED = 'filtered';
 
@@ -44,24 +45,39 @@ class SurveyReportAnalytics
     /** Jumlah pertanyaan pilihan/skala pada data laporan yang belum masuk kluster skema terpilih. */
     private int $unclusteredQuestionCount = 0;
 
+    private ?SurveyAnswerStatistics $monthlyStatistics = null;
+
+    /** @var Collection<int, SurveyClusterScheme>|null */
+    private ?Collection $activeSchemes = null;
+
     /**
      * @param  array{mode: string, level?: string|array, levels?: array, program?: string|array, programs?: array, from: ?Carbon, to: ?Carbon, period?: string}  $filters
      */
     public function __construct(private readonly string $audience, private readonly array $filters) {}
 
     /**
+     * Hasil build() yang dipakai ulang selama data laporannya belum berubah.
+     *
+     * @return array<string, mixed>
+     */
+    public function cached(): array
+    {
+        return ReportCache::remember('kuesioner', [$this->audience, $this->filters], $this->build(...));
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public function build(): array
     {
-        $base = $this->submissionQuery();
+        $base = $this->resolvedSubmissions();
         $ids = (clone $base)->select('survey_submissions.id');
 
         $responseCount = (clone $base)->count();
         $programIds = (clone $base)->whereNotNull('assessment_session_id')->distinct()->pluck('assessment_session_id')->all();
         $issueCount = (clone $base)->where('has_issue', true)->count();
 
-        $questionStats = $responseCount > 0 ? $this->collectQuestionStats($ids) : [];
+        $questionStats = $responseCount > 0 ? SurveyAnswerStatistics::for($base)->questions() : [];
         [$sectionGrouping, $clusterSections, $clusterScope, $unscoredDetailRows, $clusterScheme] = $this->buildClusterSections($questionStats, $base);
         $sections = $clusterSections !== [] ? $clusterSections : $this->buildSections($questionStats);
         $scaleQuestions = $this->scaleQuestions($questionStats);
@@ -110,6 +126,20 @@ class SurveyReportAnalytics
             'scale_stack' => $this->stackedScale($scaleQuestions),
             'choice_stack' => $this->stackedChoices($questionStats),
         ];
+    }
+
+    /**
+     * Satu laporan memakai kuesioner yang sama di puluhan query. Bila hasil saringannya sedikit, saringan
+     * cukup dijalankan sekali dan query berikutnya langsung memakai id-nya.
+     */
+    private function resolvedSubmissions(): Builder
+    {
+        $base = $this->submissionQuery();
+        $ids = (clone $base)->limit(self::MAX_RESOLVED_SUBMISSIONS + 1)->pluck('survey_submissions.id');
+
+        return $ids->count() > self::MAX_RESOLVED_SUBMISSIONS
+            ? $base
+            : SurveySubmission::query()->whereIntegerInRaw('survey_submissions.id', $ids->all());
     }
 
     private function submissionQuery(): Builder
@@ -239,17 +269,20 @@ class SurveyReportAnalytics
      */
     public static function scopeToLevelCode(Builder $query, string $levelCode): void
     {
+        // IN dihitung database sekali untuk semua baris; EXISTS di dalam OR dihitung ulang per kuesioner.
+        $levelIds = QuestionnaireLevel::query()->where('code', $levelCode)->select('id');
+
         if ($levelCode === LevelOneClusterCatalog::LEVEL_CODE) {
             $query->where(fn (Builder $scoped) => $scoped
                 ->whereNull('assessment_session_id')
-                ->orWhereHas('assessmentSession', fn (Builder $session) => $session
+                ->orWhereIn('assessment_session_id', AssessmentSession::query()->select('id')->where(fn (Builder $session) => $session
                     ->whereNull('questionnaire_level_id')
-                    ->orWhereHas('questionnaireLevel', fn (Builder $level) => $level->where('code', $levelCode))));
+                    ->orWhereIn('questionnaire_level_id', $levelIds))));
 
             return;
         }
 
-        $query->whereHas('assessmentSession.questionnaireLevel', fn (Builder $level) => $level->where('code', $levelCode));
+        $query->whereIn('assessment_session_id', AssessmentSession::query()->select('id')->whereIn('questionnaire_level_id', $levelIds));
     }
 
     /**
@@ -263,15 +296,18 @@ class SurveyReportAnalytics
         unset($filters['skema']);
 
         return (new self($this->audience, $filters))->submissionQuery()
-            ->with('assessmentSession:id,exam_scheme')
-            ->get(['id', 'metadata', 'assessment_session_id'])
-            ->map(function (SurveySubmission $submission): string {
-                $answered = $this->usesAnsweredSkema() && is_array($submission->metadata)
-                    ? trim((string) ($submission->metadata['execution_type'] ?? ''))
-                    : '';
-                $scheduled = $submission->assessmentSession?->exam_scheme;
+            ->toBase()
+            ->selectSub(AssessmentSession::query()
+                ->select('exam_scheme')
+                ->whereColumn('assessment_sessions.id', 'survey_submissions.assessment_session_id'), 'scheduled')
+            ->when($this->usesAnsweredSkema(), fn (QueryBuilder $query): QueryBuilder => $query->addSelect('metadata->execution_type as answered'))
+            ->distinct()
+            ->get()
+            ->map(function (object $row): string {
+                $answered = trim((string) ($row->answered ?? ''));
 
-                return $answered === '' && filled($scheduled) ? ExamScheme::labelFor($scheduled) : $answered;
+                // MySQL mengembalikan null JSON sebagai teks "null".
+                return in_array($answered, ['', 'null'], true) && filled($row->scheduled) ? ExamScheme::labelFor($row->scheduled) : ($answered === 'null' ? '' : $answered);
             })
             ->filter()
             ->unique()
@@ -327,7 +363,8 @@ class SurveyReportAnalytics
             ->where($column, '!=', '')
             ->selectRaw("{$column} as label, COUNT(*) as total")
             ->groupBy($column)
-            ->orderByDesc('total');
+            ->orderByDesc('total')
+            ->orderBy($column);
 
         $allRows = $query->get();
         $rows = $limit > 0 ? $allRows->take($limit) : $allRows;
@@ -356,6 +393,8 @@ class SurveyReportAnalytics
             ->selectRaw('execution_label, location, COUNT(*) as total')
             ->groupBy('execution_label', 'location')
             ->orderByDesc('total')
+            ->orderBy('execution_label')
+            ->orderBy('location')
             ->get();
 
         $result = [];
@@ -391,6 +430,7 @@ class SurveyReportAnalytics
             })
             ->selectRaw('execution_label, COUNT(*) as total')
             ->groupBy('execution_label')
+            ->orderBy('execution_label')
             ->pluck('total', 'execution_label');
 
         foreach ($missingLocationCounts as $exec => $tot) {
@@ -427,6 +467,7 @@ class SurveyReportAnalytics
             ->selectRaw('issue_handler_name as label, COUNT(*) as total')
             ->groupBy('issue_handler_name')
             ->orderByDesc('total')
+            ->orderBy('issue_handler_name')
             ->limit(10)
             ->get();
 
@@ -515,94 +556,6 @@ class SurveyReportAnalytics
     }
 
     /**
-     * @return array<int, array<string, mixed>>
-     */
-    private function collectQuestionStats(Builder $ids): array
-    {
-        $stats = [];
-
-        SurveyAnswer::query()
-            ->with(['question.section', 'options'])
-            ->whereIn('survey_submission_id', $ids)
-            ->chunkById(2000, function (Collection $answers) use (&$stats): void {
-                foreach ($answers as $answer) {
-                    $question = $answer->question;
-                    if (! $question) {
-                        continue;
-                    }
-
-                    $qid = (int) $question->id;
-                    if (! isset($stats[$qid])) {
-                        $config = is_array($question->config) ? $question->config : [];
-                        $type = (string) $question->type;
-                        $stats[$qid] = [
-                            'section' => trim((string) ($question->section?->title ?? '')) ?: 'Tanpa bagian',
-                            'section_order' => (int) ($question->section?->sort_order ?? 0),
-                            'order' => (int) $question->sort_order,
-                            'label' => trim(preg_replace('/\s+/u', ' ', strip_tags((string) $question->label)) ?? '') ?: 'Pertanyaan',
-                            'type' => $type,
-                            'n' => 0,
-                            'sum' => 0.0,
-                            'count' => 0,
-                            'min' => (float) ($config['scale_min'] ?? 1),
-                            'max' => (float) ($type === 'rating' ? ($config['rating_max'] ?? 5) : ($config['scale_max'] ?? 5)),
-                            'dist' => [],
-                            'grid' => [],
-                            'grid_rows' => SurveyClusterAssigner::gridRowLabels($config),
-                            'cluster_id' => $question->survey_cluster_id ? (int) $question->survey_cluster_id : null,
-                            'cluster_config' => SurveyClusterAssigner::clusterConfig($config),
-                        ];
-                    }
-
-                    $stats[$qid]['n']++;
-                    $type = $stats[$qid]['type'];
-
-                    if (in_array($type, self::SCORE_TYPES, true)) {
-                        $score = $answer->value_number;
-                        if ($score === null && is_numeric($answer->value_text)) {
-                            $score = $answer->value_text;
-                        }
-                        if ($score !== null && is_numeric($score)) {
-                            $score = (float) $score;
-                            $stats[$qid]['sum'] += $score;
-                            $stats[$qid]['count']++;
-                            if (in_array($type, self::SCALE_TYPES, true)) {
-                                $key = (string) (int) round($score);
-                                $stats[$qid]['dist'][$key] = ($stats[$qid]['dist'][$key] ?? 0) + 1;
-                            }
-                        }
-                    } elseif (in_array($type, self::GRID_TYPES, true)) {
-                        foreach ((is_array($answer->value_json) ? $answer->value_json : []) as $rowLabel => $choices) {
-                            $rowLabel = trim((string) $rowLabel);
-                            foreach ((array) $choices as $choice) {
-                                $choice = is_scalar($choice) ? trim((string) $choice) : '';
-                                if ($rowLabel !== '' && $choice !== '') {
-                                    $stats[$qid]['grid'][$rowLabel][$choice] = ($stats[$qid]['grid'][$rowLabel][$choice] ?? 0) + 1;
-                                }
-                            }
-                        }
-                    } elseif (in_array($type, self::CHOICE_TYPES, true)) {
-                        $labels = $answer->options->pluck('label')->map(fn ($l): string => trim((string) $l))->filter()->all();
-                        if ($labels === [] && is_array($answer->value_json)) {
-                            $labels = array_values(array_filter(array_map(fn ($v): string => is_scalar($v) ? trim((string) $v) : '', $answer->value_json)));
-                        }
-                        if ($labels === [] && filled($answer->value_text)) {
-                            $labels = [trim((string) $answer->value_text)];
-                        }
-                        foreach ($labels as $label) {
-                            $label = Str::limit($label, 60);
-                            $stats[$qid]['dist'][$label] = ($stats[$qid]['dist'][$label] ?? 0) + 1;
-                        }
-                    }
-                }
-            });
-
-        uasort($stats, fn (array $a, array $b): int => [$a['section_order'], $a['order']] <=> [$b['section_order'], $b['order']]);
-
-        return $stats;
-    }
-
-    /**
      * @param  array<int, array<string, mixed>>  $stats
      * @return list<array<string, mixed>>
      */
@@ -663,7 +616,7 @@ class SurveyReportAnalytics
         }
 
         if ($scope === self::CLUSTER_SCOPE_DEFAULT && $scheme->questionnaire_level_id !== null) {
-            $questionStats = $this->collectQuestionStats($this->scopeToSchemeLevel($base, $scheme)->select('survey_submissions.id'));
+            $questionStats = SurveyAnswerStatistics::for($this->scopeToSchemeLevel($base, $scheme))->questions();
         }
 
         [$sections, $infoRows] = $this->clusterSectionsForScheme($scheme, $questionStats);
@@ -685,25 +638,46 @@ class SurveyReportAnalytics
      */
     public function clusterSummary(): array
     {
-        $base = $this->submissionQuery();
-        $questionStats = ($this->filters['level_code'] ?? '') !== ''
-            ? $this->collectQuestionStats((clone $base)->select('survey_submissions.id'))
-            : null;
-        [$scheme, $scope] = $this->resolveClusterScheme($questionStats ?? []);
-        if ($scheme === null) {
-            return ['scheme' => null, 'scheme_code' => null, 'responses' => 0, 'sections' => []];
-        }
+        $base = $this->resolvedSubmissions();
+        $statistics = ($this->filters['level_code'] ?? '') !== '' ? SurveyAnswerStatistics::for($base) : null;
+        [$scheme, $scope] = $this->resolveClusterScheme($statistics?->questions() ?? []);
 
-        if ($scope === self::CLUSTER_SCOPE_DEFAULT && $scheme->questionnaire_level_id !== null) {
+        if ($scheme !== null && $scope === self::CLUSTER_SCOPE_DEFAULT && $scheme->questionnaire_level_id !== null) {
             $base = $this->scopeToSchemeLevel($base, $scheme);
         }
 
-        $responses = (clone $base)->count();
-        $sections = $responses > 0
-            ? $this->clusterSectionsForScheme($scheme, $questionStats ?? $this->collectQuestionStats((clone $base)->select('survey_submissions.id')))[0]
-            : [];
+        return $this->summarizeClusters($scheme, $scheme === null ? null : $statistics ?? SurveyAnswerStatistics::for($base));
+    }
 
-        return ['scheme' => $scheme, 'scheme_code' => $scheme->code, 'responses' => $responses, 'sections' => $sections];
+    /**
+     * Sama dengan clusterSummary() untuk periode yang terdiri atas bulan utuh pada laporan yang dikunci ke
+     * satu level. Jawaban hanya ditarik sekali, lalu dipakai untuk semua periode.
+     *
+     * @return array{scheme: SurveyClusterScheme|null, scheme_code: string|null, responses: int, sections: list<array<string, mixed>>}
+     */
+    public function monthlyClusterSummary(?Carbon $from, ?Carbon $to): array
+    {
+        $this->monthlyStatistics ??= SurveyAnswerStatistics::monthly($this->submissionQuery());
+        [$scheme] = $this->resolveClusterScheme($this->monthlyStatistics->questions($from, $to));
+
+        return $this->summarizeClusters($scheme, $this->monthlyStatistics, $from, $to);
+    }
+
+    /**
+     * @return array{scheme: SurveyClusterScheme|null, scheme_code: string|null, responses: int, sections: list<array<string, mixed>>}
+     */
+    private function summarizeClusters(?SurveyClusterScheme $scheme, ?SurveyAnswerStatistics $statistics, ?Carbon $from = null, ?Carbon $to = null): array
+    {
+        if ($scheme === null || $statistics === null) {
+            return ['scheme' => null, 'scheme_code' => null, 'responses' => 0, 'sections' => []];
+        }
+
+        return [
+            'scheme' => $scheme,
+            'scheme_code' => $scheme->code,
+            'responses' => $statistics->responses($from, $to),
+            'sections' => $this->clusterSectionsForScheme($scheme, $statistics->questions($from, $to))[0],
+        ];
     }
 
     /**
@@ -734,12 +708,7 @@ class SurveyReportAnalytics
             $scheme->questionnaire_level_id === null => 1,
             default => 2,
         };
-        $schemes = SurveyClusterScheme::query()
-            ->active()
-            ->forAudience($this->audience)
-            ->with(['level', 'clusters'])
-            ->orderBy('id')
-            ->get()
+        $schemes = $this->activeSchemes()
             ->sortBy($priority)
             ->values();
         $questionsPerCluster = array_count_values(array_filter(array_column($questionStats, 'cluster_id')));
@@ -752,6 +721,19 @@ class SurveyReportAnalytics
         }
 
         return $schemes->first(fn (SurveyClusterScheme $scheme): bool => $priority($scheme) < 2);
+    }
+
+    /**
+     * @return Collection<int, SurveyClusterScheme>
+     */
+    private function activeSchemes(): Collection
+    {
+        return $this->activeSchemes ??= SurveyClusterScheme::query()
+            ->active()
+            ->forAudience($this->audience)
+            ->with(['level', 'clusters'])
+            ->orderBy('id')
+            ->get();
     }
 
     /**
@@ -773,12 +755,7 @@ class SurveyReportAnalytics
         }
         $levelIds = array_values(array_unique(array_filter(array_map('intval', (array) $levels), fn (int $id): bool => $id > 0)));
 
-        $schemes = SurveyClusterScheme::query()
-            ->active()
-            ->forAudience($this->audience)
-            ->with(['level', 'clusters'])
-            ->orderBy('id')
-            ->get();
+        $schemes = $this->activeSchemes();
         if ($schemes->isEmpty()) {
             return [null, null];
         }

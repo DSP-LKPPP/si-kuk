@@ -63,11 +63,36 @@ final class IpsPbjAnalytics
         'pengawas' => ['pelaksana' => 'Kinerja Pelaksana Uji Kompetensi'],
     ];
 
+    /**
+     * @param  array<string, SurveyReportAnalytics>  $reports  dari sharedReports()
+     */
     public function __construct(
         private readonly ?Carbon $from = null,
         private readonly ?Carbon $to = null,
         private readonly string $levelCode = LevelOneClusterCatalog::LEVEL_CODE,
+        private readonly array $reports = [],
     ) {}
+
+    /**
+     * Laporan tiap pihak tanpa batas tanggal, untuk dipakai bersama oleh banyak periode sehingga
+     * jawabannya hanya ditarik sekali.
+     *
+     * @return array<string, SurveyReportAnalytics>
+     */
+    public static function sharedReports(string $levelCode): array
+    {
+        $audiences = array_keys(self::LEVELS[$levelCode]['parties'] ?? []);
+
+        return array_combine($audiences, array_map(fn (string $audience): SurveyReportAnalytics => self::report($audience, $levelCode), $audiences));
+    }
+
+    private static function report(string $audience, string $levelCode, ?Carbon $from = null, ?Carbon $to = null): SurveyReportAnalytics
+    {
+        return new SurveyReportAnalytics($audience, [
+            'mode' => 'all', 'level_code' => $levelCode, 'programs' => [], 'program' => 'all',
+            'from' => $from, 'to' => $to,
+        ]);
+    }
 
     public static function levelLabel(string $levelCode): string
     {
@@ -132,10 +157,9 @@ final class IpsPbjAnalytics
     private function party(string $audience, string $label): array
     {
         $schemeCode = $this->levelCode.'_'.$audience;
-        $summary = (new SurveyReportAnalytics($audience, [
-            'mode' => 'all', 'level_code' => $this->levelCode, 'programs' => [], 'program' => 'all',
-            'from' => $this->from, 'to' => $this->to,
-        ]))->clusterSummary();
+        $summary = isset($this->reports[$audience]) && SurveyAnswerStatistics::coversWholeMonths($this->from, $this->to)
+            ? $this->reports[$audience]->monthlyClusterSummary($this->from, $this->to)
+            : self::report($audience, $this->levelCode, $this->from, $this->to)->clusterSummary();
 
         $result = [
             'audience' => $audience,

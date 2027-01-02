@@ -349,3 +349,40 @@ test('the IPS page explains the change only when the comparison period has data'
         ->set('comparison', 'last_year')
         ->assertDontSee('PENYEBAB PERUBAHAN');
 });
+
+test('whole months taken from the shared answers match a separate calculation', function (): void {
+    seedPukTrend(['2026-08-10' => 3, '2026-10-01' => 2, '2026-10-30' => 5, '2026-11-10' => 4]);
+    $trend = new IpsPbjTrend(LevelOneClusterCatalog::LEVEL_CODE);
+    $october = IpsPbjPeriod::month('2026-10');
+
+    foreach ([[null, null], [$october->from, $october->to], [null, $october->to], [$october->from->copy()->addDay(), $october->to]] as [$from, $to]) {
+        expect($trend->build($from, $to))->toEqual((new IpsPbjAnalytics($from, $to))->build());
+    }
+
+    expect($trend->build($october->from, $october->to)['value'])->toBe(70.0);
+});
+
+test('the dashboard card includes a new submission after five minutes', function (): void {
+    seedPukTrend(['2026-11-10' => 5]);
+    expect(IpsPbjTrend::dashboardCard(LevelOneClusterCatalog::LEVEL_CODE)['value'])->toBe(100.0);
+
+    ipsSubmit(SurveyFormVersion::query()->sole(), ['8' => SurveyQuestion::query()->sole()], 'pelaksana', ['8' => 3], '2026-11-11');
+    expect(IpsPbjTrend::dashboardCard(LevelOneClusterCatalog::LEVEL_CODE)['value'])->toBe(100.0);
+
+    $this->travel(6)->minutes();
+    expect(IpsPbjTrend::dashboardCard(LevelOneClusterCatalog::LEVEL_CODE)['value'])->toBe(80.0);
+});
+
+test('the cached dashboard card of a level limited user is never shown to an admin', function (): void {
+    seedPukTrend(['2026-11-10' => 5]);
+    $user = fn (string $role): User => tap(
+        User::create(['name' => $role, 'email' => $role.'@example.com', 'password' => 'Password123!', 'account_status' => 'approved', 'approved_at' => now()]),
+        fn (User $account) => $account->assignRole(Role::findOrCreate($role, 'web')),
+    );
+
+    $this->actingAs($user('pengelola'));
+    expect(IpsPbjTrend::dashboardCard(LevelOneClusterCatalog::LEVEL_CODE)['value'])->toBeNull();
+
+    $this->actingAs($user('admin'));
+    expect(IpsPbjTrend::dashboardCard(LevelOneClusterCatalog::LEVEL_CODE)['value'])->toBe(100.0);
+});

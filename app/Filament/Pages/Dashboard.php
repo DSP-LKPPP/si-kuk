@@ -6,16 +6,20 @@ namespace App\Filament\Pages;
 
 use App\Enums\Assessment\ExamScheme;
 use App\Enums\Assessment\TukType;
+use App\Filament\Pages\Concerns\RefreshesReportData;
 use App\Models\AssessmentSession;
 use App\Models\SurveySubmission;
 use App\Models\User;
 use App\Services\IpsPbjTrend;
+use App\Support\ReportCache;
 use Carbon\Carbon;
 use Filament\Pages\Dashboard as BaseDashboard;
 use Illuminate\Database\Eloquent\Builder;
 
 class Dashboard extends BaseDashboard
 {
+    use RefreshesReportData;
+
     protected string $view = 'filament.pages.dashboard';
 
     protected static ?string $title = 'Dasbor';
@@ -256,12 +260,8 @@ class Dashboard extends BaseDashboard
             'calendarEvents' => $calendarEvents,
             'initialCalendarDate' => $initialCalendarDate,
             'todayDate' => $nowJakarta->format('Y-m-d'),
-            'ipsPbj' => collect(IpsPbjReport::accessibleLevels())->keys()->map(function (string $levelCode): array {
-                $trend = new IpsPbjTrend($levelCode);
-                $ips = $trend->current();
-
-                return [...$ips, 'trend' => $trend->dashboardSummary($ips)];
-            })->values()->all(),
+            'ipsPbj' => collect(IpsPbjReport::accessibleLevels())->keys()->map(IpsPbjTrend::dashboardCard(...))->values()->all(),
+            'ipsTakenAt' => ReportCache::takenAt('ips-dasbor'),
         ];
     }
 }

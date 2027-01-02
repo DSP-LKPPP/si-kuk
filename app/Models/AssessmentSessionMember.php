@@ -56,6 +56,16 @@ class AssessmentSessionMember extends Model
     }
 
     /**
+     * Kebalikan isManagedByMetabase() untuk query.
+     */
+    public function scopeManuallyManaged(Builder $query): Builder
+    {
+        return $query->where(fn (Builder $manual): Builder => $manual
+            ->whereNull($query->qualifyColumn('external_id'))
+            ->orWhereLike($query->qualifyColumn('external_id'), MetabaseScheduleSyncService::UNMATCHED_PROCTOR_PREFIX.'%', caseSensitive: true));
+    }
+
+    /**
      * PPSDM tidak mencatat siapa yang hadir. Peserta yang tidak pernah mengerjakan soal tetap diberi hasil
      * TIDAK LULUS, tetapi skornya kosong; skor 0 atau evaluasi LULUS berarti tetap ikut. Pada kegiatan yang
      * sama sekali tidak mencatat skor, skor kosong tidak berarti apa-apa.
